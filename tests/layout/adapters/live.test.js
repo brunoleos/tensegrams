@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { adapter } from '../../../src/layout/adapters/live/index.js';
 import { buildIR } from '../../../src/dsl/ir.js';
 import { parse } from '../../../src/dsl/parser.js';
+import { applyCollapseFilter } from '../../../src/layout/collapse-filter.js';
 
 // In Node (no requestAnimationFrame), the live adapter does NOT auto-tick.
 // Consumer drives it manually via session.tick() — that's what we exercise here.
@@ -303,9 +304,10 @@ b: { label: B }
 `));
     const session = adapter.start(ir, {});
     runUntilSettled(session);
-    // No collision labels → resolver never forces separation; just assert
-    // the run completed without error.
-    assert.ok(session.positions.size >= 3);
+    // No collision labels → nada os separa: o atrator central os junta na
+    // origem, sobrepostos. (Antes o teste só conferia positions.size >= 3.)
+    assert.equal(overlaps(session.positions.get('a'), session.positions.get('b')), true);
+    assert.equal(overlaps(session.positions.get('a'), session.positions.get('hub')), true);
   });
 
   test('kill-switch: opts.live.collision=false disables resolution', () => {
@@ -391,15 +393,23 @@ loose: { label: L, nodeLayers: [g] }
   });
 
   test('a container child is never pushed out of its own container', () => {
+    // Filhos LIVRES na mesma layer do container (com o filho pinado, como
+    // antes, o teste passava por causa do pin): container e filhos nunca
+    // colidem, então o grupo assenta no lugar, sem ser empurrado por si mesmo.
     const ir = buildIR(parse(`
 box: { label: box, nodeLayers: [g] }
-child: { parent: box, label: C, pin: [10, 10], nodeLayers: [g] }
+c1: { parent: box, label: C1, nodeLayers: [g] }
+c2: { parent: box, label: C2, nodeLayers: [g] }
 `));
     const session = adapter.start(ir, {});
-    runUntilSettled(session);
-    const child = session.positions.get('child');
-    assert.equal(child.x, 10);
-    assert.equal(child.y, 10);
+    let ended = false;
+    session.on('end', () => { ended = true; });
+    for (let t = 0; !ended && t < 3000; t++) session.tick();
+    assert.ok(ended, 'assenta');
+    const box = session.containers.get('box');
+    const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+    assert.ok(Math.hypot(cx, cy) < 60, `container derivou para ${cx},${cy}`);
+    assert.equal(overlaps(session.positions.get('c1'), session.positions.get('c2')), false);
   });
 });
 
@@ -515,18 +525,22 @@ c: { label: C }
 
 describe('live adapter — container with all children filtered out still has a rect', () => {
   test('empty container is committed at its own px/py with default size', () => {
-    // The IR builder only flags a node as a container when something
-    // declares it as parent. Use a hidden helper child to do so.
-    const ir = buildIR(parse(`
-empty: { label: empty }
+    // Container de verdade vazio: o filho sai da IR (colapso). Antes o filho
+    // continuava na IR e o rect vinha dele (o caminho do container vazio
+    // nunca rodava; o tamanho mínimo 120 × 60 nunca foi testado).
+    const full = buildIR(parse(`
+empty: { label: empty, size: [80, 30] }
 _e_child: { parent: empty, label: ' ' }
 `));
+    const ir = applyCollapseFilter(full, new Set(['empty']));
+    assert.ok(!ir.nodes.some((n) => n.id === '_e_child'));
     const session = adapter.start(ir, {});
     runUntilSettled(session);
     const rect = session.containers.get('empty');
     assert.ok(rect, 'empty container must be committed');
-    assert.ok(rect.width >= 120, `width: ${rect.width}`);
-    assert.ok(rect.height >= 60, `height: ${rect.height}`);
+    assert.equal(session.positions.has('empty'), false);
+    assert.equal(rect.width, 120);
+    assert.equal(rect.height, 60);
   });
 
   test('empty container coexists with sibling leaves', () => {

@@ -41,3 +41,34 @@ describe('curved router', () => {
   });
 });
 
+
+describe('curved router — tangentes para fora das faces', () => {
+  test('horizontal: c1 sai para a direita de a, c2 chega pela esquerda de b', () => {
+    const [p0, c1, c2, p3] = router.route(ir, positions).get('e1').points;
+    assert.ok(c1.x > p0.x, `c1.x=${c1.x} deve passar de p0.x=${p0.x}`);
+    assert.ok(c2.x < p3.x, `c2.x=${c2.x} deve ficar antes de p3.x=${p3.x}`);
+  });
+
+  test('vertical: âncoras nas faces de baixo/cima e tangentes verticais para fora', () => {
+    const pos = new Map([
+      ['a', { x: 0, y: 0, width: 100, height: 40 }],
+      ['b', { x: 30, y: 300, width: 100, height: 40 }],
+    ]);
+    const [p0, c1, c2, p3] = router.route(ir, pos).get('e1').points;
+    assert.deepEqual(p0, { x: 50, y: 40 }, 'centro da face de baixo de a');
+    assert.deepEqual(p3, { x: 80, y: 300 }, 'centro da face de cima de b');
+    assert.equal(c1.x, p0.x); assert.ok(c1.y > p0.y, 'c1 desce');
+    assert.equal(c2.x, p3.x); assert.ok(c2.y < p3.y, 'c2 vem de cima');
+  });
+
+  test('b à esquerda de a: âncoras trocam de face', () => {
+    const pos = new Map([
+      ['a', { x: 400, y: 0, width: 100, height: 40 }],
+      ['b', { x: 0, y: 60, width: 100, height: 40 }],
+    ]);
+    const [p0, c1, c2, p3] = router.route(ir, pos).get('e1').points;
+    assert.deepEqual(p0, { x: 400, y: 20 });
+    assert.deepEqual(p3, { x: 100, y: 80 });
+    assert.ok(c1.x < p0.x && c2.x > p3.x);
+  });
+});

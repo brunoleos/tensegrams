@@ -136,35 +136,61 @@ b:
   pin: [400, 0]
 blk:
   label: Block
-  pin: [190, -30]
+  pin: [190, 0]
   nodeLayers: [wire]
 
 ? [a, b]
 : { nodeLayers: [wire] }
 `;
   // Pins put the obstacle (blk) between a and b, so this exercises real
-  // obstacle routing.
+  // obstacle routing. (blk ficava em y −30…18, fora da reta y = 24 entre as
+  // âncoras: o teste nunca exercitou um desvio de verdade.)
+  async function routeCOLL(routerId) {
+    const ir = buildIR(parse(COLL));
+    const adapter = await getLayoutAdapter();
+    const router = await getRouter(routerId);
+    const session = adapter.start(ir, {});
+    assert.ok(settle(session));
+    const rects = new Map(session.positions);
+    for (const [id, rc] of session.containers) rects.set(id, rc);
+    const raw = router.route(ir, rects);
+    const resolver = buildCollisionResolver(ir);
+    const out = applyObstacleRouting(ir, raw, rects, resolver, {
+      orthogonal: routerId === 'orthogonal',
+    });
+    return { re: out.get(ir.edges[0].id), blk: rects.get('blk') };
+  }
+  // O desvio de verdade: a rota sai da reta e nenhum trecho passa pelo
+  // interior de blk (o teste antigo só conferia que havia um path).
+  function assertAvoids(re, blk) {
+    assert.ok(re.points.length > 2, 'a aresta desvia de blk');
+    const inside = (p) => p.x > blk.x && p.x < blk.x + blk.width && p.y > blk.y && p.y < blk.y + blk.height;
+    for (let i = 0; i + 1 < re.points.length; i++) {
+      const p = re.points[i], q = re.points[i + 1];
+      for (let k = 0; k <= 20; k++) {
+        const t = k / 20;
+        assert.ok(!inside({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t }), `trecho ${i} atravessa blk`);
+      }
+    }
+  }
   {
     for (const routerId of ['straight', 'orthogonal', 'curved']) {
       test(`live + ${routerId}: collision attrs route cleanly`, async () => {
-        const ir = buildIR(parse(COLL));
-        const adapter = await getLayoutAdapter();
-        const router = await getRouter(routerId);
-        const session = adapter.start(ir, {});
-        assert.ok(settle(session));
-        const rects = new Map(session.positions);
-        for (const [id, rc] of session.containers) rects.set(id, rc);
-        const raw = router.route(ir, rects);
-        const resolver = buildCollisionResolver(ir);
-        const out = applyObstacleRouting(ir, raw, rects, resolver, {
-          orthogonal: routerId === 'orthogonal',
-        });
-        const edge = ir.edges[0];
-        const re = out.get(edge.id);
-        assert.ok(re && re.points.length >= 2, `edge ${edge.id} should be routed`);
+        const { re, blk } = await routeCOLL(routerId);
+        assert.ok(re && re.points.length >= 2, 'edge should be routed');
+        if (routerId !== 'orthogonal') assertAvoids(re, blk);
       });
     }
   }
+  // Bug (REQUISITOS M4): com o ortogonal, enforcePerpendicularLegs refaz a
+  // perna final perpendicular à face de b na altura da âncora e a rota volta a
+  // ser a reta que atravessa blk (o desvio do A* se perde).
+  test('live + orthogonal: a aresta contorna blk', {
+    skip: 'bug: desvio ortogonal desfeito por enforcePerpendicularLegs; a aresta atravessa o nó do meio',
+  }, async () => {
+    const { re, blk } = await routeCOLL('orthogonal');
+    assertAvoids(re, blk);
+  });
 
   test('collision attrs survive layer filtering', () => {
     const ir = buildIR(parse(`
