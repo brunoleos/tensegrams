@@ -26,6 +26,8 @@ import { runPhysicsRouter } from '../routing/physics/index.js';
 // está deprecated (ADR-0009, atualização 2026-06). Será substituído pelo routing
 // do motor físico unificado (src/physics, ADR-0012, Fase 4). Guard para avisar
 // uma única vez por sessão (o branch roda a cada tick).
+// Teto do desvio de arestas por quadro (ms); ver route() em rerender.
+const ROUTE_BUDGET_MS = 12;
 let _physicsRoutingDeprecationWarned = false;
 
 export function createPipeline(deps) {
@@ -174,7 +176,9 @@ export function createPipeline(deps) {
 
     // Collision resolver + ancestry — computed once per session, reused
     // on every tick by obstacle routing and anchor-clipping.
-    const collisionResolver = buildCollisionResolver(ir);
+    const collisionResolver = buildCollisionResolver(ir, {
+      avoidAllNodes: mergedOpts.collision?.avoidNodes !== false,
+    });
     const ancestors = collisionResolver.ancestors;
 
     // Estado persistente do solver físico entre ticks (warm-start
@@ -186,13 +190,36 @@ export function createPipeline(deps) {
     const root = typeof document !== 'undefined' ? document.documentElement : null;
     const setLayoutState = (v) => { if (root && root.dataset.layout !== v) root.dataset.layout = v; };
     setLayoutState('running');
-    session.on('end', () => { if (session === currentSession) setLayoutState('settled'); });
+    // Desvio de arestas com orçamento: recalculado a cada quadro enquanto
+    // couber em ROUTE_BUDGET_MS; acima disso, durante o movimento as arestas
+    // seguem a rota simples e o desvio é feito quando o motor assenta.
+    let lastDetourMs = 0;
+    let detourLive = true;
+
+    session.on('end', () => {
+      if (session !== currentSession) return;
+      if (!detourLive && currentLayout) {
+        currentLayout = { ...currentLayout, routedEdges: route(true) };
+        paint();
+      }
+      setLayoutState('settled');
+    });
 
     session.on('tick', () => {
       if (session !== currentSession) return;
       // 'tick' vem antes de 'end' no mesmo passo; um tick depois do 'end'
       // (arrasto, edição) volta a 'running'.
       setLayoutState('running');
+      currentLayout = {
+        positions: session.positions,
+        containers: session.containers,
+        routedEdges: route(detourLive),
+        bounds: session.bounds,
+      };
+      paint();
+    });
+
+    function route(withDetour) {
       // Edges may legitimately point at CONTAINERS after layer-filter
       // promotion (onHidden=promote). Routers treat each entry of
       // `positions` as a rect, so we merge containers into the map.
@@ -229,15 +256,20 @@ export function createPipeline(deps) {
         detoured = result.routedEdges;
         physicsState = result.state;
       } else {
-        // Obstacle-aware detour for edges that declare collision labels.
-        // Runs before clipping so anchors pushed into foreign containers
-        // get corrected downstream.
-        detoured = applyObstacleRouting(ir, rawEdges, routingRects, collisionResolver, {
-          nodePad: mergedOpts.collision?.nodePad,
-          edgePad: mergedOpts.collision?.edgePad,
-          orthogonal: store.state.routerId === 'orthogonal',
-          edgeWaypoints: session.edgeWaypoints,
-        });
+        // Obstacle-aware detour. Runs before clipping so anchors pushed
+        // into foreign containers get corrected downstream.
+        if (withDetour) {
+          const t0 = performance.now();
+          detoured = applyObstacleRouting(ir, rawEdges, routingRects, collisionResolver, {
+            nodePad: mergedOpts.collision?.nodePad,
+            edgePad: mergedOpts.collision?.edgePad,
+            orthogonal: store.state.routerId === 'orthogonal',
+          });
+          lastDetourMs = performance.now() - t0;
+          detourLive = lastDetourMs <= ROUTE_BUDGET_MS;
+        } else {
+          detoured = rawEdges;
+        }
       }
       // P8 gates: cada opt-in algébrico vira opcional. Default TRUE pra
       // preservar baselines existentes; `options.routing.algebraic.legacy`
@@ -255,17 +287,10 @@ export function createPipeline(deps) {
       // external face facing the other endpoint. High-level behavior
       // configured in the DSL (ir.meta.snapContainerAnchor + per-edge
       // `snap=` attr); see src/routing/snap-container-anchors.js.
-      const routedEdges = useSnapContainer
+      return useSnapContainer
         ? snapContainerEndpointsExternal(ir, clipped, routingRects, ancestors)
         : clipped;
-      currentLayout = {
-        positions: session.positions,
-        containers: session.containers,
-        routedEdges,
-        bounds: session.bounds,
-      };
-      paint();
-    });
+    }
   }
 
   function paint() {

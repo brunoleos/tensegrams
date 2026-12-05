@@ -54,6 +54,29 @@ prazo de uma semana de trabalho: se não assentar com o diagrama em movimento,
 3. Bake-off A/B/C.
 4. MVP: integrar a vencedora; cortar o routing físico antigo e o que sobrar.
 
+### Bake-off das arestas: A e B (2026-12-05)
+
+Bancada, ex: + syn:30 + syn:100, 3 seeds (`bench/layout`):
+
+| syn:100 | cruzamentos | pior deslocamento ao reabrir | sobreposições |
+|---|---|---|---|
+| A, passiva, semente em círculo | 697 | 6 px | 0 |
+| B, mola forte (k 0,4, L 60) | 442 | 107 px | 1–2 |
+| A + semente por stress | 399–451 | 19–35 px | 0 |
+| A + stress + mola fraca | 339 | 32 px | 0 |
+
+Decidido (sua escolha, 2026-12-05):
+- **Semente de cold start por stress** (`src/layout/stress-seed.js`) é o
+  padrão: reduz cruzamentos de 32% a 55% sem sobreposição. A reação das
+  arestas nos nós (mola) fica opcional e desligada (`live.connectivitySpring`).
+- **Arestas desviam de todos os nós** que não são suas pontas, por padrão
+  (`collision.avoidNodes`); `nodeLayers` na aresta restringe. O A* ganhou
+  bloqueio pré-calculado e obstáculos sob demanda (syn:100: 333 → 56 ms por
+  roteamento completo); acima de 12 ms por quadro, o desvio é refeito quando
+  o motor assenta.
+- **Hipótese C (arestas como corpos) depois do MVP**, contra este MVP como
+  linha de base.
+
 ### Arrasto
 
 Arrastar e soltar devolve o nó às forças. Shift + arrasto (desktop) ou toque

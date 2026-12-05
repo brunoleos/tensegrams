@@ -83,7 +83,11 @@ function sharedLabels(specA, specB) {
   return out;
 }
 
-export function buildCollisionResolver(ir) {
+// `avoidAllNodes` (padrão do app, docs/DECISOES.md): toda aresta sem
+// `nodeLayers` desvia de todo nó que não é sua ponta nem ancestral delas;
+// com `nodeLayers`, só dos nós que compartilham layer. Sem a opção, só
+// desviam as arestas que declaram colisão (comportamento antigo).
+export function buildCollisionResolver(ir, { avoidAllNodes = false } = {}) {
   const ancestors = buildAncestors(ir);
   const nodeById = new Map(ir.nodes.map(n => [n.id, n]));
   const edgeById = new Map(ir.edges.map(e => [e.id, e]));
@@ -101,7 +105,7 @@ export function buildCollisionResolver(ir) {
   // routing; every other edge short-circuits the whole pathfinding step.
   const edgesWithObstacles = new Set();
   for (const e of ir.edges) {
-    if ((e.nodeCollision && e.nodeCollision.size) ||
+    if (avoidAllNodes || (e.nodeCollision && e.nodeCollision.size) ||
         (e.edgeCollision && e.edgeCollision.size)) {
       edgesWithObstacles.add(e.id);
     }
@@ -121,6 +125,10 @@ export function buildCollisionResolver(ir) {
     const e = typeof edge === 'string' ? edgeById.get(edge) : edge;
     if (!e) return null;
     if (edgeAllowed.get(e.id)?.has(nodeId)) return null;
+    if (avoidAllNodes && !(e.nodeCollision && e.nodeCollision.size)) {
+      if (!nodeById.has(nodeId)) return null;
+      return { shared: [], frac: { edge: 1, node: 0 } };
+    }
     const shared = sharedLabels(e.nodeCollision, nodeSpec(nodeId));
     if (!shared.length) return null;
     const f = computeSplit(e.nodeCollision, nodeSpec(nodeId), shared);

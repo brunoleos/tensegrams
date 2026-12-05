@@ -27,9 +27,9 @@ Valem para todo diagrama, no motor único. São medidos na bancada
 | Id | Critério | Métrica da bancada | Estado |
 |---|---|---|---|
 | M1 | Nós e containers que compartilham layer não se sobrepõem; filhos sempre dentro do container | viol. colisão = 0; contenção = 0 | ✅ 0 no syn:100, 3 seeds (`tests/layout/container-bodies.test.js`) |
-| M2 | Menos cruzamentos de arestas, pela posição dos nós | cruzamentos contra o modo passivo, mesmas seeds | sem teste; medido no bake-off |
+| M2 | Menos cruzamentos de arestas, pela posição dos nós | cruzamentos contra a semente em círculo, mesmas seeds | medido: −32% (syn:100) a −55% (syn:30) com a semente por stress; sem teste automático |
 | M3 | Estável ao editar: editar mexe pouco no resto e a simulação para sozinha | Δ warm, reaquecimento, ticks até `end` | ✅ emite `end` (`tests/layout/compile-world.test.js`); limiares a fixar no bake-off |
-| M4 | Arestas desviam de nós, mesmo com o diagrama em movimento | aresta×nó | sem teste no motor vivo |
+| M4 | Arestas desviam de nós, mesmo com o diagrama em movimento | aresta×nó | por padrão, de todo nó que não é ponta (`tests/routing/obstacle-route.test.js`); ao vivo até 12 ms por quadro, senão ao assentar |
 
 ## F-0001 · DSL → diagrama
 

@@ -23,6 +23,7 @@
 
 import { buildAncestors } from '../dsl/ancestry.js';
 import { splitFor } from './collision.js';
+import { stressSeed } from './stress-seed.js';
 import {
   createHierarchy, createCoverage, createContainerSet, computeRects,
   createCompositeCollision, createRegionAttractor, HEADER,
@@ -72,6 +73,7 @@ const DEFAULTS = {
   // Mola de conectividade (#opt-in, Fase 3): arestas puxam seus endpoints.
   // Default OFF preserva o modelo atrator-central. Knobs de baixo nível
   // (ADR-0007) na config; chaves desconhecidas são forward-compat.
+  seed: 'stress',   // semente de cold start: 'stress' | 'circle'
   connectivitySpring: false,
   edgeSpring: 0.05,
   edgeRestLength: 120,
@@ -115,6 +117,18 @@ function circleSeeds(ids, neighbors) {
     out.set(id, [Math.cos(a) * r, Math.sin(a) * r]);
   });
   return out;
+}
+
+// Semente de cold start: stress (padrão) ou o círculo por BFS (`seed:
+// 'circle'`, mantido para comparação na bancada). Calculada sobre todos os
+// nós da IR, com a hierarquia como aresta filho→pai.
+function coldSeed(ir, neighbors, kind = 'stress') {
+  const ids = ir.nodes.map((n) => n.id);
+  const circle = circleSeeds(ids, neighbors);
+  if (kind === 'circle') return circle;
+  const links = ir.edges.map((e) => [e.source, e.target]);
+  for (const n of ir.nodes) if (n.parent) links.push([n.id, n.parent]);
+  return stressSeed(ids, links, { initial: circle });
 }
 
 export function startLayoutV2(ir, opts = {}) {
@@ -192,7 +206,14 @@ export function startLayoutV2(ir, opts = {}) {
     }
     return [cx0 + Math.cos(a0) * R * 5, cy0 + Math.sin(a0) * R * 5];
   };
-  const coldSeeds = circleSeeds(bodyNodes.filter((n) => !center.has(n.id)).map((n) => n.id), neighbors);
+  // Semente: stress no cold start; num warm restart (edição), o nó novo sem
+  // vizinho posicionado usa o círculo barato — o stress do grafo inteiro
+  // não casa com o layout já existente e custaria caro a cada edição.
+  let coldSeeds = null;
+  const seedOf = (id) => {
+    if (!coldSeeds) coldSeeds = coldSeed(ir, neighbors, warmRestart ? 'circle' : cfg.seed);
+    return coldSeeds.get(id);
+  };
   for (const n of bodyNodes) {
     if (center.has(n.id)) continue;
     const around = (neighbors.get(n.id) || []).map((id) => center.get(id)).filter(Boolean);
@@ -201,7 +222,7 @@ export function startLayoutV2(ir, opts = {}) {
       const cy0 = around.reduce((acc, p) => acc + p[1], 0) / around.length;
       center.set(n.id, freeSpot(n, cx0, cy0));
     } else {
-      const [sx, sy] = coldSeeds.get(n.id);
+      const [sx, sy] = seedOf(n.id);
       // Num warm restart, mesmo sem vizinho semeado, não nasce em cima de ninguém.
       center.set(n.id, warmRestart ? freeSpot(n, sx, sy) : [sx, sy]);
     }

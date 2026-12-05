@@ -191,3 +191,39 @@ describe('collision resolver — edgesWithObstacles', () => {
     assert.equal(r.edgesWithObstacles.has('e2'), false);
   });
 });
+
+describe('collision resolver — avoidAllNodes (padrão do app)', () => {
+  const g = {
+    nodes: [
+      { id: 'box', nodeCollision: new Map() },
+      { id: 'a', parent: 'box', nodeCollision: new Map() },
+      { id: 'b', nodeCollision: new Map() },
+      { id: 'c', nodeCollision: new Map() },
+      { id: 'd', nodeCollision: new Map([['g', 0]]) },
+    ],
+    edges: [
+      { id: 'e1', source: 'a', target: 'b', nodeCollision: new Map(), edgeCollision: new Map() },
+      { id: 'e2', source: 'a', target: 'b', nodeCollision: new Map([['g', 0]]), edgeCollision: new Map() },
+    ],
+  };
+  test('aresta sem nodeLayers desvia de todo nó que não é ponta nem ancestral', () => {
+    const r = buildCollisionResolver(g, { avoidAllNodes: true });
+    assert.ok(r.edgesWithObstacles.has('e1'));
+    assert.ok(r.edgeNodePair('e1', 'c'));
+    assert.ok(r.edgeNodePair('e1', 'd'));
+    assert.equal(r.edgeNodePair('e1', 'a'), null);
+    assert.equal(r.edgeNodePair('e1', 'b'), null);
+    assert.equal(r.edgeNodePair('e1', 'box'), null, 'ancestral da ponta');
+  });
+  test('nodeLayers na aresta restringe aos nós dessas layers', () => {
+    const r = buildCollisionResolver(g, { avoidAllNodes: true });
+    assert.equal(r.edgeNodePair('e2', 'c'), null);
+    assert.ok(r.edgeNodePair('e2', 'd'));
+  });
+  test('sem a opção, só desviam as arestas que declaram colisão', () => {
+    const r = buildCollisionResolver(g);
+    assert.equal(r.edgesWithObstacles.has('e1'), false);
+    assert.equal(r.edgeNodePair('e1', 'c'), null);
+  });
+});
+

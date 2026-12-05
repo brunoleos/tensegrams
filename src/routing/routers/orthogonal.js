@@ -9,6 +9,8 @@
 
 import { centerOf } from '../router.js';
 
+const STRAIGHT_TOL = 0.5;
+
 export const router = {
   id: 'orthogonal',
   label: 'Ortogonal (Manhattan)',
@@ -38,6 +40,17 @@ export const router = {
         targetAnchor = { x: tC.x, y: dy >= 0 ? t.y : t.y + t.height };
         const midY = (sourceAnchor.y + targetAnchor.y) / 2;
         mid = [{ x: sourceAnchor.x, y: midY }, { x: targetAnchor.x, y: midY }];
+      }
+
+      // Nós quase alinhados (degrau < 0,5 px, a tolerância de duplicata de
+      // anchor-utils): liga com um trecho reto, deslizando a âncora de destino
+      // sobre a própria face. O degrau microscópico virava trecho diagonal
+      // quando o pós-passo removia o ponto do meio como colinear.
+      const jog = horizontalFirst ? targetAnchor.y - sourceAnchor.y : targetAnchor.x - sourceAnchor.x;
+      if (Math.abs(jog) < STRAIGHT_TOL) {
+        if (horizontalFirst) targetAnchor = { x: targetAnchor.x, y: sourceAnchor.y };
+        else targetAnchor = { x: sourceAnchor.x, y: targetAnchor.y };
+        mid = [];
       }
 
       out.set(e.id, {

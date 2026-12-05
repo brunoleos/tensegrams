@@ -42,6 +42,8 @@ export const SCHEMA = [
     help: 'Folga entre nós na resolução de colisão.' },
   { path: ['collision', 'edgePad'], type: 'number', min: 0, max: 60, step: 1, default: 8,
     help: 'Folga de arestas no roteamento que evita obstáculos.' },
+  { path: ['collision', 'avoidNodes'], type: 'boolean', default: true,
+    help: 'Arestas desviam de todo nó que não é sua ponta (com nodeLayers na aresta, só dos nós dessas layers).' },
 ];
 
 // Build a path → schema lookup once (paths are arrays so we serialize).

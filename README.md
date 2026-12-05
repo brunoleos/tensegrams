@@ -334,7 +334,7 @@ collision:
   edgePad: 8
 ```
 
-**Roteamento obstacle-aware.** Arestas com tags de colisão desviam de nós e arestas conflitantes por pathfinding A*, recalculado com o diagrama em movimento.
+**Roteamento obstacle-aware.** Por padrão, toda aresta desvia dos nós que não são suas pontas (nem ancestrais delas), por pathfinding A*. `nodeLayers` numa aresta restringe o desvio aos nós dessas layers; `collision.avoidNodes: false` desliga o desvio padrão. O desvio é recalculado a cada quadro enquanto couber em 12 ms; em diagramas maiores, durante o movimento as arestas seguem a rota simples e o desvio é refeito quando o motor assenta.
 
 Há ainda um **solver físico de routing** (`src/routing/physics/`) opt-in via `routing.engine: physics` na config: substitui o caminho algébrico por um relaxamento força-dirigido das arestas (snap discreto de portas, seleção de face anti-cruzamento, fissão/fusão de feixes). Default permanece o roteador algébrico.
 

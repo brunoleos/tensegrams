@@ -44,7 +44,7 @@ describe('orthogonal router', () => {
     const ir = { edges: [{ id: 'e1', source: 'a', target: 'b', layers: [] }] };
     const positions = new Map([
       ['a', { x: 0,   y: 0, width: 400, height: 40 }],
-      ['b', { x: 600, y: 0, width: 100, height: 40 }],
+      ['b', { x: 600, y: 30, width: 100, height: 40 }],
     ]);
     const e = router.route(ir, positions).get('e1');
     assert.equal(e.sourceAnchor.x, 400);
@@ -52,5 +52,17 @@ describe('orthogonal router', () => {
     const midX = e.points[1].x;
     assert.ok(midX > 400 && midX < 600,
       `midX=${midX} should be in the gap (400, 600), not inside source`);
+  });
+
+  test('nós quase alinhados (degrau < 0,5 px) viram um trecho reto, sem degrau', () => {
+    const ir = { edges: [{ id: 'e1', source: 'a', target: 'b', layers: [] }] };
+    const positions = new Map([
+      ['a', { x: 0, y: 0, width: 140, height: 48 }],
+      ['b', { x: 0.3, y: 200, width: 140, height: 48 }],
+    ]);
+    const e = router.route(ir, positions).get('e1');
+    assert.equal(e.points.length, 2);
+    assert.equal(e.points[0].x, e.points[1].x, 'trecho vertical');
+    assert.equal(e.targetAnchor.y, 200, 'âncora continua na face de b');
   });
 });

@@ -126,8 +126,54 @@ function reshape(re, path, orthogonal, sRect, tRect) {
 // the endpoints — provably contains an optimal orthogonal path if one
 // exists. Returns a polyline, or null when no path is found (caller
 // keeps the original route).
+//
+// Obstáculos sob demanda: com muitos nós, a grade de todos os obstáculos
+// fica grande demais para rodar a cada passo do motor. Começa pelos
+// obstáculos perto do segmento S→T, confere a rota contra todos e acrescenta
+// os que ela atravessa, até ficar limpa (ou usar todos).
 export function hananRoute(S, T, obstacles) {
   if (!obstacles.length) return null;
+  if (obstacles.length <= LAZY_MIN) return hananRouteOver(S, T, obstacles);
+  const margin = LAZY_MARGIN;
+  const bx0 = Math.min(S.x, T.x) - margin, bx1 = Math.max(S.x, T.x) + margin;
+  const by0 = Math.min(S.y, T.y) - margin, by1 = Math.max(S.y, T.y) + margin;
+  const used = new Set();
+  obstacles.forEach((o, i) => {
+    if (o.x < bx1 && o.x + o.width > bx0 && o.y < by1 && o.y + o.height > by0) used.add(i);
+  });
+  for (let round = 0; round < LAZY_ROUNDS; round++) {
+    const path = hananRouteOver(S, T, [...used].map((i) => obstacles[i]));
+    if (!path) break;
+    let added = false;
+    for (let i = 0; i < obstacles.length; i++) {
+      if (used.has(i)) continue;
+      if (pathEntersRect(path, obstacles[i])) { used.add(i); added = true; }
+    }
+    if (!added) return path;
+  }
+  return hananRouteOver(S, T, obstacles);
+}
+
+const LAZY_MIN = 12;      // abaixo disso, a grade completa já é barata
+const LAZY_MARGIN = 120;  // px em volta do segmento S→T na 1ª rodada
+const LAZY_ROUNDS = 6;
+
+// true quando algum trecho do caminho passa pelo INTERIOR do retângulo
+// (tocar a borda é permitido, como no A*).
+function pathEntersRect(path, r) {
+  for (let i = 0; i + 1 < path.length; i++) {
+    const a = path[i], b = path[i + 1];
+    const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x);
+    const y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y);
+    if (x1 <= r.x || x0 >= r.x + r.width || y1 <= r.y || y0 >= r.y + r.height) continue;
+    if (a.x === b.x || a.y === b.y) return true; // trecho axial com sobreposição de área
+    if (segmentHitsRect(a, b, { x: r.x + 1e-6, y: r.y + 1e-6, width: r.width - 2e-6, height: r.height - 2e-6 })) return true;
+  }
+  return false;
+}
+
+function hananRouteOver(S, T, obstacles) {
+  if (!obstacles.length) return [S, T];
   const xs = uniqSorted([S.x, T.x, ...obstacles.flatMap(o => [o.x, o.x + o.width])]);
   const ys = uniqSorted([S.y, T.y, ...obstacles.flatMap(o => [o.y, o.y + o.height])]);
   const nx = xs.length, ny = ys.length;
@@ -135,12 +181,31 @@ export function hananRoute(S, T, obstacles) {
   const xg = xs.indexOf(T.x), yg = ys.indexOf(T.y);
   if (xi < 0 || yi < 0 || xg < 0 || yg < 0) return null;
 
-  const passable = (ax, ay, bx, by) => {
-    const mx = (ax + bx) / 2, my = (ay + by) / 2;
-    for (const o of obstacles) {
-      if (mx > o.x && mx < o.x + o.width && my > o.y && my < o.y + o.height) return false;
+  // Trechos bloqueados, pré-calculados: o trecho entre dois nós vizinhos da
+  // grade é bloqueado se seu ponto médio cai no interior de um obstáculo.
+  // hBlocked[y*nx + x]: trecho horizontal x→x+1 na linha y;
+  // vBlocked[y*nx + x]: trecho vertical y→y+1 na coluna x.
+  const hBlocked = new Uint8Array(nx * ny);
+  const vBlocked = new Uint8Array(nx * ny);
+  const lo = (arr, v) => { let a = 0, b = arr.length; while (a < b) { const m = (a + b) >> 1; if (arr[m] < v) a = m + 1; else b = m; } return a; };
+  for (const o of obstacles) {
+    const ox0 = o.x, ox1 = o.x + o.width, oy0 = o.y, oy1 = o.y + o.height;
+    const ix0 = lo(xs, ox0), ix1 = lo(xs, ox1); // xs[ix0] >= ox0
+    const iy0 = lo(ys, oy0), iy1 = lo(ys, oy1);
+    // horizontais: colunas entre ix0..ix1-1 (meio dentro em x), linhas com oy0 < y < oy1
+    for (let y = iy0; y < ny && ys[y] < oy1; y++) {
+      if (ys[y] <= oy0) continue;
+      for (let x = ix0; x < ix1; x++) hBlocked[y * nx + x] = 1;
     }
-    return true;
+    // verticais: linhas iy0..iy1-1, colunas com ox0 < x < ox1
+    for (let x = ix0; x < nx && xs[x] < ox1; x++) {
+      if (xs[x] <= ox0) continue;
+      for (let y = iy0; y < iy1; y++) vBlocked[y * nx + x] = 1;
+    }
+  }
+  const passable = (ux, uy, vx, vy) => {
+    if (uy === vy) return !hBlocked[uy * nx + Math.min(ux, vx)];
+    return !vBlocked[Math.min(uy, vy) * nx + ux];
   };
 
   const V = nx * ny;
@@ -168,7 +233,7 @@ export function hananRoute(S, T, obstacles) {
       if (vx < 0 || vx >= nx || vy < 0 || vy >= ny) continue;
       const v = vy * nx + vx;
       if (closed[v]) continue;
-      if (!passable(xs[ux], ys[uy], xs[vx], ys[vy])) continue;
+      if (!passable(ux, uy, vx, vy)) continue;
       // Sub-pixel turn penalty: among equal-length paths it favours the
       // one with fewer bends, never large enough to make a longer win.
       const turn = inDir !== -1 && inDir !== d ? TURN_PENALTY : 0;
