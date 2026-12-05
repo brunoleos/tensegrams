@@ -94,8 +94,9 @@ comandos de verificação ou de fechar uma tarefa.
    final — o passo final é confirmar que o deploy chegou no destino.
    Para este projeto (workflow `.github/workflows/deploy-tensegrams.yml`):
 
-   - Push na branch `main` dispara `test` → `e2e` → `deploy` no GitHub
-     Actions.
+   - Push na branch `main` dispara `test` → `e2e` → `deploy` → `smoke` no
+     GitHub Actions. O `smoke` espera o Pages servir o SHA do commit e roda
+     `e2e-prod/` contra produção; job `smoke` verde = deploy conferido.
    - O job `deploy` carimba o SHA curto do commit em `src/version.js`
      antes de publicar.
    - Validação:

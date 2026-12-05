@@ -99,3 +99,36 @@ jobs:
           path: dist
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # Confere o deploy de verdade (lição 5 do AGENTS.md, automatizada): espera
+  # o Pages servir o SHA deste commit e roda o smoke de e2e-prod contra ele.
+  smoke:
+    needs: deploy
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Wait for Pages to serve this commit
+        # `?cb=` fura o cache do CDN (~10 min sem ele).
+        run: |
+          SHORT_SHA=$(git rev-parse --short HEAD)
+          for i in $(seq 1 40); do
+            if curl -fs "https://brunoleos.github.io/tensegrams/src/version.js?cb=$(date +%s)" | grep -q "'$SHORT_SHA'"; then
+              echo "Pages serve $SHORT_SHA"; exit 0
+            fi
+            sleep 15
+          done
+          echo "Pages não serviu $SHORT_SHA em 10 min" >&2; exit 1
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Smoke contra produção
+        run: npx playwright test --config=playwright.config.prod.js --reporter=line
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: smoke-report
+          path: test-results/

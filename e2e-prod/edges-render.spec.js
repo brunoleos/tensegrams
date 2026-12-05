@@ -39,9 +39,7 @@ const CONFIG_LIVE_NO_CENTER = JSON.stringify({ live: { center: 0 } });
 const PERSISTED_STATE = {
   dsl: DSL_TWO_NODES_NO_LABEL,
   config: CONFIG_LIVE_NO_CENTER,
-  layoutId: 'live',
   routerId: 'orthogonal',
-  options: {},
   viewState: { hiddenLayers: [], focusedContainer: null },
   ui: {
     theme: 'dark',
@@ -77,8 +75,8 @@ test.describe('renderer/edges — regressão be273b2 (mask sem label)', () => {
 
     await page.goto(BASE_URL);
     await page.waitForSelector('svg#canvas g.nodes', { state: 'attached' });
-    // Live precisa de tempo pra estabilizar (alpha decay).
-    await page.waitForTimeout(1500);
+    // O motor marca <html data-layout="settled"> quando assenta.
+    await page.waitForSelector('html[data-layout="settled"]', { timeout: 20_000 });
 
     // Sanity DOM — passa mesmo com o bug.
     await expect(page.locator('svg#canvas g.node')).toHaveCount(2);
