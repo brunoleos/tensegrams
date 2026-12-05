@@ -16,8 +16,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Runners fixados em 24.04: no ubuntu-latest (26.04) o Playwright 1.56 não
+  # instala o Chromium. Subir o Playwright é uma mudança à parte (snapshots).
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -31,7 +33,7 @@ jobs:
         run: node --test $(find tests -name '*.test.js')
 
   e2e:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -58,7 +60,7 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
