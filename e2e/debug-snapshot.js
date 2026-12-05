@@ -7,7 +7,7 @@
 // the dev server yourself first (npm run serve, default port 5173).
 //
 // Examples:
-//   node e2e/debug-snapshot.js --example=containers --layout=live \
+//   node e2e/debug-snapshot.js --example=containers \
 //        --router=orthogonal --assert
 //   node e2e/debug-snapshot.js --dsl=fixtures/my.dsl --out=my.svg
 //   node e2e/debug-snapshot.js --url=http://127.0.0.1:5179 --assert
@@ -37,7 +37,6 @@ function help() {
   --example=<id>         Load a built-in example (intro|containers|forces)
   --dsl=<path>           Set DSL from file (overrides --example)
   --config=<path>        Set config (raw JSON) from file
-  --layout=<id>          custom | live | off
   --router=<id>          straight | orthogonal | curved
   --wait=<ms>            Settle time before snapshot (default 2000)
   --out=<path>           Write SVG to file (default stdout)
@@ -74,9 +73,6 @@ try {
   if (args.config) {
     const text = readFileSync(resolve(HERE, args.config), 'utf-8');
     await page.evaluate((t) => window.__store__.setConfigText?.(t) ?? window.__store__.setConfig?.(JSON.parse(t)), text);
-  }
-  if (args.layout) {
-    await page.locator('#layout-select').selectOption(args.layout);
   }
   if (args.router) {
     await page.locator('#router-select').selectOption(args.router);

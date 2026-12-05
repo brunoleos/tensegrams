@@ -23,31 +23,25 @@ export const SCHEMA = [
     help: 'Amortecimento (fração de velocidade que sobrevive a cada tick).' },
   { path: ['live', 'collision'],        type: 'boolean', default: true,
     help: 'Kill-switch global da resolução de colisão.' },
-  { path: ['live', 'collisionK'],       type: 'number', min: 0, max: 1, step: 0.01, default: 0.3,
-    help: 'Rigidez da mola de colisão (separa com sensação elástica amortecida).' },
+  { path: ['live', 'collisionK'],       type: 'number', min: 0, max: 1, step: 0.01, default: 0.9,
+    help: 'Rigidez do contato de colisão (força proporcional à penetração).' },
   { path: ['live', 'alphaDecay'],       type: 'number', min: 0.001, max: 0.1, step: 0.001, default: 0.012,
     help: 'Velocidade de resfriamento da simulação por tick (menor = settle mais longo).' },
   { path: ['live', 'alphaMin'],         type: 'number', min: 0.0001, max: 0.05, step: 0.0001, default: 0.003,
     help: 'Limiar de alpha em que a simulação congela.' },
   { path: ['live', 'alphaKick'],        type: 'number', min: 0, max: 1, step: 0.01, default: 0.5,
-    help: 'Energia injetada em drag/release e edições incrementais de DSL/config.' },
+    help: 'Energia injetada em drag/release.' },
+  { path: ['live', 'warmKick'],         type: 'number', min: 0, max: 1, step: 0.01, default: 0.05,
+    help: 'Energia mínima ao reabrir a cena após editar a DSL ou a config.' },
   { path: ['live', 'interactionMode'], type: 'enum',
     values: ['frozen', 'flow'], default: 'frozen',
     help: 'frozen (default): durante o arraste os outros nós ficam suspensos. flow: simulação contínua, nada é suspenso.' },
 
-  // ----- collision (shared by every layout) -----
+  // ----- collision -----
   { path: ['collision', 'nodePad'], type: 'number', min: 0, max: 60, step: 1, default: 12,
     help: 'Folga entre nós na resolução de colisão.' },
   { path: ['collision', 'edgePad'], type: 'number', min: 0, max: 60, step: 1, default: 8,
     help: 'Folga de arestas no roteamento que evita obstáculos.' },
-  { path: ['collision', 'labelPad'], type: 'number', min: 0, max: 60, step: 1, default: 6,
-    help: 'Folga em torno do retângulo do label na resolução de colisão.' },
-  { path: ['collision', 'labels'], type: 'boolean', default: true,
-    help: 'Trata labels de aresta como obstáculos (waypoints desviam deles).' },
-
-  // ----- router -----
-  { path: ['router', 'padding'], type: 'number', min: 0, max: 60, step: 1, default: 12,
-    help: 'Folga lateral usada por routers que suportem.' },
 ];
 
 // Build a path → schema lookup once (paths are arrays so we serialize).

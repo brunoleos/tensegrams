@@ -3,7 +3,6 @@
 // store state onto the DOM (theme, drawer, tab visibility, panel
 // sizes). Knows about DOM ids; everything else is delegated.
 
-import { listLayoutAdapters } from '../layout/registry.js';
 import { listRouters } from '../routing/registry.js';
 import { exportDebugPack } from './debug-export.js';
 import { exportDSL, exportConfig, applyImport } from './dsl-io.js';
@@ -45,13 +44,6 @@ export function createWiring(deps) {
   }
 
   function populateSelectors() {
-    for (const desc of listLayoutAdapters()) {
-      const opt = document.createElement('option');
-      opt.value = desc.id;
-      opt.textContent = desc.label;
-      dom.layoutSelect.appendChild(opt);
-    }
-    dom.layoutSelect.value = store.state.layoutId;
     for (const desc of listRouters()) {
       const opt = document.createElement('option');
       opt.value = desc.id;
@@ -63,7 +55,6 @@ export function createWiring(deps) {
   }
 
   function bindControls() {
-    dom.layoutSelect.addEventListener('change', () => store.setLayout(dom.layoutSelect.value));
     dom.routerSelect.addEventListener('change', () => store.setRouter(dom.routerSelect.value));
     dom.themeSelect.addEventListener('change', () => store.setTheme(dom.themeSelect.value));
 

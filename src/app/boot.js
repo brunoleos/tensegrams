@@ -76,7 +76,6 @@ export async function boot() {
   exposePipelineForTests(pipeline);
 
   const dom = {
-    layoutSelect: $('#layout-select'),
     routerSelect: $('#router-select'),
     themeSelect: $('#theme-select'),
     editorToggle: $('#editor-toggle'),
@@ -133,9 +132,28 @@ export async function boot() {
 
   await pipeline.rerender();
   // Defer fit-to-view past the first paint so bounds reflect real
-  // node positions, not the seed circle.
-  setTimeout(() => gestures.fitToView(), 50);
+  // node positions, not the seed circle. O motor é vivo: reenquadra uma
+  // vez quando o layout assenta, se o usuário não mexeu no zoom/pan.
+  setTimeout(() => {
+    gestures.fitToView();
+    refitOnFirstSettle(viewport, gestures);
+  }, 50);
   gestures.updateZoomLabel();
+}
+
+function refitOnFirstSettle(viewport, gestures) {
+  if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+  const root = document.documentElement;
+  const fitted = { x: viewport.x, y: viewport.y, zoom: viewport.zoom };
+  const untouched = () => viewport.x === fitted.x && viewport.y === fitted.y && viewport.zoom === fitted.zoom;
+  const done = () => { if (untouched()) gestures.fitToView(); };
+  if (root.dataset.layout === 'settled') { done(); return; }
+  const obs = new MutationObserver(() => {
+    if (root.dataset.layout !== 'settled') return;
+    obs.disconnect();
+    done();
+  });
+  obs.observe(root, { attributes: true, attributeFilter: ['data-layout'] });
 }
 
 function exposeForTests(store) {

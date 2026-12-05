@@ -26,6 +26,7 @@ import { descendantLeaves } from '../dsl/ancestry.js';
 
 const TAP_MOVE_THRESHOLD = 5;
 const DOUBLE_TAP_MS = 300;
+const LONG_PRESS_MS = 450;
 
 export function createGestures(deps) {
   const { svg, viewport, store, pipeline, zoomLabelEl, isEditorFocused } = deps;
@@ -78,9 +79,11 @@ export function createGestures(deps) {
     }
     if (pointers.size > 2) return;
 
-    // Pan-modifiers (middle-click, shift, space) skip tap resolution.
-    const wantsPan = ev.button === 1 || ev.shiftKey || spaceDown;
     const { x: sx, y: sy } = svgCoords(ev);
+    const onNode = !!(ev.target.closest && ev.target.closest('g.node'));
+    // Pan-modifiers (middle-click, space; shift só no fundo) skip tap
+    // resolution. Shift sobre um nó é "arrastar e fixar ao soltar".
+    const wantsPan = ev.button === 1 || spaceDown || (ev.shiftKey && !onNode);
     if (wantsPan) {
       single = { mode: 'pan', lastX: sx, lastY: sy, startX: sx, startY: sy };
       svg.classList.add('panning');
@@ -94,10 +97,12 @@ export function createGestures(deps) {
 
     if (containerTarget) {
       setupContainerTap(ev, containerTarget.dataset.id, isHeader, sx, sy);
+      armPin(ev);
       return;
     }
     if (leafTarget) {
       setupLeafTap(ev, leafTarget.dataset.id, sx, sy);
+      armPin(ev);
       return;
     }
 
@@ -161,6 +166,22 @@ export function createGestures(deps) {
     ev.preventDefault();
   }
 
+  // Fixar ao soltar: Shift no pointerdown (desktop) ou toque longo parado
+  // sobre o nó antes de arrastar (celular). Soltar sem isso devolve o nó às
+  // forças.
+  function armPin(ev) {
+    if (!single) return;
+    if (ev.shiftKey) { single.pinOnRelease = true; return; }
+    if (ev.pointerType !== 'touch') return;
+    const s = single;
+    s.longPressTimer = setTimeout(() => {
+      if (single !== s || s.mode !== 'tap') return;
+      s.pinOnRelease = true;
+      svg.classList.add('pin-armed');
+      if (navigator.vibrate) { try { navigator.vibrate(15); } catch { /* sem vibração */ } }
+    }, LONG_PRESS_MS);
+  }
+
   function onPointerMove(ev) {
     if (!pointers.has(ev.pointerId)) return;
     pointers.set(ev.pointerId, svgCoords(ev));
@@ -185,6 +206,7 @@ export function createGestures(deps) {
     const { x: sx, y: sy } = svgCoords(ev);
     const dx = sx - single.startX, dy = sy - single.startY;
     if (Math.abs(dx) < TAP_MOVE_THRESHOLD && Math.abs(dy) < TAP_MOVE_THRESHOLD) return;
+    clearTimeout(single.longPressTimer);
     if ((single.kind === 'leaf' || single.kind === 'container') && (single.dragLeafIds || single.dragId)) {
       single.mode = 'drag';
       svg.classList.add('dragging-node');
@@ -254,8 +276,10 @@ export function createGestures(deps) {
     } else if (single.mode === 'tap') {
       resolveTap(single);
     }
+    clearTimeout(single.longPressTimer);
     svg.classList.remove('panning');
     svg.classList.remove('dragging-node');
+    svg.classList.remove('pin-armed');
     single = null;
   }
 
@@ -263,16 +287,19 @@ export function createGestures(deps) {
     if (!single) return;
     const { currentSession } = pipeline.state;
     if (single.mode === 'drag' && currentSession) releaseDrag(currentSession);
+    clearTimeout(single.longPressTimer);
     svg.classList.remove('panning');
     svg.classList.remove('dragging-node');
+    svg.classList.remove('pin-armed');
     single = null;
   }
 
   function releaseDrag(currentSession) {
+    const pin = !!single.pinOnRelease;
     if (single.dragLeafIds) {
-      currentSession.update({ release: single.dragLeafIds });
+      currentSession.update({ release: single.dragLeafIds, pin });
     } else if (single.dragId) {
-      currentSession.update({ release: single.dragId });
+      currentSession.update({ release: single.dragId, pin });
     }
   }
 

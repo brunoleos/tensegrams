@@ -56,7 +56,7 @@ export async function buildDebugPack(store) {
     capturedAt: new Date().toISOString(),
     build: { version: VERSION, url: location.href, viewport: { w: innerWidth, h: innerHeight }, ua: navigator.userAgent },
     inputs: { dsl: state.dsl, config: state.config ?? null, parsedOptions: state.options ?? null },
-    selection: { layoutId: state.layoutId, routerId: state.routerId },
+    selection: { layoutId: 'live', routerId: state.routerId },
     ir: ir ? serialise(ir) : null,
     layout: layout ? serialise(layout) : null,
     diagnostics: {

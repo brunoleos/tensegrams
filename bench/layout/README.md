@@ -4,7 +4,7 @@ Bancada headless (Node ≥ 20, ESM puro, zero dependências) que roda os layouts
 Tensegrams **e qualquer layout externo** sobre o mesmo conjunto de cenários e mede
 qualidade, custo, determinismo e estabilidade do mapa mental. Veio da avaliação
 de 2026-09-30 (`docs/audits/2026-09-30/05-layout.md`) e é o item R06 do roadmap:
-a régua comum para as hipóteses de pesquisa e para o flip do v2.
+a régua comum para as decisões do motor (critérios do MVP em `docs/DECISOES.md`).
 
 Ela só lê o repositório (os módulos de `src/` são importados como estão). Para
 medir outra árvore — um worktree, um commit antigo —, use
@@ -18,7 +18,7 @@ bench/layout/
   lib/repo.mjs            ponte para src/ (parser, IR, adapters, router straight)
   lib/graph.mjs           grafo NEUTRO (interface com layouts externos) + deriveContainers
   lib/scenarios.mjs       exemplos do app + sintéticos (30/100/300) + sondas + perturbações
-  lib/variants.mjs        variantes internas (live-v1, live-v2, live-v2+spring, custom, off)
+  lib/variants.mjs        variantes internas (live, live+spring)
                           e externalVariant(); runner que dirige session.tick()
   lib/metrics.mjs         métricas puras (graph, layout) → números
   lib/evaluate.mjs        orquestra uma (cenário, variante): métricas + determinismo + perturbação
@@ -29,9 +29,9 @@ bench/layout/
 ## Rodar
 
 ```bash
-npm run bench:layout                                  # tudo (syn:300 com live-v1 leva ~1 min POR execução)
-node bench/layout/run.mjs --scenarios ex:,syn:30 --variants live-v1,live-v2
-node bench/layout/run.mjs --scenarios syn:100 --variants live-v2 --seeds 1,2,3,4,5
+npm run bench:layout                                  # tudo
+node bench/layout/run.mjs --scenarios ex:,syn:30 --variants live,live+spring
+node bench/layout/run.mjs --scenarios syn:100 --variants live --seeds 1,2,3,4,5
 node bench/layout/run.mjs --scenarios syn:300 --no-stability-big --no-determinism-big
 node bench/layout/run.mjs --external bench/layout/example-external.mjs --only-external
 ```
@@ -92,7 +92,7 @@ Contrato:
   A IR original vem em `ctx.ir` para quem precisar de mais campos.
 - **Saída**: posições das folhas (`Map` ou objeto; `width/height` opcionais —
   default = tamanho do grafo). Sem `containers`, a bancada deriva bottom-up
-  (bbox dos filhos + `padding` + header 22 px), a convenção do `live`/`v2`.
+  (bbox dos filhos + `padding` + header 22 px), a convenção do motor `live`.
   Libs que já posicionam containers (ELK com hierarquia) devem devolvê-los.
 - Métricas avulsas: `computeMetrics(graph, {positions, containers})` e
   `displacement(layoutA, layoutB)` em `lib/metrics.mjs`.
@@ -101,7 +101,7 @@ Contrato:
 
 | coluna | definição |
 |---|---|
-| ticks / end? | ticks até o adapter emitir `end`; `end?=NÃO` = não terminou em `--max-ticks`. No v2 o `end` é repouso cinético (ou o fim do cronograma de alpha, que é o teto); no v1, só o cronograma (~482 ticks) |
+| ticks / end? | ticks até o adapter emitir `end`; `end?=NÃO` = não terminou em `--max-ticks`. O `end` é repouso cinético (ou o fim do cronograma de alpha, que é o teto) |
 | ticks assent. | primeiro tick após o qual nenhum corpo anda >0,1 px/tick por 20 ticks seguidos (critério cinético, independente do alpha) |
 | tempo ms, ms/tick | wall-clock do runner (inclui snapshot por tick, ~desprezível) |
 | viol. colisão | pares que COMPARTILHAM nodeLayer e se sobrepõem: folha×folha + container×container + folha×container alheio. Contrato do app = 0 |
@@ -119,7 +119,7 @@ Deslocamento baixo num layout degenerado (tudo empilhado, densidade > 1) não é
 mérito: leia sempre junto com `viol. colisão` e `densid.`.
 
 Warm start replica o pipeline: `live.seedPositions` = positions ∪ containers
-anteriores, `live.seedAlpha` = alpha final anterior. Adapters estáticos têm
+anteriores, `live.seedAlpha` = alpha final anterior. Layouts externos estáticos têm
 warm = cold.
 
 ## Limitações conhecidas

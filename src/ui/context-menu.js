@@ -52,6 +52,9 @@ export function createContextMenu(root, svg, getNode, callbacks) {
   // Replaces the previous "preventDefault only" handler from main.js.
   svg.addEventListener('contextmenu', (ev) => {
     ev.preventDefault();
+    // No toque, o toque longo é "fixar ao soltar" (gestures.js); as ações por
+    // nó ficam no FAB.
+    if (ev.pointerType === 'touch') return;
     const g = ev.target.closest('g.node');
     if (!g) { close(); return; }
     const node = getNode(g.dataset.id);

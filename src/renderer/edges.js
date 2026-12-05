@@ -2,7 +2,7 @@ import { ensureEl, createSvgEl } from './ensure-el.js';
 import { markerUrl } from './edge-end-styles.js';
 import { midPoint } from '../routing/geometry.js';
 
-export function renderEdges(group, ir, routedEdges, reportLabelBBox) {
+export function renderEdges(group, ir, routedEdges) {
   const alive = new Set();
   for (const e of ir.edges) {
     const re = routedEdges.get(e.id);
@@ -37,11 +37,8 @@ export function renderEdges(group, ir, routedEdges, reportLabelBBox) {
       label.textContent = e.label;
       label.style.display = '';
       // Após o paint o text está laid out — medir uma vez e usar pra
-      // (a) recortar a aresta SOB o label via <mask> (occlusion layer:
-      // o rect preto perfura o path), e (b) reportar para o engine
-      // da live consumir como obstáculo no próximo tick. Defasagem de
-      // 1 tick é aceita (primeira render usa última medição ou vazio
-      // — corrige no tick seguinte).
+      // recortar a aresta SOB o label via <mask> (occlusion layer: o
+      // rect preto perfura o path).
       if (typeof label.getBBox === 'function') {
         const bbox = label.getBBox();
         const padX = 4, padY = 1;
@@ -50,9 +47,6 @@ export function renderEdges(group, ir, routedEdges, reportLabelBBox) {
         occlusion.setAttribute('width',  bbox.width  + padX * 2);
         occlusion.setAttribute('height', bbox.height + padY * 2);
         occlusion.style.display = '';
-        if (reportLabelBBox) {
-          reportLabelBBox(e.id, { width: bbox.width, height: bbox.height });
-        }
       } else {
         occlusion.style.display = 'none';
       }
@@ -61,11 +55,6 @@ export function renderEdges(group, ir, routedEdges, reportLabelBBox) {
       // Sem label → occlusion oculto; mask é pass-through (só o
       // rect branco cobrindo o bbox dimensionado acima).
       occlusion.style.display = 'none';
-      // Limpa o BBox cacheado na session — sem isso, apagar o label
-      // deixa o rect antigo no `labelBBoxes` e ele continua atuando
-      // como obstáculo (collision-debug ainda desenha; waypoints
-      // ainda desviam).
-      if (reportLabelBBox) reportLabelBBox(e.id, null);
     }
   }
   for (const child of Array.from(group.children)) {

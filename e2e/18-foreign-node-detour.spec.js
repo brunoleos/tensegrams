@@ -6,7 +6,7 @@
 // intervening nodes when global fission is off (the default).
 
 import { test, expect } from '@playwright/test';
-import { gotoFresh, setDSL, setConfig, selectLayout } from './helpers.js';
+import { gotoFresh, setDSL, setConfig, waitSettled } from './helpers.js';
 
 // Canonical scene: triangle a-b-c + spur c-d, all on one nodeLayer so they
 // pack tightly; live forces stack them so edges must cross intervening nodes.
@@ -71,7 +71,7 @@ test.describe('Phase G — edges detour around foreign nodes', () => {
     await gotoFresh(page);
     await setDSL(page, SCENE);
     await setConfig(page, CFG);
-    await selectLayout(page, 'live');
+    await waitSettled(page);
 
     // Live keeps ticking; poll until the detour settles (crossings reach 0).
     let crossings = Infinity;
@@ -123,7 +123,7 @@ test.describe('Phase G — edges detour around foreign nodes', () => {
     await gotoFresh(page);
     await setDSL(page, DSL_NO_LAYERS);
     await setConfig(page, CFG);
-    await selectLayout(page, 'live');
+    await waitSettled(page);
     await page.waitForTimeout(3500);
     const counts = await page.evaluate(() => {
       const ir = window.__currentIR__, layout = window.__currentLayout__;

@@ -76,20 +76,6 @@ export function liveVariant(name, liveOpts = {}, extraOpts = {}) {
   };
 }
 
-export function staticVariant(name, adapterId, extraOpts = {}) {
-  return {
-    name,
-    async run(ir) {
-      const t0 = performance.now();
-      const session = ADAPTERS[adapterId].start(ir, { ...extraOpts });
-      const timeMs = performance.now() - t0;
-      const layout = snapshot(session);
-      session.stop();
-      return { layout, ticks: 0, ticksKinetic: 0, tKinMs: timeMs, ended: true, timeMs, msPerTick: timeMs, warm: false, alpha: 0 };
-    },
-  };
-}
-
 // Layout EXTERNO: fn(graph, { ir, prev }) devolve posições das folhas
 // (Map ou objeto {id:{x,y[,width,height]}}, top-left por default) e,
 // opcionalmente, containers. `anchor: 'center'` se a lib devolve centros.
@@ -111,9 +97,6 @@ export function externalVariant(name, fn, { anchor = 'topleft' } = {}) {
 }
 
 export const BUILTIN_VARIANTS = [
-  liveVariant('live-v1'),
-  liveVariant('live-v2', { engine: 'v2' }),
-  liveVariant('live-v2+spring', { engine: 'v2', connectivitySpring: true }),
-  staticVariant('custom', 'custom'),
-  staticVariant('off', 'off'),
+  liveVariant('live'),
+  liveVariant('live+spring', { connectivitySpring: true }),
 ];

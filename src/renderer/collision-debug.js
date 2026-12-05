@@ -1,10 +1,8 @@
 // Overlay de debug visual: renderiza a GEOMETRIA DE COLISÃO do engine — só os
-// BBoxes (nó = rect+nodePad; segmento de aresta = seg+edgePad; label =
-// label+labelPad) e, por cima, uma linha fina por camada de colisão em SLOT
-// FIXO GLOBAL (mesma camada → mesmo offset em todo BBox, nó ou aresta).
+// BBoxes (nó = rect+nodePad; segmento de aresta = seg+edgePad) e, por cima,
+// uma linha fina por camada de colisão em SLOT FIXO GLOBAL (mesma camada → mesmo offset em todo BBox, nó ou aresta).
 // Endpoints (1ª/última perna da aresta) NÃO têm BBox próprio.
 
-import { midPoint } from '../routing/geometry.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -87,7 +85,6 @@ export function renderCollisionDebugOverlay(parent, ir, currentLayout, mergedOpt
 
   const nodePad = mergedOpts.collision?.nodePad ?? 12;
   const edgePad = mergedOpts.collision?.edgePad ?? 8;
-  const labelPad = mergedOpts.collision?.labelPad ?? 6;
 
   // Slot spaces are SEPARATE by collision type so changes to one space don't
   // shift the other:
@@ -163,7 +160,7 @@ export function renderCollisionDebugOverlay(parent, ir, currentLayout, mergedOpt
     }
   }
 
-  // ---- Edge BBoxes (segments; endpoint legs EXCLUDED) + lines + label ----
+  // ---- Edge BBoxes (segments; endpoint legs EXCLUDED) + lines ----
   if (currentLayout.routedEdges) {
     for (const [edgeId, routed] of currentLayout.routedEdges) {
       const edge = ir.edges?.find(e => e.id === edgeId);
@@ -238,20 +235,6 @@ export function renderCollisionDebugOverlay(parent, ir, currentLayout, mergedOpt
           line.setAttribute('data-coltype', m.type);
           debugGroup.appendChild(line);
         });
-      }
-
-      // Label BBox — centred on the ACTUAL label position (midPoint of the
-      // routed polyline, the same point the renderer uses), not a vertex.
-      const labelBBox = session?.labelBBoxes?.get(edgeId);
-      if (labelBBox) {
-        const mid = midPoint(pts);
-        const lw = labelBBox.width + labelPad * 2;
-        const lh = labelBBox.height + labelPad * 2;
-        const labelColor = (mergedOpts.collision?.labels !== false) ? '#f39c12' : '#bdc3c7';
-        const labelRect = createRect(mid.x - lw / 2, mid.y - lh / 2, lw, lh, labelColor, 0.2, labelColor, 1);
-        labelRect.setAttribute('data-kind', 'label');
-        labelRect.setAttribute('data-edge', edgeId);
-        debugGroup.appendChild(labelRect);
       }
     }
   }

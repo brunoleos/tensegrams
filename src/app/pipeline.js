@@ -9,7 +9,7 @@
 import { parse as parseYaml } from 'yaml';
 import { parse } from '../dsl/parser.js';
 import { buildIR } from '../dsl/ir.js';
-import { parseConfig, placeholderFor } from '../dsl/config.js';
+import { parseConfig, CONFIG_PLACEHOLDER } from '../dsl/config.js';
 import { getLayoutAdapter } from '../layout/registry.js';
 import { getRouter } from '../routing/registry.js';
 import { buildCollisionResolver } from '../layout/collision.js';
@@ -51,7 +51,7 @@ export function createPipeline(deps) {
   let lastSelected = null;
 
   function refreshConfigPlaceholder() {
-    configEditorEl.setAttribute('placeholder', placeholderFor(store.state.layoutId));
+    configEditorEl.setAttribute('placeholder', CONFIG_PLACEHOLDER);
   }
 
   function refreshStructuredConfig() {
@@ -120,7 +120,7 @@ export function createPipeline(deps) {
     // every other body lives in `positions`; same id, never both.
     let seedPositions = null;
     let seedAlpha = 0;
-    let seedLabelBBoxes = null;
+    let userPins = null;
     if (currentSession) {
       seedPositions = new Map();
       for (const [id, rect] of currentSession.positions) seedPositions.set(id, rect);
@@ -128,16 +128,15 @@ export function createPipeline(deps) {
         if (!seedPositions.has(id)) seedPositions.set(id, rect);
       }
       seedAlpha = currentSession.alpha ?? 0;
-      if (currentSession.labelBBoxes && currentSession.labelBBoxes.size) {
-        seedLabelBBoxes = new Map(currentSession.labelBBoxes);
-      }
+      // Nós que o usuário fixou ao soltar continuam fixos depois da edição.
+      if (currentSession.userPins && currentSession.userPins.size) userPins = currentSession.userPins;
       currentSession.stop();
     }
 
     let adapter, router;
     try {
       [adapter, router] = await Promise.all([
-        getLayoutAdapter(store.state.layoutId),
+        getLayoutAdapter(),
         getRouter(store.state.routerId),
       ]);
     } catch (err) {
@@ -149,9 +148,7 @@ export function createPipeline(deps) {
     if (seedPositions && seedPositions.size) {
       mergedOpts.live = { ...(mergedOpts.live || {}), seedPositions, seedAlpha };
     }
-    if (seedLabelBBoxes && seedLabelBBoxes.size) {
-      mergedOpts.live = { ...(mergedOpts.live || {}), seedLabelBBoxes };
-    }
+    if (userPins) mergedOpts.live = { ...(mergedOpts.live || {}), userPins };
     const session = adapter.start(ir, mergedOpts);
     currentSession = session;
     currentAdapter = adapter;
@@ -167,8 +164,18 @@ export function createPipeline(deps) {
     // incremental no LIVE). null quando engine='algebraic'.
     let physicsState = null;
 
+    // Sinal de convergência para testes e ferramentas: `running` enquanto o
+    // motor anda, `settled` quando ele emite 'end' (repouso).
+    const root = typeof document !== 'undefined' ? document.documentElement : null;
+    const setLayoutState = (v) => { if (root && root.dataset.layout !== v) root.dataset.layout = v; };
+    setLayoutState('running');
+    session.on('end', () => { if (session === currentSession) setLayoutState('settled'); });
+
     session.on('tick', () => {
       if (session !== currentSession) return;
+      // 'tick' vem antes de 'end' no mesmo passo; um tick depois do 'end'
+      // (arrasto, edição) volta a 'running'.
+      setLayoutState('running');
       // Edges may legitimately point at CONTAINERS after layer-filter
       // promotion (onHidden=promote). Routers treat each entry of
       // `positions` as a rect, so we merge containers into the map.
@@ -249,11 +256,6 @@ export function createPipeline(deps) {
     renderer.render(currentIR, currentLayout, viewport, {
       selectedId: store.state.selectedNodeId,
       collapsedIds: new Set(store.state.collapsedContainers),
-      // Callback do renderer para reportar tamanho real do label após paint.
-      // Só faz sentido no live (`reportLabelBBox` exists na session).
-      reportLabelBBox: currentSession && currentSession.reportLabelBBox
-        ? (id, bbox) => currentSession.reportLabelBBox(id, bbox)
-        : undefined,
       // Debug overlay: collision BBoxes
       debugBBoxes: store.state.debugBBoxes,
       mergedOpts: currentMergedOpts,
@@ -268,7 +270,7 @@ export function createPipeline(deps) {
   // IR, rebuilds edges, and re-runs the layout. In live mode that's
   // a reflow animation for the remaining nodes.
   function graphSig(s) {
-    return s.dsl + '' + s.config + '' + s.layoutId + '' + s.routerId + ''
+    return s.dsl + '' + s.config + '' + s.routerId + ''
          + JSON.stringify(s.options) + '' + JSON.stringify(s.viewState)
          + '' + JSON.stringify(s.collapsedContainers) + '' + (s.debugBBoxes ? '1' : '0');
   }

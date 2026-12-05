@@ -9,7 +9,7 @@ import {
 describe('knownChildrenAt — schema discoverability', () => {
   test('root lists every top-level option', () => {
     const got = knownChildrenAt([]);
-    for (const k of ['live', 'collision', 'router']) {
+    for (const k of ['live', 'collision']) {
       assert.ok(got.includes(k), `root should include ${k}`);
     }
   });
@@ -27,8 +27,8 @@ describe('knownChildrenAt — schema discoverability', () => {
     }
   });
 
-  test('router lists padding', () => {
-    assert.deepEqual(knownChildrenAt(['router']), ['padding']);
+  test('router.padding saiu (nenhum router o lê)', () => {
+    assert.deepEqual(knownChildrenAt(['router']), []);
   });
 });
 

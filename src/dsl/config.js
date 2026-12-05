@@ -37,31 +37,12 @@ export function parseConfig(text) {
   return out;
 }
 
-// Per-adapter snippets shown as the textarea `placeholder` — context-aware
-// so the example always matches the layout the user has selected. The
-// shared `collision` block (global pad knobs) appears in every variant.
-const COLLISION_BLOCK = `collision:
-  nodePad: 12
-  edgePad: 8`;
-
-export const PLACEHOLDERS = {
-  live: `live:
+// Exemplo mostrado como `placeholder` do textarea da config: os knobs do
+// motor físico e as folgas de colisão.
+export const CONFIG_PLACEHOLDER = `live:
   center: 0.012
   damping: 0.82
   collision: true
-${COLLISION_BLOCK}
-router:
-  padding: 12`,
-  custom: `${COLLISION_BLOCK}
-router:
-  padding: 12`,
-  off: `${COLLISION_BLOCK}
-router:
-  padding: 12`,
-};
-
-export const CONFIG_PLACEHOLDER = PLACEHOLDERS.live; // back-compat default
-
-export function placeholderFor(layoutId) {
-  return PLACEHOLDERS[layoutId] || PLACEHOLDERS.live;
-}
+collision:
+  nodePad: 12
+  edgePad: 8`;

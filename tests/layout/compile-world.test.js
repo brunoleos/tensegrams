@@ -32,7 +32,7 @@ a: { nodeLayers: [g], size: [40, 30] }
 b: { nodeLayers: [g], size: [40, 30] }
 c: { nodeLayers: [g], size: [40, 30] }
 `);
-    const s = startLayoutV2(g, { live: { engine: 'v2' }, collision: { nodePad: 12 } });
+    const s = startLayoutV2(g, { live: {}, collision: { nodePad: 12 } });
     runUntilSettled(s);
     const A = s.positions.get('a'), B = s.positions.get('b'), C = s.positions.get('c');
     assert.ok(A && B && C, 'posições presentes');
@@ -48,7 +48,7 @@ connections:
 a: { pin: [100, 50], size: [40, 30] }
 b: { nodeLayers: [g], size: [40, 30] }
 `);
-    const s = startLayoutV2(g, { live: { engine: 'v2' } });
+    const s = startLayoutV2(g, { live: {} });
     runUntilSettled(s);
     const A = s.positions.get('a');
     assert.ok(Math.abs(A.x - 100) < 1e-6 && Math.abs(A.y - 50) < 1e-6, 'pin respeitado');
@@ -62,7 +62,7 @@ backend: {}
 auth: { parent: backend, nodeLayers: [g], size: [40, 30] }
 worker: { parent: backend, nodeLayers: [g], size: [40, 30] }
 `);
-    const s = startLayoutV2(g, { live: { engine: 'v2' }, collision: { nodePad: 12 } });
+    const s = startLayoutV2(g, { live: {}, collision: { nodePad: 12 } });
     runUntilSettled(s);
     const frame = s.containers.get('backend');
     const auth = s.positions.get('auth'), worker = s.positions.get('worker');
@@ -83,7 +83,7 @@ connections:
 a: { size: [40, 30] }
 b: { size: [40, 30] }
 `);
-    const s = startLayoutV2(g, { live: { engine: 'v2' } });
+    const s = startLayoutV2(g, { live: {} });
     assert.doesNotThrow(() => runUntilSettled(s, 300));
     assert.ok(s.positions.get('a') && s.positions.get('b'));
   });
@@ -94,7 +94,7 @@ connections: [[a, b]]
 a: { pin: [0, 0], size: [20, 20] }
 b: { pin: [80, 0], size: [20, 20] }
 `);
-    const s = startLayoutV2(g, { live: { engine: 'v2' } });
+    const s = startLayoutV2(g, { live: {} });
     // tudo pinado → alpha inicial 0 → end assíncrono
     const ended = await new Promise((r) => { s.on('end', () => r(true)); setTimeout(() => r(false), 50); });
     assert.ok(ended, 'end emitido para cena totalmente pinada');
@@ -141,7 +141,7 @@ c: { nodeLayers: [g], size: [40, 30] }
   test('com corpos livres, emite end e para de agendar frames', () => {
     const raf = installFakeRaf();
     try {
-      const s = startLayoutV2(ir(FREE), { live: { engine: 'v2' } });
+      const s = startLayoutV2(ir(FREE), { live: {} });
       let ticks = 0, ends = 0;
       s.on('tick', () => { ticks++; });
       s.on('end', () => { ends++; });
@@ -159,7 +159,7 @@ c: { nodeLayers: [g], size: [40, 30] }
   test('reaquecer com drag/release religa o loop e termina de novo', () => {
     const raf = installFakeRaf();
     try {
-      const s = startLayoutV2(ir(FREE), { live: { engine: 'v2' } });
+      const s = startLayoutV2(ir(FREE), { live: {} });
       let ends = 0;
       s.on('end', () => { ends++; });
       let frames = 0;
@@ -178,7 +178,7 @@ c: { nodeLayers: [g], size: [40, 30] }
   });
 
   test('tick() manual também emite end com corpos livres', () => {
-    const s = startLayoutV2(ir(FREE), { live: { engine: 'v2' } });
+    const s = startLayoutV2(ir(FREE), { live: {} });
     let ended = false;
     s.on('end', () => { ended = true; });
     let t = 0;
@@ -200,10 +200,10 @@ b: { size: [20, 20] }
 `;
 
   test('ligada: aresta puxa o nó livre para perto do pinado', () => {
-    const off = startLayoutV2(irOf(SRC), { live: { engine: 'v2', center: 0 } });
+    const off = startLayoutV2(irOf(SRC), { live: { center: 0 } });
     settle(off);
     const dOff = dist(off, 'a', 'b');
-    const on = startLayoutV2(irOf(SRC), { live: { engine: 'v2', center: 0, connectivitySpring: true, edgeRestLength: 40, edgeSpring: 0.08 } });
+    const on = startLayoutV2(irOf(SRC), { live: { center: 0, connectivitySpring: true, edgeRestLength: 40, edgeSpring: 0.08 } });
     settle(on);
     const dOn = dist(on, 'a', 'b');
     assert.ok(dOn < dOff, `mola aproxima (on=${dOn.toFixed(1)} < off=${dOff.toFixed(1)})`);
@@ -217,7 +217,7 @@ connections: [[a, b]]
 a: { nodeLayers: [g], size: [40, 30] }
 b: { nodeLayers: [g], size: [40, 30] }
 `);
-    const s = startLayoutV2(g, { live: { engine: 'v2' }, collision: { nodePad: 12 } });
+    const s = startLayoutV2(g, { live: {}, collision: { nodePad: 12 } });
     settle(s);
     const A = s.positions.get('a'), B = s.positions.get('b');
     assert.ok(!(A.x < B.x + B.width && B.x < A.x + A.width && A.y < B.y + B.height && B.y < A.y + A.height), 'sem overlap');
@@ -244,7 +244,7 @@ c: { nodeLayers: [g], size: [40, 30] }
   }
 
   test('end sai quando os corpos param, antes do fim do cronograma de alpha', () => {
-    const s = startLayoutV2(ir(FREE), { live: { engine: 'v2' } });
+    const s = startLayoutV2(ir(FREE), { live: {} });
     const { speeds, ended, ticks } = runRecording(s);
     assert.ok(ended, 'end emitido');
     assert.ok(ticks < 481, `repouso antes do piso de alpha (ticks=${ticks})`);
@@ -255,7 +255,7 @@ c: { nodeLayers: [g], size: [40, 30] }
   });
 
   test('alpha é teto: sem critério cinético, o end sai no fim do cronograma', () => {
-    const s = startLayoutV2(ir(FREE), { live: { engine: 'v2', restSpeed: 0 } });
+    const s = startLayoutV2(ir(FREE), { live: { restSpeed: 0 } });
     const { ended, ticks } = runRecording(s);
     assert.ok(ended);
     assert.ok(ticks >= 480 && ticks <= 482, `ticks=${ticks}`);
@@ -267,7 +267,7 @@ c: { nodeLayers: [g], size: [40, 30] }
     const conns = Array.from({ length: 11 }, (_, i) => `  - [n${i}, n${i + 1}]`).join('\n');
     const src = `connections:\n${conns}\n${nodes}\n`;
     for (const [opts, cap] of [[{}, 32], [{ connectivitySpring: true }, 8]]) {
-      const s = startLayoutV2(ir(src), { live: { engine: 'v2', ...opts } });
+      const s = startLayoutV2(ir(src), { live: { ...opts } });
       const { speeds } = runRecording(s, 300);
       const vmax = Math.max(...speeds);
       // cap por eixo (como no v1): a norma fica abaixo de cap·√2
@@ -297,8 +297,8 @@ d: { nodeLayers: [g], size: [40, 30] }
   const dist = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
 
   test('reabrir a mesma cena semeada não move os nós', () => {
-    const s0 = settle(startLayoutV2(ir(BASE), { live: { engine: 'v2' } }));
-    const s1 = startLayoutV2(ir(BASE), { live: { engine: 'v2', seedPositions: seedOf(s0), seedAlpha: s0.alpha } });
+    const s0 = settle(startLayoutV2(ir(BASE), { live: {} }));
+    const s1 = startLayoutV2(ir(BASE), { live: { seedPositions: seedOf(s0), seedAlpha: s0.alpha } });
     s1.tick();
     for (const id of ['a', 'b', 'c', 'd']) {
       assert.ok(dist(s1.positions.get(id), s0.positions.get(id)) < 1, `${id} após 1 tick`);
@@ -310,9 +310,9 @@ d: { nodeLayers: [g], size: [40, 30] }
   });
 
   test('+1 nó: existentes andam < 1 px no 1º tick e o novo nasce perto do vizinho', () => {
-    const s0 = settle(startLayoutV2(ir(BASE), { live: { engine: 'v2' } }));
+    const s0 = settle(startLayoutV2(ir(BASE), { live: {} }));
     const plus = BASE.replace('  - [c, d]\n', '  - [c, d]\n  - [d, e]\n') + 'e: { nodeLayers: [g], size: [40, 30] }\n';
-    const s1 = startLayoutV2(ir(plus), { live: { engine: 'v2', seedPositions: seedOf(s0), seedAlpha: s0.alpha } });
+    const s1 = startLayoutV2(ir(plus), { live: { seedPositions: seedOf(s0), seedAlpha: s0.alpha } });
     const e0 = s1.positions.get('e');
     assert.ok(dist(e0, s0.positions.get('d')) < 120, 'e nasce junto de d (vizinho semeado)');
     s1.tick();
@@ -325,8 +325,8 @@ d: { nodeLayers: [g], size: [40, 30] }
     const lines = BASE.trim().split('\n');
     const head = lines.slice(0, 4), nodes = lines.slice(4);
     const reversed = [...head, ...nodes.reverse()].join('\n') + '\n';
-    const s0 = settle(startLayoutV2(ir(BASE), { live: { engine: 'v2' } }));
-    const s1 = settle(startLayoutV2(ir(reversed), { live: { engine: 'v2' } }));
+    const s0 = settle(startLayoutV2(ir(BASE), { live: {} }));
+    const s1 = settle(startLayoutV2(ir(reversed), { live: {} }));
     for (const id of ['a', 'b', 'c', 'd']) {
       assert.ok(dist(s1.positions.get(id), s0.positions.get(id)) < 1, `${id}: ${JSON.stringify(s0.positions.get(id))} × ${JSON.stringify(s1.positions.get(id))}`);
     }
@@ -341,10 +341,10 @@ connections:
 a: { nodeLayers: [g], size: [40, 30] }
 b: { nodeLayers: [g], size: [40, 30] }
 `;
-    const s0 = startLayoutV2(ir(BASE), { live: { engine: 'v2' } });
+    const s0 = startLayoutV2(ir(BASE), { live: {} });
     runUntilSettled(s0, 2000);
     const seed = new Map(s0.positions);
-    const s1 = startLayoutV2(ir(BASE + 'z: { nodeLayers: [g], size: [40, 30] }\n'), { live: { engine: 'v2', seedPositions: seed, seedAlpha: s0.alpha } });
+    const s1 = startLayoutV2(ir(BASE + 'z: { nodeLayers: [g], size: [40, 30] }\n'), { live: { seedPositions: seed, seedAlpha: s0.alpha } });
     s1.tick();
     for (const id of ['a', 'b']) {
       const p = s1.positions.get(id), q = s0.positions.get(id);

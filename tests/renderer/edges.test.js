@@ -56,37 +56,6 @@ describe('renderEdges', () => {
     assert.notEqual(g.children[0].querySelector('.edge-label').style.display, 'none');
   });
 
-  test('reportLabelBBox callback é chamado quando label visível, bbox veio do mock', () => {
-    const g = makeG();
-    const ir = { edges: [{ id: 'e1', source: 'a', target: 'b', label: 'hello world', layers: [] }] };
-    const routed = new Map([
-      ['e1', { points: [{ x: 0, y: 0 }, { x: 100, y: 0 }], sourceAnchor: {}, targetAnchor: {} }],
-    ]);
-    const reports = [];
-    renderEdges(g, ir, routed, (id, bbox) => reports.push({ id, bbox }));
-    assert.equal(reports.length, 1);
-    assert.equal(reports[0].id, 'e1');
-    // dom-mock getBBox heurística: width = text.length * 7, height = 14.
-    assert.equal(reports[0].bbox.width, 'hello world'.length * 7);
-    assert.equal(reports[0].bbox.height, 14);
-  });
-
-  test('reportLabelBBox é chamado com null quando label vazio (limpa cache)', () => {
-    const g = makeG();
-    const ir = { edges: [{ id: 'e1', source: 'a', target: 'b', label: '', layers: [] }] };
-    const routed = new Map([
-      ['e1', { points: [{ x: 0, y: 0 }, { x: 100, y: 0 }], sourceAnchor: {}, targetAnchor: {} }],
-    ]);
-    const reports = [];
-    renderEdges(g, ir, routed, (id, bbox) => reports.push({ id, bbox }));
-    // Sem o cleanup, apagar o label não removia o BBox de session.labelBBoxes
-    // — o rect antigo permanecia atuando como obstáculo. Agora o renderer
-    // emite (id, null) pra session deletar o entry.
-    assert.equal(reports.length, 1);
-    assert.equal(reports[0].id, 'e1');
-    assert.equal(reports[0].bbox, null);
-  });
-
   test('mask de occlusion: path tem mask=url(#…) e <mask> contém fill branco + occlusion preto', () => {
     const g = makeG();
     const ir = { edges: [{ id: 'e1', source: 'a', target: 'b', label: 'AB', layers: [] }] };

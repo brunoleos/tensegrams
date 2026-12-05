@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { gotoFresh, setDSL, selectLayout } from './helpers.js';
+import { gotoFresh, setDSL, waitSettled } from './helpers.js';
 
 // The collision-debug overlay draws node/edge BBoxes in WORLD coordinates,
 // so it must live inside the pan/zoom viewport group (`g.vp`) — exactly like
@@ -189,27 +189,10 @@ test.describe('debug overlay — BBox/layer rendering contract', () => {
     expect(stroke).toBe('#ff6b6b'); // 'edges' default colour
   });
 
-  test('label BBox follows the rendered label, not a polyline vertex', async ({ page }) => {
-    await gotoFresh(page);
-    await setDSL(page, 'connections:\n  - [a, b]\n? [a, b]\n: { label: AB, edgeLayers: [edges] }\n');
-    await selectLayout(page, 'live'); // label BBoxes are measured only in the live session
-    await enableDebug(page);
-    const overlaps = await page.evaluate(() => {
-      const text = document.querySelector('g.edges text.edge-label');
-      const box = document.querySelector('rect.dbg-bbox[data-kind="label"]');
-      if (!text || !box) return false;
-      const lb = text.getBBox();
-      const n = (a) => Number(box.getAttribute(a));
-      const b = { x: n('x'), y: n('y'), w: n('width'), h: n('height') };
-      return !(b.x + b.w <= lb.x || lb.x + lb.width <= b.x || b.y + b.h <= lb.y || lb.y + lb.height <= b.y);
-    });
-    expect(overlaps).toBe(true);
-  });
-
   test('edge segments keep BBoxes (incl. first/last) but clipped at the connection point', async ({ page }) => {
     await gotoFresh(page);
     await setDSL(page, 'connections:\n  - [a, b]\na: { nodeLayers: [top] }\nb: { nodeLayers: [top] }\n? [a, b]\n: { label: AB, edgeLayers: [edges] }\n');
-    await selectLayout(page, 'live'); // separated nodes ⇒ clean routed anchors
+    await waitSettled(page);
     await enableDebug(page);
     // The endpoint POINT has no BBox, but the first/last SEGMENT still does.
     await expect(page.locator('rect.dbg-bbox[data-kind="edge-seg"][data-seg="0"]')).toHaveCount(1);

@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 const rows = process.argv.slice(2).flatMap((f) => JSON.parse(readFileSync(f, 'utf8')));
 const order = ['ex:quad', 'ex:intro', 'ex:containers', 'ex:forces', 'syn:30', 'syn:100', 'syn:300', 'probe:deep6', 'probe:deep6-childfirst'];
-const vorder = ['live-v1', 'live-v2', 'live-v2+spring', 'custom', 'off'];
+const vorder = ['live', 'live+spring'];
 rows.sort((a, b) => (order.indexOf(a.scenario) - order.indexOf(b.scenario)) || ((vorder.indexOf(a.variant) + 99) % 99 - (vorder.indexOf(b.variant) + 99) % 99));
 const f = (v, d = 0) => v == null ? '–' : (typeof v === 'number' ? (Number.isInteger(v) ? String(v) : v.toFixed(d)) : String(v));
 const kpx = (v) => v == null ? '–' : (v >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : (v / 1e3).toFixed(0) + 'k');

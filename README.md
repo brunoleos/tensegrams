@@ -28,7 +28,7 @@ O workflow [.github/workflows/deploy-tensegrams.yml](.github/workflows/deploy-te
 
 1. Escreva o diagrama em YAML (painel esquerdo).
 2. O preview (painel direito) atualiza automaticamente conforme você digita.
-3. Troque o **Layout** (algoritmo de posicionamento) e o **Roteamento** (formato das arestas) nos seletores do header.
+3. Troque o **Roteamento** (formato das arestas) no seletor do header. O posicionamento é sempre o motor físico vivo.
 4. **Gestos por nó**:
    - **Tap simples** num leaf ou no corpo de um container → seleciona o nó. O FAB no canto inferior mostra as ações disponíveis.
    - **Tap na barra superior** de um container → colapsa/expande.
@@ -184,23 +184,16 @@ Existem apenas **dois conceitos**:
 
 A propriedade `hasChildren` é derivada da topologia (existe outro nó cujo `parent` é este). Não há campo `kind` no IR.
 
-## Arquitetura — plugins
+## Arquitetura
 
-Duas camadas de plugins independentes:
-
-Os três adapters compartilham o mesmo **modelo de layout**: a única força/objetivo base é um **atrator central** que puxa todo nó ao centro do canvas. As arestas são passivas (nunca exercem força) e a separação entre nós vem **só** das collision layers. Sem colisão declarada, os nós se empilham no centro.
-
-**Layout adapters** (`src/layout/adapters/`)
-- `custom` (padrão) — estático/determinístico: posiciona todo nó no centro e roda o pós-passo de colisão.
-- `live` — força-dirigido animado: o atrator central é uma mola amortecida; honra `pin`, `constraint` e forças por tag (`attractTo`/`repelFrom`).
-- `off` — respeita `pin` da DSL; nós sem pino vão ao centro.
+**Motor de layout** — um só, físico e vivo (`src/physics/`, compilado da IR por `src/layout/compile-world.js`, exposto pelo adapter `live`). Forças: atrator central, atrator-região por container, forças por tag (`attractTo`/`repelFrom`) e colisão por collision layers (contato proporcional à penetração; containers com filhos são corpos compostos). Honra `pin` e `constraint`. Assenta sozinho: emite `end` quando nenhum nó se move mais que 0,1 px/tick por 20 ticks. Objetivo, critérios e o modelo de arestas em teste: [docs/DECISOES.md](docs/DECISOES.md).
 
 **Edge routers** (`src/routing/routers/`)
 - `orthogonal` (padrão) — Manhattan
 - `straight` — linha reta
 - `curved` — Bezier
 
-Todo adapter implementa o mesmo contrato (`src/layout/adapter.js`) — sessão com `tick`/`end`/`update`/`stop`.
+O motor implementa o contrato de sessão de `src/layout/adapter.js` — `tick`/`end`/`update`/`stop`.
 
 ## Carregamento seletivo
 
@@ -235,7 +228,9 @@ O renderer faz **culling por viewport** (só desenha elementos dentro do retâng
 │   ├── layout/
 │   │   ├── {adapter,registry,collision,collision-postpass}.js
 │   │   ├── {collapse-filter,layer-filter}.js
-│   │   └── adapters/{off.js, custom/index.js, live/{index,collision-resolution,collision-waypoints,container-geometry,pins}.js}
+│   │   ├── compile-world.js # IR → mundo físico (o motor)
+│   │   ├── container-bodies.js # containers como corpos compostos
+│   │   └── adapters/live/index.js
 │   ├── routing/
 │   │   ├── {router,registry,geometry,crossings,face-select}.js
 │   │   ├── {anchor-utils,clip-anchors,obstacle-route}.js
@@ -271,7 +266,7 @@ npx playwright install chromium
 npx playwright test
 ```
 
-Dois projetos: `chromium` (1280×800) e `mobile-chromium` (Pixel 7). Cobre bootstrap, temas, tabs DSL/Config, splitter, todos os layouts × routers, drill-in, pan/zoom/drag/pinch, persistência localStorage, geometry invariants.
+Dois projetos: `chromium` (1280×800) e `mobile-chromium` (Pixel 7). Cobre bootstrap, temas, tabs DSL/Config, splitter, todos os routers, drill-in, pan/zoom/drag/pinch, persistência localStorage, geometry invariants.
 
 **Smoke contra produção (`e2e-prod`):** valida o deploy publicado (default `https://brunoleos.github.io/tensegrams/`, sobreescritível via `PLAYWRIGHT_BASE_URL`). Sem `webServer` próprio:
 
@@ -282,7 +277,7 @@ npx playwright test --config=playwright.config.prod.js
 **Bancada de layout (`bench/layout`):** roda os layouts do app e layouts externos sobre os mesmos cenários e mede colisão, contenção, cruzamentos, determinismo, assentamento e estabilidade do mapa mental. Não é gate de CI; um teste de fumaça em `tests/bench` garante que ela segue rodando. Detalhes em [bench/layout/README.md](bench/layout/README.md).
 
 ```bash
-npm run bench:layout -- --scenarios ex:,syn:30 --variants live-v1,live-v2 --seeds 1,2,3
+npm run bench:layout -- --scenarios ex:,syn:30 --variants live,live+spring --seeds 1,2,3
 ```
 
 ## Config
@@ -292,12 +287,12 @@ Além da DSL, o painel esquerdo tem uma aba **Config** com dois modos:
 - **Estruturado** (default): renderiza o YAML como uma árvore clicável. Cada valor abre um popover com o editor apropriado (toggle, dropdown, número com min/max). Adicionar/remover chaves via botões `+`/`×`.
 - **Texto**: textarea com o YAML cru — útil pra colar configs grandes.
 
-Os dois modos compartilham o mesmo estado: editar num atualiza o outro. O placeholder muda conforme o layout selecionado.
+Os dois modos compartilham o mesmo estado: editar num atualiza o outro.
 
 ### Separação de responsabilidade — DSL vs config
 
 - **DSL — configs de alto nível.** Estrutura do diagrama (nós, arestas, containers, hierarquia) e regras de comportamento que mudam o *significado* da cena: quais elementos colidem entre si, se uma aresta atravessa a parede de um container, em qual face um anchor pousa, layers, constraints físicas.
-- **Config — configs de baixo nível.** Knobs algorítmicos do motor que não afetam topologia nem regra visível: feel da animação do `live` (`center`, `damping`), `collision.nodePad`/`edgePad`, `padding` do roteador, thresholds de LOD.
+- **Config — configs de baixo nível.** Knobs algorítmicos do motor que não afetam topologia nem regra visível: feel da animação (`center`, `damping`, `collisionK`, resfriamento), `collision.nodePad`/`edgePad`.
 
 ### Collision layers
 
@@ -329,7 +324,7 @@ fracX = 0.5 - diff/2        # fração da separação que X absorve
 fracY = 0.5 + diff/2
 ```
 
-Pesos iguais → 50/50, seja 0 ou 1; `(1, 0)` → o lado de peso 0 absorve tudo; `(0.75, 0.25)` → 25% / 75%. Um peso numa layer que o outro lado não tem não conta. Pesos fora de [0, 1] são grampeados, com aviso. A regra é a mesma nos motores `v1` e `v2` (ADR-0021); o peso não vira massa, então não muda a resposta do nó a outras forças nem ao arrasto.
+Pesos iguais → 50/50, seja 0 ou 1; `(1, 0)` → o lado de peso 0 absorve tudo; `(0.75, 0.25)` → 25% / 75%. Um peso numa layer que o outro lado não tem não conta. Pesos fora de [0, 1] são grampeados, com aviso. O peso não vira massa, então não muda a resposta do nó a outras forças nem ao arrasto.
 
 Os knobs globais de folga ficam no config:
 
@@ -339,7 +334,7 @@ collision:
   edgePad: 8
 ```
 
-**Roteamento obstacle-aware.** Arestas com tags de colisão desviam de nós e arestas conflitantes em todos os layouts: no `live` por waypoints, no `custom`/`off` por pathfinding A*.
+**Roteamento obstacle-aware.** Arestas com tags de colisão desviam de nós e arestas conflitantes por pathfinding A*, recalculado com o diagrama em movimento.
 
 Há ainda um **solver físico de routing** (`src/routing/physics/`) opt-in via `routing.engine: physics` na config: substitui o caminho algébrico por um relaxamento força-dirigido das arestas (snap discreto de portas, seleção de face anti-cruzamento, fissão/fusão de feixes). Default permanece o roteador algébrico.
 
@@ -353,7 +348,7 @@ Os chips de layer (segunda linha do header do preview) toggle a visibilidade por
 
 **onHidden em aresta**: `omit` (default — aresta some quando endpoint é filtrado) ou `promote` (aresta reconecta no primeiro ancestral visível).
 
-### Adapter / router knobs
+### Knobs do motor
 
 ```yaml
 live:
@@ -364,22 +359,18 @@ live:
 collision:
   nodePad: 12
   edgePad: 8
-router:
-  padding: 12
 ```
 
-No `live`, `center` (rigidez da mola do atrator central) e `damping` controlam o *feel* da animação. `collision.nodePad`/`edgePad` são globais. Chaves desconhecidas são preservadas (forward-compat).
+`center` (rigidez do atrator central) e `damping` controlam o *feel* da animação; `collision: false` desliga a separação. `collision.nodePad`/`edgePad` são globais. Chaves desconhecidas são preservadas (forward-compat).
 
-### Live — interaction model
+### Arrasto
 
-Por default, o `live` adapter usa `interactionMode: frozen`:
+- Arrastar e soltar: o nó volta às forças.
+- **Shift + arrastar** (desktop) ou **toque longo e arrastar** (celular): o nó fica fixo onde foi solto, inclusive depois de editar a DSL. Arrastar de novo sem o gesto o devolve às forças.
+- Nó com `pin` na DSL sempre volta ao pin.
+- Por padrão (`interactionMode: frozen`), durante o arrasto os outros nós congelam.
 
-- Inicialmente: simulação roda livre, layout settles naturalmente.
-- Durante drag: o nó sob o mouse segue o cursor; todos os outros congelam no lugar.
-- No release: o nó solto vira pin onde caiu; os demais voltam às forças.
-- Apenas o **último** nó solto fica fixo — sem pin acumulativo.
-
-Pra simulação contínua (sem pin no release):
+Pra simulação contínua durante o arrasto:
 
 ```yaml
 live:
@@ -388,7 +379,7 @@ live:
 
 ## Persistência
 
-DSL + config + escolhas de layout/router + tema + estado do drawer + camadas escondidas + container em foco + largura do painel vão pra `localStorage` (chave `tensegrams:dsl-v2`; blobs legados `tensegrams:dsl-v1` e os antigos `whiteboard:dsl-*` da marca anterior são purgados no boot). IR e posicionamento são recomputados no load.
+DSL + config + escolha de router + tema + estado do drawer + camadas escondidas + container em foco + largura do painel vão pra `localStorage` (chave `tensegrams:dsl-v2`; blobs legados `tensegrams:dsl-v1` e os antigos `whiteboard:dsl-*` da marca anterior são purgados no boot). IR e posicionamento são recomputados no load.
 
 ## Status
 

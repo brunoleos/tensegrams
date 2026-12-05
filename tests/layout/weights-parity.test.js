@@ -1,6 +1,6 @@
-// ADR-0021: peso de nodeLayers = split POR PAR pelas layers compartilhadas,
-// igual no v1 e no v2. Gate do flip do v2: o mesmo YAML divide a separação
-// na mesma proporção nos dois motores.
+// Peso de nodeLayers = split POR PAR pelas layers compartilhadas
+// (docs/DECISOES.md, ADR-0021; REQUISITOS F-0005 A2): o lado de peso maior
+// absorve 0,5 − diferença/2 da separação.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { adapter } from '../../src/layout/adapters/live/index.js';
@@ -10,20 +10,20 @@ import { parse } from '../../src/dsl/parser.js';
 // Dois nós sobrepostos e nada mais (sem atrator central): o deslocamento de
 // cada um é só a parte da separação que ele absorve. Sem limite de velocidade
 // no v2, para o limite não cortar o chute do lado mais leve.
-function shareOfA(src, engine) {
+function shareOfA(src) {
   const ir = buildIR(parse(src));
   const seedPositions = new Map([
     ['a', { x: -50, y: -20, width: 100, height: 40 }],
     ['b', { x: -20, y: -20, width: 100, height: 40 }],
   ]);
-  const s = adapter.start(ir, { live: { engine, center: 0, velocityCap: 1e9, seedPositions, seedAlpha: 1 } });
+  const s = adapter.start(ir, { live: { center: 0, velocityCap: 1e9, seedPositions, seedAlpha: 1 } });
   const c = (id) => { const r = s.positions.get(id); return [r.x + r.width / 2, r.y + r.height / 2]; };
   const a0 = c('a'), b0 = c('b');
   for (let i = 0; i < 600; i++) s.tick();
   const a1 = c('a'), b1 = c('b');
   const da = Math.hypot(a1[0] - a0[0], a1[1] - a0[1]);
   const db = Math.hypot(b1[0] - b0[0], b1[1] - b0[1]);
-  assert.ok(da + db > 1, `${engine}: o par se separou`);
+  assert.ok(da + db > 1, 'o par se separou');
   return da / (da + db);
 }
 
@@ -35,18 +35,16 @@ const CASES = [
   ['pesos iguais altos → 50/50', 'a: { size: [100, 40], nodeLayers: { h: 1 } }\nb: { size: [100, 40], nodeLayers: { h: 1 } }\n', 0.5],
 ];
 
-describe('ADR-0021 — paridade dos pesos de nodeLayers entre v1 e v2', () => {
+describe('pesos de nodeLayers — divisão da separação', () => {
   for (const [name, src, expected] of CASES) {
     test(name, () => {
-      const v1 = shareOfA(src, 'v1');
-      const v2 = shareOfA(src, 'v2');
-      assert.ok(Math.abs(v1 - expected) < 0.02, `v1: fração de a ${v1.toFixed(3)}, esperado ${expected}`);
-      assert.ok(Math.abs(v2 - expected) < 0.02, `v2: fração de a ${v2.toFixed(3)}, esperado ${expected}`);
+      const got = shareOfA(src);
+      assert.ok(Math.abs(got - expected) < 0.02, `fração de a ${got.toFixed(3)}, esperado ${expected}`);
     });
   }
 });
 
-describe('ADR-0021 — lado imóvel no v2', () => {
+describe('pesos de nodeLayers — lado imóvel', () => {
   // Modo 'flow' (nada congela no arrasto). Nó arrastado (massa infinita)
   // contra container de peso 1 e contra folha de peso 1: o split cederia 0 ao
   // lado pesado, mas com um lado imóvel a força é igual e oposta e o pesado
@@ -60,7 +58,7 @@ d: { size: [60, 40], nodeLayers: [top] }
   for (const target of ['C', 'heavy']) {
     test(`arrastar sobre ${target === 'C' ? 'container' : 'folha'} de peso 1 o empurra`, () => {
       const ir = buildIR(parse(SRC));
-      const s = adapter.start(ir, { live: { engine: 'v2', interactionMode: 'flow' } });
+      const s = adapter.start(ir, { live: { interactionMode: 'flow' } });
       for (let i = 0; i < 300; i++) s.tick();
       const rectOf = (id) => s.positions.get(id) || s.containers.get(id);
       const before = { ...rectOf(target) };

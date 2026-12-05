@@ -12,7 +12,7 @@ describe('store — defaults', () => {
   test('initial state has DSL and default ids', () => {
     const s = createStore();
     assert.ok(s.state.dsl.length > 0);
-    assert.equal(s.state.layoutId, 'custom');
+    assert.equal(s.state.layoutId, undefined, 'há um motor só; não há escolha de layout');
     assert.equal(s.state.routerId, 'orthogonal');
   });
 
@@ -41,12 +41,10 @@ describe('store — mutations notify subscribers', () => {
     assert.equal(calls, 0);
   });
 
-  test('setLayout/setRouter/setOption update state', () => {
+  test('setRouter/setOption update state', () => {
     const s = createStore();
-    s.setLayout('off');
     s.setRouter('straight');
     s.setOption('foo', 'bar');
-    assert.equal(s.state.layoutId, 'off');
     assert.equal(s.state.routerId, 'straight');
     assert.equal(s.state.options.foo, 'bar');
   });
@@ -160,11 +158,19 @@ describe('store — persistence', () => {
   test('reloads from storage', () => {
     const s1 = createStore();
     s1.setDSL('persistent: P');
-    s1.setLayout('off');
+    s1.setRouter('straight');
 
     const s2 = createStore();
     assert.equal(s2.state.dsl, 'persistent: P');
-    assert.equal(s2.state.layoutId, 'off');
+    assert.equal(s2.state.routerId, 'straight');
+  });
+
+  test('estado salvo com layout custom/off abre sem layoutId (REQUISITOS F-0013 A4)', () => {
+    localStorage.setItem('tensegrams:dsl-v2', JSON.stringify({ dsl: 'a: A', layoutId: 'custom', routerId: 'curved' }));
+    const s = createStore();
+    assert.equal(s.state.layoutId, undefined);
+    assert.equal(s.state.dsl, 'a: A');
+    assert.equal(s.state.routerId, 'curved');
   });
 
   test('survives malformed storage', () => {

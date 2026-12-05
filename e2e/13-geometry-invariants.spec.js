@@ -1,4 +1,4 @@
-// Geometry invariants per example × router × layout.
+// Geometry invariants per example × router.
 //
 // This suite catches a class of visual bugs that pixel snapshots
 // can't reliably detect (anti-aliasing, font rendering, timing).
@@ -13,29 +13,27 @@
 //   2. Source/target anchors sit on the perimeter of their endpoint
 //      node's bounding rect (not deep inside, not far outside).
 //
-// The matrix is intentionally narrow (static layouts, all three routers,
-// the `intro` example) to keep total runtime short. `intro` declares a
-// shared collision layer, so its nodes spread into a clean, non-degenerate
-// layout under the static adapters. `live` depends on simulation
-// convergence and `forces` is designed for live mode, so both are skipped
+// The matrix is intentionally narrow (all three routers, the `intro`
+// example) to keep total runtime short. `intro` declares a shared collision
+// layer, so its nodes spread into a clean, non-degenerate layout. Geometry
+// is read after the physics settles. `forces` is skipped
 // here — their stability is exercised by other specs.
 
 import { test, expect } from '@playwright/test';
-import { gotoFresh, selectLayout, selectRouter } from './helpers.js';
+import { gotoFresh, waitSettled, selectRouter } from './helpers.js';
 
 const EXAMPLES = ['intro'];
-const LAYOUTS  = ['custom', 'off'];
 const ROUTERS  = ['straight', 'orthogonal', 'curved'];
 
 const TOL = 1.0;  // px tolerance for "on perimeter" checks
 
-async function loadExample(page, exampleId, layoutId, routerId) {
+async function loadExample(page, exampleId, routerId) {
   await gotoFresh(page);
   await page.evaluate((id) => {
     window.__store__.setDSL(window.__examples__[id]);
   }, exampleId);
-  await selectLayout(page, layoutId);
   await selectRouter(page, routerId);
+  await waitSettled(page);
   // Allow one paint pass after the cascade of setDSL → router → layout.
   await page.waitForTimeout(180);
 }
@@ -79,10 +77,10 @@ function isOrthogonalSegment(a, b, tol = 0.01) {
 }
 
 for (const example of EXAMPLES) {
-  for (const layout of LAYOUTS) {
+  {
     for (const router of ROUTERS) {
-      test(`geometry invariants — ${example} × ${layout} × ${router}`, async ({ page }) => {
-        await loadExample(page, example, layout, router);
+      test(`geometry invariants — ${example} × ${router}`, async ({ page }) => {
+        await loadExample(page, example, router);
         const geo = await readGeometry(page);
         expect(geo, 'currentLayout/currentIR exposed').not.toBeNull();
         expect(geo.edges.length, 'at least one edge routed').toBeGreaterThan(0);

@@ -13,12 +13,8 @@ test.describe('app bootstrap', () => {
 
   test('controls populate from the registries', async ({ page }) => {
     await gotoFresh(page);
-    const layoutOpts = await page.locator('#layout-select option').allTextContents();
-    expect(layoutOpts).toEqual(expect.arrayContaining([
-      expect.stringMatching(/Custom/),
-      expect.stringMatching(/Live/),
-      expect.stringMatching(/Off/),
-    ]));
+    // Há um motor de layout só: não há seletor de Layout.
+    await expect(page.locator('#layout-select')).toHaveCount(0);
     const routerOpts = await page.locator('#router-select option').allTextContents();
     expect(routerOpts.length).toBeGreaterThanOrEqual(3);
     const themeOpts = await page.locator('#theme-select option').allTextContents();

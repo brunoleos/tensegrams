@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { gotoFresh, setDSL, selectLayout, selectRouter, nodeBox } from './helpers.js';
+import { gotoFresh, setDSL, waitSettled, selectRouter, nodeBox } from './helpers.js';
 
 test.describe('layouts × routers', () => {
   test('custom + orthogonal renders an edge path for every edge', async ({ page }) => {
@@ -19,9 +19,8 @@ c: { label: C }
     expect(d.length).toBeGreaterThan(8);
   });
 
-  test('off layout respects pinned positions', async ({ page }) => {
+  test('pinned nodes stay at their pin', async ({ page }) => {
     await gotoFresh(page);
-    await selectLayout(page, 'off');
     await setDSL(page, `
 a:
   label: A
@@ -30,6 +29,7 @@ b:
   label: B
   pin: [400, 200]
 `);
+    await waitSettled(page);
     // Refit so both far-apart pins are inside the viewport (off-screen
     // nodes are culled from the DOM).
     await page.click('#fit');
@@ -42,7 +42,7 @@ b:
 
   test('live layout settles without rectangle overlap when nodes share a collision layer', async ({ page }) => {
     await gotoFresh(page);
-    await selectLayout(page, 'live');
+    await waitSettled(page);
     await setDSL(page, `
 connections:
   - [hub, client1]

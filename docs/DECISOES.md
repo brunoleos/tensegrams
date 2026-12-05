@@ -60,6 +60,15 @@ Arrastar e soltar devolve o nó às forças. Shift + arrasto (desktop) ou toque
 longo antes de arrastar (celular) fixa o nó onde foi solto. Nó com `pin` na
 DSL sempre volta ao pin.
 
+### Perdas aceitas ao apagar o motor v1 (2026-12-05)
+
+- Rótulos de aresta deixaram de ser obstáculos (o v1 os media no render e
+  desviava waypoints deles); a caixa do rótulo saiu do overlay de debug.
+- O desvio de arestas por waypoints simulados do v1 virou rota calculada (A*)
+  a cada passo do motor.
+
+Voltam, se voltarem, pelo modelo de arestas (bake-off).
+
 ### Regras de trabalho
 
 - Direto na `main`, sem PR. Cada push publica o site: o gate do `AGENTS.md`

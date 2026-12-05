@@ -7,7 +7,9 @@ export async function gotoFresh(page) {
   await page.goto('/');
   // Wait for the first paint pass — main.js calls rerender() then fitToView().
   await page.waitForSelector('svg#canvas g.nodes', { state: 'attached' });
-  await page.waitForTimeout(120);
+  // O motor é vivo: espera o exemplo padrão assentar antes de medir ou
+  // clicar (o enquadramento e as posições mudam enquanto ele anda).
+  await waitSettled(page);
 }
 
 export async function setDSL(page, text) {
@@ -33,9 +35,10 @@ export async function setConfig(page, text) {
   await page.waitForTimeout(220);
 }
 
-export async function selectLayout(page, id) {
-  await page.locator('#layout-select').selectOption(id);
-  await page.waitForTimeout(120);
+// Espera o motor físico assentar (o pipeline marca <html data-layout>
+// 'running' → 'settled' quando a sessão emite 'end').
+export async function waitSettled(page, timeout = 20_000) {
+  await page.waitForFunction(() => document.documentElement.dataset.layout === 'settled', null, { timeout });
 }
 
 export async function selectRouter(page, id) {

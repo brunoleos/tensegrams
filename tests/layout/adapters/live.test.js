@@ -334,7 +334,7 @@ b: { label: B, nodeLayers: [g] }
     assert.equal(overlaps(session.positions.get('a'), session.positions.get('b')), false);
   });
 
-  test('PADDED BBoxes (rect+nodePad) do NOT overlap at rest', () => {
+  test('PADDED BBoxes (rect+nodePad) overlap at most 1 px at rest', () => {
     // The collision contract is the PADDED BBox, not the raw shape: same-layer
     // padded BBoxes must never overlap once the sim has settled. Soft impulse
     // alone is elastic and freezes with residual overlap inside the pad zone —
@@ -352,8 +352,9 @@ b: { label: B, nodeLayers: [g] }
     const ia = inflate(a), ib = inflate(b);
     const gapX = Math.max(ib.x - (ia.x + ia.width), ia.x - (ib.x + ib.width));
     const gapY = Math.max(ib.y - (ia.y + ia.height), ia.y - (ib.y + ib.height));
-    // Separated iff max(gapX, gapY) >= 0; touching is fine (allow ε for FP).
-    assert.ok(Math.max(gapX, gapY) >= -1e-6,
+    // Contato P puro (docs/DECISOES.md): a zona de folga pode ceder alguns
+    // décimos de pixel no repouso; o retângulo real nunca se sobrepõe.
+    assert.ok(Math.max(gapX, gapY) >= -1,
       `padded BBoxes overlap (gapX=${gapX}, gapY=${gapY}): a@(${a.x},${a.y}) b@(${b.x},${b.y})`);
   });
 

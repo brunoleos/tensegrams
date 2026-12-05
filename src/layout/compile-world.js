@@ -2,8 +2,7 @@
 //
 // Traduz o GraphIR num World de corpos + contributors + constraints e expõe o
 // MESMO contrato de sessão de src/layout/adapter.js (positions/containers/
-// bounds/on/tick/update/stop/alpha), para ser um drop-in do adapter `live`
-// atrás da flag `cfg.live.engine === 'v2'`.
+// bounds/on/tick/update/stop/alpha). É o motor do adapter `live`, o único.
 //
 // Modelo físico:
 //   - corpos = leaves + containers vazios. Container com filhos é CORPO
@@ -39,7 +38,6 @@ import { createCollision } from '../physics/collision.js';
 import { createConstraint } from '../physics/constraints/index.js';
 
 const DEFAULTS = {
-  engine: 'v1',
   center: 0.012,
   damping: 0.82,
   // Contato P puro (ADR-0011): f = Kp·pen. O termo integral (Ki 0,04) mantinha
@@ -133,12 +131,18 @@ export function startLayoutV2(ir, opts = {}) {
   const idToSlot = new Map();
   const slotToNode = new Map();
   const originalInvMass = new Map();
+  const userPinned = new Set(); // slots fixados pelo usuário (fixar ao soltar)
+  // Massa inversa "em repouso" do slot: 0 se pinado (DSL ou usuário).
+  const restInvMass = (slot) => (userPinned.has(slot) ? 0 : originalInvMass.get(slot));
 
   // Warm start (R04): o pipeline passa o último frame em seedPositions
   // (rects top-left) a cada edição. Corpos com semente nascem onde estavam;
   // corpo novo nasce no primeiro lugar livre perto dos vizinhos semeados
   // (arestas da IR); sem vizinho semeado, na semente de cold start (BFS).
   const seeds = cfg.seedPositions instanceof Map ? cfg.seedPositions : null;
+  // Pins do usuário (fixar ao soltar): id -> {x, y} top-left. Vêm da sessão
+  // anterior pelo pipeline, para sobreviver a edições da DSL. Pin da DSL vence.
+  const userPinsIn = cfg.userPins instanceof Map ? cfg.userPins : null;
   const seedCenter = (id) => {
     const r = seeds && seeds.get(id);
     return r ? [r.x + (r.width || 0) / 2, r.y + (r.height || 0) / 2] : null;
@@ -157,7 +161,9 @@ export function startLayoutV2(ir, opts = {}) {
   const center = new Map();
   for (const n of bodyNodes) {
     const [w, h] = sizeOf(n);
+    const up = userPinsIn && userPinsIn.get(n.id);
     if (n.pinned) center.set(n.id, [n.pinned.x + w / 2, n.pinned.y + h / 2]);
+    else if (up) center.set(n.id, [up.x + w / 2, up.y + h / 2]);
     else { const c = seedCenter(n.id); if (c) center.set(n.id, c); }
   }
   // Corpo novo num warm restart: primeiro lugar livre (contrato padded) numa
@@ -214,7 +220,9 @@ export function startLayoutV2(ir, opts = {}) {
     idToSlot.set(n.id, slot);
     slotToNode.set(slot, n);
     originalInvMass.set(slot, invMass);
+    if (!n.pinned && userPinsIn && userPinsIn.has(n.id)) userPinned.add(slot);
   });
+  for (const slot of userPinned) world.data[slot * STRIDE + INV_MASS] = 0;
 
   // Hierarquia + regra de cobertura (container-bodies.js): um par só colide
   // diretamente se suas unidades sob o ancestral comum não compartilham layer.
@@ -283,13 +291,18 @@ export function startLayoutV2(ir, opts = {}) {
   const contributors = [
     createCentral({ k: cfg.center }),
     createTagForces({ entries: tagEntries, tagToSlots, kAttract: cfg.tagAttract, kRepel: cfg.tagRepel }),
-    createCollision({ Kp: cfg.collisionK, Ki: cfg.collisionKi, pad: cfg.collisionPadding, pairFilter, split: pairSplit }),
-    createCompositeCollision({
-      set: containerSet, H, idToSlot, layersOf, covered, split: compositeSplit,
-      Kp: cfg.compositeK ?? cfg.collisionK, pad: cfg.collisionPadding,
-    }),
     createRegionAttractor({ set: containerSet, k: cfg.regionK }),
   ];
+  // `live.collision: false` desliga a separação (nós podem se sobrepor).
+  if (cfg.collision !== false) {
+    contributors.push(
+      createCollision({ Kp: cfg.collisionK, Ki: cfg.collisionKi, pad: cfg.collisionPadding, pairFilter, split: pairSplit }),
+      createCompositeCollision({
+        set: containerSet, H, idToSlot, layersOf, covered, split: compositeSplit,
+        Kp: cfg.compositeK ?? cfg.collisionK, pad: cfg.collisionPadding,
+      }),
+    );
+  }
 
   // Campo opt-in: mola de conectividade (Fase 3). Conecta endpoints que são
   // corpos (leaves / containers vazios); arestas tocando container com filhos
@@ -341,7 +354,7 @@ export function startLayoutV2(ir, opts = {}) {
   );
 
   function anyMovable() {
-    for (const im of originalInvMass.values()) if (im > 0) return true;
+    for (const slot of originalInvMass.keys()) if (restInvMass(slot) > 0) return true;
     return false;
   }
 
@@ -471,14 +484,29 @@ export function startLayoutV2(ir, opts = {}) {
         ensureRunning();
       }
       if (patch.release) {
+        // Soltar devolve o nó às forças; com `pin: true` (Shift + arrasto ou
+        // toque longo) ele fica fixo onde caiu. Nó com `pin` na DSL sempre
+        // volta ao pin declarado.
         const rels = Array.isArray(patch.release) ? patch.release : [patch.release];
         for (const id of rels) {
           const slot = idToSlot.get(id);
           if (slot === undefined) continue;
-          d[slot * STRIDE + INV_MASS] = originalInvMass.get(slot); // volta à simulação
+          const o = slot * STRIDE;
+          const n = slotToNode.get(slot);
+          if (n.pinned) {
+            const [w, h] = sizeOf(n);
+            d[o + X] = n.pinned.x + w / 2; d[o + Y] = n.pinned.y + h / 2;
+            d[o + VX] = 0; d[o + VY] = 0;
+          } else if (patch.pin) {
+            userPinned.add(slot);
+            d[o + VX] = 0; d[o + VY] = 0;
+          } else {
+            userPinned.delete(slot);
+          }
+          d[o + INV_MASS] = restInvMass(slot);
         }
         if (cfg.interactionMode === 'frozen') {
-          for (const [slot, im] of originalInvMass) world.data[slot * STRIDE + INV_MASS] = im;
+          for (const slot of originalInvMass.keys()) world.data[slot * STRIDE + INV_MASS] = restInvMass(slot);
         }
         kick(cfg.alphaKick);
         ensureRunning();
@@ -487,6 +515,17 @@ export function startLayoutV2(ir, opts = {}) {
     tick() { stepOnce(); },
     stop() { stopped = true; cancelLoop(); },
     get alpha() { return solver.alpha; },
+    // Pins do usuário (id -> {x, y} top-left), para o pipeline repassar à
+    // próxima sessão numa edição da DSL.
+    get userPins() {
+      const out = new Map();
+      for (const slot of userPinned) {
+        const id = slotToNode.get(slot).id;
+        const r = session.positions.get(id) || session.containers.get(id);
+        if (r) out.set(id, { x: r.x, y: r.y });
+      }
+      return out;
+    },
     // Observáveis de movimento do último tick (px/tick e ½·Σ m·v²).
     get maxSpeed() { return maxSpeed; },
     get kineticEnergy() { return kineticEnergy; },

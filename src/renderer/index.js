@@ -52,7 +52,7 @@ export function createRenderer(svg) {
         new Map(),
         view,
       );
-      renderEdges(edgesGroup, { edges: culled.edges }, culled.routedEdges, view.reportLabelBBox);
+      renderEdges(edgesGroup, { edges: culled.edges }, culled.routedEdges);
 
       // Debug overlay: collision BBoxes. Rendered INTO the viewport group so
       // it shares the pan/zoom transform and world-coordinate space with the

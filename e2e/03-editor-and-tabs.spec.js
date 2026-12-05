@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { gotoFresh, setDSL, setConfig } from './helpers.js';
+import { gotoFresh, setDSL, setConfig, waitSettled } from './helpers.js';
 
 test.describe('editor pane: tabs, drawer toggle, errors', () => {
   test('DSL tab is active by default; switching toggles to the Config pane', async ({ page }) => {
@@ -49,9 +49,7 @@ b: { label: B }
 a: { label: A, nodeLayers: [g] }
 b: { label: B, nodeLayers: [g] }
 `);
-    await page.locator('#layout-select').selectOption('live');
-    // Settle.
-    await page.waitForTimeout(1500);
+    await waitSettled(page);
     const gap = () => {
       const a = document.querySelector('g.node[data-id="a"]').getAttribute('transform');
       const b = document.querySelector('g.node[data-id="b"]').getAttribute('transform');

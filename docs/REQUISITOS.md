@@ -26,10 +26,10 @@ Valem para todo diagrama, no motor único. São medidos na bancada
 
 | Id | Critério | Métrica da bancada | Estado |
 |---|---|---|---|
-| M1 | Nós e containers que compartilham layer não se sobrepõem; filhos sempre dentro do container | viol. colisão = 0; contenção = 0 | ✅ no v2 (0 no syn:100, 3 seeds); ⚠️ em `custom`/`off` |
+| M1 | Nós e containers que compartilham layer não se sobrepõem; filhos sempre dentro do container | viol. colisão = 0; contenção = 0 | ✅ 0 no syn:100, 3 seeds (`tests/layout/container-bodies.test.js`) |
 | M2 | Menos cruzamentos de arestas, pela posição dos nós | cruzamentos contra o modo passivo, mesmas seeds | sem teste; medido no bake-off |
-| M3 | Estável ao editar: editar mexe pouco no resto e a simulação para sozinha | Δ warm, reaquecimento, ticks até `end` | ✅ v2 emite `end` (testes do compile-world); limiares a fixar no bake-off |
-| M4 | Arestas desviam de nós, mesmo com o diagrama em movimento | aresta×nó | sem teste no v2 |
+| M3 | Estável ao editar: editar mexe pouco no resto e a simulação para sozinha | Δ warm, reaquecimento, ticks até `end` | ✅ emite `end` (`tests/layout/compile-world.test.js`); limiares a fixar no bake-off |
+| M4 | Arestas desviam de nós, mesmo com o diagrama em movimento | aresta×nó | sem teste no motor vivo |
 
 ## F-0001 · DSL → diagrama
 
@@ -54,16 +54,13 @@ Testes: `tests/dsl/parser.test.js`, `tests/dsl/ir.test.js`,
 Testes: `tests/layout/registry.test.js`, `tests/layout/adapter.test.js`,
 `tests/layout/adapters/live.test.js`, `tests/layout/compile-world.test.js`,
 `tests/layout/container-bodies.test.js`, `tests/layout/weights-parity.test.js`,
-`e2e/05-layouts-and-routers.spec.js`.
+`tests/integration.test.js`, `e2e/05-layouts-and-routers.spec.js`.
 
-- 🔄 A1. Hoje o seletor de Layout traz `custom` (padrão), `live` e `off`. No
-  MVP há um motor só, físico e vivo (v2); o seletor sai ou fica só com ele.
-- 🔄 A2. Hoje, no `off`, nós com `pin` ficam fixos e os demais vão ao centro.
-  No MVP: em qualquer diagrama, nó com `pin` fica no pin. ⚠️ O `custom` ignora
-  `pin` hoje.
+- ✏️ A1. Há um motor só, físico e vivo; não há seletor de Layout. (Os motores
+  `live` v1, `custom` e `off` saíram em 2026-12-05.)
+- ✏️ A2. Nó com `pin` fica no pin (`tests/integration.test.js`).
 - ✏️ A3. Nós que compartilham collision layer são separados até não haver
-  sobreposição (critério M1). ⚠️ O `custom` e o `off` deixam pares sobrepostos
-  (pós-passo limitado a 4 passes); o `live` não.
+  sobreposição (critério M1).
 - ✏️ A4. O motor expõe o contrato de sessão (`positions`, `containers`,
   `bounds`, `on`, `update`, `tick`, `stop`, `alpha`). O modelo de forças é o
   de DECISOES.md (atrator central, atrator-região, forças por tag, reação das
@@ -109,9 +106,9 @@ Testes: `tests/dsl/collision-attrs.test.js`,
   sem tag em comum, não há colisão.
 - ✏️ A2. Nós que compartilham layer são separados; cada lado absorve
   0,5 − (seu peso − peso do outro)/2 da separação, com os pesos médios das
-  layers compartilhadas. ⚠️ Não vale hoje em `custom`/`off` (ver F-0002 A3).
-- ✏️ A3. Aresta com `nodeLayers` desvia dos nós desses grupos. No motor v2 o
-  desvio é por rota calculada (A*), recalculada com o diagrama em movimento.
+  layers compartilhadas.
+- ✏️ A3. Aresta com `nodeLayers` desvia dos nós desses grupos, por rota
+  calculada (A*), recalculada com o diagrama em movimento.
 - ✅ A4. Sobreposição sem layer em comum é tolerada, sem erro.
 - ✅ A5. Peso fora de [0, 1] é grampeado e gera aviso.
 
@@ -152,7 +149,8 @@ Testes: `tests/viewport.test.js`, `e2e/06-interaction.spec.js`.
 
 ## F-0009 · Arrasto
 
-Testes: `tests/layout/adapters/live.test.js`, `e2e/06-interaction.spec.js`.
+Testes: `tests/layout/adapters/live.test.js`,
+`tests/layout/live-interaction.test.js`, `e2e/06-interaction.spec.js`.
 
 - ✏️ A1. Arrastar e soltar um nó o devolve às forças (não vira pin). Este era
   o comportamento do código; o texto antigo ("vira pin onde caiu") estava
@@ -162,11 +160,13 @@ Testes: `tests/layout/adapters/live.test.js`, `e2e/06-interaction.spec.js`.
 - ✅ A3. Arrastar um container pelo header move todos os descendentes.
 - ✅ A4. Container colapsado se move como um corpo único.
 - ✏️ A5. Com `interactionMode: flow`, nada congela durante o arrasto.
-- 🔄 A6 (novo). Shift + arrasto (desktop) fixa o nó onde foi solto. Sem teste.
-- 🔄 A7 (novo). Toque longo antes de arrastar (celular) fixa o nó onde foi
-  solto. Sem teste.
-- ✏️ A8. Nó com `pin` na DSL volta ao pin ao ser solto. ✅ no v1
-  (`live.test.js`); ⚠️ o v2 deixa onde foi solto.
+- ✏️ A6. Shift + arrasto (desktop) fixa o nó onde foi solto; o pin sobrevive
+  a edições da DSL; arrastar de novo sem o gesto o solta. Testado no motor
+  (`live-interaction.test.js`); o gesto em si, sem teste E2E.
+- ✏️ A7. Toque longo (450 ms) antes de arrastar (celular) fixa o nó onde foi
+  solto; o menu de contexto não abre no toque. Gesto sem teste E2E.
+- ✏️ A8. Nó com `pin` na DSL volta ao pin ao ser solto
+  (`live-interaction.test.js`, `live.test.js`).
 
 ## F-0010 · Abas e destaque de sintaxe
 
@@ -188,10 +188,9 @@ Testes: `tests/controls/config-schema.test.js`, `tests/dsl/config.test.js`,
 - ✅ A2. O seletor alterna entre form e YAML cru, com o mesmo estado.
 - ✅ A3. O chip `+ chave` adiciona a chave com o default do schema.
 - ✅ A4. O botão × remove a chave.
-- 🔄 A5. Campos numéricos impõem min/max. Hoje o placeholder muda conforme o
-  layout; no MVP, com um motor só, o schema expõe só o que ele lê.
-  ⚠️ Hoje: `live.engine` e os knobs do v2 não estão no schema; `router.padding`
-  não tem efeito; o reset grava `collisionK: 0.3` e o v2 usa 0,9.
+- ✏️ A5. Campos numéricos impõem min/max. O schema expõe só o que o motor lê
+  (`live.*`, `collision.nodePad`/`edgePad`); `router.padding` e os knobs de
+  rótulo do motor antigo saíram; o default de `collisionK` é 0,9.
 
 ## F-0012 · Temas
 
@@ -205,14 +204,14 @@ Testes: `e2e/02-themes.spec.js`.
 Testes: `tests/store.test.js`, `e2e/08-persistence.spec.js`,
 `e2e/04-splitter.spec.js`.
 
-- ✅ A1. No reload, DSL, config, layout, router, tema e aba ativa são
-  restaurados do localStorage.
+- ✅ A1. No reload, DSL, config, router, tema e aba ativa são restaurados do
+  localStorage.
 - ✅ A2. O estado mora na chave `tensegrams:dsl-v2`; IR e posições são
   recalculados no load.
 - ✅ A3. No boot, blobs legados (`tensegrams:dsl-v1`, `whiteboard:dsl-*`)
   são apagados.
-- 🔄 A4 (novo). Estado salvo com layout `custom` ou `off` abre no motor único,
-  sem erro. Sem teste. MVP, passo 1.
+- ✏️ A4. Estado salvo com layout `custom` ou `off` abre no motor único, sem
+  erro (`tests/store.test.js`).
 
 ## F-0014 · Splitter
 

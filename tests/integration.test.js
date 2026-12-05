@@ -11,12 +11,21 @@ import { projectIR } from '../src/controls/abstraction.js';
 import { buildCollisionResolver } from '../src/layout/collision.js';
 import { applyObstacleRouting } from '../src/routing/obstacle-route.js';
 
-async function pipeline(src, { layoutId = 'custom', routerId = 'orthogonal', focused = null } = {}) {
+// Sem requestAnimationFrame no Node, o motor é dirigido por session.tick()
+// até emitir 'end' (repouso).
+function settle(session, maxTicks = 3000) {
+  let ended = false;
+  session.on('end', () => { ended = true; });
+  for (let t = 0; !ended && t < maxTicks; t++) session.tick();
+  return ended;
+}
+
+async function pipeline(src, { routerId = 'orthogonal', focused = null } = {}) {
   const ir = projectIR(buildIR(parse(src)), focused);
-  const adapter = await getLayoutAdapter(layoutId);
+  const adapter = await getLayoutAdapter();
   const router = await getRouter(routerId);
   const session = adapter.start(ir, {});
-  await new Promise(r => session.on('end', r));
+  assert.ok(settle(session), 'o motor assenta');
   const routed = session.routedEdges || router.route(ir, session.positions);
   return { ir, positions: session.positions, containers: session.containers, routed };
 }
@@ -56,7 +65,7 @@ worker:
   label: Worker
 `;
 
-describe('pipeline — custom + orthogonal', () => {
+describe('pipeline — live + orthogonal', () => {
   test('renders all leaf nodes', async () => {
     const r = await pipeline(SRC);
     const leafIds = r.ir.nodes.filter(n => !n.hasChildren).map(n => n.id);
@@ -80,13 +89,13 @@ describe('pipeline — custom + orthogonal', () => {
   });
 });
 
-describe('pipeline — off + straight', () => {
+describe('pipeline — live + straight', () => {
   test('respects pinned nodes', async () => {
     const r = await pipeline(`
 a:
   label: A
   pin: [10, 20]
-`, { layoutId: 'off', routerId: 'straight' });
+`, { routerId: 'straight' });
     assert.deepEqual(r.positions.get('a'), { x: 10, y: 20, width: 140, height: 48 });
   });
 });
@@ -105,7 +114,7 @@ describe('pipeline — projection (abstraction drill-in)', () => {
   });
 });
 
-describe('pipeline — every router works with custom layout', () => {
+describe('pipeline — every router works with the live engine', () => {
   for (const routerId of ['straight', 'orthogonal', 'curved']) {
     test(`router ${routerId} produces routed edges`, async () => {
       const r = await pipeline(SRC, { routerId });
@@ -133,17 +142,16 @@ blk:
 ? [a, b]
 : { nodeLayers: [wire] }
 `;
-  // `off` honors pins, so the obstacle (blk) sits between a and b; this
-  // exercises real obstacle routing. `custom` ignores pins, so its nodes
-  // would all coincide — not a meaningful obstacle-routing scenario.
-  for (const layoutId of ['off']) {
+  // Pins put the obstacle (blk) between a and b, so this exercises real
+  // obstacle routing.
+  {
     for (const routerId of ['straight', 'orthogonal', 'curved']) {
-      test(`${layoutId} + ${routerId}: collision attrs route cleanly`, async () => {
+      test(`live + ${routerId}: collision attrs route cleanly`, async () => {
         const ir = buildIR(parse(COLL));
-        const adapter = await getLayoutAdapter(layoutId);
+        const adapter = await getLayoutAdapter();
         const router = await getRouter(routerId);
         const session = adapter.start(ir, {});
-        await new Promise(r => session.on('end', r));
+        assert.ok(settle(session));
         const rects = new Map(session.positions);
         for (const [id, rc] of session.containers) rects.set(id, rc);
         const raw = router.route(ir, rects);

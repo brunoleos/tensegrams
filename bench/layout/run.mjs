@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // CLI do harness.
-//   node run.mjs [--scenarios ex:,syn:30] [--variants live-v1,live-v2] [--max-ticks 1500]
+//   node run.mjs [--scenarios ex:,syn:30] [--variants live,live+spring] [--max-ticks 1500]
 //                [--seeds 1,2,3] [--no-stability] [--no-determinism] [--reheat-only] [--external ./meu-layout.mjs]
 //                [--out results/results.json] [--md results/table.md]
 // --external: módulo que exporta `default` (ou `variants`) = variante(s) criadas com

@@ -29,7 +29,6 @@ const LEGACY_KEYS = ['tensegrams:dsl-v1', 'whiteboard:dsl-v2', 'whiteboard:dsl-v
 const DEFAULT_PERSISTED = {
   dsl: EXAMPLES.quad,
   config: '',
-  layoutId: 'custom',
   routerId: 'orthogonal',
   options: {},
   viewState: { hiddenLayers: [], focusedContainer: null },
@@ -105,7 +104,6 @@ export function createStore() {
 
     setDSL:        makeSetter(() => persisted.dsl,      (v) => { persisted.dsl = v; },      { persist: true }),
     setConfig:     makeSetter(() => persisted.config,   (v) => { persisted.config = v; },   { persist: true }),
-    setLayout:     makeSetter(() => persisted.layoutId, (v) => { persisted.layoutId = v; }, { persist: true }),
     setRouter:     makeSetter(() => persisted.routerId, (v) => { persisted.routerId = v; }, { persist: true }),
 
     setTheme:        makeSetter(() => persisted.ui.theme,        (v) => { persisted.ui.theme = v; },        { persist: true }),
@@ -169,9 +167,12 @@ export function createStore() {
 
 function mergePersisted(loaded) {
   if (!loaded) return cloneDefaults();
+  // `layoutId` saiu com os motores custom/off (há um motor só); um estado
+  // salvo antigo não pode reintroduzi-lo.
+  const { layoutId: _dropped, ...rest } = loaded;
   return {
     ...DEFAULT_PERSISTED,
-    ...loaded,
+    ...rest,
     options:   { ...DEFAULT_PERSISTED.options,   ...(loaded.options   || {}) },
     viewState: { ...DEFAULT_PERSISTED.viewState, ...(loaded.viewState || {}) },
     ui:        { ...DEFAULT_PERSISTED.ui,        ...(loaded.ui        || {}) },

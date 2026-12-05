@@ -1,8 +1,7 @@
 // Layout Adapter contract (JSDoc — no TypeScript).
 //
-// Every adapter implements the same session-based contract. Static adapters
-// (off, custom, dagre, elk) emit one 'tick' then 'end'. Streaming adapters
-// (live) emit ticks continuously until stop() or alpha-decay.
+// Contrato de sessão do motor de layout (o único hoje é o físico vivo, que
+// emite 'tick' a cada passo e 'end' quando assenta).
 //
 // @typedef {Object} LayoutAdapter
 // @property {string} id
@@ -58,17 +57,3 @@ export function emptySession() {
 }
 
 export const DEFAULT_OPTIONS = {};
-
-// Deterministic seed for the static adapters (custom / off): every body
-// lands in a tight overlapping cluster around the origin. Positions are
-// distinct (never exactly coincident) so edge geometry stays well-defined
-// and the collision post-pass gets a non-degenerate starting spread.
-// Without a collision layer the bodies simply stay stacked here.
-export function centerSeed(index, count, width, height) {
-  const angle = (index / Math.max(1, count)) * Math.PI * 2;
-  const r = 28 + 12 * (index % 3);
-  return {
-    x: Math.cos(angle) * r - width / 2,
-    y: Math.sin(angle) * r - height / 2,
-  };
-}

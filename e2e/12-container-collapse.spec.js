@@ -8,7 +8,7 @@
 //   - FAB action "Ocultar conteúdo" mirrors the menu
 
 import { test, expect } from '@playwright/test';
-import { gotoFresh, setDSL, selectLayout } from './helpers.js';
+import { gotoFresh, setDSL, waitSettled } from './helpers.js';
 
 const DSL = `
 connections:
@@ -24,9 +24,8 @@ client: { label: Client, nodeLayers: [g] }
 async function setup(page) {
   await gotoFresh(page);
   await setDSL(page, DSL);
-  // 'off' layout: positions are deterministic, no live simulation.
-  await selectLayout(page, 'off');
-  await page.waitForTimeout(200);
+  // Taps need still targets: wait for the physics to settle.
+  await waitSettled(page);
 }
 
 // `g.node`'s boundingBox can be wider than the visible frame (label
@@ -34,8 +33,8 @@ async function setup(page) {
 async function rectBox(page, id) {
   return await page.locator(`g.node[data-id="${id}"] .node-rect`).boundingBox();
 }
-// Bottom-left of the container body — past the leaf row in the 'off'
-// grid (which stacks children at the TOP of the container).
+// Bottom-left of the container body — inside the bottom padding, below
+// the children.
 async function tapBody(page, id, button) {
   const r = await rectBox(page, id);
   const opts = button ? { button } : undefined;

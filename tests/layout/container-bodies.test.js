@@ -14,7 +14,7 @@ import { synthYaml } from '../../bench/layout/lib/scenarios.mjs';
 const ir = (src) => buildIR(parse(src));
 
 function settle(irv, live = {}, maxTicks = 3000) {
-  const s = startLayoutV2(irv, { live: { engine: 'v2', ...live } });
+  const s = startLayoutV2(irv, { live: { ...live } });
   let ended = false;
   s.on('end', () => { ended = true; });
   let t = 0;

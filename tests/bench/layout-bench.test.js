@@ -18,9 +18,9 @@ describe('bench/layout — fumaça', () => {
     assert.notEqual(seeded[0].yaml, seeded[1].yaml, 'seeds diferentes geram grafos diferentes');
   });
 
-  test('live-v2 termina (emite end) e é determinístico no ex:quad', async () => {
+  test('live termina (emite end) e é determinístico no ex:quad', async () => {
     const [scenario] = builtinScenarios({ include: ['ex:quad'] });
-    const rec = await evaluate(scenario, variant('live-v2'), { stability: false, perturb: false });
+    const rec = await evaluate(scenario, variant('live'), { stability: false, perturb: false });
     assert.equal(rec.ended, true, 'v2 emite end antes de --max-ticks');
     assert.ok(rec.ticks > 0 && rec.ticks < 1500, `ticks=${rec.ticks}`);
     assert.equal(rec.deterministic, true);

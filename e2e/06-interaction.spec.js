@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { gotoFresh, setDSL, selectLayout, nodeBox } from './helpers.js';
+import { gotoFresh, setDSL, waitSettled, nodeBox } from './helpers.js';
 
 test.describe('viewport: wheel zoom, drag pan, fit', () => {
   test('mouse wheel zooms in/out and updates the HUD', async ({ page }) => {
@@ -94,6 +94,8 @@ worker: { parent: backend, label: Worker }
       await page.click('#editor-toggle');
     }
 
+    // The target must be still: wait for the physics to settle.
+    await waitSettled(page);
     // Aim for the bottom-left padding of the container — past the leaf
     // row in the layout. Use `.node-rect` (the visual frame) since the
     // `g.node` bbox includes label glyph overflow.
@@ -130,6 +132,7 @@ worker: { parent: backend, label: Worker }
     if (viewport && viewport.width < 760) {
       await page.click('#editor-toggle');
     }
+    await waitSettled(page);
     const r = await page.locator('g.node[data-id="backend"] .node-rect').boundingBox();
     await page.mouse.dblclick(r.x + r.width * 0.05, r.y + r.height - 6);
     // Breadcrumb shows the drill-in separator + the container label.
@@ -165,7 +168,7 @@ backend: { label: backend }
 auth: { parent: backend, label: Auth }
 worker: { parent: backend, label: Worker }
 `);
-    await selectLayout(page, 'live');
+    await waitSettled(page);
     await page.waitForTimeout(3000);
     const bRect = await page.locator('g.node[data-id="backend"] .node-rect').boundingBox();
     const apiRect = await page.locator('g.node[data-id="api"] .node-rect').boundingBox();
@@ -206,7 +209,7 @@ api: { parent: backend, label: API }
 db:  { parent: backend, label: Database }
 client: { label: Client, nodeLayers: [g] }
 `);
-    await selectLayout(page, 'live');
+    await waitSettled(page);
     await page.waitForTimeout(2500);
     // Collapse via the store — header tap in live mode races against
     // the simulation moving the container.
@@ -241,7 +244,7 @@ api: { parent: backend, label: API }
 db:  { parent: backend, label: Database }
 client: { label: Client }
 `);
-    await selectLayout(page, 'live');
+    await waitSettled(page);
     await page.waitForTimeout(1500);
     const beforeApi = await nodeBox(page, 'api');
     const beforeDb  = await nodeBox(page, 'db');
@@ -278,7 +281,7 @@ a: { label: A, nodeLayers: [g] }
 b: { label: B, nodeLayers: [g] }
 c: { label: C, nodeLayers: [g] }
 `);
-    await selectLayout(page, 'live');
+    await waitSettled(page);
     await page.waitForTimeout(1500);
     const before = await nodeBox(page, 'a');
     const target = await page.evaluate((id) => {
@@ -308,7 +311,7 @@ a: { label: A, nodeLayers: [g] }
 b: { label: B, nodeLayers: [g] }
 c: { label: C, nodeLayers: [g] }
 `);
-    await selectLayout(page, 'live');
+    await waitSettled(page);
     await page.waitForTimeout(5500); // let initial sim settle
     const bBefore = await nodeBox(page, 'b');
     const cBefore = await nodeBox(page, 'c');

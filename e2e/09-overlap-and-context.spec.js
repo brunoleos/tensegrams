@@ -1,36 +1,17 @@
 import { test, expect } from '@playwright/test';
-import { gotoFresh, setDSL, selectLayout } from './helpers.js';
+import { gotoFresh, setDSL, waitSettled } from './helpers.js';
 
-test.describe('config placeholder reflects the selected layout', () => {
-  test('switching layout updates the Config placeholder', async ({ page }) => {
+test.describe('config placeholder', () => {
+  test('mostra os knobs do motor e o bloco de colisão', async ({ page }) => {
     await gotoFresh(page);
     await page.click('#tab-config');
-    // Default layout is 'custom' — static, no live force block.
-    const customPh = await page.locator('#config-editor').getAttribute('placeholder');
-    expect(customPh).not.toContain('live:');
-
-    await selectLayout(page, 'live');
-    const livePh = await page.locator('#config-editor').getAttribute('placeholder');
-    expect(livePh).toContain('live:');
-    expect(livePh).toContain('damping');
-
-    await selectLayout(page, 'off');
-    const offPh = await page.locator('#config-editor').getAttribute('placeholder');
-    expect(offPh).not.toContain('live:');
-  });
-
-  test('every placeholder includes the collision pad block', async ({ page }) => {
-    // Collision layers themselves are declared in the DSL; the YAML
-    // config only carries the two global pad knobs.
-    await gotoFresh(page);
-    await page.click('#tab-config');
-    for (const id of ['custom', 'live', 'off']) {
-      await selectLayout(page, id);
-      const ph = await page.locator('#config-editor').getAttribute('placeholder');
-      expect(ph, `placeholder for ${id} missing collision block`).toContain('collision:');
-      expect(ph, `placeholder for ${id} missing nodePad`).toContain('nodePad');
-      expect(ph, `placeholder for ${id} missing edgePad`).toContain('edgePad');
-    }
+    await page.click('#cfg-mode-text');
+    const ph = await page.locator('#config-editor').getAttribute('placeholder');
+    expect(ph).toContain('live:');
+    expect(ph).toContain('damping');
+    expect(ph).toContain('collision:');
+    expect(ph).toContain('nodePad');
+    expect(ph).toContain('edgePad');
   });
 });
 
@@ -49,7 +30,7 @@ inner1: { parent: box, label: I1 }
 inner2: { parent: box, label: I2 }
 outside: { label: Outside, nodeLayers: [g] }
 `);
-    await selectLayout(page, 'live');
+    await waitSettled(page);
     // Let the sim settle.
     await page.waitForTimeout(2500);
 
@@ -87,7 +68,7 @@ box2: { label: box2, nodeLayers: [g] }
 a2: { parent: box2, label: A2 }
 b2: { parent: box2, label: B2 }
 `);
-    await selectLayout(page, 'live');
+    await waitSettled(page);
     await page.waitForTimeout(3000);
 
     const result = await page.evaluate(() => {
@@ -120,7 +101,7 @@ inner1: { parent: box, label: I1 }
 inner2: { parent: box, label: I2 }
 outside: { label: Outside }
 `);
-    await selectLayout(page, 'live');
+    await waitSettled(page);
     await page.waitForTimeout(2500);
     // No collision labels → resolver never forces separation; we only
     // assert the simulation completed without throwing.
@@ -142,7 +123,7 @@ blocker: { label: Block, nodeLayers: [wire] }
 ? [a, b]
 : { nodeLayers: [wire] }
 `);
-    await selectLayout(page, 'live');
+    await waitSettled(page);
     await page.waitForTimeout(2500);
     expect(errs).toEqual([]);
     // The edge must still render.
@@ -240,9 +221,8 @@ a: { label: A, viewLayers: [infra], nodeLayers: [g] }
 b: { label: B, viewLayers: [data],  nodeLayers: [g] }
 c: { label: C, viewLayers: [data],  nodeLayers: [g] }
 `);
-    // Select live and let it settle around the 3-node configuration.
-    await page.locator('#layout-select').selectOption('live');
-    await page.waitForTimeout(2500);
+    // Let it settle around the 3-node configuration.
+    await waitSettled(page);
     const before = await page.evaluate(() => {
       const b = document.querySelector('g.node[data-id="b"]');
       const m = (b.getAttribute('transform') || '').match(/translate\(([-\d.]+)\s+([-\d.]+)\)/);
