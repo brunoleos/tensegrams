@@ -41,12 +41,17 @@ describe('store — mutations notify subscribers', () => {
     assert.equal(calls, 0);
   });
 
-  test('setRouter/setOption update state', () => {
+  test('setRouter updates state', () => {
     const s = createStore();
     s.setRouter('straight');
-    s.setOption('foo', 'bar');
     assert.equal(s.state.routerId, 'straight');
-    assert.equal(s.state.options.foo, 'bar');
+  });
+
+  test('estado salvo com `options` (nunca escrito pelo app) abre sem ele', () => {
+    localStorage.setItem('tensegrams:dsl-v2', JSON.stringify({ dsl: 'a: A', options: { live: { damping: 0.1 } } }));
+    const s = createStore();
+    assert.equal(s.state.dsl, 'a: A');
+    assert.equal(s.state.options, undefined);
   });
 
   test('setHiddenLayers stores a copy', () => {

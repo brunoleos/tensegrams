@@ -55,7 +55,7 @@ export async function buildDebugPack(store) {
     schema: 'tensegrams-debug-pack/1',
     capturedAt: new Date().toISOString(),
     build: { version: VERSION, url: location.href, viewport: { w: innerWidth, h: innerHeight }, ua: navigator.userAgent },
-    inputs: { dsl: state.dsl, config: state.config ?? null, parsedOptions: state.options ?? null },
+    inputs: { dsl: state.dsl, config: state.config ?? null },
     selection: { layoutId: 'live', routerId: state.routerId },
     ir: ir ? serialise(ir) : null,
     layout: layout ? serialise(layout) : null,

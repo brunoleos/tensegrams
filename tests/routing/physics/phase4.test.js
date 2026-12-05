@@ -152,6 +152,6 @@ describe('physics fase 4 — engine flag default', () => {
     // obstáculos sem inserir corner intermediário (fissão).
     // Flag fica opt-in via options.routing.engine = 'physics' até
     // fissão amadurecer.
-    assert.equal(s.state.options.routing, undefined);
+    assert.equal(s.state.options?.routing, undefined);
   });
 });

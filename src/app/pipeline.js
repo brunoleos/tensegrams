@@ -163,7 +163,7 @@ export function createPipeline(deps) {
       return;
     }
 
-    const mergedOpts = { ...store.state.options, ...configResult.options };
+    const mergedOpts = { ...configResult.options };
     if (seedPositions && seedPositions.size) {
       mergedOpts.live = { ...(mergedOpts.live || {}), seedPositions, seedAlpha };
     }
@@ -312,7 +312,7 @@ export function createPipeline(deps) {
   // a reflow animation for the remaining nodes.
   function graphSig(s) {
     return s.dsl + '' + s.config + '' + s.routerId + ''
-         + JSON.stringify(s.options) + '' + JSON.stringify(s.viewState)
+         + JSON.stringify(s.viewState)
          + '' + JSON.stringify(s.collapsedContainers) + '' + (s.debugBBoxes ? '1' : '0');
   }
 

@@ -30,7 +30,6 @@ const DEFAULT_PERSISTED = {
   dsl: EXAMPLES.quad,
   config: '',
   routerId: 'orthogonal',
-  options: {},
   viewState: { hiddenLayers: [], focusedContainer: null },
   ui: {
     theme: 'dark',
@@ -119,14 +118,6 @@ export function createStore() {
       persisted.ui.editorHeight = v;
     }, { persist: true }),
 
-    // `setOption` writes to a nested map; dedupe per-key is not worth
-    // the bookkeeping (callers are rare).
-    setOption(key, value) {
-      persisted.options[key] = value;
-      persist();
-      emit();
-    },
-
     setHiddenLayers(arr) {
       persisted.viewState.hiddenLayers = arr.slice();
       persist();
@@ -167,13 +158,13 @@ export function createStore() {
 
 function mergePersisted(loaded) {
   if (!loaded) return cloneDefaults();
-  // `layoutId` saiu com os motores custom/off (há um motor só); um estado
-  // salvo antigo não pode reintroduzi-lo.
-  const { layoutId: _dropped, ...rest } = loaded;
+  // `layoutId` saiu com os motores custom/off (há um motor só) e `options`
+  // (nunca escrito pelo app: o ajuste do motor mora na config); um estado
+  // salvo antigo não pode reintroduzi-los.
+  const { layoutId: _dropped, options: _droppedOptions, ...rest } = loaded;
   return {
     ...DEFAULT_PERSISTED,
     ...rest,
-    options:   { ...DEFAULT_PERSISTED.options,   ...(loaded.options   || {}) },
     viewState: { ...DEFAULT_PERSISTED.viewState, ...(loaded.viewState || {}) },
     ui:        { ...DEFAULT_PERSISTED.ui,        ...(loaded.ui        || {}) },
   };
@@ -182,7 +173,6 @@ function mergePersisted(loaded) {
 function cloneDefaults() {
   return {
     ...DEFAULT_PERSISTED,
-    options:   { ...DEFAULT_PERSISTED.options },
     viewState: { ...DEFAULT_PERSISTED.viewState },
     ui:        { ...DEFAULT_PERSISTED.ui },
   };
