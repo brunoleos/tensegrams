@@ -7,10 +7,6 @@ const BUILTIN = {
   live: () => import('./adapters/live/index.js').then(m => m.adapter),
 };
 
-const DESCRIPTORS = [
-  { id: 'live', label: 'Live (forças)', lazy: false, caps: { containers: true, layered: false, interactive: true, providesRouting: false } },
-];
-
 const cache = new Map();
 
 export function getLayoutAdapter(id = DEFAULT_LAYOUT_ID) {
@@ -20,8 +16,4 @@ export function getLayoutAdapter(id = DEFAULT_LAYOUT_ID) {
     cache.set(id, builtin());
   }
   return cache.get(id);
-}
-
-export function listLayoutAdapters() {
-  return DESCRIPTORS.slice();
 }

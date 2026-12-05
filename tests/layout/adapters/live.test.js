@@ -24,7 +24,6 @@ function runUntilSettled(session, maxTicks = 600) {
 describe('live adapter — caps & lifecycle', () => {
   test('declares interactive caps', () => {
     assert.equal(adapter.caps.interactive, true);
-    assert.equal(adapter.caps.containers, true);
     assert.equal(adapter.id, 'live');
   });
 

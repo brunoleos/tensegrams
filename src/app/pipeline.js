@@ -227,8 +227,7 @@ export function createPipeline(deps) {
       if (session.containers) {
         for (const [id, rect] of session.containers) routingRects.set(id, rect);
       }
-      const rawEdges = session.routedEdges
-        || router.route(ir, routingRects, mergedOpts.router || {});
+      const rawEdges = router.route(ir, routingRects, mergedOpts.router || {});
       // Branch de engine de routing. Sem default privilegiado por design
       // (ADR-0009): algébrico e físico são plugins co-iguais. Enquanto o
       // algébrico é o único engine maduro, ele é o fallback PRAGMÁTICO

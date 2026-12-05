@@ -1,18 +1,10 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { getLayoutAdapter, listLayoutAdapters, DEFAULT_LAYOUT_ID } from '../../src/layout/registry.js';
+import { getLayoutAdapter, DEFAULT_LAYOUT_ID } from '../../src/layout/registry.js';
 
 describe('layout registry — motor único', () => {
-  test('lista só o motor físico vivo', () => {
-    assert.deepEqual(listLayoutAdapters().map(d => d.id), ['live']);
+  test('o motor padrão é o físico vivo', () => {
     assert.equal(DEFAULT_LAYOUT_ID, 'live');
-  });
-
-  test('descriptors expose caps', () => {
-    for (const d of listLayoutAdapters()) {
-      assert.ok(typeof d.caps === 'object' && d.caps !== null);
-      assert.equal(d.caps.interactive, true);
-    }
   });
 
   test('getLayoutAdapter sem id carrega o live', async () => {

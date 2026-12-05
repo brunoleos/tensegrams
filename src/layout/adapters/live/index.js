@@ -7,8 +7,7 @@ import { startLayoutV2 } from '../../compile-world.js';
 export const adapter = {
   id: 'live',
   label: 'Live (forças)',
-  caps: { containers: true, ports: false, layered: false, interactive: true, providesRouting: false },
-  async load() { /* nada a carregar */ },
+  caps: { interactive: true },
   start(ir, opts = {}) {
     return startLayoutV2(ir, opts);
   },

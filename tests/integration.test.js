@@ -26,7 +26,7 @@ async function pipeline(src, { routerId = 'orthogonal', focused = null } = {}) {
   const router = await getRouter(routerId);
   const session = adapter.start(ir, {});
   assert.ok(settle(session), 'o motor assenta');
-  const routed = session.routedEdges || router.route(ir, session.positions);
+  const routed = router.route(ir, session.positions);
   return { ir, positions: session.positions, containers: session.containers, routed };
 }
 

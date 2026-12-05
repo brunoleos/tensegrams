@@ -1,59 +1,37 @@
-// Layout Adapter contract (JSDoc — no TypeScript).
+// Layout Adapter contract (JSDoc — no TypeScript; this file has no code).
 //
-// Contrato de sessão do motor de layout (o único hoje é o físico vivo, que
-// emite 'tick' a cada passo e 'end' quando assenta).
+// Contrato de sessão do motor de layout. Há um motor só, o físico vivo
+// (adapter `live`, src/layout/adapters/live/index.js → startLayoutV2 em
+// src/layout/compile-world.js), que emite 'tick' a cada passo e 'end' quando
+// assenta. Os leitores do contrato são o pipeline (src/app/pipeline.js), os
+// gestos (src/app/gestures.js) e a bancada (bench/layout).
 //
 // @typedef {Object} LayoutAdapter
-// @property {string} id
+// @property {string} id                       // 'live'
 // @property {string} label
-// @property {LayoutCapabilities} caps
-// @property {() => Promise<void>} load
-// @property {(ir: GraphIR, opts: LayoutOptions, signal?: AbortSignal) => LayoutSession} start
+// @property {{interactive: boolean}} caps     // interactive: aceita drag/release via update()
+// @property {(ir: GraphIR, opts: LayoutOptions) => LayoutSession} start
 //
-// @typedef {Object} LayoutCapabilities
-// @property {boolean} containers
-// @property {boolean} ports
-// @property {boolean} layered
-// @property {boolean} interactive
-// @property {boolean} providesRouting
+// @typedef {Object} LayoutOptions             // a config mesclada (store + aba Config)
+// @property {Object=} live                    // knobs do motor (ver config-schema.js), mais,
+//                                             // vindos do pipeline numa re-renderização:
+//                                             //   seedPositions: Map<id, rect> (warm start),
+//                                             //   seedAlpha: number,
+//                                             //   userPins: Map<id, {x, y}>
+// @property {{nodePad?: number, edgePad?: number, avoidNodes?: boolean}=} collision
 //
-// @typedef {Object} LayoutOptions
-// @property {Set<string>=} scope    // engine selective-loading hint: if provided,
-//                                   // adapter may compute positions only for these
-//                                   // ids and leave others at last known positions.
-//                                   // Used by live mode for incremental re-layout.
-// @property {{x,y,width,height}=} viewportWorld  // optional viewport rect in world
-//                                                // coords; offline adapters ignore it,
-//                                                // live/streaming may down-prioritize
-//                                                // off-screen forces.
+// @typedef {{x:number,y:number,width:number,height:number}} Rect
 //
 // @typedef {Object} LayoutSession
-// @property {Map<string, {x:number,y:number,width:number,height:number}>} positions
-// @property {Map<string, {x:number,y:number,width:number,height:number,padding:number}>} containers
-// @property {Map<string, RoutedEdge>=} routedEdges
-// @property {{x:number,y:number,width:number,height:number}} bounds
-// @property {(event: 'tick'|'end'|'error', cb: Function) => () => void} on
-// @property {(patch: Object) => void} update
+// @property {Map<string, Rect>} positions      // leaves e containers vazios (top-left)
+// @property {Map<string, Rect & {padding:number}>} containers  // containers com filhos
+// @property {Rect} bounds
+// @property {(event: 'tick'|'end', cb: (session) => void) => () => void} on
+// @property {(patch: {drag?: DragSpec|DragSpec[], release?: string|string[], pin?: boolean}) => void} update
+//                                             // DragSpec = {id, x, y} (top-left em coords de mundo)
+// @property {() => void} tick                  // um passo manual (Node/testes: sem rAF)
 // @property {() => void} stop
-
-export function emptySession() {
-  const listeners = { tick: new Set(), end: new Set(), error: new Set() };
-  let stopped = false;
-  return {
-    positions: new Map(),
-    containers: new Map(),
-    bounds: { x: 0, y: 0, width: 0, height: 0 },
-    on(event, cb) {
-      listeners[event].add(cb);
-      return () => listeners[event].delete(cb);
-    },
-    emit(event, payload) {
-      for (const cb of listeners[event]) cb(payload);
-    },
-    update() { /* no-op for static */ },
-    stop() { stopped = true; },
-    get stopped() { return stopped; },
-  };
-}
-
-export const DEFAULT_OPTIONS = {};
+// @property {number} alpha                     // getter: temperatura atual do solver
+// @property {Map<string, {x:number,y:number}>} userPins  // getter: nós fixados ao soltar
+// @property {number} maxSpeed                  // getter: maior velocidade do último tick (px/tick)
+// @property {number} kineticEnergy             // getter: ½·Σ m·v² do último tick

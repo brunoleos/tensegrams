@@ -51,7 +51,7 @@ Testes: `tests/dsl/parser.test.js`, `tests/dsl/ir.test.js`,
 
 ## F-0002 · Motor de layout
 
-Testes: `tests/layout/registry.test.js`, `tests/layout/adapter.test.js`,
+Testes: `tests/layout/registry.test.js`,
 `tests/layout/adapters/live.test.js`, `tests/layout/compile-world.test.js`,
 `tests/layout/container-bodies.test.js`, `tests/layout/weights-parity.test.js`,
 `tests/integration.test.js`, `e2e/05-layouts-and-routers.spec.js`.

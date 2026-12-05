@@ -417,7 +417,7 @@ export function startLayoutV2(ir, opts = {}) {
   }
 
   // ---- sessão (contrato do adapter) ----
-  const listeners = { tick: new Set(), end: new Set(), error: new Set() };
+  const listeners = { tick: new Set(), end: new Set() };
   let stopped = false, endEmitted = false, rafHandle = null;
 
   function emit(ev) { for (const cb of listeners[ev]) cb(session); }
