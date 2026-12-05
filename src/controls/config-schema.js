@@ -31,11 +31,15 @@ export const SCHEMA = [
     help: 'Limiar de alpha em que a simulação congela.' },
   { path: ['live', 'alphaKick'],        type: 'number', min: 0, max: 1, step: 0.01, default: 0.5,
     help: 'Energia injetada em drag/release.' },
-  { path: ['live', 'warmKick'],         type: 'number', min: 0, max: 1, step: 0.01, default: 0.05,
+  { path: ['live', 'warmKick'],         type: 'number', min: 0, max: 1, step: 0.005, default: 0.01,
     help: 'Energia mínima ao reabrir a cena após editar a DSL ou a config.' },
   { path: ['live', 'interactionMode'], type: 'enum',
     values: ['frozen', 'flow'], default: 'frozen',
     help: 'frozen (default): durante o arraste os outros nós ficam suspensos. flow: simulação contínua, nada é suspenso.' },
+
+  // ----- router -----
+  { path: ['router', 'cornerRadius'], type: 'number', min: 0, max: 40, step: 1, default: 8,
+    help: 'Raio dos cantos das arestas com dobras (0 = canto vivo).' },
 
   // ----- collision -----
   { path: ['collision', 'nodePad'], type: 'number', min: 0, max: 60, step: 1, default: 12,

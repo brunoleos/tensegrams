@@ -74,6 +74,10 @@ Decidido (sua escolha, 2026-12-05):
   bloqueio pré-calculado e obstáculos sob demanda (syn:100: 333 → 56 ms por
   roteamento completo); acima de 12 ms por quadro, o desvio é refeito quando
   o motor assenta.
+- **Energia do reinício após editar (`live.warmKick`) de 0,05 para 0,01**:
+  com a semente por stress, reabrir a mesma cena deslocava o syn:100 em até
+  35 px; com 0,01, 5,7 px (deslocamento após uma edição: 12 → 4,4 px), sem
+  mudar cruzamentos nem sobreposição.
 - **Hipótese C (arestas como corpos) depois do MVP**, contra este MVP como
   linha de base.
 

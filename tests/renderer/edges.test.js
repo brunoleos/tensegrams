@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { installDOM, makeSVG } from '../dom-mock.js';
 
 installDOM();
-const { renderEdges } = await import('../../src/renderer/edges.js');
+const { renderEdges, roundedD } = await import('../../src/renderer/edges.js');
 
 function makeG() {
   const svg = makeSVG();
@@ -238,3 +238,15 @@ describe('renderEdges', () => {
     assert.match(path.getAttribute('marker-end'), /filledArrow/);
   });
 });
+
+describe('roundedD — cantos arredondados', () => {
+  test('cada vértice interno vira um arco Q com o raio pedido', () => {
+    const d = roundedD([{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }], 10);
+    assert.equal(d, 'M 0 0 L 90 0 Q 100 0, 100 10 L 100 100');
+  });
+  test('o raio é limitado à metade dos trechos vizinhos', () => {
+    const d = roundedD([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 100 }], 40);
+    assert.equal(d, 'M 0 0 L 5 0 Q 10 0, 10 5 L 10 100');
+  });
+});
+

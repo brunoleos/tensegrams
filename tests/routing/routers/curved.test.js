@@ -22,4 +22,22 @@ describe('curved router', () => {
     assert.ok(e.points[0].x >= a.x && e.points[0].x <= a.x + a.width);
     assert.ok(e.points[3].x >= b.x && e.points[3].x <= b.x + b.width);
   });
+
+  test('curva de verdade: pontos de controle fora da reta entre as âncoras', () => {
+    const e = router.route(ir, positions).get('e1');
+    const [p0, c1, c2, p3] = e.points;
+    const cross = (a, b, c) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+    assert.ok(Math.abs(cross(p0, p3, c1)) > 1, 'c1 fora da reta');
+    assert.ok(Math.abs(cross(p0, p3, c2)) > 1, 'c2 fora da reta');
+  });
+
+  test('sai e entra perpendicular à face voltada para o outro nó', () => {
+    const e = router.route(ir, positions).get('e1');
+    const [p0, c1, c2, p3] = e.points;
+    assert.equal(p0.x, 100, 'face direita de a');
+    assert.equal(p3.x, 400, 'face esquerda de b');
+    assert.equal(c1.y, p0.y, 'tangente horizontal na saída');
+    assert.equal(c2.y, p3.y, 'tangente horizontal na chegada');
+  });
 });
+

@@ -45,4 +45,6 @@ export const CONFIG_PLACEHOLDER = `live:
   collision: true
 collision:
   nodePad: 12
-  edgePad: 8`;
+  edgePad: 8
+router:
+  cornerRadius: 8`;

@@ -2,7 +2,10 @@ import { ensureEl, createSvgEl } from './ensure-el.js';
 import { markerUrl } from './edge-end-styles.js';
 import { midPoint } from '../routing/geometry.js';
 
-export function renderEdges(group, ir, routedEdges) {
+// `opts.cornerRadius`: raio dos cantos de polilinhas (ortogonal/reta com
+// desvio); 0 = canto vivo.
+export function renderEdges(group, ir, routedEdges, opts = {}) {
+  const cornerRadius = Math.max(0, Number(opts.cornerRadius) || 0);
   const alive = new Set();
   for (const e of ir.edges) {
     const re = routedEdges.get(e.id);
@@ -14,7 +17,7 @@ export function renderEdges(group, ir, routedEdges) {
     el.setAttribute('data-target', e.target);
 
     const path = el.querySelector('path.edge-path');
-    path.setAttribute('d', edgeD(re));
+    path.setAttribute('d', edgeD(re, cornerRadius));
     // startStyle attaches at the `from` endpoint (source); endStyle at
     // `to` (target). Both fall back to safe defaults applied by the IR
     // builder so we never see undefined here.
@@ -140,7 +143,7 @@ function sizeMask(mask, fill, points) {
   fill.setAttribute('height', h);
 }
 
-function edgeD(re) {
+function edgeD(re, cornerRadius = 0) {
   const p = re.points;
   // Classic Bezier from the curved router: [start, c1, c2, end].
   if (re.kind === 'curve' && p.length === 4) {
@@ -149,9 +152,28 @@ function edgeD(re) {
   // Obstacle-routed curved edge: a polyline of pass-through points
   // smoothed into a Catmull-Rom spline.
   if (re.kind === 'spline') return splineD(p);
+  if (cornerRadius > 0 && p.length > 2) return roundedD(p, cornerRadius);
   let d = `M ${p[0].x} ${p[0].y}`;
   for (let i = 1; i < p.length; i++) d += ` L ${p[i].x} ${p[i].y}`;
   return d;
+}
+
+// Polilinha com cantos arredondados: cada vértice interno vira um arco
+// quadrático com raio r, limitado à metade dos trechos vizinhos (dois cantos
+// seguidos nunca se sobrepõem).
+export function roundedD(p, r) {
+  let d = `M ${p[0].x} ${p[0].y}`;
+  for (let i = 1; i < p.length - 1; i++) {
+    const a = p[i - 1], b = p[i], c = p[i + 1];
+    const l1 = Math.hypot(b.x - a.x, b.y - a.y), l2 = Math.hypot(c.x - b.x, c.y - b.y);
+    const k = Math.min(r, l1 / 2, l2 / 2);
+    if (k <= 0) { d += ` L ${b.x} ${b.y}`; continue; }
+    const inX = b.x + ((a.x - b.x) / l1) * k, inY = b.y + ((a.y - b.y) / l1) * k;
+    const outX = b.x + ((c.x - b.x) / l2) * k, outY = b.y + ((c.y - b.y) / l2) * k;
+    d += ` L ${inX} ${inY} Q ${b.x} ${b.y}, ${outX} ${outY}`;
+  }
+  const z = p[p.length - 1];
+  return d + ` L ${z.x} ${z.y}`;
 }
 
 // Catmull-Rom spline through every point, emitted as chained cubic

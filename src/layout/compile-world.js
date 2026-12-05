@@ -54,7 +54,11 @@ const DEFAULTS = {
   alphaDecay: 0.012,
   alphaMin: 0.003,
   alphaKick: 0.5,   // reaquecimento de drag/release
-  warmKick: 0.05,   // alpha mínimo de um warm restart (edição da DSL)
+  // Alpha mínimo de um warm restart (edição da DSL). 0,01: com a semente por
+  // stress, 0,05 deslocava o syn:100 em até 35 px ao reabrir a mesma cena
+  // (forças que escalam com alpha mudam o equilíbrio); 0,01 → 5,7 px, sem
+  // mudar cruzamentos nem sobreposição (bancada, 3 seeds).
+  warmKick: 0.01,
   substeps: 2,
   // Containers compostos (R10): Kp da colisão container×peer (null = o mesmo
   // collisionK) e força do atrator-região (escala por alpha).

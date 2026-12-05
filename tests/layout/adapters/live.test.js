@@ -667,7 +667,7 @@ b: { nodeLayers: [g], size: [40, 30] }
     const seed = new Map(s0.positions);
     s0.stop();
     const s1 = adapter.start(irOf(), { live: { seedPositions: seed, seedAlpha: 0 } });
-    assert.equal(s1.alpha, 0.05);
+    assert.equal(s1.alpha, 0.01);
     s1.stop();
   });
 

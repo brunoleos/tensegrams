@@ -68,16 +68,24 @@ export function createHierarchy(ir) {
 
 // Regra de cobertura: true = o par a×b NÃO colide diretamente, porque suas
 // unidades sob o LCA compartilham layer (e colidem entre si).
+// Memo em matriz N×N indexada pelos nós da IR (chamado a cada par
+// candidato, a cada sub-passo: a chave em texto dominava o custo do passo
+// com 300 nós).
 export function createCoverage(H, layersOf) {
-  const memo = new Map();
-  return function covered(a, b) {
-    const key = a < b ? `${a}\u0000${b}` : `${b}\u0000${a}`;
-    let v = memo.get(key);
-    if (v !== undefined) return v;
+  const index = new Map([...H.byId.keys()].map((id, i) => [id, i]));
+  const N = index.size;
+  const memo = new Int8Array(N * N).fill(-1);
+  const compute = (a, b) => {
     const [ua, ub] = H.unitsUnderLca(a, b);
-    v = !!ua && !!ub && !(ua === a && ub === b) && layersIntersect(layersOf(ua), layersOf(ub));
-    memo.set(key, v);
-    return v;
+    return !!ua && !!ub && !(ua === a && ub === b) && layersIntersect(layersOf(ua), layersOf(ub));
+  };
+  return function covered(a, b) {
+    const i = index.get(a), j = index.get(b);
+    if (i === undefined || j === undefined) return compute(a, b);
+    const k = i < j ? i * N + j : j * N + i;
+    let v = memo[k];
+    if (v === -1) { v = compute(a, b) ? 1 : 0; memo[k] = v; }
+    return v === 1;
   };
 }
 

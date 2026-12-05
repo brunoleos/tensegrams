@@ -1,8 +1,8 @@
 import { test, expect } from '@playwright/test';
-import { gotoFresh, setDSL, waitSettled, selectRouter, nodeBox } from './helpers.js';
+import { gotoFresh, setDSL, setConfig, waitSettled, selectRouter, nodeBox } from './helpers.js';
 
 test.describe('layouts × routers', () => {
-  test('custom + orthogonal renders an edge path for every edge', async ({ page }) => {
+  test('orthogonal renders an edge path for every edge', async ({ page }) => {
     await gotoFresh(page);
     await setDSL(page, `
 connections:
@@ -115,4 +115,39 @@ c: { label: C }
       }
     });
   }
+
+  test('router.cornerRadius arredonda as dobras do ortogonal (REQUISITOS F-0003 A4)', async ({ page }) => {
+    await gotoFresh(page);
+    await setDSL(page, `
+connections:
+  - [a, b]
+a: { label: A, pin: [0, 0] }
+b: { label: B, pin: [300, 160] }
+`);
+    await selectRouter(page, 'orthogonal');
+    await waitSettled(page);
+    const d0 = await page.locator('g.edges .edge-path').first().getAttribute('d');
+    expect(d0).not.toContain('Q');
+    await setConfig(page, 'router:\n  cornerRadius: 8\n');
+    await waitSettled(page);
+    const d1 = await page.locator('g.edges .edge-path').first().getAttribute('d');
+    expect(d1).toContain('Q');
+  });
+
+  test('o estilo curvo desenha uma curva, não uma reta (REQUISITOS F-0003 A3)', async ({ page }) => {
+    await gotoFresh(page);
+    await setDSL(page, `
+connections:
+  - [a, b]
+a: { label: A, pin: [0, 0] }
+b: { label: B, pin: [300, 160] }
+`);
+    await selectRouter(page, 'curved');
+    await waitSettled(page);
+    const pts = await page.evaluate(() => window.__currentLayout__.routedEdges.values().next().value.points);
+    const [p0, c1, , p3] = pts;
+    const cross = (b, c) => (b.x - p0.x) * (c.y - p0.y) - (b.y - p0.y) * (c.x - p0.x);
+    expect(Math.abs(cross(p3, c1))).toBeGreaterThan(1);
+  });
 });
+

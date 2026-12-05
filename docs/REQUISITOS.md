@@ -28,7 +28,7 @@ Valem para todo diagrama, no motor único. São medidos na bancada
 |---|---|---|---|
 | M1 | Nós e containers que compartilham layer não se sobrepõem; filhos sempre dentro do container | viol. colisão = 0; contenção = 0 | ✅ 0 no syn:100, 3 seeds (`tests/layout/container-bodies.test.js`) |
 | M2 | Menos cruzamentos de arestas, pela posição dos nós | cruzamentos contra a semente em círculo, mesmas seeds | medido: −32% (syn:100) a −55% (syn:30) com a semente por stress; sem teste automático |
-| M3 | Estável ao editar: editar mexe pouco no resto e a simulação para sozinha | Δ warm, reaquecimento, ticks até `end` | ✅ emite `end` (`tests/layout/compile-world.test.js`); limiares a fixar no bake-off |
+| M3 | Estável ao editar: editar mexe pouco no resto e a simulação para sozinha | Δ warm, reaquecimento, ticks até `end` | ✅ emite `end` (`tests/layout/compile-world.test.js`); syn:100: reabrir desloca até 5,7 px, uma edição 4,4 px (bancada, 3 seeds) |
 | M4 | Arestas desviam de nós, mesmo com o diagrama em movimento | aresta×nó | por padrão, de todo nó que não é ponta (`tests/routing/obstacle-route.test.js`); ao vivo até 12 ms por quadro, senão ao assentar |
 
 ## F-0001 · DSL → diagrama
@@ -75,12 +75,11 @@ Testes: `tests/routing/registry.test.js`, `tests/routing/router.test.js`,
 - ✅ A1. O seletor de Roteamento traz `orthogonal` (padrão), `straight` e
   `curved`.
 - ✅ A2. Com qualquer estilo, toda aresta da cena produz um path desenhado.
-- ⚠️ A3. Com `curved`, as arestas são curvas. Violado: os pontos de controle
-  ficam sobre a reta entre os nós (`src/routing/routers/curved.js`), então a
-  aresta só curva quando desvia. Testes passam porque só conferem que há
-  path. MVP conserta.
-- 🔄 A4 (novo). Cantos arredondados com raio configurável no estilo ortogonal.
-  Sem teste. MVP.
+- ✏️ A3. Com `curved`, as arestas são curvas: saem e entram perpendiculares à
+  face voltada para o outro nó e fazem um S (`curved.test.js`,
+  `e2e/05-layouts-and-routers.spec.js`). Nós alinhados dão curva reta.
+- ✏️ A4. `router.cornerRadius` arredonda as dobras das arestas com cantos
+  (0 = canto vivo, o padrão) (`edges.test.js`, `e2e/05`).
 
 ## F-0004 · Containers e hierarquia
 
