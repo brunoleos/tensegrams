@@ -89,7 +89,7 @@ cache:
 `,
 
   containers: `# Edite à esquerda — o canvas atualiza sozinho.
-# Troque Layout (Custom / Live / Off) e Roteamento no topo.
+# Troque o Roteamento no topo.
 # O painel Layers oculta camadas inteiras.
 
 options:

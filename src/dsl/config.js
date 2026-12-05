@@ -5,11 +5,10 @@
 // Schema (all keys optional, unknown keys preserved verbatim so future
 // adapters can read them without a parser change):
 //
-//   live:      { ...adapter knobs }
-//   custom:    { ...adapter knobs }
-//   off:       { ...adapter knobs }
-//   collision: { nodePad: <px>, edgePad: <px> }
+//   live:      { ...knobs do motor físico }
+//   collision: { nodePad: <px>, edgePad: <px>, avoidNodes: <bool> }
 //   router:    { ...router knobs }
+//   routing:   { engine: physics, ... } (routing físico antigo, F-0017)
 //
 // Collision LAYERS themselves are declared inline in the DSL
 // (`nodeLayers` / `edgeLayers` attributes per node/edge); only the

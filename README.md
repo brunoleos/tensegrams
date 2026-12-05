@@ -193,7 +193,7 @@ A propriedade `hasChildren` é derivada da topologia (existe outro nó cujo `par
 - `straight` — linha reta
 - `curved` — Bezier
 
-O motor implementa o contrato de sessão de `src/layout/adapter.js` — `tick`/`end`/`update`/`stop`.
+O motor implementa o contrato de sessão de `src/layout/adapter.js` — eventos `tick`/`end`, `update` (arrasto), `tick()`, `stop`, `alpha`, `userPins`.
 
 ## Carregamento seletivo
 
@@ -226,11 +226,14 @@ O renderer faz **culling por viewport** (só desenha elementos dentro do retâng
 │   │   ├── config.js        # parser do YAML de config
 │   │   └── examples.js      # quad / intro / containers / forces
 │   ├── layout/
-│   │   ├── {adapter,registry,collision,collision-postpass}.js
-│   │   ├── {collapse-filter,layer-filter}.js
+│   │   ├── adapter.js       # contrato de sessão do motor (só JSDoc)
+│   │   ├── {registry,collision,collapse-filter,layer-filter}.js
 │   │   ├── compile-world.js # IR → mundo físico (o motor)
 │   │   ├── container-bodies.js # containers como corpos compostos
+│   │   ├── stress-seed.js   # semente de cold start por stress
 │   │   └── adapters/live/index.js
+│   ├── physics/             # world, solver, integrator, collision, spatial-grid,
+│   │                        # contributors/{central,tag-forces,connectivity-spring}, constraints/
 │   ├── routing/
 │   │   ├── {router,registry,geometry,crossings,face-select}.js
 │   │   ├── {anchor-utils,clip-anchors,obstacle-route}.js

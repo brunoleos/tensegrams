@@ -17,7 +17,7 @@
 // }
 
 export const HEADER = 22;        // src/layout/adapters/live/container-geometry.js:17
-export const DEFAULT_PAD = 24;   // padding default de container (live/custom)
+export const DEFAULT_PAD = 24;   // padding default de container (motor live)
 
 export function graphFromIR(ir) {
   const childIdSet = new Set(ir.nodes.filter((n) => n.parent).map((n) => n.parent));
