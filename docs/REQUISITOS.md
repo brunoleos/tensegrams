@@ -98,7 +98,7 @@ Testes: `tests/dsl/unified-model.test.js`, `tests/controls/drill.test.js`,
 
 Testes: `tests/dsl/collision-attrs.test.js`,
 `tests/layout/weights-parity.test.js`, `tests/layout/collision.test.js`,
-`tests/layout/collision-postpass.test.js`, `tests/routing/obstacle-route.test.js`,
+`tests/routing/obstacle-route.test.js`,
 `e2e/09-overlap-and-context.spec.js`, `e2e/18-foreign-node-detour.spec.js`.
 
 - ✅ A1. Dois elementos colidem quando seus conjuntos de tags se intersectam;
@@ -162,10 +162,10 @@ Testes: `tests/layout/adapters/live.test.js`,
 - ✅ A3. Arrastar um container pelo header move todos os descendentes.
 - ✅ A4. Container colapsado se move como um corpo único.
 - ✏️ A5. Com `interactionMode: flow`, nada congela durante o arrasto.
-- ✏️ A6. Shift + arrasto (desktop) fixa o nó onde foi solto; o pin sobrevive
+- ⚠️ A6. Shift + arrasto (desktop) fixa o nó onde foi solto; o pin sobrevive
   a edições da DSL; arrastar de novo sem o gesto o solta. Testado no motor
   (`live-interaction.test.js`); o gesto em si, sem teste E2E.
-- ✏️ A7. Toque longo (450 ms) antes de arrastar (celular) fixa o nó onde foi
+- ⚠️ A7. Toque longo (450 ms) antes de arrastar (celular) fixa o nó onde foi
   solto; o menu de contexto não abre no toque. Gesto sem teste E2E.
 - ✏️ A8. Nó com `pin` na DSL volta ao pin ao ser solto
   (`live-interaction.test.js`, `live.test.js`).

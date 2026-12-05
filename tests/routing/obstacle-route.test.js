@@ -142,6 +142,40 @@ describe('applyObstacleRouting', () => {
     }
   });
 
+  // Regressão: com os rects das pontas, o último leg chegava ao longo da
+  // face oeste do alvo; corrigir a perpendicularidade movia um canto e
+  // desfazia o desvio inteiro — reta atravessando o bloqueio (critério 4).
+  for (const nodePad of [0, 12]) {
+    test(`orthogonal detour survives endpoint rects (nodePad ${nodePad})`, () => {
+      const ir = mkIr(
+        [node('a'), node('b'), node('blocker', { w: 0 })],
+        [edge('e1', 'a', 'b', { nodeCollision: { w: 0 } })],
+      );
+      const resolver = buildCollisionResolver(ir);
+      const blocker = { x: 80, y: -50, width: 40, height: 100 };
+      const rects = new Map([
+        ['a', { x: -40, y: -20, width: 40, height: 40 }],
+        ['b', { x: 200, y: -20, width: 40, height: 40 }],
+        ['blocker', blocker],
+      ]);
+      const re = { kind: 'orthogonal', points: [{ x: 0, y: 0 }, { x: 200, y: 0 }],
+                   sourceAnchor: { x: 0, y: 0 }, targetAnchor: { x: 200, y: 0 } };
+      const out = applyObstacleRouting(ir, new Map([['e1', re]]), rects, resolver,
+        { nodePad, orthogonal: true });
+      const pts = out.get('e1').points;
+      for (let i = 0; i + 1 < pts.length; i++) {
+        assert.ok(!segHitsRect(pts[i], pts[i + 1], blocker),
+          `segment ${i} crosses the blocker: ${JSON.stringify(pts)}`);
+      }
+      // Pontas perpendiculares às faces leste (origem) e oeste (alvo).
+      const n = pts.length;
+      assert.equal(pts[0].y, pts[1].y, 'first leg must be horizontal');
+      assert.ok(pts[1].x > pts[0].x, 'first leg must leave the east face');
+      assert.equal(pts[n - 1].y, pts[n - 2].y, 'last leg must be horizontal');
+      assert.ok(pts[n - 2].x < pts[n - 1].x, 'last leg must enter the west face');
+    });
+  }
+
   test('curved edge keeps its Bezier when the detour stays straight', () => {
     const ir = mkIr(
       [node('a'), node('b'), node('c', { w: 0 })],

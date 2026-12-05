@@ -13,7 +13,7 @@
 //   orthogonal → axis-aligned (A* output already is)
 //   curved     → becomes `kind:'spline'`; renderer threads the polyline.
 
-import { enforcePerpendicularLegs, simplifyStairsAndExcursions } from './anchor-utils.js';
+import { enforcePerpendicularLegs, faceOf, simplifyStairsAndExcursions } from './anchor-utils.js';
 
 // Sub-pixel A* turn penalty — see hananRoute.
 const TURN_PENALTY = 0.5;
@@ -36,16 +36,40 @@ export function applyObstacleRouting(ir, routedEdges, rects, resolver, opts = {}
     // anchor-to-anchor segment. A node that merely shares a collision
     // layer but sits off the path must not force a detour.
     let path = null;
-    const obstacles = collectEdgeObstacles(edge, ir, rects, resolver, nodePad, edgePad, out);
-    if (obstacles.some(o => segmentHitsRect(re.sourceAnchor, re.targetAnchor, o))) {
-      path = hananRoute(re.sourceAnchor, re.targetAnchor, obstacles);
-    }
-
     const sRect = rects.get(edge.source);
     const tRect = rects.get(edge.target);
+    const obstacles = collectEdgeObstacles(edge, ir, rects, resolver, nodePad, edgePad, out);
+    if (obstacles.some(o => segmentHitsRect(re.sourceAnchor, re.targetAnchor, o))) {
+      path = orthogonal
+        ? routeFromStubs(re.sourceAnchor, re.targetAnchor, sRect, tRect, obstacles)
+        : hananRoute(re.sourceAnchor, re.targetAnchor, obstacles);
+    }
+
     out.set(edge.id, path ? reshape(re, path, orthogonal, sRect, tRect) : re);
   }
   return out;
+}
+
+// Orthogonal: the A* runs between short stubs that leave each anchor
+// perpendicular to its face, so the first and last legs are already
+// perpendicular. Routing anchor-to-anchor let the path arrive along the
+// face; fixing that leg afterwards moved a corner and could undo the
+// whole detour (straight line through the obstacle).
+const STUB = 8;
+
+function routeFromStubs(S, T, sRect, tRect, obstacles) {
+  const s1 = stubOf(S, sRect), t1 = stubOf(T, tRect);
+  const blocked = p => obstacles.some(o =>
+    p.x > o.x && p.x < o.x + o.width && p.y > o.y && p.y < o.y + o.height);
+  if (!s1 || !t1 || blocked(s1) || blocked(t1)) return hananRoute(S, T, obstacles);
+  const mid = hananRoute(s1, t1, obstacles);
+  return mid ? [S, ...mid, T] : null;
+}
+
+function stubOf(p, rect) {
+  if (!rect) return null;
+  const n = { west: [-1, 0], east: [1, 0], north: [0, -1], south: [0, 1] }[faceOf(p, rect)];
+  return { x: p.x + n[0] * STUB, y: p.y + n[1] * STUB };
 }
 
 // Node rects this edge must avoid, plus already-routed colliding edges
