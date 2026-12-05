@@ -269,14 +269,11 @@ function applyNodeAttrs(node, attrs, line, ir) {
                             node.forces.repelFrom[t] = w;
                           } break;
       case 'constraint':  node.constraint = parseConstraint(v, line, ir, node.id); break;
-      // Fase 5.1: novos attrs aceitos sem efeito funcional. Solver/
-      // snap-resolver (5.3+) consomem `node.shape` e `node.snap*` quando
-      // implementados. Validação de valores fica nas fases que usam.
+      // Lidos só pelo routing físico antigo (snap-resolver/snap-endpoints):
+      // `shape` dá a geometria dos snap points; o renderer desenha retângulos.
       case 'shape':       node.shape = v == null ? null : String(v); break;
       case 'snap':        node.snap = v; break;
       case 'snapGroups':  node.snapGroups = v; break;
-      case 'snapAngles':  node.snapAngles = v; break;
-      case 'anchors':     node.anchors = v; break;
     }
   }
 }
@@ -504,14 +501,11 @@ function parseRouting(v, ir) {
       out.algebraic = parseRoutingSubMap(val, 'algebraic', ALGEBRAIC_SUBKEYS, ir, {
         clipAnchors: parseBool,
         snapContainerExternal: parseBool,
-        manhattanRebuild: parseBool,
-        reanchorHubs: parseBool,
         legacy: parseBool,
       });
     } else if (k === 'physics') {
       out.physics = parseRoutingSubMap(val, 'physics', PHYSICS_SUBKEYS, ir, {
         hardObstacleEscalation: parseBool,
-        aStarMidLoop: parseBool,
       });
     } else {
       out[k] = val;

@@ -352,12 +352,19 @@ describe('buildIR — fase 5.1: node attrs novos', () => {
     assert.deepEqual(n.snap[3], [0.25, 0]);
   });
 
-  test('snapGroups, snapAngles, anchors propagados verbatim', () => {
-    const g = ir(`a:\n  snapGroups: [cardinals, vertices]\n  snapAngles: [30, 60]\n  anchors:\n    main: top\n`);
+  test('snapGroups propagado verbatim', () => {
+    const g = ir(`a:\n  snapGroups: [cardinals, vertices]\n`);
+    assert.deepEqual(node(g, 'a').snapGroups, ['cardinals', 'vertices']);
+    assert.equal(g.warnings.length, 0);
+  });
+
+  test('snapAngles e anchors saíram (sem consumidor): viram atributo desconhecido', () => {
+    const g = ir(`a:\n  snapAngles: [30, 60]\n  anchors:\n    main: top\n`);
     const n = node(g, 'a');
-    assert.deepEqual(n.snapGroups, ['cardinals', 'vertices']);
-    assert.deepEqual(n.snapAngles, [30, 60]);
-    assert.deepEqual(n.anchors, { main: 'top' });
+    assert.equal(n.snapAngles, undefined);
+    assert.equal(n.anchors, undefined);
+    assert.ok(g.warnings.some(w => /atributo desconhecido em "a": snapAngles/.test(w.msg)));
+    assert.ok(g.warnings.some(w => /atributo desconhecido em "a": anchors/.test(w.msg)));
   });
 
   test('atributo desconhecido em node ainda gera warning (não vazou nos novos)', () => {

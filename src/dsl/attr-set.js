@@ -20,8 +20,8 @@ export const ROUTING_SUBKEYS = new Set([
   'snap',           // { criterion, groups }
   'endpointBBox',   // { side } — default global do BBox de endpoint
   'central',        // { k } — constante da força central por aresta
-  'algebraic',      // { clipAnchors, snapContainerExternal, manhattanRebuild, reanchorHubs, legacy }
-  'physics',        // { hardObstacleEscalation, aStarMidLoop }
+  'algebraic',      // { clipAnchors, snapContainerExternal, legacy }
+  'physics',        // { hardObstacleEscalation }
 ]);
 
 // Sub-chaves aceitas em options.routing.endpointBBox.
@@ -35,15 +35,12 @@ export const CENTRAL_SUBKEYS = new Set(['k']);
 export const ALGEBRAIC_SUBKEYS = new Set([
   'clipAnchors',
   'snapContainerExternal',
-  'manhattanRebuild',
-  'reanchorHubs',
   'legacy',
 ]);
 
 // Sub-chaves aceitas em options.routing.physics.
 export const PHYSICS_SUBKEYS = new Set([
   'hardObstacleEscalation',
-  'aStarMidLoop',
 ]);
 
 export const NODE_ATTRS = new Set([
@@ -60,8 +57,6 @@ export const NODE_ATTRS = new Set([
   'shape',       // 'rect' (default) | 'circle' | 'diamond' | 'polygon' | 'star'
   'snap',        // lista heterogênea de snap points (nomes, ângulos, coords)
   'snapGroups',  // override do default global por grupos
-  'snapAngles',  // ângulos (graus) p/ raycast custom da face
-  'anchors',     // ancoragens nomeadas custom
 ]);
 
 export const EDGE_ATTRS = new Set([

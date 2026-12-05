@@ -77,6 +77,15 @@ describe('buildIR — options.routing.endpointBBox + central + algebraic + physi
     assert.deepEqual(g.meta.routing.physics, { hardObstacleEscalation: false });
   });
 
+  test('manhattanRebuild, reanchorHubs e aStarMidLoop saíram (sem consumidor): avisam', () => {
+    const g = ir(`options:\n  routing:\n    algebraic: { manhattanRebuild: true, reanchorHubs: true }\n    physics: { aStarMidLoop: true }\n`);
+    assert.equal(g.meta.routing.algebraic, undefined);
+    assert.equal(g.meta.routing.physics, undefined);
+    for (const k of ['algebraic.manhattanRebuild', 'algebraic.reanchorHubs', 'physics.aStarMidLoop']) {
+      assert.ok(g.warnings.some(w => w.msg.includes(`${k} desconhecido`)), k);
+    }
+  });
+
   test('unknown sub-key in algebraic warns + dropped', () => {
     const g = ir(`options:\n  routing:\n    algebraic: { bogus: true }\n`);
     assert.equal(g.meta.routing.algebraic, undefined);
