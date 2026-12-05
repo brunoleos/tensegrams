@@ -96,6 +96,18 @@ DSL sempre volta ao pin.
 
 Voltam, se voltarem, pelo modelo de arestas (bake-off).
 
+### Limpeza de código morto (2026-12-05)
+
+Saiu o que não tinha leitor no app (só testes, ou ninguém): na DSL,
+`snapAngles` e `anchors` do nó e `options.routing.algebraic.{manhattanRebuild,
+reanchorHubs}` e `options.routing.physics.aStarMidLoop` (hard cut: viram aviso
+de atributo desconhecido); o caminho de waypoints do v1 em `obstacle-route`;
+o termo integral da colisão (Ki; ver ADR-0011 abaixo); o registry de
+contributors de `src/physics/`; campos do contrato do adapter sem leitor
+(`src/layout/adapter.js` documenta o contrato real); `options`/`setOption` do
+store. O routing físico antigo e o que só ele usa ficam (referência da
+hipótese C).
+
 ### Regras de trabalho
 
 - Direto na `main`, sem PR. Cada push publica o site: o gate do `AGENTS.md`
