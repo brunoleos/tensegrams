@@ -184,7 +184,7 @@ cache:
 : { label: tarefa, onHidden: promote }
 
 ? [worker, api]
-: { label: callback, nodeLayers: [topo] }
+: { label: callback }
 
 ? [auth, db]
 : { label: sessão, edgeLayers: { feixe: 0.5 } }

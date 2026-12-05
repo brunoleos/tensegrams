@@ -23,6 +23,12 @@ describe('parse — empty / malformed', () => {
     assert.match(r.errors[0].msg, /YAML inválido/);
     assert.ok(r.errors[0].line >= 1);
   });
+
+  test('fatal: YAML ilegível ou raiz não-mapa; vazio não é fatal', () => {
+    assert.equal(parse('a: [unclosed\n').fatal, true);
+    assert.equal(parse('- a\n- b\n').fatal, true);
+    assert.equal(parse('').fatal, false);
+  });
 });
 
 describe('parse — options', () => {

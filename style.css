@@ -565,6 +565,7 @@ textarea#config-editor.editor-input::selection {
   white-space: nowrap;
 }
 .errors.has-errors { color: var(--danger); }
+.errors.has-warnings { color: var(--text); }
 #editor {
   flex: 1;
   width: 100%;

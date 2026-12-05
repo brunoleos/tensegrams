@@ -244,8 +244,11 @@ function formatYamlIssue(e) {
   };
 }
 
+// `fatal`: o YAML não pôde ser lido (sintaxe, ou a raiz não é um mapa). O
+// pipeline mantém a cena anterior em vez de desenhar um diagrama vazio.
 function emptyOk(errors, warnings) {
   return {
+    fatal: errors.length > 0,
     options: {},
     connections: [],
     nodes: new Map(),

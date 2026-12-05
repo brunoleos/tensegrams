@@ -62,22 +62,39 @@ export function createPipeline(deps) {
     structuredConfig.setValue(parsed);
   }
 
-  function showErrors(errors) {
-    if (!errors || !errors.length) {
-      errorsEl.textContent = '';
-      errorsEl.classList.remove('has-errors');
-      return;
+  // Barra de diagnóstico: erros (vermelho) e avisos (⚠), com a linha.
+  function showErrors(errors, warnings = []) {
+    const fmt = (e) => (e.line ? `L${e.line}: ` : '') + e.msg;
+    const items = [...(errors || []).map(fmt), ...(warnings || []).map((w) => `⚠ ${fmt(w)}`)];
+    errorsEl.classList.toggle('has-errors', !!(errors && errors.length));
+    errorsEl.classList.toggle('has-warnings', !(errors && errors.length) && items.length > 0);
+    errorsEl.textContent = items.join(' · ');
+    errorsEl.title = items.join('\n');
+  }
+
+  // Lê a DSL sem nunca lançar. `fatal` = não deu para ler o YAML.
+  function readDSL(text) {
+    try {
+      const ast = parse(text);
+      if (ast.fatal) return { fatal: true, errors: ast.errors };
+      return { fatal: false, ir: buildIR(ast) };
+    } catch (err) {
+      return { fatal: true, errors: [{ msg: `não foi possível ler a DSL: ${err && err.message ? err.message : err}` }] };
     }
-    errorsEl.classList.add('has-errors');
-    errorsEl.textContent = errors.map(e => (e.line ? `L${e.line}: ` : '') + e.msg).join(' · ');
   }
 
   async function rerender() {
-    const ast = parse(store.state.dsl);
-    const fullIR = buildIR(ast);
-    currentFullIR = fullIR;
+    const read = readDSL(store.state.dsl);
     const configResult = parseConfig(store.state.config);
-    showErrors([...fullIR.errors, ...configResult.errors]);
+    // YAML ilegível no meio da digitação: mostra o erro e mantém a cena e a
+    // sessão como estão (REQUISITOS F-0001 A5). Sem cena ainda, desenha vazio.
+    if (read.fatal && currentSession) {
+      showErrors([...read.errors, ...configResult.errors]);
+      return;
+    }
+    const fullIR = read.fatal ? { ...buildIR(parse('')), errors: read.errors } : read.ir;
+    currentFullIR = fullIR;
+    showErrors([...fullIR.errors, ...configResult.errors], fullIR.warnings);
 
     const focused = store.state.viewState.focusedContainer;
     const projected = projectIR(fullIR, focused);

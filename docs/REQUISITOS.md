@@ -42,12 +42,12 @@ Testes: `tests/dsl/parser.test.js`, `tests/dsl/ir.test.js`,
 - ✅ A3. `connections:` declara a topologia e, implicitamente, os nós que cita;
   chaves de topo são blocos de atributos por nó.
 - ✅ A4. Com YAML válido, a região de erros fica escondida.
-- ⚠️ A5. Com YAML inválido, o erro aparece na barra de erros e a cena já
-  renderizada permanece. Sem teste; a leitura do código indica que a cena é
-  apagada (`src/app/pipeline.js` não guarda a última IR válida). MVP, passo 2.
-- 🔄 A6 (novo). Avisos da DSL (atributo desconhecido, peso fora de [0, 1],
-  etc.) aparecem na barra de erros com a linha. Hoje só chegam ao pacote de
-  debug. MVP, passo 2.
+- ✏️ A5. Com YAML inválido, o erro aparece na barra de erros e a cena já
+  renderizada permanece; ler a DSL nunca lança (`e2e/03-editor-and-tabs.spec.js`,
+  `tests/dsl/parser.test.js`).
+- ✏️ A6. Avisos da DSL (atributo desconhecido, peso fora da faixa, etc.)
+  aparecem na barra, marcados com ⚠ e a linha, sem a cor de erro
+  (`e2e/03-editor-and-tabs.spec.js`). Os exemplos do app não geram avisos.
 
 ## F-0002 · Motor de layout
 
@@ -111,6 +111,9 @@ Testes: `tests/dsl/collision-attrs.test.js`,
   calculada (A*), recalculada com o diagrama em movimento.
 - ✅ A4. Sobreposição sem layer em comum é tolerada, sem erro.
 - ✅ A5. Peso fora de [0, 1] é grampeado e gera aviso.
+- ✏️ A6. Intensidades de `attractTo`/`repelFrom` não são pesos de colisão:
+  aceitam qualquer valor não negativo (antes eram grampeadas em 1 sem aviso,
+  e o exemplo `forces` perdia as forças 2 e 3).
 
 ## F-0006 · Filtro de camadas
 
@@ -257,7 +260,7 @@ Testes: `tests/app/debug-export.test.js`, `e2e/15-debug-overlay.spec.js`,
 - ✅ A2. Marcas por node layer são diagonais ascendentes, por edge layer
   descendentes, com cor por layer.
 - ✅ A3. Exportar o pacote gera JSON com os inputs mais um PNG.
-- ✅ A4. Avisos da IR entram no pacote (e, no MVP, também na tela: F-0001 A6).
+- ✅ A4. Avisos da IR entram no pacote (e também na tela: F-0001 A6).
 
 ## F-0019 · Layout mobile
 

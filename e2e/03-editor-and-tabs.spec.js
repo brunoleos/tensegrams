@@ -34,6 +34,42 @@ b: { label: B }
     expect(labels.sort()).toEqual(['A', 'B']);
   });
 
+  test('YAML inválido na DSL mostra o erro e mantém a cena (REQUISITOS F-0001 A5)', async ({ page }) => {
+    await gotoFresh(page);
+    await setDSL(page, `
+a: { label: A }
+b: { label: B }
+`);
+    await expect(page.locator('g.node')).toHaveCount(2);
+    await setDSL(page, `
+a: { label: A }
+b: { label: [B
+`);
+    await expect(page.locator('#errors')).toHaveClass(/has-errors/);
+    await expect(page.locator('#errors')).toContainText(/YAML inválido/);
+    // A cena anterior continua desenhada.
+    await expect(page.locator('g.node')).toHaveCount(2);
+    // Corrigido o YAML, o erro some e a cena segue a DSL nova.
+    await setDSL(page, `
+a: { label: A }
+b: { label: B }
+c: { label: C }
+`);
+    await expect(page.locator('#errors')).not.toHaveClass(/has-errors/);
+    await expect(page.locator('g.node')).toHaveCount(3);
+  });
+
+  test('avisos da DSL aparecem na barra, com a linha (REQUISITOS F-0001 A6)', async ({ page }) => {
+    await gotoFresh(page);
+    await setDSL(page, `
+a: { label: A, nodeLayers: { g: 2 } }
+`);
+    const bar = page.locator('#errors');
+    await expect(bar).toHaveClass(/has-warnings/);
+    await expect(bar).not.toHaveClass(/has-errors/);
+    await expect(bar).toContainText(/⚠ L2: nodeLayers em a: peso 2/);
+  });
+
   test('invalid config surfaces an error in the errors region', async ({ page }) => {
     await gotoFresh(page);
     await setConfig(page, `live: { broken: [unclosed`);

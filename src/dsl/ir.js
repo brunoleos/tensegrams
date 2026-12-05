@@ -261,11 +261,11 @@ function applyNodeAttrs(node, attrs, line, ir) {
                           }); break;
       case 'padding':     if (Number.isFinite(Number(v))) node.padding = Number(v); break;
       case 'attractTo':   node.forces = node.forces || { attractTo: {}, repelFrom: {} };
-                          for (const [t, w] of parseWeightedMap(v, line, ir, node.id, 'attractTo')) {
+                          for (const [t, w] of parseWeightedMap(v, line, ir, node.id, 'attractTo', Infinity)) {
                             node.forces.attractTo[t] = w;
                           } break;
       case 'repelFrom':   node.forces = node.forces || { attractTo: {}, repelFrom: {} };
-                          for (const [t, w] of parseWeightedMap(v, line, ir, node.id, 'repelFrom')) {
+                          for (const [t, w] of parseWeightedMap(v, line, ir, node.id, 'repelFrom', Infinity)) {
                             node.forces.repelFrom[t] = w;
                           } break;
       case 'constraint':  node.constraint = parseConstraint(v, line, ir, node.id); break;
@@ -589,15 +589,17 @@ function parseLayerList(v, line, ir, owner) {
 //                                     contribute every pair.
 //
 // Inline (flow) form works the same way: `[L1, L2, {L3: 0.5}, {L4: 1}]`.
-export function parseWeightedMap(v, line, ir, owner, attrName) {
+// `max`: teto do peso. Pesos de colisão ficam em [0, 1] (ADR-0021);
+// intensidades de força (`attractTo`/`repelFrom`) só não podem ser negativas.
+export function parseWeightedMap(v, line, ir, owner, attrName, max = 1) {
   const out = new Map();
   if (v == null) return out;
-  // Peso fora de [0,1] é grampeado, com aviso (ADR-0021).
+  // Peso fora de [0, max] é grampeado, com aviso (ADR-0021).
   const add = (tag, w) => {
-    const num = addWeight(out, tag, w);
-    if (num !== null && (num < 0 || num > 1) && ir) ir.warnings.push({
+    const num = addWeight(out, tag, w, max);
+    if (num !== null && (num < 0 || num > max) && ir) ir.warnings.push({
       line,
-      msg: `${attrName} em ${owner}: peso ${num} de "${tag}" fora de [0, 1]; usado ${out.get(tag)}`,
+      msg: `${attrName} em ${owner}: peso ${num} de "${tag}" fora de [0, ${max === Infinity ? '∞' : max}]; usado ${out.get(tag)}`,
     });
   };
   if (Array.isArray(v)) {
@@ -636,12 +638,12 @@ export function parseWeightedMap(v, line, ir, owner, attrName) {
   return out;
 }
 
-// Grava o peso grampeado em [0,1]; devolve o número lido (null se inválido).
-function addWeight(out, tag, w) {
+// Grava o peso grampeado em [0, max]; devolve o número lido (null se inválido).
+function addWeight(out, tag, w, max = 1) {
   if (!tag) return null;
   const num = Number(w);
   if (!Number.isFinite(num)) return null;
-  out.set(tag, Math.min(1, Math.max(0, num)));
+  out.set(tag, Math.min(max, Math.max(0, num)));
   return num;
 }
 
