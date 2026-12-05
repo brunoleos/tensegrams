@@ -7,7 +7,7 @@
 // O sub-stepping de estabilidade (#7) NÃO mora aqui — é o solver que repete
 // (clearForces → contributors → integrate) N vezes por tick com dt/N, para que
 // as forças sejam recomputadas a cada sub-passo (necessário para molas
-// rígidas + termo integral PI). Este módulo é um passo único, parametrizável.
+// rígidas). Este módulo é um passo único, parametrizável.
 //
 // `dampingOrder`:
 //   'after'  (default, símplético padrão): v = (v + a·dt)·q

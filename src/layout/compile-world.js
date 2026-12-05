@@ -14,12 +14,11 @@
 //   - layers de colisão = chaves de `nodeCollision`. Exclusão ancestral
 //     (nó × container ancestral) via `pairFilter` (a física é agnóstica).
 //   - forças: atrator central (default) + tag attract/repel (viewLayers) +
-//     colisão PI. Molas de conectividade ficam para a Fase 3 (opt-in).
+//     colisão P + atrator-região; mola de conectividade opt-in.
 //   - constraints: axis/rect/circle/parent-bounds por nó.
 //
-// Calibração (massa/Kp/Ki/substeps) é deliberadamente provisória — ver plano
-// (D-massa / D-PI). Paridade é por invariante + equivalência visual, não
-// byte-a-byte.
+// Calibração (massa/Kp/substeps) é deliberadamente provisória. Paridade é
+// por invariante + equivalência visual, não byte-a-byte.
 
 import { buildAncestors } from '../dsl/ancestry.js';
 import { splitFor } from './collision.js';
@@ -42,12 +41,11 @@ const DEFAULTS = {
   center: 0.012,
   damping: 0.82,
   // Contato P puro (ADR-0011): f = Kp·pen. O termo integral (Ki 0,04) mantinha
-  // ciclo-limite e dobrava o tempo de assentamento. Kp 0,9 com 2 sub-passos
-  // recupera a folga que o integral fechava (penetração padded máxima média
-  // de 0,7 px, contra 0,16 com Ki) e assenta limpo; Kp 0,9 com 1 sub-passo
-  // vibra. Medição: bench/layout, ex:+syn:30+syn:100 × 5 seeds (R04).
-  collisionK: 0.9,        // Kp do controlador de colisão
-  collisionKi: 0,         // Ki (termo integral) — fora do default
+  // ciclo-limite e dobrava o tempo de assentamento; saiu do motor. Kp 0,9 com
+  // 2 sub-passos recupera a folga que o integral fechava (penetração padded
+  // máxima média de 0,7 px, contra 0,16 com Ki) e assenta limpo; Kp 0,9 com 1
+  // sub-passo vibra. Medição: bench/layout, ex:+syn:30+syn:100 × 5 seeds (R04).
+  collisionK: 0.9,        // Kp do contato de colisão
   collisionPadding: 12,
   tagAttract: 60,
   tagRepel: 4000,
@@ -321,7 +319,7 @@ export function startLayoutV2(ir, opts = {}) {
   // `live.collision: false` desliga a separação (nós podem se sobrepor).
   if (cfg.collision !== false) {
     contributors.push(
-      createCollision({ Kp: cfg.collisionK, Ki: cfg.collisionKi, pad: cfg.collisionPadding, pairFilter, split: pairSplit }),
+      createCollision({ Kp: cfg.collisionK, pad: cfg.collisionPadding, pairFilter, split: pairSplit }),
       createCompositeCollision({
         set: containerSet, H, idToSlot, layersOf, covered, split: compositeSplit,
         Kp: cfg.compositeK ?? cfg.collisionK, pad: cfg.collisionPadding,

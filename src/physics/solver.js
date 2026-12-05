@@ -7,7 +7,7 @@
 //
 // Sub-stepping (#7): cada tick roda `substeps` sub-passos com dt/substeps,
 // RECOMPUTANDO forças a cada sub-passo (necessário para estabilidade com molas
-// rígidas + termo integral PI da colisão). `alpha` (resfriamento global) decai
+// rígidas). `alpha` (resfriamento global) decai
 // 1× por tick, não por sub-passo.
 //
 // Cada contributor/constraint é um objeto `{ apply(world, ctx) }`; `ctx` tem

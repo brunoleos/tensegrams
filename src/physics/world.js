@@ -6,9 +6,7 @@
 //
 // Decisão de representação: Float32 interleaved (não SoA paralelo) porque JS
 // vanilla não vetoriza (sem SIMD) e o integrador toca todos os campos do mesmo
-// corpo por iteração. Acumuladores integrais do controlador PI de colisão NÃO
-// moram aqui — são por-contato (poucos) e ficam em Float64 no módulo de
-// colisão.
+// corpo por iteração.
 //
 // Add/remove (fissão/fusão de arestas) via free-list de slots + contador de
 // geração por slot (detecção de handle obsoleto).

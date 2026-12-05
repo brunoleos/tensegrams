@@ -24,7 +24,7 @@ describe('physics/solver — integração', () => {
     const w = createWorld(8);
     const ids = [];
     for (let i = 0; i < 4; i++) ids.push(addBody(w, { x: i * 3 - 4, y: 0, halfW: 10, halfH: 10, layers: L('g') }));
-    const contributors = [createCollision({ Kp: 0.3, Ki: 0.04, pad: 4 }), createCentral({ k: 0.03 })];
+    const contributors = [createCollision({ Kp: 0.3, pad: 4 }), createCentral({ k: 0.03 })];
     const solver = createSolver({ contributors }, { integrator: { damping: 0.5 }, alpha0: 1, alphaDecay: 0 });
     for (let i = 0; i < 800; i++) solver.tick(w);
     for (let a = 0; a < ids.length; a++)
@@ -36,7 +36,7 @@ describe('physics/solver — integração', () => {
     const w = createWorld(4);
     const fixo = addBody(w, { x: 0, y: 0, halfW: 10, halfH: 10, invMass: 0, layers: L('g') });
     addBody(w, { x: 6, y: 0, halfW: 10, halfH: 10, invMass: 1, layers: L('g') });
-    const contributors = [createCollision({ Kp: 0.3, Ki: 0.04 })];
+    const contributors = [createCollision({ Kp: 0.3 })];
     const solver = createSolver({ contributors }, { integrator: { damping: 0.5 } });
     for (let i = 0; i < 400; i++) solver.tick(w);
     assert.ok(Math.abs(w.data[fixo * STRIDE + X]) < 1e-6 && Math.abs(w.data[fixo * STRIDE + Y]) < 1e-6, 'pinado fixo');

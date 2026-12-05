@@ -122,7 +122,7 @@ Voltam, se voltarem, pelo modelo de arestas (bake-off).
 | ADR-0005 | Atrator central, arestas passivas, plugins | Já superseded pelo 0010/0013. |
 | ADR-0009 | Routing físico opt-in, algébrico default | O routing físico antigo (`src/routing/physics/`) sai no MVP; continua de referência até a hipótese C ser julgada. |
 | ADR-0010 | Repulsão só entre corpos; atração só por atratores | Revisto: o v2 tem atrator central, atrator-região, forças por tag e a força das arestas (reação nos nós). |
-| ADR-0011 | Zona de força por elemento, perfil linear, sem projeção | Pad global com perfil linear P (Kp 0,9, 2 sub-passos, Ki 0); "não sobrepor" é medido como critério 1. |
+| ADR-0011 | Zona de força por elemento, perfil linear, sem projeção | Pad global com perfil linear P (Kp 0,9, 2 sub-passos); "não sobrepor" é medido como critério 1. O termo integral (PI) saiu do código em 2026-12-05: o motor já o usava em 0 (mantinha ciclo-limite); `live.collisionKi` deixou de ter efeito. |
 | ADR-0012 | Arestas como corpos é a identidade do projeto | Rebaixado a hipótese C do bake-off. |
 | ADR-0013 | Plugins layout × router ortogonais | Um motor só; o estilo de aresta continua plugável. |
 | ADR-0001 | agent-memory / feat-memory | Removido; este documento o substitui. |
