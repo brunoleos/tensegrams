@@ -109,23 +109,9 @@ comandos de verificação ou de fechar uma tarefa.
    - Falha persistente do poll (>10 min sem mudança) = algum job
      quebrou. Investigar antes de fechar a tarefa.
 
-<!-- >>> feat-memory >>> -->
-## feat-memory
+## Objetivo e decisões
 
-Sessões começam por `.feat-memory/changelog/UNRELEASED.md` (trabalho em voo) e `.feat-memory/manifest/INDEX.md` (mapa de capacidades). Detalhes de uma feature ficam em `.feat-memory/manifest/features/F-NNNN-*.md`. Decisões arquiteturais em `.feat-memory/decisions/`. O histórico de releases vive em `.feat-memory/changelog/<tag>.md`. A metodologia completa está documentada no repositório do feat-memory: <https://github.com/brunoleos/feat-memory/blob/v2.1.0/METHODOLOGY.md>.
-
-Este bloco é refrescado a cada `feat-memory deploy`. Não edite diretamente — mudanças aqui são sobrescritas no próximo redeploy. Conteúdo específico do projeto vai fora das marcações HTML que delimitam este bloco.
-
-### Skills disponíveis
-
-Quatro skills em `skills/` orientam os fluxos críticos. Leia o `SKILL.md` de cada uma antes de executá-la — o frontmatter traz os triggers de ativação e as instruções autoritativas (fonte única; não duplicadas aqui). Roster:
-
-- **`memory-deploy`** — instalar/adotar a metodologia num projeto: deploy mecânico e, em legacy, gênese retroativa multi-fonte (testes, telas, código, deps; git secundário).
-- **`memory-bootstrap`** — retomar uma sessão: carregar o contexto e dar o briefing tático ("onde paramos", "qual o status").
-- **`memory-debrief`** — fechar/commitar uma sessão: atualizar Manifest e registrar o trabalho no `changelog/UNRELEASED.md` e propor ADR a partir do diff. A mais usada no dia-a-dia.
-- **`memory-pull-brief`** — após `git pull`, brifar o que veio do remote e reconciliar o `UNRELEASED.md`.
-
-### Como retomar trabalho
-
-A constituição é carregada automaticamente. Em seguida, você deve carregar `.feat-memory/changelog/UNRELEASED.md` para descobrir o trabalho em voo. O conjunto ativo de features e ADRs é **derivado** das referências `F-NNNN`/`ADR-NNNN` nas entradas-bullet do UNRELEASED (ADR-0043) — apenas esses precisam ser expandidos no contexto inicial; carregar o Manifest inteiro ou todos os ADRs viola o orçamento de retomada. UNRELEASED vazio = nada em voo (veja o último release em `changelog/INDEX.md`).
-<!-- <<< feat-memory <<< -->
+Objetivo do projeto, critérios do MVP, modelo de arestas, ordem de trabalho e
+decisões que valem: [docs/DECISOES.md](docs/DECISOES.md). Critérios de aceite
+das funcionalidades: [docs/REQUISITOS.md](docs/REQUISITOS.md). Ler antes de mudar o
+motor ou a DSL; registrar ali decisão nova ou revista (curta, com o motivo).
