@@ -79,8 +79,6 @@ describe('applyObstacleRouting', () => {
     );
     const resolver = buildCollisionResolver(ir);
     const rects = new Map([
-      ['a', { x: -20, y: -20, width: 40, height: 40 }],
-      ['b', { x: 180, y: -20, width: 40, height: 40 }],
       ['blocker', { x: 80, y: -50, width: 40, height: 100 }],
     ]);
     const re = { points: [{ x: 0, y: 0 }, { x: 200, y: 0 }],
@@ -107,24 +105,6 @@ describe('applyObstacleRouting', () => {
     assert.deepEqual(out.get('e1').points, [{ x: 0, y: 0 }, { x: 200, y: 0 }]);
   });
 
-  test('splices live waypoints into the polyline', () => {
-    const ir = mkIr(
-      [node('a'), node('b'), node('c', { w: 0 })],
-      [edge('e1', 'a', 'b', { nodeCollision: { w: 0 } })],
-    );
-    const resolver = buildCollisionResolver(ir);
-    const rects = new Map([
-      ['a', { x: -20, y: -20, width: 40, height: 40 }],
-      ['b', { x: 180, y: -20, width: 40, height: 40 }],
-    ]);
-    const re = { points: [{ x: 0, y: 0 }, { x: 200, y: 0 }],
-                 sourceAnchor: { x: 0, y: 0 }, targetAnchor: { x: 200, y: 0 } };
-    const wps = new Map([['e1', [{ x: 100, y: -80 }]]]);
-    const out = applyObstacleRouting(ir, new Map([['e1', re]]), rects, resolver,
-      { edgeWaypoints: wps });
-    assert.ok(out.get('e1').points.some(p => p.x === 100 && p.y === -80));
-  });
-
   test('curved edge becomes a spline when detoured', () => {
     const ir = mkIr(
       [node('a'), node('b'), node('blocker', { wire: 0 })],
@@ -142,20 +122,19 @@ describe('applyObstacleRouting', () => {
 
   test('orthogonal router keeps every detour segment axis-aligned', () => {
     const ir = mkIr(
-      [node('a'), node('b'), node('c', { w: 0 })],
+      [node('a'), node('b'), node('blocker', { w: 0 })],
       [edge('e1', 'a', 'b', { nodeCollision: { w: 0 } })],
     );
     const resolver = buildCollisionResolver(ir);
     const rects = new Map([
-      ['a', { x: -20, y: -20, width: 40, height: 40 }],
-      ['b', { x: 180, y: -20, width: 40, height: 40 }],
+      ['blocker', { x: 80, y: -50, width: 40, height: 100 }],
     ]);
     const re = { points: [{ x: 0, y: 0 }, { x: 200, y: 0 }],
                  sourceAnchor: { x: 0, y: 0 }, targetAnchor: { x: 200, y: 0 } };
-    const wps = new Map([['e1', [{ x: 100, y: -80 }]]]);
     const out = applyObstacleRouting(ir, new Map([['e1', re]]), rects, resolver,
-      { edgeWaypoints: wps, orthogonal: true });
+      { nodePad: 0, orthogonal: true });
     const pts = out.get('e1').points;
+    assert.ok(pts.length > 2, 'edge must detour');
     for (let i = 0; i + 1 < pts.length; i++) {
       const aligned = Math.abs(pts[i].x - pts[i + 1].x) < 1e-6
                    || Math.abs(pts[i].y - pts[i + 1].y) < 1e-6;
@@ -163,19 +142,19 @@ describe('applyObstacleRouting', () => {
     }
   });
 
-  test('curved edge keeps its Bezier when the waypoint needs no detour', () => {
+  test('curved edge keeps its Bezier when the detour stays straight', () => {
     const ir = mkIr(
       [node('a'), node('b'), node('c', { w: 0 })],
       [edge('e1', 'a', 'b', { nodeCollision: { w: 0 } })],
     );
     const resolver = buildCollisionResolver(ir);
+    // Obstacle's top border lies on the straight anchor line: it "hits" the
+    // segment, but A* may run along the border, so the path stays straight.
+    const rects = new Map([['c', { x: 80, y: 0, width: 40, height: 50 }]]);
     const re = { kind: 'curve',
                  points: [{ x: 0, y: 0 }, { x: 60, y: 20 }, { x: 140, y: 20 }, { x: 200, y: 0 }],
                  sourceAnchor: { x: 0, y: 0 }, targetAnchor: { x: 200, y: 0 } };
-    // Waypoint sits on the straight anchor line — no real detour.
-    const wps = new Map([['e1', [{ x: 100, y: 0 }]]]);
-    const out = applyObstacleRouting(ir, new Map([['e1', re]]), new Map(), resolver,
-      { edgeWaypoints: wps });
+    const out = applyObstacleRouting(ir, new Map([['e1', re]]), rects, resolver, { nodePad: 0 });
     assert.equal(out.get('e1'), re, 'curve must not collapse to a straight line');
   });
 

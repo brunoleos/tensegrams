@@ -4,19 +4,15 @@
 // The three routers stay naive (centre-to-centre); the detour logic
 // lives here, once, for all of them — same rationale as clip-anchors.
 //
-// Two detour sources:
-//   - live: the adapter already solved waypoint positions via forces
-//     (`session.edgeWaypoints`). We splice them into the polyline.
-//   - custom/off: no force sim — we run A* over a Hanan grid built from
-//     the obstacle rects (deterministic, naturally orthogonal).
+// Detour: A* over a Hanan grid built from the obstacle rects
+// (deterministic, naturally orthogonal), recomputed on every engine tick
+// while it fits the pipeline's per-frame budget.
 //
 // One pathfinder, three looks (re-shape by router kind):
 //   straight   → detour polyline as-is
-//   orthogonal → axis-aligned (A* output already is; waypoint splices
-//                get Manhattanised)
-//   curved     → `kind:'curve'` preserved; renderer splines the polyline.
+//   orthogonal → axis-aligned (A* output already is)
+//   curved     → becomes `kind:'spline'`; renderer threads the polyline.
 
-import { clipToRect } from './router.js';
 import { enforcePerpendicularLegs, simplifyStairsAndExcursions } from './anchor-utils.js';
 
 // Sub-pixel A* turn penalty — see hananRoute.
@@ -29,7 +25,6 @@ export function applyObstacleRouting(ir, routedEdges, rects, resolver, opts = {}
   const nodePad = opts.nodePad ?? 12;
   const edgePad = opts.edgePad ?? 8;
   const orthogonal = !!opts.orthogonal;
-  const waypointsByEdge = opts.edgeWaypoints || null;
 
   const out = new Map();
   for (const edge of ir.edges) {
@@ -37,19 +32,13 @@ export function applyObstacleRouting(ir, routedEdges, rects, resolver, opts = {}
     if (!re) continue;
     if (!resolver.edgesWithObstacles.has(edge.id)) { out.set(edge.id, re); continue; }
 
+    // Pathfind only when an obstacle actually crosses the straight
+    // anchor-to-anchor segment. A node that merely shares a collision
+    // layer but sits off the path must not force a detour.
     let path = null;
-    const wps = waypointsByEdge?.get(edge.id);
-    if (wps && wps.length) {
-      // Live: the force sim already solved the waypoint — just splice it.
-      path = spliceWaypoints(edge, re, wps, rects);
-    } else {
-      // Static layouts: pathfind only when an obstacle actually crosses
-      // the straight anchor-to-anchor segment. A node that merely shares
-      // a collision label but sits off the path must not force a detour.
-      const obstacles = collectEdgeObstacles(edge, ir, rects, resolver, nodePad, edgePad, out);
-      if (obstacles.some(o => segmentHitsRect(re.sourceAnchor, re.targetAnchor, o))) {
-        path = hananRoute(re.sourceAnchor, re.targetAnchor, obstacles);
-      }
+    const obstacles = collectEdgeObstacles(edge, ir, rects, resolver, nodePad, edgePad, out);
+    if (obstacles.some(o => segmentHitsRect(re.sourceAnchor, re.targetAnchor, o))) {
+      path = hananRoute(re.sourceAnchor, re.targetAnchor, obstacles);
     }
 
     const sRect = rects.get(edge.source);
@@ -62,9 +51,7 @@ export function applyObstacleRouting(ir, routedEdges, rects, resolver, opts = {}
 // Node rects this edge must avoid, plus already-routed colliding edges
 // (their segments become thin obstacle rects). `routedSoFar` is the
 // output map being built — edges earlier in declaration order win.
-// Exported so the live adapter pode reusar a mesma definição de
-// "obstáculo da aresta" para semear waypoints via hananRoute.
-export function collectEdgeObstacles(edge, ir, rects, resolver, nodePad, edgePad, routedSoFar) {
+function collectEdgeObstacles(edge, ir, rects, resolver, nodePad, edgePad, routedSoFar) {
   const obs = [];
   for (const n of ir.nodes) {
     if (!resolver.edgeNodePair(edge, n.id)) continue;
@@ -85,34 +72,23 @@ export function collectEdgeObstacles(edge, ir, rects, resolver, nodePad, edgePad
   return obs;
 }
 
-// Live path: anchors re-clipped to face the nearest waypoint.
-function spliceWaypoints(edge, re, wps, rects) {
-  const sRect = rects.get(edge.source);
-  const tRect = rects.get(edge.target);
-  const first = wps[0], last = wps[wps.length - 1];
-  const sAnchor = sRect ? clipToRect(sRect, first.x, first.y) : re.sourceAnchor;
-  const tAnchor = tRect ? clipToRect(tRect, last.x, last.y) : re.targetAnchor;
-  return [sAnchor, ...wps.map(w => ({ x: w.x, y: w.y })), tAnchor];
-}
-
 function reshape(re, path, orthogonal, sRect, tRect) {
   // Curved router: the detour polyline becomes a smooth spline. `spline`
   // (not `curve`) tells the renderer to thread every point, not treat
   // them as 4 Bezier control points.
   if (re.kind === 'curve') {
     const pts = simplifyCollinear(path);
-    // No real detour — the waypoint stayed on the straight line. Keep
-    // the router's original Bezier instead of collapsing to a line.
+    // No real detour — the A* path only grazed an obstacle border and
+    // stayed straight. Keep the router's original Bezier.
     if (!pts || pts.length < 3) return re;
     return { ...re, kind: 'spline', points: pts,
              sourceAnchor: pts[0], targetAnchor: pts[pts.length - 1] };
   }
-  // For orthogonal, manhattanize guarantees axis-aligned segments, but
-  // the leg LEAVING an anchor can still be tangent to the face (e.g.,
-  // horizontal first segment from a SOUTH-face anchor). Enforce
-  // perpendicularity to face explicitly, then simplify.
-  let shaped = orthogonal ? manhattanize(path) : path;
-  if (orthogonal) shaped = enforcePerpendicularLegs(shaped, re.kind, sRect, tRect);
+  // For orthogonal, the A* path is already axis-aligned, but the leg
+  // LEAVING an anchor can still be tangent to the face (e.g., horizontal
+  // first segment from a SOUTH-face anchor). Enforce perpendicularity to
+  // face explicitly, then simplify.
+  const shaped = orthogonal ? enforcePerpendicularLegs(path, re.kind, sRect, tRect) : path;
   let pts = simplifyCollinear(shaped);
   pts = simplifyStairsAndExcursions(pts, re.kind);
   pts = simplifyCollinear(pts);
@@ -278,8 +254,7 @@ function uniqSorted(arr) {
 
 // Liang–Barsky: true when segment s→e intersects the axis-aligned rect r.
 // Used to decide whether a straight edge actually needs a detour.
-// Exported so the live adapter pode reusar.
-export function segmentHitsRect(s, e, r) {
+function segmentHitsRect(s, e, r) {
   const dx = e.x - s.x, dy = e.y - s.y;
   const p = [-dx, dx, -dy, dy];
   const q = [s.x - r.x, (r.x + r.width) - s.x, s.y - r.y, (r.y + r.height) - s.y];
@@ -316,22 +291,6 @@ function simplifyCollinear(points) {
     if (Math.abs(cross) > 1e-6) out.push(q);
   }
   out.push(points[points.length - 1]);
-  return out;
-}
-
-// Insert elbow points so every segment of an arbitrary polyline becomes
-// axis-aligned (horizontal-first). Used for the live waypoint splice
-// under the orthogonal router.
-function manhattanize(points) {
-  if (!points || points.length < 2) return points;
-  const out = [points[0]];
-  for (let i = 1; i < points.length; i++) {
-    const p = out[out.length - 1], q = points[i];
-    if (Math.abs(p.x - q.x) > 1e-6 && Math.abs(p.y - q.y) > 1e-6) {
-      out.push({ x: q.x, y: p.y });
-    }
-    out.push(q);
-  }
   return out;
 }
 
