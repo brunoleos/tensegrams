@@ -8,6 +8,9 @@ export default defineConfig({
                            // tests sequential for deterministic golden snapshots
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
+  // Em CI, teste que só passa na segunda tentativa reprova o job: o retry
+  // serve para juntar o trace da falha, não para esconder instabilidade.
+  failOnFlakyTests: !!process.env.CI,
   reporter: process.env.CI ? [['line']] : [['list']],
   timeout: 30_000,
   expect: { timeout: 5_000 },
