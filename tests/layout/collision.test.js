@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildCollisionResolver, computeSplit } from '../../src/layout/collision.js';
+import { buildCollisionResolver, computeSplit, splitFor } from '../../src/layout/collision.js';
 
 function spec(obj) { return new Map(Object.entries(obj || {})); }
 function node(id, collision, extra = {}) {
@@ -60,6 +60,18 @@ describe('computeSplit', () => {
   test('a + b always sums to 1', () => {
     const s = computeSplit(spec({ g: 0.3 }), spec({ g: 0.9 }), ['g']);
     assert.ok(Math.abs(s.a + s.b - 1) < 1e-12);
+  });
+});
+
+describe('splitFor (o split usado pelo motor)', () => {
+  test('sem layer em comum → null (não colidem)', () => {
+    assert.equal(splitFor(spec({ g: 1 }), spec({ h: 0 })), null);
+    assert.equal(splitFor(spec({}), spec({ h: 0 })), null);
+    assert.equal(splitFor(null, spec({ h: 0 })), null);
+  });
+  test('só as layers compartilhadas pesam', () => {
+    assert.deepEqual(splitFor(spec({ g: 1, h: 0 }), spec({ h: 0 })), { a: 0.5, b: 0.5 });
+    assert.deepEqual(splitFor(spec({ h: 0.75 }), spec({ h: 0.25, z: 1 })), { a: 0.25, b: 0.75 });
   });
 });
 

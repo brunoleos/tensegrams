@@ -1,0 +1,250 @@
+// Mutantes de scripts/mutate.mjs. Cada um: { id, file, find, replace, note }
+// e, opcionalmente, `equivalent` (o argumento de que não muda comportamento
+// observável), `tests` (arquivos de teste no lugar da suíte unit inteira) e
+// `e2e` (specs do Playwright, rodados só com --e2e e só se o mutante
+// sobreviveu aos unit).
+//
+// Config do Playwright para E2E (fora do repo; WT = caminho do worktree):
+//   import base from 'WT/playwright.config.js';
+//   const launchOptions = { executablePath: '/opt/pw-browsers/chromium' };
+//   export default { ...base, testDir: 'WT/e2e', outputDir: '/tmp/pw-mutation',
+//     use: { ...base.use, launchOptions, baseURL: 'http://127.0.0.1:5199' },
+//     projects: base.projects.map((p) => ({ ...p, use: { ...p.use, launchOptions } })),
+//     webServer: { ...base.webServer, cwd: 'WT', url: 'http://127.0.0.1:5199',
+//       command: 'python3 -m http.server 5199 --bind 127.0.0.1' } };
+//   PW_CONFIG=/caminho/pw.mutation.config.mjs node scripts/mutate.mjs --filter '^(PL|GE)' --e2e
+
+const M = (id, file, find, replace, note, extra = {}) => ({ id, file, find, replace, note, ...extra });
+
+const CW = 'src/layout/compile-world.js';
+const CB = 'src/layout/container-bodies.js';
+const SS = 'src/layout/stress-seed.js';
+const LC = 'src/layout/collision.js';
+const PC = 'src/physics/collision.js';
+const IN = 'src/physics/integrator.js';
+const SO = 'src/physics/solver.js';
+const OR = 'src/routing/obstacle-route.js';
+const RO = 'src/routing/routers/orthogonal.js';
+const RC = 'src/routing/routers/curved.js';
+const RS = 'src/routing/routers/straight.js';
+const ED = 'src/renderer/edges.js';
+const IR = 'src/dsl/ir.js';
+const PA = 'src/dsl/parser.js';
+const ST = 'src/store.js';
+const PL = 'src/app/pipeline.js';
+const GE = 'src/app/gestures.js';
+
+export const MUTANTS = [
+  // ---------------- compile-world ----------------
+  M('CW-01', CW, 'const invMass = n.pinned ? 0 : 1;', 'const invMass = 1;', 'pin da DSL não fixa a massa'),
+  M('CW-02', CW, 'if (n.pinned) center.set(n.id, [n.pinned.x + w / 2, n.pinned.y + h / 2]);', 'if (n.pinned) center.set(n.id, [n.pinned.x, n.pinned.y]);', 'pin vira centro em vez de top-left'),
+  M('CW-03', CW, 'Math.max(cfg.seedAlpha || 0, cfg.warmKick) : 1', '1 : 1', 'warm restart re-explode (alpha0 = 1)'),
+  M('CW-04', CW, "if (cfg.interactionMode === 'frozen') {\n          // congela", "if (cfg.interactionMode !== 'frozen') {\n          // congela", 'frozen/flow invertidos no drag'),
+  M('CW-05', CW, '} else if (patch.pin) {', '} else if (!patch.pin) {', 'release: pin invertido'),
+  M('CW-06', CW, '          userPinned.delete(slot);\n', '', 'arrastar sem gesto não solta o pin do usuário'),
+  M('CW-07', CW, 'maxSpeed < cfg.restSpeed) stillTicks++;', 'maxSpeed < cfg.restSpeed) stillTicks += 0;', 'critério cinético de repouso nunca dispara'),
+  M('CW-08', CW, 'const settled = () => solver.alpha <= cfg.alphaMin', 'const settled = () => solver.alpha < cfg.alphaMin', 'teto por alpha nunca dispara (solver prende em alphaMin)'),
+  M('CW-09', CW, 'if (cfg.collision !== false) {', 'if (cfg.collision === false) {', 'colisão desligada por padrão'),
+  M('CW-10', CW, '    if (ancestors.get(na.id)?.has(nb.id)) return false;\n', '', 'pairFilter: nó colide com container ancestral (a)', { equivalent: 'contêineres com filho não têm slot no World (só folhas e containers vazios); um ancestral de um corpo sempre tem filho na IR, então o par corpo×ancestral nunca chega ao pairFilter' }),
+  M('CW-11', CW, '    if (covered(na.id, nb.id)) return false;\n', '', 'pairFilter: sem regra de cobertura'),
+  M('CW-12', CW, '    if (d[a * STRIDE + INV_MASS] === 0 || d[b * STRIDE + INV_MASS] === 0) return EVEN;\n', '', 'split por peso mesmo com lado imóvel'),
+  M('CW-13', CW, 'v = sp ? [sp.a, sp.b] : EVEN;', 'v = sp ? [sp.b, sp.a] : EVEN;', 'split por peso invertido'),
+  M('CW-14', CW, '(immovable(idA) || immovable(idB) ? EVEN', '(immovable(idA) && immovable(idB) ? EVEN', 'split composto: || → &&'),
+  M('CW-15', CW, 'const sizeOf = (n) => [n.hasChildren ? Math.max(120, n.width) : n.width,', 'const sizeOf = (n) => [n.width,', 'container vazio sem largura mínima 120'),
+  M('CW-16', CW, '< (w + mw) / 2 + 2 * pad && Math.abs', '< (w + mw) / 2 + 2 * pad || Math.abs', 'freeSpot: && → ||'),
+  M('CW-17', CW, 'if (fits(x, y)) return [x, y];', 'if (!fits(x, y)) return [x, y];', 'freeSpot devolve lugar ocupado'),
+  M('CW-18', CW, 'const warmRestart = !!seeds && bodyNodes.some((n) => seeds.has(n.id));', 'const warmRestart = false;', 'nunca warm restart'),
+  M('CW-19', CW, 'if (warmRestart && around.length) {', 'if (around.length) {', 'cold start usa freeSpot perto de vizinho pinado'),
+  M('CW-20', CW, 'center.set(n.id, warmRestart ? freeSpot(n, sx, sy) : [sx, sy]);', 'center.set(n.id, [sx, sy]);', 'nó novo sem vizinho nasce em cima de outro'),
+  M('CW-21', CW, "if (kind === 'circle') return circle;", "if (kind !== 'circle') return circle;", 'stress nunca usado no cold start'),
+  M('CW-22', CW, '  for (const n of ir.nodes) if (n.parent) links.push([n.id, n.parent]);\n', '', 'semente ignora a hierarquia'),
+  M('CW-23', CW, 'd[o + INV_MASS] = 0; // fixo no cursor', 'd[o + INV_MASS] = 1; // fixo no cursor', 'nó arrastado não fica fixo no cursor'),
+  M('CW-24', CW, 'd[o + X] = dd.x + w / 2; d[o + Y] = dd.y + h / 2;', 'd[o + X] = dd.x; d[o + Y] = dd.y;', 'drag: posição top-left tratada como centro'),
+  M('CW-25', CW, '            d[o + X] = n.pinned.x + w / 2; d[o + Y] = n.pinned.y + h / 2;\n', '', 'release: nó com pin da DSL não volta ao pin'),
+  M('CW-26', CW, '        kick(cfg.alphaKick);\n        ensureRunning();\n      }\n      if (patch.release) {', '        ensureRunning();\n      }\n      if (patch.release) {', 'drag não reaquece'),
+  M('CW-27', CW, 'if (r) out.set(id, { x: r.x, y: r.y });', 'if (r) out.set(id, { x: r.x + 1, y: r.y });', 'userPins fora da posição'),
+  M('CW-28', CW, 'if (!n.pinned && userPinsIn && userPinsIn.has(n.id)) userPinned.add(slot);', ';', 'pin do usuário não sobrevive à edição'),
+  M('CW-29', CW, "velocityCap: cfg.velocityCap ?? (cfg.connectivitySpring ? 8 : 32),", "velocityCap: cfg.velocityCap ?? (cfg.connectivitySpring ? 8 : 3200),", 'cap de velocidade 32 → 3200'),
+  M('CW-30', CW, 'if (x + w > maxX) maxX = x + w;', 'if (x + w > maxX) maxX = x;', 'bounds ignora largura'),
+  M('CW-31', CW, 'if (n.hasChildren) containers.set(n.id, { ...r, padding: n.padding || 24 });\n      else positions.set', 'if (!n.hasChildren) containers.set(n.id, { ...r, padding: n.padding || 24 });\n      else positions.set', 'leaves viram containers no commit'),
+  M('CW-32', CW, '  if (opts.collision?.nodePad != null) cfg.collisionPadding = opts.collision.nodePad;\n', '', 'collision.nodePad ignorado'),
+  M('CW-33', CW, 'kAttract: cfg.tagAttract', 'kAttract: 0', 'attractTo sem efeito'),
+  M('CW-34', CW, '      if (im === 0) continue; // pinado ou congelado no drag\n', '', 'energia cinética conta corpos pinados'),
+  M('CW-35', CW, 'const r = 180 + 35 * (i % 4);', 'const r = 180;', 'círculo da semente sem alternância de raio',
+    { equivalent: 'o círculo só é o ponto de partida do SMACOF (stress), que converge para o mesmo layout até a escala/rotação; a diferença é absorvida pela física (seed: circle só na bancada)' }),
+
+  // ---------------- container-bodies ----------------
+  M('CB-01', CB, 'return [ca[ia - 1], cb[ib - 1]];', 'return [ca[ia], cb[ib]];', 'unitsUnderLca devolve o LCA'),
+  M('CB-02', CB, 'return !!ua && !!ub && !(ua === a && ub === b) && layersIntersect', 'return !!ua && !!ub && layersIntersect', 'cobertura cobre o próprio par'),
+  M('CB-03', CB, 'const k = i < j ? i * N + j : j * N + i;', 'const k = i * N + j;', 'memo de cobertura assimétrico',
+    { equivalent: 'compute(a, b) é simétrico (unitsUnderLca troca os lados e layersIntersect é simétrica); a chave assimétrica só duplica entradas do memo' }),
+  M('CB-04', CB, 'x: x0 - pad, y: y0 - pad - HEADER,', 'x: x0 - pad, y: y0 - pad,', 'container sem header no topo'),
+  M('CB-05', CB, 'height: (y1 - y0) + 2 * pad + HEADER,', 'height: (y1 - y0) + 2 * pad,', 'altura sem header'),
+  M('CB-06', CB, 'const pad = c.padding || DEFAULT_PADDING;', 'const pad = DEFAULT_PADDING;', 'padding do container ignorado'),
+  M('CB-07', CB, 'if (r.x + r.width > x1) x1 = r.x + r.width;', 'if (r.x + r.width > x1) x1 = r.x;', 'bbox do container ignora largura do filho'),
+  M('CB-08', CB, '          if (ancA.includes(b) || H.chainOf(b).includes(a)) continue; // aparentados\n', '', 'composta colide aparentados'),
+  M('CB-09', CB, '          if (!layersIntersect(layersOf(a), layersOf(b))) continue;\n', '', 'composta sem gate de layer'),
+  M('CB-10', CB, '          if (covered(a, b)) continue;\n', '', 'composta sem cobertura'),
+  M('CB-11', CB, 'if (ox <= 0 || oy <= 0) continue;', 'if (ox <= 0 && oy <= 0) continue;', 'composta: || → &&'),
+  M('CB-12', CB, '          if (ox < oy) {', '          if (ox > oy) {', 'composta separa pelo eixo de maior penetração'),
+  M('CB-13', CB, 'const f = 2 * Kp * ox * (dx >= 0 ? 1 : -1);', 'const f = 2 * Kp * ox * (dx >= 0 ? -1 : 1);', 'composta empurra para dentro (x)'),
+  M('CB-14', CB, 'for (const s of slots) { const o = s * STRIDE; d[o + FX] += fx; d[o + FY] += fy; }', 'for (const s of slots) { const o = s * STRIDE; d[o + FX] += fx / slots.length; d[o + FY] += fy / slots.length; }', 'força composta dividida entre os descendentes (container com massa n)'),
+  M('CB-15', CB, 'push(d, a, -f * sa, 0); push(d, b, f * sb, 0);', 'push(d, a, -f * sb, 0); push(d, b, f * sa, 0);', 'split composto invertido (x)'),
+  M('CB-16', CB, '          if (isCont.has(b) && contIndex.get(b) < i) continue; // container×container uma vez\n', '', 'container×container aplicado duas vezes'),
+  M('CB-17', CB, 'if (slots.length < 2) continue;', 'if (slots.length < 1) continue;', 'atrator-região em grupo de 1',
+    { equivalent: 'com um corpo só, o centróide é o próprio corpo e a força (x - cx)·g é zero' }),
+  M('CB-18', CB, 'd[o + FX] -= (d[o + X] - cx) * g;', 'd[o + FX] += (d[o + X] - cx) * g;', 'atrator-região repele (x)'),
+  M('CB-19', CB, '          if (d[o + INV_MASS] === 0) continue;\n', '', 'atrator-região aplica força em pinado',
+    { equivalent: 'o integrador pula invMass 0 e clearForces zera a força no sub-passo seguinte; a força num corpo pinado nunca é lida' }),
+  M('CB-20', CB, 'const g = k * (ctx?.alpha ?? 1);', 'const g = k;', 'atrator-região não escala por alpha'),
+  M('CB-21', CB, 'H.depth(b.id) - H.depth(a.id)', 'H.depth(a.id) - H.depth(b.id)', 'containers top-down (rect do aninhado defasado)'),
+  M('CB-22', CB, 'for (const anc of H.chainOf(id).slice(1))', 'for (const anc of H.chainOf(id).slice(2))', 'descSlots sem os filhos diretos'),
+
+  // ---------------- stress-seed ----------------
+  M('SS-01', SS, 'const w = 1 / (dij * dij);', 'const w = 1;', 'pesos do stress uniformes'),
+  M('SS-02', SS, 'if (d[i] === Infinity) d[i] = maxd + 1;', 'if (d[i] === Infinity) d[i] = 1;', 'desconexos ficam a distância 1'),
+  M('SS-03', SS, 'sx += w * (X[j][0] + (dij * dx) / dist);', 'sx += w * (X[j][0] - (dij * dx) / dist);', 'SMACOF com sinal trocado (x)'),
+  M('SS-04', SS, 'N <= 400 ? 60', 'N <= 400 ? 0', 'sem iterações (devolve o círculo)'),
+  M('SS-05', SS, 'if (i === undefined || j === undefined || i === j) continue;', 'if (i === undefined || j === undefined) continue;', 'aceita laço próprio',
+    { equivalent: 'um laço i→i só põe i em adj[i]; o BFS já tem d[i] = 0 e não o revisita, então as distâncias não mudam' }),
+  M('SS-06', SS, 'const order = [...ids].sort();', 'const order = [...ids];', 'depende da ordem do YAML'),
+  M('SS-07', SS, 'if (p) return [p[0], p[1]];', 'if (false) return [p[0], p[1]];', 'ignora a semente inicial'),
+
+  // ---------------- layout/collision ----------------
+  M('LC-01', LC, 'return { a: 0.5 - diff / 2, b: 0.5 + diff / 2 };', 'return { a: 0.5 + diff / 2, b: 0.5 - diff / 2 };', 'computeSplit invertido'),
+  M('LC-02', LC, 'return sum / labels.length;', 'return sum;', 'peso somado em vez de média'),
+  M('LC-03', LC, 'for (const l of labels) sum += spec.get(l) || 0;', 'for (const l of labels) sum += spec.get(l) || 1;', 'peso 0 explícito lido como 1'),
+  M('LC-04', LC, 'return shared.length ? computeSplit(specA, specB, shared) : null;', 'return shared.length ? computeSplit(specA, specB, shared) : { a: 0.5, b: 0.5 };', 'splitFor sem layer comum devolve 50/50'),
+  M('LC-05', LC, 'for (const l of small.keys()) if (big.has(l)) out.push(l);', 'for (const l of small.keys()) out.push(l);', 'sharedLabels sem interseção'),
+  M('LC-06', LC, 'if (avoidAllNodes || (e.nodeCollision && e.nodeCollision.size) ||', 'if ((e.nodeCollision && e.nodeCollision.size) ||', 'avoidAllNodes não marca a aresta'),
+  M('LC-07', LC, '    if (edgeAllowed.get(e.id)?.has(nodeId)) return null;\n', '', 'aresta desvia das próprias pontas'),
+  M('LC-08', LC, 'if (avoidAllNodes && !(e.nodeCollision && e.nodeCollision.size)) {', 'if (avoidAllNodes) {', 'avoidAllNodes ignora nodeLayers da aresta'),
+  M('LC-09', LC, '    if (ancestors.get(idA)?.has(idB)) return null;\n', '', 'nodeNodePair: nó×ancestral'),
+  M('LC-10', LC, "    if (a.source === b.source || a.source === b.target ||\n        a.target === b.source || a.target === b.target) return null;\n", '', 'edgeEdgePair sem exclusão de ponta comum'),
+
+  // ---------------- physics/collision (contato P e split) ----------------
+  M('PC-01', PC, 'const sx = data[oa + HALF_W] + data[ob + HALF_W] + 2 * pad;', 'const sx = data[oa + HALF_W] + data[ob + HALF_W] + pad;', 'padding de um lado só (x)'),
+  M('PC-02', PC, 'if (ox <= 0 || oy <= 0) return; // separados', 'if (ox <= 0 && oy <= 0) return; // separados', 'separado: || → &&'),
+  M('PC-03', PC, 'const axisX = ox < oy;', 'const axisX = ox > oy;', 'separa pelo eixo de maior penetração'),
+  M('PC-04', PC, 'const f = Kp * (axisX ? ox : oy);', 'const f = Kp;', 'força independe da penetração'),
+  M('PC-05', PC, 'fa = 2 * f * sp[0]; fb = 2 * f * sp[1];', 'fa = 2 * f * sp[1]; fb = 2 * f * sp[0];', 'split trocado'),
+  M('PC-06', PC, 'const dir = dx >= 0 ? 1 : -1;          // direção a→b', 'const dir = dx >= 0 ? -1 : 1;          // direção a→b', 'empurra para dentro (x)'),
+  M('PC-07', PC, 'data[oa + FX] -= fa * dir;', 'data[oa + FX] += fa * dir;', 'a vai junto com b (x)'),
+  M('PC-08', PC, '      if (!layersIntersect(layers[a], layers[b])) return;\n', '', 'sem gate de layer'),
+  M('PC-09', PC, '      if (pairFilter && !pairFilter(world, a, b)) return;\n', '', 'pairFilter ignorado'),
+  M('PC-10', PC, "if (!a || !b || a.size === 0 || b.size === 0) return false;", "if (!a || !b || a.size === 0 || b.size === 0) return true;", 'sem layer colide com tudo'),
+  M('PC-11', PC, 'if (split) { const sp = split(a, b);', 'if (false) { const sp = split(a, b);', 'split por par ignorado'),
+  M('PC-12', PC, 'data[ob + FY] += fb * dir;', 'data[ob + FY] -= fb * dir;', 'b empurrado para dentro (y)'),
+
+  // ---------------- integrator ----------------
+  M('IN-01', IN, 'vx = (vx + ax * dt) * q;', 'vx = (vx - ax * dt) * q;', 'aceleração com sinal trocado (x)'),
+  M('IN-02', IN, '    if (vx > cap) vx = cap; else if (vx < -cap) vx = -cap;\n', '', 'sem cap de velocidade (x)'),
+  M('IN-03', IN, 'if (im === 0 || dof[slot] === DOF.FIXED0) continue;', 'if (im === 0) continue;', 'DOF.FIXED0 não fixa'),
+  M('IN-04', IN, 'data[o + X] += vx * dt * k;', 'data[o + X] += vx * dt;', 'sem correção k do sub-passo (x)'),
+  M('IN-05', IN, 'return [q, (damping * (1 - q)) / (dt * q * (1 - damping))];', 'return [q, 1];', 'k = 1 sempre'),
+  M('IN-06', IN, 'const ax = data[o + FX] * im;', 'const ax = data[o + FX];', 'massa ignorada (x)'),
+  M('IN-07', IN, "const before = opts.dampingOrder === 'before';", "const before = opts.dampingOrder !== 'before';", 'ordem do damping invertida'),
+  M('IN-08', IN, 'return [dt === 1 ? damping : Math.pow(damping, dt), 1];', 'return [damping, 1];', 'damping fora de (0,1) não vira potência', { equivalent: 'só muda para damping fora de [0, 1] (0 e 1 dão o mesmo valor); o schema da config limita damping a [0, 1]' }),
+  M('IN-09', IN, '    if (!alive[slot]) continue;\n', '', 'integra slots mortos', { equivalent: 'o motor de layout nunca remove corpos; um slot morto não é lido por ninguém e addBody sobrescreve todo o estado ao reusá-lo' }),
+
+  // ---------------- solver ----------------
+  M('SO-01', SO, 'const dt = baseDt / substeps;', 'const dt = baseDt;', 'sub-passo com dt cheio'),
+  M('SO-02', SO, 'alpha = Math.max(alphaMin, alpha * (1 - alphaDecay));', 'alpha = alpha * (1 - alphaDecay);', 'alpha sem piso'),
+  M('SO-03', SO, 'kick(a) { alpha = Math.max(alpha, a); },', 'kick(a) { alpha = a; },', 'kick pode esfriar'),
+  M('SO-04', SO, '      clearForces(world);\n', '', 'forças acumulam entre sub-passos'),
+  M('SO-05', SO, '      for (let i = 0; i < constraints.length; i++) constraints[i].apply(world, ctx);\n', '', 'constraints ignoradas'),
+  M('SO-06', SO, 'for (let s = 0; s < substeps; s++) {', 'for (let s = 0; s <= substeps; s++) {', 'um sub-passo a mais'),
+  M('SO-07', SO, 'const ctx = { dt, alpha };', 'const ctx = { dt, alpha: 1 };', 'contributors não veem alpha'),
+
+  // ---------------- obstacle-route (hananRoute / applyObstacleRouting) ----------------
+  M('OR-01', OR, "    if (!resolver.edgesWithObstacles.has(edge.id)) { out.set(edge.id, re); continue; }\n", '', 'roteia arestas sem obstáculo declarado', { equivalent: 'para aresta fora de edgesWithObstacles o resolver não devolve obstáculo de nó nem de aresta, então path fica null e a rota original é mantida; a guarda é só um atalho' }),
+  M('OR-02', OR, 'if (obstacles.some(o => segmentHitsRect(re.sourceAnchor, re.targetAnchor, o))) {', 'if (obstacles.length) {', 'desvia mesmo sem obstáculo no caminho'),
+  M('OR-03', OR, 'if (obstacles.length <= LAZY_MIN) return hananRouteOver(S, T, obstacles);', 'if (true) return hananRouteOver(S, T, obstacles);', 'sem obstáculos sob demanda',
+    { equivalent: 'o caminho lazy só aceita uma rota limpa contra TODOS os obstáculos (senão cai na grade completa); trocar pela grade completa dá rota livre igualmente válida — muda só custo' }),
+  M('OR-04', OR, 'if (pathEntersRect(path, obstacles[i])) { used.add(i); added = true; }', 'if (pathEntersRect(path, obstacles[i])) { used.add(i); }', 'lazy aceita rota que atravessa obstáculo distante'),
+  M('OR-05', OR, 'if (ys[y] <= oy0) continue;', 'if (ys[y] < oy0) continue;', 'borda de cima do obstáculo bloqueada'),
+  M('OR-06', OR, 'for (let x = ix0; x < ix1; x++) hBlocked[y * nx + x] = 1;', 'for (let x = ix0; x < ix1 - 1; x++) hBlocked[y * nx + x] = 1;', 'último trecho horizontal dentro do obstáculo livre'),
+  M('OR-07', OR, 'const turn = inDir !== -1 && inDir !== d ? TURN_PENALTY : 0;', 'const turn = 0;', 'sem penalidade de dobra'),
+  M('OR-08', OR, 'const h = (u) => Math.abs(xs[u % nx] - T.x) + Math.abs(ys[(u / nx) | 0] - T.y);', 'const h = (u) => 0;', 'A* vira Dijkstra',
+    { equivalent: 'heurística admissível e consistente: com h = 0 o custo ótimo encontrado é o mesmo; só empates podem trocar de rota' }),
+  M('OR-09', OR, '  if (g[goal] === Infinity) return null;\n', '', 'sem rota devolve caminho degenerado'),
+  M('OR-10', OR, '  if (xi < 0 || yi < 0 || xg < 0 || yg < 0) return null;\n', '', 'sem guarda de índice',
+    { equivalent: 'S.x, S.y, T.x, T.y entram em xs/ys por construção; indexOf nunca dá -1' }),
+  M('OR-11', OR, 'width: r.width + pad * 2, height: r.height + pad * 2 };', 'width: r.width + pad, height: r.height + pad };', 'expandRect assimétrico'),
+  M('OR-12', OR, 'if (p[i] < 0) { if (t > t1) return false; if (t > t0) t0 = t; }', 'if (p[i] < 0) { if (t > t0) t0 = t; }', 'Liang–Barsky sem rejeição de entrada'),
+  M('OR-13', OR, 'let t0 = 0, t1 = 1;', 'let t0 = 0, t1 = Infinity;', 'segmento vira raio'),
+  M('OR-14', OR, '    if (!pts || pts.length < 3) return re;\n', '', 'curva sem desvio vira spline de 2 pontos'),
+  M('OR-15', OR, '  const shaped = orthogonal ? enforcePerpendicularLegs(path, re.kind, sRect, tRect) : path;', '  const shaped = path;', 'sem pernas perpendiculares'),
+  M('OR-22', OR, '      path = orthogonal\n        ? routeFromStubs(', '      path = false\n        ? routeFromStubs(', 'ortogonal roteia de âncora a âncora (sem stubs): o desvio colapsa'),
+  M('OR-16', OR, 'if (Math.abs(cross) > 1e-6) out.push(q);', 'out.push(q);', 'sem simplificação colinear'),
+  M('OR-17', OR, '        if (r < v.length && k[r] < k[m]) m = r;\n', '', 'heap quebrado (filho direito)'),
+  M('OR-18', OR, 'if (r) obs.push(expandRect(r, nodePad));', 'if (r) obs.push(expandRect(r, 0));', 'nodePad ignorado nos obstáculos'),
+  M('OR-19', OR, '      if (other.id === edge.id) continue;\n', '', 'aresta como obstáculo de si mesma',
+    { equivalent: 'edgeEdgePair devolve null para a.id === b.id, então a linha seguinte já pula' }),
+  M('OR-21', OR, 'const nodePad = opts.nodePad ?? 12;', 'const nodePad = opts.nodePad ?? 0;', 'nodePad padrão 0'),
+
+  // ---------------- routers ----------------
+  M('RO-01', RO, 'const horizontalFirst = Math.abs(dx) >= Math.abs(dy);', 'const horizontalFirst = Math.abs(dx) < Math.abs(dy);', 'eixo dominante invertido'),
+  M('RO-02', RO, 'sourceAnchor = { x: dx >= 0 ? s.x + s.width : s.x, y: sC.y };', 'sourceAnchor = { x: dx >= 0 ? s.x : s.x + s.width, y: sC.y };', 'âncora na face de trás'),
+  M('RO-03', RO, 'const midX = (sourceAnchor.x + targetAnchor.x) / 2;', 'const midX = (sC.x + tC.x) / 2;', 'midline pelos centros (U-turn em container largo)'),
+  M('RO-04', RO, 'if (Math.abs(jog) < STRAIGHT_TOL) {', 'if (false) {', 'sem correção de degrau microscópico'),
+  M('RO-05', RO, 'if (horizontalFirst) targetAnchor = { x: targetAnchor.x, y: sourceAnchor.y };', 'if (horizontalFirst) targetAnchor = { x: targetAnchor.x, y: targetAnchor.y };', 'degrau não alinha a âncora (h)'),
+  M('RO-06', RO, 'const STRAIGHT_TOL = 0.5;', 'const STRAIGHT_TOL = 5;', 'tolerância de alinhamento 5 px'),
+  M('RC-01', RC, 'const PULL = 0.5;', 'const PULL = 0;', 'curva sem alavanca (reta)'),
+  M('RC-02', RC, 'c1 = { x: sourceAnchor.x + dir * pull, y: sourceAnchor.y };', 'c1 = { x: sourceAnchor.x - dir * pull, y: sourceAnchor.y };', 'c1 aponta para dentro do nó'),
+  M('RC-03', RC, 'targetAnchor = { x: dir > 0 ? t.x : t.x + t.width, y: tC.y };', 'targetAnchor = { x: tC.x, y: tC.y };', 'âncora de destino no centro'),
+  M('RC-04', RC, 'if (Math.abs(dx) >= Math.abs(dy)) {', 'if (Math.abs(dx) < Math.abs(dy)) {', 'face errada (eixo invertido)'),
+  M('RC-05', RC, "        kind: 'curve',\n", '', 'curva perde o kind'),
+  M('RC-06', RC, 'c2 = { x: targetAnchor.x, y: targetAnchor.y - dir * pull };', 'c2 = { x: targetAnchor.x, y: targetAnchor.y + dir * pull };', 'c2 vertical para dentro do nó'),
+  M('RS-01', RS, 'const sourceAnchor = clipToRect(sRect, tC.x, tC.y);', 'const sourceAnchor = sC;', 'reta sai do centro'),
+  M('RS-02', RS, 'const targetAnchor = clipToRect(tRect, sC.x, sC.y);', 'const targetAnchor = clipToRect(tRect, tC.x, tC.y);', 'reta clipa na direção errada'),
+
+  // ---------------- renderer/edges ----------------
+  M('ED-01', ED, 'const k = Math.min(r, l1 / 2, l2 / 2);', 'const k = Math.min(r, l1, l2);', 'raio não limitado à metade do trecho'),
+  M('ED-02', ED, 'const inX = b.x + ((a.x - b.x) / l1) * k', 'const inX = b.x + ((b.x - a.x) / l1) * k', 'entrada do arco do lado errado'),
+  M('ED-03', ED, 'if (cornerRadius > 0 && p.length > 2) return roundedD(p, cornerRadius);', 'if (cornerRadius > 0 && p.length > 3) return roundedD(p, cornerRadius);', 'L de uma dobra não arredonda'),
+  M('ED-04', ED, 'const cornerRadius = Math.max(0, Number(opts.cornerRadius) || 0);', 'const cornerRadius = Number(opts.cornerRadius) || 0;', 'raio negativo não grampeado',
+    { equivalent: 'edgeD só arredonda com cornerRadius > 0; negativo e 0 desenham igual' }),
+  M('ED-05', ED, "if (re.kind === 'curve' && p.length === 4) {", "if (re.kind === 'curve') {", 'curve sem conferir 4 pontos',
+    { equivalent: "o roteador curvo sempre emite 4 pontos; o reshape do desvio troca o kind para 'spline' (ou devolve o re original)" }),
+  M('ED-06', ED, "    if (k <= 0) { d += ` L ${b.x} ${b.y}`; continue; }\n", '', 'ponto repetido gera NaN'),
+  M('ED-07', ED, 'const c1x = p1.x + (p2.x - p0.x) / 6;', 'const c1x = p1.x + (p2.x - p0.x) / 3;', 'tangente Catmull-Rom errada'),
+  M('ED-08', ED, 'const outX = b.x + ((c.x - b.x) / l2) * k', 'const outX = b.x + ((c.x - b.x) / l1) * k', 'saída do arco normalizada pelo trecho errado'),
+
+  // ---------------- dsl/ir ----------------
+  M('IR-01', IR, 'out.set(tag, Math.min(max, Math.max(0, num)));', 'out.set(tag, num);', 'peso não grampeado'),
+  M('IR-02', IR, 'if (num !== null && (num < 0 || num > max) && ir)', 'if (num !== null && (num < 0) && ir)', 'sem aviso de peso > max'),
+  M('IR-03', IR, "parseWeightedMap(v, line, ir, node.id, 'attractTo', Infinity)", "parseWeightedMap(v, line, ir, node.id, 'attractTo')", 'attractTo grampeado em 1'),
+  M('IR-04', IR, '          out.set(entry, 0);', '          out.set(entry, 1);', 'tag sem peso vale 1'),
+  M('IR-05', IR, 'const m = /^([^:\\s]+):(-?\\d+(?:\\.\\d+)?)$/.exec(entry);', 'const m = null;', 'sem correção de "tag:peso"'),
+  M('IR-06', IR, "      case 'nodeLayers':  node.nodeCollision = parseWeightedMap(v, line, ir, node.id, 'nodeLayers'); break;\n", '', 'nodeLayers do nó ignorado'),
+  M('IR-07', IR, '  if (!Number.isFinite(num)) return null;\n', '', 'peso não numérico vira NaN'),
+  M('IR-08', IR, "      case 'nodeLayers':  edge.nodeCollision = parseWeightedMap(v, line, ir, edgeName(edge), 'nodeLayers'); break;\n", '', 'nodeLayers da aresta ignorado'),
+  M('IR-09', IR, 'if (Number.isFinite(x) && Number.isFinite(y)) node.pinned = { x, y };', 'if (Number.isFinite(x) && Number.isFinite(y)) node.pinned = { x, y: x };', 'pin com y errado'),
+
+  // ---------------- dsl/parser ----------------
+  M('PA-01', PA, 'fatal: errors.length > 0,', 'fatal: false,', 'nunca fatal'),
+  M('PA-02', PA, "    errors.push({ line: 1, msg: 'documento precisa ser um mapa YAML (chave: valor)' });\n", '', 'raiz escalar não é erro'),
+  M('PA-03', PA, '  if (errors.length) return emptyOk(errors, warnings);\n', '', 'segue lendo YAML com erro'),
+
+  // ---------------- store ----------------
+  M('ST-01', ST, 'const { layoutId: _dropped, options: _droppedOptions, ...rest } = loaded;', 'const { options: _droppedOptions, ...rest } = loaded;', 'layoutId antigo sobrevive'),
+  M('ST-02', ST, 'ui:        { ...DEFAULT_PERSISTED.ui,        ...(loaded.ui        || {}) },', 'ui:        { ...(loaded.ui        || {}) },', 'ui salvo parcial perde defaults'),
+  M('ST-03', ST, 'viewState: { ...DEFAULT_PERSISTED.viewState, ...(loaded.viewState || {}) },', 'viewState: { ...DEFAULT_PERSISTED.viewState },', 'viewState salvo ignorado'),
+  M('ST-04', ST, "if (!parsed || typeof parsed.dsl !== 'string') return null;", 'if (!parsed) return null;', 'blob sem dsl aceito'),
+  M('ST-05', ST, 'try { localStorage.removeItem(k); } catch', 'try { void k; } catch', 'blobs legados não são apagados'),
+  M('ST-06', ST, '    ui:        { ...DEFAULT_PERSISTED.ui },\n  };\n}', '    ui:        DEFAULT_PERSISTED.ui,\n  };\n}', 'defaults de ui compartilhados entre stores'),
+  M('ST-07', ST, 'const { layoutId: _dropped, options: _droppedOptions, ...rest } = loaded;', 'const { layoutId: _dropped, ...rest } = loaded;', 'options antigas sobrevivem'),
+
+  // ---------------- app (E2E) ----------------
+  M('PL-01', PL, 'if (read.fatal && currentSession) {', 'if (false) {', 'YAML inválido apaga a cena', { e2e: ['e2e/03-editor-and-tabs.spec.js'] }),
+  M('PL-02', PL, 'avoidAllNodes: mergedOpts.collision?.avoidNodes !== false,', 'avoidAllNodes: mergedOpts.collision?.avoidNodes === false,', 'arestas não desviam por padrão', { e2e: ['e2e/22-mvp-edit-and-detour.spec.js', 'e2e/13-geometry-invariants.spec.js'] }),
+  M('PL-03', PL, '    if (userPins) mergedOpts.live = { ...(mergedOpts.live || {}), userPins };\n', '', 'pin do usuário some na edição', { e2e: ['e2e/21-drag-pin.spec.js'] }),
+  M('PL-04', PL, '      mergedOpts.live = { ...(mergedOpts.live || {}), seedPositions, seedAlpha };\n', '', 'edição re-explode (sem warm start)', { e2e: ['e2e/22-mvp-edit-and-detour.spec.js'] }),
+  M('PL-05', PL, 'detourLive = lastDetourMs <= ROUTE_BUDGET_MS;', 'detourLive = false;', 'desvio só ao assentar', { e2e: ['e2e/22-mvp-edit-and-detour.spec.js'] }),
+  M('PL-06', PL, "    errorsEl.classList.toggle('has-warnings', !(errors && errors.length) && items.length > 0);\n", '', 'aviso sem marca de aviso', { e2e: ['e2e/03-editor-and-tabs.spec.js'] }),
+  M('PL-07', PL, "orthogonal: store.state.routerId === 'orthogonal',", 'orthogonal: false,', 'desvio ortogonal sem forma axial', { e2e: ['e2e/22-mvp-edit-and-detour.spec.js', 'e2e/13-geometry-invariants.spec.js'] }),
+  M('GE-01', GE, 'if (ev.shiftKey) { single.pinOnRelease = true; return; }', 'if (false) { single.pinOnRelease = true; return; }', 'Shift+arrasto não fixa', { e2e: ['e2e/21-drag-pin.spec.js'] }),
+  M('GE-02', GE, 'currentSession.update({ release: single.dragId, pin });', 'currentSession.update({ release: single.dragId, pin: false });', 'pin perdido ao soltar leaf', { e2e: ['e2e/21-drag-pin.spec.js'] }),
+  M('GE-03', GE, 'const LONG_PRESS_MS = 450;', 'const LONG_PRESS_MS = 45000;', 'toque longo nunca arma o pin', { e2e: ['e2e/21-drag-pin.spec.js'] }),
+];

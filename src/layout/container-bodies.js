@@ -154,9 +154,11 @@ export function createCompositeCollision({ set, H, idToSlot, layersOf, covered, 
   function push(d, id, fx, fy) {
     const slots = set.descSlots.get(id);
     if (slots) {
-      if (!slots.length) return;
-      const k = 1 / slots.length;
-      for (const s of slots) { const o = s * STRIDE; d[o + FX] += fx * k; d[o + FY] += fy * k; }
+      // Cada descendente recebe a força inteira: o grupo translada com a
+      // mesma aceleração de uma folha. Dividir por n dava ao container massa
+      // n e quebrava o split 50/50 de pesos iguais (ADR-0021: peso é split,
+      // não massa).
+      for (const s of slots) { const o = s * STRIDE; d[o + FX] += fx; d[o + FY] += fy; }
     } else {
       const o = idToSlot.get(id) * STRIDE;
       d[o + FX] += fx; d[o + FY] += fy;

@@ -40,7 +40,8 @@ describe('renderEdges', () => {
     ]);
     renderEdges(g, ir, routed);
     const d = g.children[0].querySelector('path').getAttribute('d');
-    assert.match(d, /C/);
+    // Exato: os 4 pontos do roteador, na ordem (antes só conferia um "C").
+    assert.equal(d, 'M 0 0 C 40 0, 60 100, 100 100');
   });
 
   test('shows/hides label based on edge.label', () => {
@@ -250,3 +251,50 @@ describe('roundedD — cantos arredondados', () => {
   });
 });
 
+
+describe('roundedD — geometria do canto', () => {
+  test('canto não reto: entrada e saída a r do vértice, cada uma no seu trecho', () => {
+    // trecho 1: 100 px em x; trecho 2: (30, 40), 50 px. r = 10.
+    const d = roundedD([{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 130, y: 40 }], 10);
+    assert.equal(d, 'M 0 0 L 90 0 Q 100 0, 106 8 L 130 40');
+  });
+  test('ponto repetido não gera NaN (trecho de comprimento 0 vira canto vivo)', () => {
+    const d = roundedD([{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 50 }], 10);
+    assert.doesNotMatch(d, /NaN/);
+    assert.match(d, /Q 100 0, 100 10/);
+  });
+});
+
+describe('renderEdges — forma do d por tipo', () => {
+  const render = (re, opts) => {
+    const g = makeG();
+    const ir = { edges: [{ id: 'e1', source: 'a', target: 'b', label: '', layers: [] }] };
+    renderEdges(g, ir, new Map([['e1', { sourceAnchor: {}, targetAnchor: {}, ...re }]]), opts);
+    return g.children[0].querySelector('path').getAttribute('d');
+  };
+  const nums = (d) => d.match(/-?\d+(\.\d+)?(e-?\d+)?/g).map(Number);
+
+  test('cornerRadius > 0 arredonda até uma polilinha de uma dobra só (3 pontos)', () => {
+    const pts = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }];
+    assert.equal(render({ points: pts }, { cornerRadius: 10 }), 'M 0 0 L 90 0 Q 100 0, 100 10 L 100 100');
+    assert.equal(render({ points: pts }, {}), 'M 0 0 L 100 0 L 100 100', 'sem raio: canto vivo');
+  });
+
+  test('spline (desvio do curvo): passa por todos os pontos com tangente contínua (C1)', () => {
+    const pts = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 200, y: 120 }];
+    const d = render({ kind: 'spline', points: pts });
+    const segs = d.split('C').slice(1).map(nums); // [c1x, c1y, c2x, c2y, x, y]
+    assert.equal(segs.length, 3);
+    assert.deepEqual(nums(d.split('C')[0]), [0, 0]);
+    segs.forEach((s, i) => assert.deepEqual([s[4], s[5]], [pts[i + 1].x, pts[i + 1].y], `segmento ${i} termina no ponto ${i + 1}`));
+    for (let i = 0; i + 1 < segs.length; i++) {
+      // em cada ponto interno: c2 do segmento que chega, o ponto e c1 do que
+      // sai são colineares e equidistantes (Catmull-Rom uniforme).
+      const p = pts[i + 1], inC = [segs[i][2], segs[i][3]], outC = [segs[i + 1][0], segs[i + 1][1]];
+      assert.ok(Math.abs((p.x - inC[0]) - (outC[0] - p.x)) < 1e-9 && Math.abs((p.y - inC[1]) - (outC[1] - p.y)) < 1e-9,
+        `tangente descontínua no ponto ${i + 1}: ${inC} | ${outC}`);
+    }
+    // e a tangente no ponto interno é paralela a (próximo − anterior)/6
+    assert.ok(Math.abs(segs[1][0] - (100 + (100 - 0) / 6)) < 1e-9 && Math.abs(segs[1][1] - (0 + (100 - 0) / 6)) < 1e-9);
+  });
+});

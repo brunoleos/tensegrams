@@ -17,6 +17,12 @@ Marcas:
 - ✏️ texto corrigido em 2026-12-05 para o comportamento atual ou decidido;
 - 🔄 muda no MVP (ver a ordem de trabalho em DECISOES.md);
 - ⚠️ violado hoje ou sem teste conhecido;
+- 🐞 bug conhecido: há teste que o expõe, marcado `skip: 'bug: …'` (node) ou
+  `test.fixme` (Playwright), e ele passa a valer quando o bug for corrigido.
+
+Auditoria de 2026-12-05 (testes lidos um a um e teste de mutação,
+`node scripts/mutate.mjs`): onde o critério cita testes, eles falham se o
+comportamento quebrar; os critérios marcados 🐞 ou ⚠️ dizem o que falta.
 - ❌ sai no MVP.
 
 ## Critérios do MVP (transversais)
@@ -26,10 +32,10 @@ Valem para todo diagrama, no motor único. São medidos na bancada
 
 | Id | Critério | Métrica da bancada | Estado |
 |---|---|---|---|
-| M1 | Nós e containers que compartilham layer não se sobrepõem; filhos sempre dentro do container | viol. colisão = 0; contenção = 0 | ✅ 0 no syn:100, 3 seeds (`tests/layout/container-bodies.test.js`) |
-| M2 | Menos cruzamentos de arestas, pela posição dos nós | cruzamentos contra a semente em círculo, mesmas seeds | medido: −32% (syn:100) a −55% (syn:30) com a semente por stress; sem teste automático |
-| M3 | Estável ao editar: editar mexe pouco no resto e a simulação para sozinha | Δ warm, reaquecimento, ticks até `end` | ✅ emite `end` (`tests/layout/compile-world.test.js`); syn:100: reabrir desloca até 5,7 px, uma edição 4,4 px (bancada, 3 seeds) |
-| M4 | Arestas desviam de nós, mesmo com o diagrama em movimento | aresta×nó | por padrão, de todo nó que não é ponta (`tests/routing/obstacle-route.test.js`); ao vivo até 12 ms por quadro, senão ao assentar |
+| M1 | Nós e containers que compartilham layer não se sobrepõem; filhos sempre dentro do container | viol. colisão = 0; contenção = 0 | ✅ 0 no syn:100 (seed 7 no teste; 3 seeds na bancada) e no exemplo `containers` (`tests/layout/container-bodies.test.js`, `tests/layout/composite-collision.test.js`). A contenção vale por construção (o rect do container é derivado dos filhos); o teste confere a geometria do rect |
+| M2 | Menos cruzamentos de arestas, pela posição dos nós | cruzamentos contra a semente em círculo, mesmas seeds | ✅ medido: −32% (syn:100) a −55% (syn:30) com a semente por stress; teste: syn:30, 3 seeds, ≥ 20% menos que o círculo (`tests/layout/seed-and-spawn.test.js`) |
+| M3 | Estável ao editar: editar mexe pouco no resto e a simulação para sozinha | Δ warm, reaquecimento, ticks até `end` | ✅ emite `end` (`tests/layout/compile-world.test.js`); nó novo nasce em lugar livre (`tests/layout/seed-and-spawn.test.js`); no app, acrescentar um nó ao exemplo `containers` desloca os outros < 25 px (`e2e/22-mvp-edit-and-detour.spec.js`); syn:100: reabrir desloca até 5,7 px, uma edição 4,4 px (bancada, 3 seeds) |
+| M4 | Arestas desviam de nós, mesmo com o diagrama em movimento | aresta×nó | ✅ por padrão, de todo nó que não é ponta, nos três estilos, também durante o arrasto (`tests/routing/obstacle-route.test.js`, `tests/integration.test.js`, `e2e/22-mvp-edit-and-detour.spec.js`); ao vivo até 12 ms por quadro, senão ao assentar. O ortogonal (o padrão) roteia entre stubs perpendiculares às faces: antes, `enforcePerpendicularLegs` desfazia o desvio (corrigido em 2026-12-05) |
 
 ## F-0001 · DSL → diagrama
 
@@ -54,6 +60,8 @@ Testes: `tests/dsl/parser.test.js`, `tests/dsl/ir.test.js`,
 Testes: `tests/layout/registry.test.js`,
 `tests/layout/adapters/live.test.js`, `tests/layout/compile-world.test.js`,
 `tests/layout/container-bodies.test.js`, `tests/layout/weights-parity.test.js`,
+`tests/layout/composite-collision.test.js`, `tests/layout/seed-and-spawn.test.js`,
+`tests/layout/engine-observables.test.js`, `tests/physics/solver-schedule.test.js`,
 `tests/integration.test.js`, `e2e/05-layouts-and-routers.spec.js`.
 
 - ✏️ A1. Há um motor só, físico e vivo; não há seletor de Layout. (Os motores
@@ -61,6 +69,9 @@ Testes: `tests/layout/registry.test.js`,
 - ✏️ A2. Nó com `pin` fica no pin (`tests/integration.test.js`).
 - ✏️ A3. Nós que compartilham collision layer são separados até não haver
   sobreposição (critério M1).
+- Observáveis da sessão (`bounds`, energia cinética finita com nó pinado,
+  limite de velocidade com nós empilhados de verdade):
+  `tests/layout/engine-observables.test.js`.
 - ✏️ A4. O motor expõe o contrato de sessão (`positions`, `containers`,
   `bounds`, `on`, `update`, `tick`, `stop`, `alpha`). O modelo de forças é o
   de DECISOES.md (atrator central, atrator-região, forças por tag, reação das
@@ -76,8 +87,11 @@ Testes: `tests/routing/registry.test.js`, `tests/routing/router.test.js`,
   `curved`.
 - ✅ A2. Com qualquer estilo, toda aresta da cena produz um path desenhado.
 - ✏️ A3. Com `curved`, as arestas são curvas: saem e entram perpendiculares à
-  face voltada para o outro nó e fazem um S (`curved.test.js`,
-  `e2e/05-layouts-and-routers.spec.js`). Nós alinhados dão curva reta.
+  face voltada para o outro nó, com as tangentes para fora, nos dois eixos e
+  nos dois sentidos, e fazem um S (`curved.test.js`,
+  `e2e/05-layouts-and-routers.spec.js`). Nós alinhados dão curva reta. O
+  desvio de uma curva vira spline Catmull-Rom com tangente contínua
+  (`edges.test.js`).
 - ✏️ A4. `router.cornerRadius` arredonda as dobras das arestas com cantos
   (0 = canto vivo, o padrão) (`edges.test.js`, `e2e/05`).
 
@@ -98,21 +112,30 @@ Testes: `tests/dsl/unified-model.test.js`, `tests/controls/drill.test.js`,
 
 Testes: `tests/dsl/collision-attrs.test.js`,
 `tests/layout/weights-parity.test.js`, `tests/layout/collision.test.js`,
-`tests/routing/obstacle-route.test.js`,
-`e2e/09-overlap-and-context.spec.js`, `e2e/18-foreign-node-detour.spec.js`.
+`tests/layout/composite-collision.test.js`, `tests/routing/obstacle-route.test.js`,
+`tests/layout/engine-observables.test.js`, `e2e/09-overlap-and-context.spec.js`,
+`e2e/22-mvp-edit-and-detour.spec.js`.
 
 - ✅ A1. Dois elementos colidem quando seus conjuntos de tags se intersectam;
   sem tag em comum, não há colisão.
-- ✏️ A2. Nós que compartilham layer são separados; cada lado absorve
+- ✅ A2. Nós que compartilham layer são separados; cada lado absorve
   0,5 − (seu peso − peso do outro)/2 da separação, com os pesos médios das
-  layers compartilhadas.
-- ✏️ A3. Aresta com `nodeLayers` desvia dos nós desses grupos, por rota
-  calculada (A*), recalculada com o diagrama em movimento.
+  layers compartilhadas. Vale entre folhas (`weights-parity.test.js`) e entre
+  container e folha (`composite-collision.test.js`): cada descendente recebe a
+  força composta inteira, e o container translada como um corpo (antes ela
+  era dividida entre os n descendentes, e o container absorvia 1/(n + 1);
+  corrigido em 2026-12-05).
+- ✅ A3. Aresta com `nodeLayers` desvia dos nós desses grupos, por rota
+  calculada (A*), recalculada com o diagrama em movimento
+  (`obstacle-route.test.js`: rota ótima, sem atravessar obstáculo, folga
+  `nodePad`; `integration.test.js`). O `e2e/18` exercita o routing físico
+  antigo (`routing.engine: physics`), não o A*.
 - ✅ A4. Sobreposição sem layer em comum é tolerada, sem erro.
 - ✅ A5. Peso fora de [0, 1] é grampeado e gera aviso.
 - ✏️ A6. Intensidades de `attractTo`/`repelFrom` não são pesos de colisão:
   aceitam qualquer valor não negativo (antes eram grampeadas em 1 sem aviso,
-  e o exemplo `forces` perdia as forças 2 e 3).
+  e o exemplo `forces` perdia as forças 2 e 3). O motor lê a intensidade:
+  3 puxa mais que 1 (`engine-observables.test.js`).
 
 ## F-0006 · Filtro de camadas
 
@@ -152,7 +175,8 @@ Testes: `tests/viewport.test.js`, `e2e/06-interaction.spec.js`.
 ## F-0009 · Arrasto
 
 Testes: `tests/layout/adapters/live.test.js`,
-`tests/layout/live-interaction.test.js`, `e2e/06-interaction.spec.js`.
+`tests/layout/live-interaction.test.js`, `e2e/06-interaction.spec.js`,
+`e2e/21-drag-pin.spec.js`.
 
 - ✏️ A1. Arrastar e soltar um nó o devolve às forças (não vira pin). Este era
   o comportamento do código; o texto antigo ("vira pin onde caiu") estava
@@ -162,11 +186,12 @@ Testes: `tests/layout/adapters/live.test.js`,
 - ✅ A3. Arrastar um container pelo header move todos os descendentes.
 - ✅ A4. Container colapsado se move como um corpo único.
 - ✏️ A5. Com `interactionMode: flow`, nada congela durante o arrasto.
-- ⚠️ A6. Shift + arrasto (desktop) fixa o nó onde foi solto; o pin sobrevive
+- ✏️ A6. Shift + arrasto (desktop) fixa o nó onde foi solto; o pin sobrevive
   a edições da DSL; arrastar de novo sem o gesto o solta. Testado no motor
-  (`live-interaction.test.js`); o gesto em si, sem teste E2E.
-- ⚠️ A7. Toque longo (450 ms) antes de arrastar (celular) fixa o nó onde foi
-  solto; o menu de contexto não abre no toque. Gesto sem teste E2E.
+  (`live-interaction.test.js`) e no app (`e2e/21-drag-pin.spec.js`).
+- ✏️ A7. Toque longo (450 ms) antes de arrastar (celular) fixa o nó onde foi
+  solto (`e2e/21-drag-pin.spec.js`, com eventos de toque sintéticos); o menu
+  de contexto não abre no toque: ⚠️ sem teste.
 - ✏️ A8. Nó com `pin` na DSL volta ao pin ao ser solto
   (`live-interaction.test.js`, `live.test.js`).
 
@@ -198,7 +223,7 @@ Testes: `tests/controls/config-schema.test.js`, `tests/dsl/config.test.js`,
 
 Testes: `e2e/02-themes.spec.js`.
 
-- ✅ A1. Escolher um tema aplica a paleta (via `data-theme`).
+- ✅ A1. Escolher um tema aplica a paleta (via `data-theme`; o fundo muda).
 - ✅ A2. O tema escolhido sobrevive ao reload.
 
 ## F-0013 · Persistência
@@ -211,7 +236,7 @@ Testes: `tests/store.test.js`, `e2e/08-persistence.spec.js`,
 - ✅ A2. O estado mora na chave `tensegrams:dsl-v2`; IR e posições são
   recalculados no load.
 - ✅ A3. No boot, blobs legados (`tensegrams:dsl-v1`, `whiteboard:dsl-*`)
-  são apagados.
+  são apagados (`tests/store.test.js`; antes sem teste).
 - ✏️ A4. Estado salvo com layout `custom` ou `off` abre no motor único, sem
   erro (`tests/store.test.js`).
 

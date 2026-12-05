@@ -5,13 +5,14 @@ test.describe('themes', () => {
   for (const theme of ['light', 'sepia', 'contrast', 'dark']) {
     test(`switches to ${theme} via the selector`, async ({ page }) => {
       await gotoFresh(page);
+      const bgOf = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+      const darkBg = await bgOf(); // tema padrão: dark
       await page.locator('#theme-select').selectOption(theme);
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-      // Body background should change (sanity check the CSS vars wired up).
-      const bg = await page.evaluate(() =>
-        getComputedStyle(document.body).backgroundColor,
-      );
-      expect(bg).toBeTruthy();
+      // A paleta muda de fato (antes: expect(bg).toBeTruthy(), sempre verdadeiro).
+      const bg = await bgOf();
+      if (theme === 'dark') expect(bg).toBe(darkBg);
+      else expect(bg, `${theme} deveria trocar o fundo`).not.toBe(darkBg);
     });
   }
 

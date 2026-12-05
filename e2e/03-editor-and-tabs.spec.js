@@ -95,7 +95,7 @@ b: { label: B, nodeLayers: [g] }
     };
     const baseline = await page.evaluate(gap);
     await setConfig(page, `collision:\n  nodePad: 90\n`);
-    await page.waitForTimeout(1500);
+    await waitSettled(page);
     const widened = await page.evaluate(gap);
     expect(widened).toBeGreaterThan(baseline + 30);
   });

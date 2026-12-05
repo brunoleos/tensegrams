@@ -205,3 +205,173 @@ describe('applyObstacleRouting', () => {
     assert.equal(out.get('e1'), re, 'clear straight path must be left untouched');
   });
 });
+
+// Interior de um retângulo atravessado por algum trecho (amostrado).
+function pathEntersInterior(points, r) {
+  for (let i = 0; i + 1 < points.length; i++) {
+    const p = points[i], q = points[i + 1];
+    for (let k = 0; k <= 40; k++) {
+      const t = k / 40, x = p.x + (q.x - p.x) * t, y = p.y + (q.y - p.y) * t;
+      if (x > r.x + 1e-6 && x < r.x + r.width - 1e-6 && y > r.y + 1e-6 && y < r.y + r.height - 1e-6) return true;
+    }
+  }
+  return false;
+}
+
+describe('hananRoute — qualidade da rota', () => {
+  test('com muitos obstáculos (caminho sob demanda), a rota não entra em obstáculo distante do segmento', () => {
+    // Parede W no meio força a volta por y = ±300; F1 e F2 ficam fora da
+    // margem inicial (|y| > 120) mas em cima dessas voltas: precisam entrar
+    // nas rodadas seguintes.
+    const W = { x: 480, y: -300, width: 40, height: 600 };
+    const F1 = { x: 200, y: -330, width: 60, height: 50 };
+    const F2 = { x: 700, y: 280, width: 60, height: 50 };
+    const filler = Array.from({ length: 12 }, (_, i) => ({ x: 3000 + i * 100, y: 3000, width: 20, height: 20 }));
+    const obs = [W, F1, F2, ...filler];
+    const path = hananRoute({ x: 0, y: 0 }, { x: 1000, y: 0 }, obs);
+    assert.ok(path, 'há rota');
+    assert.deepEqual(path[0], { x: 0, y: 0 });
+    assert.deepEqual(path[path.length - 1], { x: 1000, y: 0 });
+    for (const o of obs) assert.equal(pathEntersInterior(path, o), false, `atravessa ${JSON.stringify(o)}`);
+  });
+
+  test('entre rotas de mesmo comprimento, prefere a de menos dobras', () => {
+    // Obstáculo longe só para criar linhas extras na grade (x = 40, 60).
+    const path = hananRoute({ x: 0, y: 0 }, { x: 100, y: 100 }, [{ x: 40, y: 300, width: 20, height: 20 }]);
+    assert.equal(path.length, 3, `uma dobra só: ${JSON.stringify(path)}`);
+  });
+
+  test('a rota tem o comprimento mínimo (contorna pelo lado mais curto)', () => {
+    // Bloco assimétrico: contornar por cima custa 2·20, por baixo 2·100.
+    const path = hananRoute({ x: 0, y: 0 }, { x: 200, y: 0 }, [{ x: 80, y: -20, width: 40, height: 120 }]);
+    let len = 0;
+    for (let i = 0; i + 1 < path.length; i++) len += Math.abs(path[i + 1].x - path[i].x) + Math.abs(path[i + 1].y - path[i].y);
+    assert.equal(len, 200 + 2 * 20);
+  });
+});
+
+describe('applyObstacleRouting — só desvia do que está NO segmento', () => {
+  test('o desvio mantém nodePad de folga em todos os lados do nó', () => {
+    // Bloco deslocado para cima: a volta mais curta é por baixo (borda y = 20).
+    const ir = mkIr(
+      [node('a'), node('b'), node('blk', { w: 0 })],
+      [edge('e1', 'a', 'b', { nodeCollision: { w: 0 } })],
+    );
+    const blk = { x: 80, y: -80, width: 40, height: 100 };
+    const re = { points: [{ x: 0, y: 0 }, { x: 200, y: 0 }],
+                 sourceAnchor: { x: 0, y: 0 }, targetAnchor: { x: 200, y: 0 } };
+    const out = applyObstacleRouting(ir, new Map([['e1', re]]), new Map([['blk', blk]]), buildCollisionResolver(ir), { nodePad: 15 });
+    const pts = out.get('e1').points;
+    const grown = { x: blk.x - 15, y: blk.y - 15, width: blk.width + 30, height: blk.height + 30 };
+    assert.equal(pathEntersInterior(pts, grown), false, `rota dentro da folga: ${JSON.stringify(pts)}`);
+    assert.ok(pts.some((p) => p.y === 35), `passa por baixo a 15 px: ${JSON.stringify(pts)}`);
+  });
+
+  test('nó colinear além da ponta de destino não provoca desvio', () => {
+    const ir = mkIr(
+      [node('a'), node('b'), node('beyond', { w: 0 })],
+      [edge('e1', 'a', 'b', { nodeCollision: { w: 0 } })],
+    );
+    const resolver = buildCollisionResolver(ir);
+    const rects = new Map([['beyond', { x: 300, y: -20, width: 40, height: 40 }]]);
+    const re = { points: [{ x: 0, y: 0 }, { x: 200, y: 0 }],
+                 sourceAnchor: { x: 0, y: 0 }, targetAnchor: { x: 200, y: 0 } };
+    const out = applyObstacleRouting(ir, new Map([['e1', re]]), rects, resolver, { nodePad: 12 });
+    assert.equal(out.get('e1'), re);
+  });
+});
+
+describe('M4 — padrão do app (avoidAllNodes): aresta desvia de nó que não é ponta', () => {
+  // Três nós alinhados, sem nenhuma layer: a — m — b, aresta a–b.
+  const ir = mkIr([node('a'), node('m'), node('b')], [edge('e', 'a', 'b')]);
+  const rects = new Map([
+    ['a', { x: 0, y: 0, width: 140, height: 48 }],
+    ['m', { x: 200, y: 0, width: 140, height: 48 }],
+    ['b', { x: 400, y: 0, width: 140, height: 48 }],
+  ]);
+  const re = { points: [{ x: 140, y: 24 }, { x: 400, y: 24 }],
+               sourceAnchor: { x: 140, y: 24 }, targetAnchor: { x: 400, y: 24 } };
+  const run = (orthogonal) => applyObstacleRouting(ir, new Map([['e', re]]), rects,
+    buildCollisionResolver(ir, { avoidAllNodes: true }), { orthogonal }).get('e').points;
+
+  test('reto/curvo: a rota contorna m, com a folga padrão de 12 px', () => {
+    const pts = run(false);
+    assert.ok(pts.length > 2);
+    const m = rects.get('m');
+    assert.equal(pathEntersInterior(pts, m), false, JSON.stringify(pts));
+    const grown = { x: m.x - 12, y: m.y - 12, width: m.width + 24, height: m.height + 24 };
+    assert.equal(pathEntersInterior(pts, grown), false, `folga < 12 px: ${JSON.stringify(pts)}`);
+  });
+
+  test('ortogonal: a rota contorna m', () => {
+    const pts = run(true);
+    assert.equal(pathEntersInterior(pts, rects.get('m')), false, JSON.stringify(pts));
+  });
+
+  test('sem avoidAllNodes (antigo), a aresta sem layer não desvia', () => {
+    const out = applyObstacleRouting(ir, new Map([['e', re]]), rects, buildCollisionResolver(ir), {});
+    assert.equal(out.get('e'), re);
+  });
+});
+
+// Referência independente: Dijkstra simples (O(V²)) sobre a mesma grade de
+// Hanan, com trecho bloqueado quando o ponto médio cai no interior de um
+// obstáculo. A grade de Hanan contém uma rota retilínea ótima.
+function optimalLength(S, T, obstacles) {
+  const xs = [...new Set([S.x, T.x, ...obstacles.flatMap((o) => [o.x, o.x + o.width])])].sort((a, b) => a - b);
+  const ys = [...new Set([S.y, T.y, ...obstacles.flatMap((o) => [o.y, o.y + o.height])])].sort((a, b) => a - b);
+  const inside = (x, y) => obstacles.some((o) => x > o.x && x < o.x + o.width && y > o.y && y < o.y + o.height);
+  const nx = xs.length, V = nx * ys.length;
+  const dist = new Array(V).fill(Infinity), done = new Array(V).fill(false);
+  dist[ys.indexOf(S.y) * nx + xs.indexOf(S.x)] = 0;
+  for (;;) {
+    let u = -1;
+    for (let i = 0; i < V; i++) if (!done[i] && dist[i] < Infinity && (u < 0 || dist[i] < dist[u])) u = i;
+    if (u < 0) return Infinity;
+    done[u] = true;
+    const ux = u % nx, uy = Math.floor(u / nx);
+    if (xs[ux] === T.x && ys[uy] === T.y) return dist[u];
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const vx = ux + dx, vy = uy + dy;
+      if (vx < 0 || vx >= nx || vy < 0 || vy >= ys.length) continue;
+      if (inside((xs[ux] + xs[vx]) / 2, (ys[uy] + ys[vy]) / 2)) continue;
+      const v = vy * nx + vx;
+      const nd = dist[u] + Math.abs(xs[vx] - xs[ux]) + Math.abs(ys[vy] - ys[uy]);
+      if (nd < dist[v]) dist[v] = nd;
+    }
+  }
+}
+
+describe('hananRoute — rota ótima em cenas aleatórias', () => {
+  function rng(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  test('40 cenas de 10 obstáculos: comprimento igual ao ótimo e nenhum obstáculo atravessado', () => {
+    const S = { x: 0, y: 0 }, T = { x: 1000, y: 0 };
+    let routed = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const r = rng(seed);
+      const obs = Array.from({ length: 10 }, () => ({
+        x: Math.round(r() * 900) + 50, y: Math.round(r() * 600) - 300,
+        width: 20 + Math.round(r() * 120), height: 20 + Math.round(r() * 200),
+      }));
+      const path = hananRoute(S, T, obs);
+      const opt = optimalLength(S, T, obs);
+      if (opt === Infinity) { assert.equal(path, null, `seed ${seed}: sem rota possível`); continue; }
+      assert.ok(path, `seed ${seed}: rota existe (ótimo ${opt})`);
+      routed++;
+      let len = 0;
+      for (let i = 0; i + 1 < path.length; i++) len += Math.abs(path[i + 1].x - path[i].x) + Math.abs(path[i + 1].y - path[i].y);
+      assert.equal(len, opt, `seed ${seed}: comprimento ${len}, ótimo ${opt}`);
+      for (const o of obs) assert.equal(pathEntersInterior(path, o), false, `seed ${seed}: atravessa ${JSON.stringify(o)}`);
+    }
+    assert.ok(routed >= 30, `cenas com rota: ${routed}`);
+  });
+});

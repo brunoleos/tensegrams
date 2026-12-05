@@ -34,16 +34,20 @@ test.describe('viewport: wheel zoom, drag pan, fit', () => {
 
   test('keyboard shortcut F refits the view', async ({ page }) => {
     await gotoFresh(page);
-    // Move and zoom away
-    await page.click('#zoom-in');
-    await page.click('#zoom-in');
+    const zoom = () => page.evaluate(() => document.getElementById('zoom-label').textContent);
     // Body must be focused (not the editor) for the shortcut.
     await page.click('#canvas', { position: { x: 5, y: 5 } });
     await page.keyboard.press('f');
-    await page.waitForTimeout(100);
-    // After fit, zoom should be ≥ 10% and reasonable.
-    const z = await page.evaluate(() => parseInt(document.getElementById('zoom-label').textContent));
-    expect(z).toBeGreaterThan(0);
+    await expect.poll(zoom).toMatch(/\d/);
+    const fitted = await zoom();
+    // Move and zoom away
+    await page.click('#zoom-in');
+    await page.click('#zoom-in');
+    await expect.poll(zoom).not.toBe(fitted);
+    await page.click('#canvas', { position: { x: 5, y: 5 } });
+    await page.keyboard.press('f');
+    // De volta ao enquadramento (antes: só conferia zoom > 0).
+    await expect.poll(zoom).toBe(fitted);
   });
 
   test('drag pan on empty canvas moves the viewport', async ({ page }) => {

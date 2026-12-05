@@ -179,9 +179,54 @@ describe('store — persistence', () => {
   });
 
   test('survives malformed storage', () => {
-    localStorage.setItem('tensegrams:dsl-v1', 'not json');
+    // Na chave ATUAL (antes o teste escrevia na legada, que é apagada sem
+    // ser lida, e o JSON.parse nunca rodava).
+    localStorage.setItem('tensegrams:dsl-v2', 'not json');
     const s = createStore();
-    assert.ok(s.state.dsl.length > 0);
+    assert.equal(s.state.dsl, EXAMPLES.quad);
+    assert.equal(s.state.ui.theme, 'dark');
+  });
+
+  test('blob salvo sem dsl de texto é ignorado (defaults)', () => {
+    localStorage.setItem('tensegrams:dsl-v2', JSON.stringify({ routerId: 'curved', ui: { theme: 'sepia' } }));
+    const s = createStore();
+    assert.equal(s.state.dsl, EXAMPLES.quad);
+    assert.equal(s.state.routerId, 'orthogonal');
+    assert.equal(s.state.ui.theme, 'dark');
+  });
+
+  test('blob parcial: o que foi salvo volta e o que falta vem do default (REQUISITOS F-0013 A1)', () => {
+    localStorage.setItem('tensegrams:dsl-v2', JSON.stringify({
+      dsl: 'a: A',
+      options: { foo: 1 },
+      viewState: { hiddenLayers: ['x'] },
+      ui: { theme: 'sepia', activeTab: 'config' },
+    }));
+    const s = createStore();
+    assert.equal('options' in s.state, false, 'options saiu do store; blob antigo não o reintroduz');
+    assert.deepEqual(s.state.viewState, { hiddenLayers: ['x'], focusedContainer: null });
+    assert.equal(s.state.ui.theme, 'sepia');
+    assert.equal(s.state.ui.activeTab, 'config');
+    assert.equal(s.state.ui.editorWidth, 360, 'default de ui preenchido');
+    assert.equal(s.state.ui.configMode, 'form');
+  });
+
+  test('viewState e aba ativa sobrevivem ao reload', () => {
+    const s1 = createStore();
+    s1.setHiddenLayers(['infra']);
+    s1.setFocusedContainer('backend');
+    s1.setActiveTab('config');
+    const s2 = createStore();
+    assert.deepEqual(s2.state.viewState, { hiddenLayers: ['infra'], focusedContainer: 'backend' });
+    assert.equal(s2.state.ui.activeTab, 'config');
+  });
+
+  test('no boot, blobs legados são apagados (REQUISITOS F-0013 A3)', () => {
+    for (const k of ['tensegrams:dsl-v1', 'whiteboard:dsl-v2', 'whiteboard:dsl-v1']) localStorage.setItem(k, 'x');
+    createStore();
+    for (const k of ['tensegrams:dsl-v1', 'whiteboard:dsl-v2', 'whiteboard:dsl-v1']) {
+      assert.equal(localStorage.getItem(k), null, `${k} ficou`);
+    }
   });
 });
 

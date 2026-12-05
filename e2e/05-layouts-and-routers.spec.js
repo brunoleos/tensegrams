@@ -63,8 +63,8 @@ worker:  { label: Worker,   nodeLayers: [g] }
 service: { label: Service,  nodeLayers: [g] }
 queue:   { label: Queue,    nodeLayers: [g] }
 `);
-    // Wait for alpha decay.
-    await page.waitForTimeout(2500);
+    // Espera o motor assentar (antes: espera fixa de 2,5 s).
+    await waitSettled(page);
     const overlap = await page.evaluate(() => {
       const boxes = Array.from(document.querySelectorAll('g.node[data-kind="leaf"]')).map(el => {
         const tr = el.getAttribute('transform') || '';
