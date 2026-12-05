@@ -22,8 +22,6 @@ const fakeStore = {
   state: {
     dsl: 'a:\n  label: A\n',
     config: 'routing:\n  engine: physics\n',
-    options: { routing: { engine: 'physics' } },
-    layoutId: 'live',
     routerId: 'orthogonal',
   },
 };
