@@ -174,7 +174,7 @@ export const MUTANTS = [
   M('OR-12', OR, 'if (p[i] < 0) { if (t > t1) return false; if (t > t0) t0 = t; }', 'if (p[i] < 0) { if (t > t0) t0 = t; }', 'Liang–Barsky sem rejeição de entrada'),
   M('OR-13', OR, 'let t0 = 0, t1 = 1;', 'let t0 = 0, t1 = Infinity;', 'segmento vira raio'),
   M('OR-14', OR, '    if (!pts || pts.length < 3) return re;\n', '', 'curva sem desvio vira spline de 2 pontos'),
-  M('OR-15', OR, '  const shaped = orthogonal ? enforcePerpendicularLegs(path, re.kind, sRect, tRect) : path;', '  const shaped = path;', 'sem pernas perpendiculares'),
+  M('OR-15', OR, '  if (!s1 || !t1 || blocked(s1) || blocked(t1)) return hananRoute(S, T, obstacles);', '  if (!s1 || !t1 || blocked(s1) || blocked(t1)) return null;', 'stub bloqueado: desiste do desvio'),
   M('OR-22', OR, '      path = orthogonal\n        ? routeFromStubs(', '      path = false\n        ? routeFromStubs(', 'ortogonal roteia de âncora a âncora (sem stubs): o desvio colapsa'),
   M('OR-16', OR, 'if (Math.abs(cross) > 1e-6) out.push(q);', 'out.push(q);', 'sem simplificação colinear'),
   M('OR-17', OR, '        if (r < v.length && k[r] < k[m]) m = r;\n', '', 'heap quebrado (filho direito)'),

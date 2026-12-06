@@ -176,6 +176,33 @@ describe('applyObstacleRouting', () => {
     });
   }
 
+  // Obstáculo a 4 px da face do alvo: o stub de 8 px cai dentro dele e não
+  // há rota que desvie E chegue perpendicular. Desviar vence: antes, a
+  // correção de perpendicularidade devolvia a reta pelo obstáculo.
+  test('orthogonal: obstacle hugging the target face still forces a detour', () => {
+    const ir = mkIr(
+      [node('a'), node('b'), node('blocker', { w: 0 })],
+      [edge('e1', 'a', 'b', { nodeCollision: { w: 0 } })],
+    );
+    const resolver = buildCollisionResolver(ir);
+    const blocker = { x: 150, y: -50, width: 46, height: 100 };
+    const rects = new Map([
+      ['a', { x: -40, y: -20, width: 40, height: 40 }],
+      ['b', { x: 200, y: -20, width: 40, height: 40 }],
+      ['blocker', blocker],
+    ]);
+    const re = { kind: 'orthogonal', points: [{ x: 0, y: 0 }, { x: 200, y: 0 }],
+                 sourceAnchor: { x: 0, y: 0 }, targetAnchor: { x: 200, y: 0 } };
+    const pts = applyObstacleRouting(ir, new Map([['e1', re]]), rects, resolver,
+      { nodePad: 0, orthogonal: true }).get('e1').points;
+    assert.ok(pts.length > 2, `edge must detour: ${JSON.stringify(pts)}`);
+    for (let i = 0; i + 1 < pts.length; i++) {
+      assert.ok(!segHitsRect(pts[i], pts[i + 1], blocker), `segment ${i} crosses the blocker: ${JSON.stringify(pts)}`);
+      const aligned = Math.abs(pts[i].x - pts[i + 1].x) < 1e-6 || Math.abs(pts[i].y - pts[i + 1].y) < 1e-6;
+      assert.ok(aligned, `segment ${i} is not axis-aligned`);
+    }
+  });
+
   test('curved edge keeps its Bezier when the detour stays straight', () => {
     const ir = mkIr(
       [node('a'), node('b'), node('c', { w: 0 })],

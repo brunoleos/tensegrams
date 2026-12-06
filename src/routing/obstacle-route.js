@@ -13,7 +13,7 @@
 //   orthogonal → axis-aligned (A* output already is)
 //   curved     → becomes `kind:'spline'`; renderer threads the polyline.
 
-import { enforcePerpendicularLegs, faceOf, simplifyStairsAndExcursions } from './anchor-utils.js';
+import { faceOf, simplifyStairsAndExcursions } from './anchor-utils.js';
 
 // Sub-pixel A* turn penalty — see hananRoute.
 const TURN_PENALTY = 0.5;
@@ -45,7 +45,7 @@ export function applyObstacleRouting(ir, routedEdges, rects, resolver, opts = {}
         : hananRoute(re.sourceAnchor, re.targetAnchor, obstacles);
     }
 
-    out.set(edge.id, path ? reshape(re, path, orthogonal, sRect, tRect) : re);
+    out.set(edge.id, path ? reshape(re, path) : re);
   }
   return out;
 }
@@ -96,7 +96,7 @@ function collectEdgeObstacles(edge, ir, rects, resolver, nodePad, edgePad, route
   return obs;
 }
 
-function reshape(re, path, orthogonal, sRect, tRect) {
+function reshape(re, path) {
   // Curved router: the detour polyline becomes a smooth spline. `spline`
   // (not `curve`) tells the renderer to thread every point, not treat
   // them as 4 Bezier control points.
@@ -108,12 +108,13 @@ function reshape(re, path, orthogonal, sRect, tRect) {
     return { ...re, kind: 'spline', points: pts,
              sourceAnchor: pts[0], targetAnchor: pts[pts.length - 1] };
   }
-  // For orthogonal, the A* path is already axis-aligned, but the leg
-  // LEAVING an anchor can still be tangent to the face (e.g., horizontal
-  // first segment from a SOUTH-face anchor). Enforce perpendicularity to
-  // face explicitly, then simplify.
-  const shaped = orthogonal ? enforcePerpendicularLegs(path, re.kind, sRect, tRect) : path;
-  let pts = simplifyCollinear(shaped);
+  // Orthogonal: the A* path is axis-aligned and, routed between stubs,
+  // already leaves/enters each face perpendicularly. No perpendicularity
+  // pass afterwards: when a stub is blocked (obstacle closer than STUB to
+  // the face) no path can both detour and enter perpendicularly, and
+  // "fixing" the leg moved a corner back onto the straight line through
+  // the obstacle. Detouring wins (MVP criterion 4).
+  let pts = simplifyCollinear(path);
   pts = simplifyStairsAndExcursions(pts, re.kind);
   pts = simplifyCollinear(pts);
   return { ...re, points: pts, sourceAnchor: pts[0], targetAnchor: pts[pts.length - 1] };
