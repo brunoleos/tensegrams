@@ -15,6 +15,9 @@ bagunçar. Tudo antes disto foi experimento. Mudanças destrutivas são
 permitidas; descarta-se código, não ideias: o que sai fica no git e aqui, como
 rejeitado, com o motivo.
 
+Especificação em revisão: [ESPECIFICACAO.md](ESPECIFICACAO.md) (proposta de
+2026-12-06, ainda não aprovada; onde ela diverge deste documento, vale este).
+
 ### Critérios obrigatórios do MVP
 
 Medidos na bancada (`bench/layout`) antes de escolher qualquer modo:
