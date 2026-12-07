@@ -79,19 +79,18 @@ a: { label: A, weight: 2 }
 
   test('valid config applied to live layout changes collision spacing', async ({ page }) => {
     await gotoFresh(page);
-    // Two nodes sharing a collision layer — the only thing that spreads
-    // them; collision.nodePad governs the gap.
+    // Two nodes: collision (on by default) spreads them; collision.nodePad
+    // governs the gap. Positions come from the layout, not the DOM: with a
+    // wide pad a node can leave the screen and be culled.
     await setDSL(page, `
 a: { label: A }
 b: { label: B }
 `);
     await waitSettled(page);
     const gap = () => {
-      const a = document.querySelector('g.node[data-id="a"]').getAttribute('transform');
-      const b = document.querySelector('g.node[data-id="b"]').getAttribute('transform');
-      const num = (t) => t.match(/translate\(([-\d.]+)\s+([-\d.]+)\)/).slice(1, 3).map(Number);
-      const [ax, ay] = num(a); const [bx, by] = num(b);
-      return Math.hypot(ax - bx, ay - by);
+      const P = window.__currentLayout__.positions;
+      const a = P.get('a'), b = P.get('b');
+      return Math.hypot(a.x - b.x, a.y - b.y);
     };
     const baseline = await page.evaluate(gap);
     await setConfig(page, `collision:\n  nodePad: 90\n`);

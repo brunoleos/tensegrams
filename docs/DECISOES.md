@@ -96,6 +96,15 @@ Decidido (sua escolha, 2026-12-05):
   com a semente por stress, reabrir a mesma cena deslocava o syn:100 em até
   35 px; com 0,01, 5,7 px (deslocamento após uma edição: 12 → 4,4 px), sem
   mudar cruzamentos nem sobreposição.
+- **Calor do reinício por regra, não herdado (2026-12-07,
+  `src/layout/restart-alpha.js`)**: o motor para por repouso cinético com
+  alpha às vezes alto (0,2), e o reinício herdava esse calor por acaso; ao
+  acrescentar um nó isolado ao exemplo `containers`, o atrator central
+  reacendia e o `db` andava 61 px. Agora: sessão em movimento passa o calor
+  que tem; parada e nada saiu, reinicia fria (`warmKick`); parada e algum nó
+  saiu (removido, escondido, recolhido), `live.reflowKick` (0,1), para os que
+  sobram ocuparem o espaço (F-0006). Medido: acrescentar 61 → 4,4 px;
+  esconder uma camada move os restantes ~31 px. A bancada usa a mesma regra.
 - **Hipótese C (arestas como corpos) depois do MVP**, contra este MVP como
   linha de base.
 

@@ -244,6 +244,9 @@ export const MUTANTS = [
 
   // ---------------- app (E2E) ----------------
   M('PL-01', PL, 'if (read.fatal && currentSession) {', 'if (false) {', 'YAML inválido apaga a cena', { e2e: ['e2e/03-editor-and-tabs.spec.js'] }),
+  M('RA-01', 'src/layout/restart-alpha.js', '  for (const id of prevIds) if (!nextIds.has(id)) return reflowKick;\n', '', 'nó que saiu não reaquece'),
+  M('RA-02', 'src/layout/restart-alpha.js', '  if (!atRest) return prevAlpha;\n', '', 'sessão em movimento não passa o calor'),
+  M('RA-03', 'src/layout/restart-alpha.js', '  return 0;\n}', '  return prevAlpha;\n}', 'parada herda o calor que sobrou'),
   M('PL-02', PL, 'avoidAllNodes: mergedOpts.collision?.avoidNodes !== false,', 'avoidAllNodes: mergedOpts.collision?.avoidNodes === false,', 'arestas não desviam por padrão', { e2e: ['e2e/22-mvp-edit-and-detour.spec.js', 'e2e/13-geometry-invariants.spec.js'] }),
   M('PL-03', PL, '    if (userPins) mergedOpts.live = { ...(mergedOpts.live || {}), userPins };\n', '', 'pin do usuário some na edição', { e2e: ['e2e/21-drag-pin.spec.js'] }),
   M('PL-04', PL, '      mergedOpts.live = { ...(mergedOpts.live || {}), seedPositions, seedAlpha };\n', '', 'edição re-explode (sem warm start)', { e2e: ['e2e/22-mvp-edit-and-detour.spec.js'] }),

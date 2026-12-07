@@ -13,6 +13,7 @@ import { parseConfig, CONFIG_PLACEHOLDER } from '../dsl/config.js';
 import { getLayoutAdapter } from '../layout/registry.js';
 import { getRouter } from '../routing/registry.js';
 import { buildCollisionResolver } from '../layout/collision.js';
+import { restartAlpha } from '../layout/restart-alpha.js';
 import { applyLayerFilter, chipLayers } from '../layout/layer-filter.js';
 import { applyCollapseFilter } from '../layout/collapse-filter.js';
 import { projectIR, createBreadcrumb } from '../controls/abstraction.js';
@@ -148,11 +149,14 @@ export function createPipeline(deps) {
       for (const [id, rect] of currentSession.containers) {
         if (!seedPositions.has(id)) seedPositions.set(id, rect);
       }
-      // Cena em repouso está fria: o alpha que sobrou quando o motor parou por
-      // repouso cinético (pode ser 0,2) não vira calor do reinício, senão a
-      // edição reacende o atrator central e o nó novo empurra a cena (M3).
-      // Só uma sessão ainda em movimento passa o calor adiante.
-      seedAlpha = currentSessionAtRest ? 0 : (currentSession.alpha ?? 0);
+      // Calor do reinício: src/layout/restart-alpha.js.
+      seedAlpha = restartAlpha({
+        atRest: currentSessionAtRest,
+        prevAlpha: currentSession.alpha ?? 0,
+        prevIds: seedPositions.keys(),
+        nextIds: new Set(ir.nodes.map((n) => n.id)),
+        reflowKick: configResult.options?.live?.reflowKick,
+      });
       // Nós que o usuário fixou ao soltar continuam fixos depois da edição.
       if (currentSession.userPins && currentSession.userPins.size) userPins = currentSession.userPins;
       currentSession.stop();

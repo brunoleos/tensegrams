@@ -13,6 +13,7 @@
 import { performance } from 'node:perf_hooks';
 import { ADAPTERS } from './repo.mjs';
 import { deriveContainers, normalizePositions } from './graph.mjs';
+import { restartAlpha } from '../../../src/layout/restart-alpha.js';
 
 const KIN_EPS = 0.1;     // px/tick: abaixo disso o corpo está "parado"
 const KIN_WINDOW = 20;   // ticks consecutivos parados → assentado
@@ -33,13 +34,19 @@ function maxStep(prevPos, pos) {
   return m;
 }
 
-// Replica o warm start do pipeline (src/app/pipeline.js:121-151).
-function seedOpts(prev, prevAlpha) {
+// Replica o warm start do pipeline (src/app/pipeline.js): a sessão anterior
+// terminou (a bancada a roda até o 'end'), então o calor vem da mesma regra
+// do app (src/layout/restart-alpha.js).
+function seedOpts(prev, prevAlpha, ir, reflowKick) {
   if (!prev) return {};
   const seedPositions = new Map();
   for (const [id, r] of prev.positions) seedPositions.set(id, r);
   for (const [id, r] of prev.containers || []) if (!seedPositions.has(id)) seedPositions.set(id, r);
-  return { seedPositions, seedAlpha: prevAlpha ?? 0 };
+  const seedAlpha = restartAlpha({
+    atRest: true, prevAlpha: prevAlpha ?? 0, reflowKick,
+    prevIds: seedPositions.keys(), nextIds: new Set(ir.nodes.map((n) => n.id)),
+  });
+  return { seedPositions, seedAlpha };
 }
 
 export function liveVariant(name, liveOpts = {}, extraOpts = {}) {
@@ -47,7 +54,7 @@ export function liveVariant(name, liveOpts = {}, extraOpts = {}) {
     name,
     async run(ir, _graph, ctx = {}) {
       const maxTicks = ctx.maxTicks ?? 1500;
-      const opts = { ...extraOpts, live: { ...liveOpts, ...seedOpts(ctx.prev, ctx.prevAlpha) } };
+      const opts = { ...extraOpts, live: { ...liveOpts, ...seedOpts(ctx.prev, ctx.prevAlpha, ir, liveOpts.reflowKick) } };
       const t0 = performance.now();
       const session = ADAPTERS.live.start(ir, opts);
       let ended = false;

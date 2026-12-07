@@ -31,6 +31,8 @@ export const SCHEMA = [
     help: 'Limiar de alpha em que a simulação congela.' },
   { path: ['live', 'alphaKick'],        type: 'number', min: 0, max: 1, step: 0.01, default: 0.5,
     help: 'Energia injetada em drag/release.' },
+  { path: ['live', 'reflowKick'],       type: 'number', min: 0, max: 1, step: 0.01, default: 0.1,
+    help: 'Calor do reinício quando algum nó sai (removido, escondido, recolhido): os que sobram se reorganizam.' },
   { path: ['live', 'warmKick'],         type: 'number', min: 0, max: 1, step: 0.005, default: 0.01,
     help: 'Energia mínima ao reabrir a cena após editar a DSL ou a config.' },
   { path: ['live', 'interactionMode'], type: 'enum',
