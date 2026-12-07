@@ -15,8 +15,22 @@ bagunçar. Tudo antes disto foi experimento. Mudanças destrutivas são
 permitidas; descarta-se código, não ideias: o que sai fica no git e aqui, como
 rejeitado, com o motivo.
 
-Especificação em revisão: [ESPECIFICACAO.md](ESPECIFICACAO.md) (proposta de
-2026-12-06, ainda não aprovada; onde ela diverge deste documento, vale este).
+Especificação: [ESPECIFICACAO.md](ESPECIFICACAO.md), aprovada em 2026-12-07.
+Baliza todo o desenvolvimento; a seção 12 dela diz o que falta implementar.
+Decisões que ela fixou:
+
+- **Sobreposição invertida:** por padrão nenhum nó se sobrepõe; camada de
+  sobreposição libera entre seus membros. Peso por nó (0 a 1), com padrão na
+  configuração; a divisão continua a do ADR-0021. Muda o critério 1 abaixo
+  quando entrar no código.
+- **Região** unifica atrator central, forças por tag, coesão de container,
+  `constraint` e `pin`, com o perfil da zona de força do ADR-0011 (rampa
+  linear limitada do contorno externo ao interno).
+- **Ordem** é propriedade do nó dentro de uma região ordenável; alinhar é
+  região reta rígida.
+- **Estratégia** é configuração do motor único, não motor alternativo.
+- Fixar pelo arrasto não altera a descrição. Laço (aresta de um nó para ele
+  mesmo) é permitido.
 
 ### Critérios obrigatórios do MVP
 

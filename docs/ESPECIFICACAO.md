@@ -1,18 +1,17 @@
 # Especificação do Tensegrams
 
-**Estado: proposta de 2026-12-06, ainda não aprovada.** Organiza os 10
+**Estado: aprovada em 2026-12-07** (decisões da seção 13). Organiza os 10
 requisitos-guia do autor, confere-os entre si e contra o que já foi decidido
-([DECISOES.md](DECISOES.md)) e entregue ([REQUISITOS.md](REQUISITOS.md)), e
-propõe uma leitura única. Enquanto não for aprovada, valem DECISOES e
-REQUISITOS; o que aqui diverge deles está listado na seção 11.
+([DECISOES.md](DECISOES.md)) e entregue ([REQUISITOS.md](REQUISITOS.md)).
+Onde diverge do código, a seção 12 diz o que falta implementar; o código
+continua sendo descrito por REQUISITOS até cada mudança entrar.
 
 Marcas de cada regra:
 
 - **[existe]** já é assim no código;
 - **[parcial]** existe em parte (a seção 12 diz o que falta);
 - **[muda]** contradiz o comportamento atual;
-- **[novo]** não existe;
-- **[aberto]** depende de uma decisão da seção 13.
+- **[novo]** não existe.
 
 Entre parênteses, o requisito-guia de origem (G1 a G10).
 
@@ -65,8 +64,9 @@ sobreposição). Esta especificação usa um termo para cada coisa:
 - N4. Para as regras de espaço (sobreposição, desvio de arestas), o nó ocupa
   a caixa envolvente da sua forma mais uma folga configurável. Contorno exato
   da forma fica para depois. **[existe]**
-- N5. Um nó pode ser **fixado** numa posição (na descrição, ou pelo usuário
-  ao soltar um arrasto). **[existe]**
+- N5. Um nó pode ser **fixado** numa posição: na descrição (região rígida
+  de ponto, seção 6), ou pelo usuário ao soltar um arrasto. A fixação pelo
+  arrasto vale só na sessão e não altera a descrição. **[existe]**
 
 ### 3.2 Aresta (G3)
 
@@ -82,8 +82,9 @@ sobreposição). Esta especificação usa um termo para cada coisa:
 - A5. A aresta pode ter um texto, desenhado sobre ela. **[existe]**
 - A6. Pode haver várias arestas entre o mesmo par de nós, distinguidas por
   um discriminador. **[existe]**
-- A7. Uma aresta pode ligar um nó a ele mesmo (laço). **[aberto]** (o
-  requisito G3 não proíbe; o comportamento atual não está especificado)
+- A7. Uma aresta pode ligar um nó a ele mesmo (laço): sai e volta ao
+  contorno do nó por um arco do lado de fora, sem cruzar o próprio nó.
+  Vários laços no mesmo nó se espalham. **[novo]**
 - A8. Quando o nó de um terminal não está visível (container recolhido,
   visão escondida), o terminal passa para o ancestral visível mais próximo,
   ou a aresta some, conforme a regra da aresta. **[existe]**
@@ -141,23 +142,28 @@ sobreposição). Esta especificação usa um termo para cada coisa:
   ancestrais dele. **[existe]**
 - S3. **Camada de sobreposição**: os membros de uma mesma camada podem se
   sobrepor entre si. Um membro continua sem poder se sobrepor a quem está
-  fora da camada. Um nó pode estar em várias camadas. **[muda]**
+  fora da camada. Um nó pode estar em várias camadas; dois nós podem se
+  sobrepor se tiverem ao menos uma camada em comum. **[muda]**
 - S4. A mesma regra vale para arestas: por padrão a aresta desvia de todo nó
   que não é sua ponta (já é assim); uma aresta numa camada de sobreposição
   pode passar por cima dos nós dessa camada. **[muda]** (hoje `nodeLayers` na
   aresta lista de quem ela desvia, não por quem ela pode passar)
-- S5. Quando dois nós se separam, cada um cede uma fração: por padrão metade
-  cada; um **peso** por nó (0 a 1) desloca a divisão, como hoje
-  (`fração = 0,5 − (meu peso − peso do outro)/2`). **[aberto]** (hoje o peso
-  é declarado por layer de colisão; com S1 ele precisa de outro lugar)
+- S5. Quando dois nós se separam, cada um cede uma fração. Cada nó tem um
+  **peso** de 0 a 1, declarável no nó; quem não declara usa o peso padrão da
+  configuração (0,5). A divisão segue o ADR-0021:
+  `fração = 0,5 − (meu peso − peso do outro)/2`; pesos iguais, metade cada.
+  O peso não é massa: não muda a resposta do nó a outras forças nem ao
+  arrasto. **[muda]** (hoje o peso é declarado por layer de colisão)
 - S6. Nós que podem se sobrepor têm ordem de desenho definida: a ordem de
   declaração, ou um valor explícito. **[novo]**
 
 ## 6. Regiões (G7, G8)
 
-O autor declarou este ponto indefinido. O que segue é uma proposta que
-reduz a um conceito só cinco mecanismos que hoje existem separados (atrator
-central, forças por tag, coesão de container, `constraint`, `pin`).
+Um conceito só substitui cinco mecanismos que hoje existem separados
+(atrator central, forças por tag, coesão de container, `constraint`, `pin`).
+O perfil de força é o da **zona de força** do ADR-0011, medido no playground
+de física (cenários C1–C5): entre perfis constante, barreira 1/d, potência e
+linear, o linear foi o único sem tremor, estável e de um parâmetro só.
 
 ### 6.1 Definição
 
@@ -165,20 +171,32 @@ Uma região tem seis propriedades:
 
 | Propriedade | Valores |
 |---|---|
-| **Zona** | A parte do plano entre um contorno externo e um contorno interno (o interno é opcional). |
+| **Contornos** | Um contorno interno (o núcleo) e um externo (o alcance). A faixa entre os dois é a rampa da força. Sem contorno externo, a força é um degrau no interno; sem interno, o núcleo é o próprio contorno externo encolhido a zero (um ponto, uma reta). |
 | **Âncora** | Onde a zona fica: no mundo; presa a um nó ou container (move-se com ele); ou derivada de um grupo (seu envoltório ou seu centro). |
 | **Alvo** | Em quem age: todos os nós, um grupo, ou os nós que a declaram. |
 | **Efeito** | Atrair para a zona, ou repelir da zona. |
-| **Intensidade** | Um número (força), ou **rígida** (sempre cumprida). |
+| **Intensidade** | A força plena `k` (um número), ou **rígida** (sempre cumprida). |
+| **Ordem** | Opcional: um eixo ao longo do qual os nós do alvo ficam na ordem declarada (6.5). |
 | **Desenho** | Invisível (padrão) ou desenhada. |
 
-- R1. **Atrair**: um nó dentro da zona não sofre força; fora, é puxado para
-  o ponto mais próximo da zona, com força que cresce com a distância.
-  **[aberto]** (leitura do "contorno interno"; ver 13.2)
-- R2. **Repelir**: um nó fora da zona não sofre força; dentro, é empurrado
-  pela saída mais curta. **[novo]**
-- R3. **Rígida**: o nó é levado à zona (ou para fora dela) a cada passo, sem
-  depender de outras forças. **[existe]** (é o `constraint` atual)
+- R1. **Perfil (zona de força, ADR-0011).** A força é linear na posição do
+  nó dentro da rampa, e limitada: zero do lado de fora do contorno externo,
+  `k` do lado de dentro do contorno interno, e cresce em linha reta de um
+  para o outro. Força máxima limitada é o que a mantém estável; o
+  equilíbrio emerge do balanço com as outras forças, não é garantido.
+  **[parcial]** (é o perfil da colisão; as forças por tag e o atrator
+  central usam outros perfis)
+- R2. **Repelir**: o nó que entra no alcance é empurrado para fora, pela
+  saída mais curta, com o perfil R1: fraco na borda do alcance, pleno no
+  núcleo. É o que a colisão entre nós já faz: cada nó é uma região
+  repulsora cujo núcleo é o próprio corpo e cujo alcance é o corpo mais a
+  folga. **[existe]** para a colisão; **[novo]** para regiões declaradas.
+- R3. **Atrair**: o perfil espelhado. Dentro do núcleo, nenhuma força (o nó
+  já chegou); na rampa, puxado para o núcleo com força que cresce com a
+  distância; fora do alcance, puxado com a força plena `k`. **[novo]**
+- R3a. **Rígida**: o nó é levado ao núcleo (ou para fora do alcance) a cada
+  passo, sem depender de outras forças; é a precedência 2 da seção 9.
+  **[existe]** (é o `constraint` atual)
 - R4. Zonas com tratamento direto, por serem simples e frequentes: ponto,
   reta ou segmento, círculo e anel, retângulo e moldura. Contorno livre
   (polígono) fica para depois. **[parcial]**
@@ -202,6 +220,22 @@ Uma região tem seis propriedades:
 - R7. Se duas regiões rígidas do mesmo nó não têm ponto em comum, vale a
   declarada por último, e o sistema avisa. **[novo]**
 
+### 6.5 Ordem dentro de uma região
+
+- O1. Uma região pode ser **ordenável**: declara um eixo (a direção da reta,
+  ou horizontal ou vertical numa faixa ou retângulo). **[novo]**
+- O2. Cada nó do alvo pode declarar sua **posição na ordem** (um número).
+  Ao longo do eixo, nós de número menor ficam antes; números iguais não se
+  ordenam entre si; nó sem número não entra na ordem. **[novo]**
+- O3. A ordem é restrição (precedência 2): o posicionador nunca deixa dois
+  nós ordenados trocarem de lugar ao longo do eixo; perpendicular ao eixo,
+  eles se movem livremente, sob as outras regras. **[novo]**
+- O4. Ordem com reta e camadas resolve árvore, organograma e diagrama em
+  níveis (uma região por nível, ordenável na horizontal); raias (uma faixa
+  ordenável por raia); linha do tempo e sequência (mensagens numa região
+  ordenável na vertical). Alinhamento ("na mesma linha") é uma região reta
+  rígida, sem ordem. **[novo]**
+
 ### 6.4 O que hoje já é uma região
 
 | Hoje | Como região |
@@ -219,12 +253,11 @@ Uma região tem seis propriedades:
 
 - T1. Restrição é o que o posicionador **sempre** cumpre, ao contrário de
   uma força, que ele equilibra com as outras. **[existe]**
-- T2. Restrições existentes: fixar (N5), região rígida (R3), contenção no
-  container (C3). **[existe]**
-- T3. **Ordem e alinhamento relativos** entre nós ("a à esquerda de b",
-  "a, b e c na mesma linha", "a acima de b") não constam dos requisitos-guia
-  e são o que falta para diagramas em níveis, de sequência e linhas do tempo
-  (seção 10). **[aberto]** (ver 13.5)
+- T2. Restrições: fixar (N5, região rígida de ponto), região rígida (R3a),
+  ordem (O3) e contenção no container (C3). **[parcial]** (ordem não existe)
+- T3. **Ordem e alinhamento** são regiões: alinhar é região reta rígida;
+  ordenar é região ordenável (6.5). Não há uma primitiva "a à esquerda de b"
+  solta: a ordem sempre vive numa região. **[novo]**
 - T4. Restrição impossível de cumprir nunca trava o posicionador: vale a
   precedência da seção 9, e o sistema avisa na tela. **[parcial]** (o aviso
   existe para erros da descrição; não para conflito de regras)
@@ -266,11 +299,11 @@ depois do MVP).
 Quando duas regras não podem valer juntas, vence a de cima:
 
 1. Fixar um nó (N5) e arrasto em curso.
-2. Regiões rígidas (R3) e ordem relativa (T3).
+2. Regiões rígidas (R3a) e ordem (O3).
 3. Membro dentro do container (C3).
 4. Não sobreposição (S1).
 5. Arestas desviam de nós (V2).
-6. Regiões com força (R1, R2) e forças gerais.
+6. Regiões com força (R2, R3) e forças gerais.
 7. Qualidade: menos cruzamentos, arestas curtas, compacidade.
 
 Exemplo: dois nós fixados no mesmo lugar ficam sobrepostos (1 vence 4), e o
@@ -288,18 +321,18 @@ ordem ou grade, não proximidade. A tabela diz o que cada família exige.
 | Arquitetura, C4, componentes | containers aninhados, recolher | coberto |
 | Entidade-relacionamento | pé de galinha, texto na aresta | coberto; atributos dentro da entidade exigem texto em compartimentos |
 | Classes UML | terminais, texto em compartimentos | parcial (compartimentos) |
-| Máquina de estados | laço (A7), formas (N2) | parcial |
+| Máquina de estados | laço (A7), formas (N2) | com laço e formas |
 | Mapa mental, radial | região em anel ou ponto (seção 6) | com regiões |
-| Raias (swimlane), BPMN | containers em faixa, ordem entre raias (T3) | parcial |
-| Árvore, organograma, camadas | níveis: retas por nível (seção 6) ou ordem (T3) | com regiões e ordem |
+| Raias (swimlane), BPMN | containers em faixa, região ordenável (6.5) | com regiões e ordem |
+| Árvore, organograma, camadas | uma região reta por nível, ordenável (6.5) | com regiões e ordem |
 | Conjuntos (Venn, Euler) | camada de sobreposição (S3), nó em mais de um conjunto | parcial (C6 impede) |
-| Sequência | linhas de vida, mensagens ordenadas no tempo, terminal em ponto da linha | não coberto: exige ordem (T3) e ancoragem por ponto |
-| Linha do tempo, Gantt | posição proporcional a um dado | não coberto |
-| Tabela, matriz, grade | alinhamento em linhas e colunas | não coberto: exige T3 |
+| Sequência | linhas de vida, mensagens ordenadas no tempo, terminal em ponto da linha | com ordem (6.5); falta ancoragem por ponto |
+| Linha do tempo, Gantt | posição proporcional a um dado | ordem sim (6.5); proporção ao dado, não coberto |
+| Tabela, matriz, grade | alinhamento em linhas e colunas | com regiões retas rígidas por linha e coluna |
 
-Primitivas que faltam, por quantas famílias destravam: ordem e alinhamento
-relativos (T3); formas (N2) e texto em compartimentos; ancoragem por ponto;
-laço (A7); pertinência a mais de um conjunto.
+Primitivas que ainda faltam depois desta especificação: formas desenhadas
+(N2) e texto em compartimentos; ancoragem por ponto; pertinência a mais de
+um conjunto (C6); posição proporcional a um dado.
 
 ## 11. Inconsistências encontradas
 
@@ -355,9 +388,8 @@ Ver seção 10: sem ordem e alinhamento relativos, três famílias ficam fora.
 
 ### 11.9 Posições escolhidas pelo usuário não entram na descrição (G1 × P6)
 
-Fixar um nó pelo arrasto vale só na sessão; a descrição não muda. Para um
-"sistema de descrição", o diagrama arrumado à mão deveria poder ser salvo.
-**[aberto]** (13.6)
+Fixar um nó pelo arrasto vale só na sessão; a descrição não muda. Decidido
+(13.6): fica assim. A descrição é a fonte; o arrasto é ajuste de sessão.
 
 ## 12. Distância até o código atual
 
@@ -368,28 +400,24 @@ Fixar um nó pelo arrasto vale só na sessão; a descrição não muda. Para um
 | S6 | ordem de desenho |
 | N2 | desenhar as formas declaradas |
 | A4 | desenhar a espessura declarada |
-| A7 | definir e desenhar o laço |
-| Seção 6 | sintaxe de região; reescrever os cinco mecanismos sobre ela |
-| T3 | restrições de ordem e alinhamento |
+| A7 | rotear e desenhar o laço |
+| Seção 6 | sintaxe de região; reescrever os cinco mecanismos sobre ela, com o perfil R1 (as forças por tag e o atrator central mudam de perfil) |
+| 6.5 | regiões ordenáveis e posição na ordem |
 | T4, seção 9 | aviso de conflito de regras |
 | V4 | desvio ao vivo em diagramas grandes |
 | V5 | texto de aresta como obstáculo |
-| 11.9 | gravar posições fixadas na descrição |
 
 Para o MVP, só S1 a S4 mudam o que já foi medido. O resto é posterior.
 
-## 13. Decisões em aberto
+## 13. Decisões (2026-12-07)
 
-1. **Sobreposição (11.1).** Confirmar a inversão do padrão. E o peso: (a)
-   um peso por nó; (b) peso por par de grupos; (c) sem peso, sempre metade.
-2. **Zona da região (R1).** O contorno interno delimita (a) um buraco: a
-   zona é a faixa entre os dois contornos, como um anel; ou (b) o miolo de
-   força plena, com a força caindo até zero no contorno externo?
-3. **Restrição como região rígida (11.3).** Aceitar a unificação, ou manter
-   `constraint` e `pin` como conceitos próprios?
-4. **Estratégia (11.2).** Confirmar que é configuração do motor único.
-5. **Ordem e alinhamento (T3).** Entram como requisito 11? Sem eles,
-   sequência, grade e linha do tempo ficam declaradamente fora.
-6. **Posições do usuário (11.9).** Fixar pelo arrasto deve escrever `pin` na
-   descrição?
-7. **Laço (A7).** Permitido?
+1. **Sobreposição (11.1):** inversão do padrão confirmada (S1 a S4). Peso
+   por nó, configurável, com padrão na configuração (S5).
+2. **Perfil da região (R1):** o da zona de força do ADR-0011: rampa linear
+   do contorno externo (força zero) ao interno (força plena), limitada.
+3. **Restrição como região rígida (11.3):** unificar.
+4. **Estratégia (11.2):** configuração do motor único.
+5. **Ordem:** propriedade do nó dentro de uma região ordenável (6.5).
+6. **Posições do usuário (11.9):** fixar pelo arrasto não altera a
+   descrição.
+7. **Laço (A7):** permitido.
