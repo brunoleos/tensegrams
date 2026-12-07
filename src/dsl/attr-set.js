@@ -47,7 +47,8 @@ export const NODE_ATTRS = new Set([
   'label',
   'parent',
   'viewLayers',
-  'nodeLayers',
+  'overlap',     // camadas de sobreposição: nós com camada em comum podem se sobrepor
+  'weight',      // 0..1, quem cede na separação (ADR-0021); padrão na config
   'size',
   'pin',
   'padding',
@@ -62,7 +63,7 @@ export const NODE_ATTRS = new Set([
 export const EDGE_ATTRS = new Set([
   'label',
   'viewLayers',
-  'nodeLayers',
+  'overlap',     // a aresta pode passar sobre os nós dessas camadas
   'edgeLayers',
   'snap',
   'onHidden',

@@ -70,10 +70,10 @@ describe('warm restart — nó novo sem vizinho posicionado', () => {
   const BASE = `
 connections:
   - [a, b]
-a: { nodeLayers: [g], size: [40, 30] }
-b: { nodeLayers: [g], size: [40, 30] }
+a: { size: [40, 30] }
+b: { size: [40, 30] }
 `;
-  const PLUS = BASE + 'z: { nodeLayers: [g], size: [40, 30] }\n';
+  const PLUS = BASE + 'z: { size: [40, 30] }\n';
   const rect = (cx, cy) => ({ x: cx - 20, y: cy - 15, width: 40, height: 30 });
 
   test('não nasce em cima de um nó existente que ocupa o seu lugar da semente', () => {

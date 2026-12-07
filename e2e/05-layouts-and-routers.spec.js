@@ -55,13 +55,12 @@ connections:
 hub:
   label: Hub
   pin: [0, 0]
-  nodeLayers: [g]
-client1: { label: Client A, nodeLayers: [g] }
-client2: { label: Client B, nodeLayers: [g] }
-client3: { label: Client C, nodeLayers: [g] }
-worker:  { label: Worker,   nodeLayers: [g] }
-service: { label: Service,  nodeLayers: [g] }
-queue:   { label: Queue,    nodeLayers: [g] }
+client1: { label: Client A }
+client2: { label: Client B }
+client3: { label: Client C }
+worker:  { label: Worker }
+service: { label: Service }
+queue:   { label: Queue }
 `);
     // Espera o motor assentar (antes: espera fixa de 2,5 s).
     await waitSettled(page);

@@ -67,7 +67,9 @@ export function createHierarchy(ir) {
 }
 
 // Regra de cobertura: true = o par a×b NÃO colide diretamente, porque suas
-// unidades sob o LCA compartilham layer (e colidem entre si).
+// unidades sob o LCA colidem entre si (não compartilham camada de
+// sobreposição) e essa colisão já os separa. `layersOf(id)` devolve as
+// camadas de sobreposição do nó (ou null).
 // Memo em matriz N×N indexada pelos nós da IR (chamado a cada par
 // candidato, a cada sub-passo: a chave em texto dominava o custo do passo
 // com 300 nós).
@@ -77,9 +79,33 @@ export function createCoverage(H, layersOf) {
   const memo = new Int8Array(N * N).fill(-1);
   const compute = (a, b) => {
     const [ua, ub] = H.unitsUnderLca(a, b);
-    return !!ua && !!ub && !(ua === a && ub === b) && layersIntersect(layersOf(ua), layersOf(ub));
+    return !!ua && !!ub && !(ua === a && ub === b) && !layersIntersect(layersOf(ua), layersOf(ub));
   };
   return function covered(a, b) {
+    const i = index.get(a), j = index.get(b);
+    if (i === undefined || j === undefined) return compute(a, b);
+    const k = i < j ? i * N + j : j * N + i;
+    let v = memo[k];
+    if (v === -1) { v = compute(a, b) ? 1 : 0; memo[k] = v; }
+    return v === 1;
+  };
+}
+
+// Permissão de sobreposição pelo contorno (ESPECIFICACAO S3): true = as
+// unidades de a e b sob o ancestral comum compartilham camada de sobreposição
+// E um dos dois é a própria unidade (o contorno do container que pode se
+// sobrepor). Assim, quando dois containers podem se sobrepor, os membros de um
+// podem ficar sobre o contorno do outro; membros entre si (folhas ou
+// containers mais fundos) continuam separados. Memo N×N, como a cobertura.
+export function createUnitOverlap(H, layersOf) {
+  const index = new Map([...H.byId.keys()].map((id, i) => [id, i]));
+  const N = index.size;
+  const memo = new Int8Array(N * N).fill(-1);
+  const compute = (a, b) => {
+    const [ua, ub] = H.unitsUnderLca(a, b);
+    return !!ua && !!ub && (ua === a || ub === b) && layersIntersect(layersOf(ua), layersOf(ub));
+  };
+  return function unitsOverlap(a, b) {
     const i = index.get(a), j = index.get(b);
     if (i === undefined || j === undefined) return compute(a, b);
     const k = i < j ? i * N + j : j * N + i;
@@ -142,10 +168,11 @@ export function computeRects(world, set, idToSlot, out = new Map()) {
 }
 
 // Colisão composta: container × peer. `covered(a, b)` aplica a regra de
-// cobertura; `layersOf(id)` devolve o Set de layers do nó (ou null);
-// `split(idA, idB)` (opcional) devolve [fa, fb], a divisão dos pesos de
-// nodeLayers (ADR-0021): cada lado recebe 2·f·fração.
+// cobertura; `layersOf(id)` devolve as camadas de sobreposição do nó (ou
+// null); `split(idA, idB)` (opcional) devolve [fa, fb], a divisão pelos
+// pesos dos nós (ADR-0021): cada lado recebe 2·f·fração.
 export function createCompositeCollision({ set, H, idToSlot, layersOf, covered, split = null, Kp = 0.9, pad = 0 }) {
+  const unitsOverlap = createUnitOverlap(H, layersOf);
   const rects = new Map();
   const peers = [...set.conts.map((c) => c.id), ...idToSlot.keys()];
   const isCont = new Set(set.conts.map((c) => c.id));
@@ -179,7 +206,9 @@ export function createCompositeCollision({ set, H, idToSlot, layersOf, covered, 
           if (b === a) continue;
           if (isCont.has(b) && contIndex.get(b) < i) continue; // container×container uma vez
           if (ancA.includes(b) || H.chainOf(b).includes(a)) continue; // aparentados
-          if (!layersIntersect(layersOf(a), layersOf(b))) continue;
+          // Mesma camada de sobreposição entre as unidades sob o ancestral
+          // comum: o contorno do container não empurra ninguém da outra.
+          if (unitsOverlap(a, b)) continue;
           if (covered(a, b)) continue;
           const rb = rects.get(b);
           if (!rb) continue;

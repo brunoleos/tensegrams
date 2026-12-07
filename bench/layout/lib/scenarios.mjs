@@ -55,13 +55,13 @@ export function synthYaml(N, { seed = 1, containerFrac = 0.15, maxDepth = 3, edg
     lines.push(`${c.id}:`);
     lines.push(`  label: ${c.id.toUpperCase()}`);
     if (c.parent) lines.push(`  parent: ${c.parent}`);
-    if (collide) lines.push(`  nodeLayers: [g_${c.parent || 'root'}]`);
+    if (!collide) lines.push('  overlap: [livre]');
   }
   for (const l of leaves) {
     lines.push(`${l.id}:`);
     if (l.parent) lines.push(`  parent: ${l.parent}`);
     lines.push(`  size: [${l.w}, ${l.h}]`);
-    if (collide) lines.push(`  nodeLayers: [g_${l.parent || 'root'}]`);
+    if (!collide) lines.push('  overlap: [livre]');
   }
   return lines.join('\n') + '\n';
 }
@@ -74,11 +74,10 @@ export function deepChainYaml(depth = 6, { childFirst = false } = {}) {
   for (let i = 0; i < depth; i++) {
     const b = [`d${i}:`, `  label: D${i}`];
     if (i > 0) b.push(`  parent: d${i - 1}`);
-    b.push(`  nodeLayers: [g_${i > 0 ? `d${i - 1}` : 'root'}]`);
     blocks.push(b.join('\n'));
-    blocks.push([`x${i}:`, `  parent: d${i}`, `  nodeLayers: [g_d${i}]`].join('\n'));
+    blocks.push([`x${i}:`, `  parent: d${i}`].join('\n'));
   }
-  blocks.push(['r0:', '  nodeLayers: [g_root]'].join('\n'));
+  blocks.push(['r0:', '  label: R0'].join('\n'));
   if (childFirst) blocks.reverse();
   const conns = ['connections:'];
   for (let i = 0; i + 1 < depth; i++) conns.push(`  - [x${i}, x${i + 1}]`);
@@ -86,23 +85,16 @@ export function deepChainYaml(depth = 6, { childFirst = false } = {}) {
   return `options:\n  title: deep-${depth}\n\n${conns.join('\n')}\n\n${blocks.join('\n')}\n`;
 }
 
-// Todo nó também na layer global 'all'.
-export function allCollideYaml(yaml) {
-  return yaml.replace(/nodeLayers: \[([^\]]*)\]/g, (_, l) => `nodeLayers: [${l ? l + ', ' : ''}all]`);
-}
-
-// Containers perdem suas layers; folhas passam a ter só 'all'.
+// Containers numa camada de sobreposição comum ('conts'); folhas sem camada.
+// Containers podem se sobrepor entre si, mas folhas de containers diferentes
+// não: a colisão entre os containers não as cobre, e elas colidem direto.
 export function misalignedYaml(yaml) {
   const parents = new Set([...yaml.matchAll(/parent: ([\w-]+)/g)].map((m) => m[1]));
-  let cur = null;
   const out = [];
   for (const line of yaml.split('\n')) {
-    const m = line.match(/^([\w-]+):/);
-    if (m) cur = m[1];
-    if (cur && line.includes('nodeLayers: [')) {
-      if (parents.has(cur)) continue;
-      out.push(line.replace(/nodeLayers: \[[^\]]*\]/, 'nodeLayers: [all]'));
-    } else out.push(line);
+    out.push(line);
+    const m = line.match(/^([\w-]+):$/);
+    if (m && parents.has(m[1])) out.push('  overlap: [conts]');
   }
   return out.join('\n');
 }
@@ -117,9 +109,7 @@ export function builtinScenarios({ include = null, seeds = null } = {}) {
     if (!seeds) out.push({ name: `syn:${N}`, yaml: synthYaml(N, { seed: N }) });
     else for (const k of seeds) out.push({ name: `syn:${N}@s${k}`, yaml: synthYaml(N, { seed: k }) });
   }
-  // Layers fora do alinhamento com a hierarquia (gates do R10): todo nó também
-  // na layer global 'all'; e containers sem layer com todas as folhas em 'all'.
-  out.push({ name: 'probe:allcollide', yaml: allCollideYaml(synthYaml(60, { seed: 5 })) });
+  // Camada de sobreposição fora do alinhamento com a hierarquia (gates do R10).
   out.push({ name: 'probe:misaligned', yaml: misalignedYaml(synthYaml(60, { seed: 5 })) });
   out.push({ name: 'probe:deep6', yaml: deepChainYaml(6) });
   out.push({ name: 'probe:deep6-childfirst', yaml: deepChainYaml(6, { childFirst: true }) });
@@ -141,7 +131,7 @@ function leafIdsOf(ir) {
 function mkEdge(a, b) {
   return {
     id: `e:pert:${a}:${b}`, canonical: `pert:${a}:${b}`, source: a, target: b, parallelKey: null,
-    label: '', layers: [], nodeCollision: new Map(), edgeCollision: new Map(),
+    label: '', layers: [], overlap: new Set(), edgeCollision: new Map(),
     snap: 'inherit', onHidden: 'omit', startStyle: 'none', endStyle: 'none', _line: 0,
   };
 }
@@ -168,7 +158,7 @@ export function perturbations(ir) {
   if (leaves.length) {
     const sibId = leaves[Math.floor(leaves.length / 3)];
     const sib = ir.nodes.find((n) => n.id === sibId);
-    const nn = { ...sib, id: '__pert_new', label: 'Novo', pinned: false, constraint: null, forces: null, nodeCollision: new Map(sib.nodeCollision), layers: [...sib.layers] };
+    const nn = { ...sib, id: '__pert_new', label: 'Novo', pinned: false, constraint: null, forces: null, overlap: new Set(sib.overlap), weight: sib.weight, layers: [...sib.layers] };
     out.push({ kind: 'addNode', desc: `add node ao lado de ${sibId}`, ir: { ...ir, nodes: [...ir.nodes, nn], edges: [...ir.edges, mkEdge(sibId, '__pert_new')] } });
   }
   if (leaves.length >= 3) {

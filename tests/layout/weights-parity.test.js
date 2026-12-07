@@ -1,6 +1,6 @@
-// Peso de nodeLayers = split POR PAR pelas layers compartilhadas
-// (docs/DECISOES.md, ADR-0021; REQUISITOS F-0005 A2): o lado de peso maior
-// absorve 0,5 − diferença/2 da separação.
+// Peso do nó = split POR PAR (docs/ESPECIFICACAO.md S5, ADR-0021; REQUISITOS
+// F-0005 A2): o lado de peso maior absorve 0,5 − diferença/2 da separação;
+// sem `weight`, vale o padrão da config (collision.weight, 0,5).
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { adapter } from '../../src/layout/adapters/live/index.js';
@@ -10,13 +10,13 @@ import { parse } from '../../src/dsl/parser.js';
 // Dois nós sobrepostos e nada mais (sem atrator central): o deslocamento de
 // cada um é só a parte da separação que ele absorve. Sem limite de velocidade
 // no v2, para o limite não cortar o chute do lado mais leve.
-function shareOfA(src) {
+function shareOfA(src, collision = {}) {
   const ir = buildIR(parse(src));
   const seedPositions = new Map([
     ['a', { x: -50, y: -20, width: 100, height: 40 }],
     ['b', { x: -20, y: -20, width: 100, height: 40 }],
   ]);
-  const s = adapter.start(ir, { live: { center: 0, velocityCap: 1e9, seedPositions, seedAlpha: 1 } });
+  const s = adapter.start(ir, { collision, live: { center: 0, velocityCap: 1e9, seedPositions, seedAlpha: 1 } });
   const c = (id) => { const r = s.positions.get(id); return [r.x + r.width / 2, r.y + r.height / 2]; };
   const a0 = c('a'), b0 = c('b');
   for (let i = 0; i < 600; i++) s.tick();
@@ -28,32 +28,33 @@ function shareOfA(src) {
 }
 
 const CASES = [
-  // a pesa 1 numa layer que b NÃO tem: não conta (só as compartilhadas).
-  ['layer não compartilhada não pesa', 'a: { size: [100, 40], nodeLayers: { g: 1, h: 0 } }\nb: { size: [100, 40], nodeLayers: { h: 0 } }\n', 0.5],
-  ['(1, 0): o lado de peso 0 absorve tudo', 'a: { size: [100, 40], nodeLayers: { h: 1 } }\nb: { size: [100, 40], nodeLayers: [h] }\n', 0],
-  ['(0,75, 0,25): diferença 0,5 → 25% / 75%', 'a: { size: [100, 40], nodeLayers: { h: 0.75 } }\nb: { size: [100, 40], nodeLayers: { h: 0.25 } }\n', 0.25],
-  ['pesos iguais altos → 50/50', 'a: { size: [100, 40], nodeLayers: { h: 1 } }\nb: { size: [100, 40], nodeLayers: { h: 1 } }\n', 0.5],
+  ['sem weight: padrão 0,5 dos dois lados → 50/50', 'a: { size: [100, 40] }\nb: { size: [100, 40] }\n', 0.5, {}],
+  ['(1, 0): o lado de peso 0 absorve tudo', 'a: { size: [100, 40], weight: 1 }\nb: { size: [100, 40], weight: 0 }\n', 0, {}],
+  ['(0,75, 0,25): diferença 0,5 → 25% / 75%', 'a: { size: [100, 40], weight: 0.75 }\nb: { size: [100, 40], weight: 0.25 }\n', 0.25, {}],
+  ['pesos iguais altos → 50/50', 'a: { size: [100, 40], weight: 1 }\nb: { size: [100, 40], weight: 1 }\n', 0.5, {}],
+  // O padrão da config vale para quem não declara: a (sem weight) pesa 1.
+  ['collision.weight 1 contra weight 0 → a não cede', 'a: { size: [100, 40] }\nb: { size: [100, 40], weight: 0 }\n', 0, { weight: 1 }],
 ];
 
-describe('pesos de nodeLayers — divisão da separação', () => {
-  for (const [name, src, expected] of CASES) {
+describe('pesos dos nós — divisão da separação', () => {
+  for (const [name, src, expected, collision] of CASES) {
     test(name, () => {
-      const got = shareOfA(src);
+      const got = shareOfA(src, collision);
       assert.ok(Math.abs(got - expected) < 0.02, `fração de a ${got.toFixed(3)}, esperado ${expected}`);
     });
   }
 });
 
-describe('pesos de nodeLayers — lado imóvel', () => {
+describe('pesos dos nós — lado imóvel', () => {
   // Modo 'flow' (nada congela no arrasto). Nó arrastado (massa infinita)
   // contra container de peso 1 e contra folha de peso 1: o split cederia 0 ao
   // lado pesado, mas com um lado imóvel a força é igual e oposta e o pesado
   // sai da frente.
   const SRC = `
-C: { nodeLayers: { top: 1 } }
+C: { weight: 1 }
 c1: { parent: C, size: [60, 40] }
-heavy: { size: [60, 40], nodeLayers: { top: 1 } }
-d: { size: [60, 40], nodeLayers: [top] }
+heavy: { size: [60, 40], weight: 1 }
+d: { size: [60, 40], weight: 0 }
 `;
   for (const target of ['C', 'heavy']) {
     test(`arrastar sobre ${target === 'C' ? 'container' : 'folha'} de peso 1 o empurra`, () => {

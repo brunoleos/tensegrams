@@ -15,10 +15,10 @@ connections:
   - [client, api]
   - [api, db]
 
-backend: { label: backend, nodeLayers: [g] }
+backend: { label: backend }
 api: { parent: backend, label: API }
 db:  { parent: backend, label: Database }
-client: { label: Client, nodeLayers: [g] }
+client: { label: Client }
 `;
 
 async function setup(page) {

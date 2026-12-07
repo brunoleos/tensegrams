@@ -100,26 +100,15 @@ describe('buildIR — orphan decoration warning', () => {
   });
 });
 
-describe('buildIR — viewLayers / nodeLayers / edgeLayers', () => {
+describe('buildIR — viewLayers / overlap / edgeLayers', () => {
   test('viewLayers list becomes node.layers', () => {
     const g = ir(`a:\n  viewLayers: [public, security]\n`);
     assert.deepEqual(node(g, 'a').layers.sort(), ['public', 'security']);
   });
 
-  test('nodeLayers list maps to weight 0 (yielding under collision)', () => {
-    // Legacy default — list form is the "I belong to this layer; I yield"
-    // shortcut. Explicit weight via the map form keeps the node anchored.
-    const g = ir(`a:\n  nodeLayers: [svc]\n`);
-    assert.equal(node(g, 'a').nodeCollision.get('svc'), 0);
-  });
-
-  test('nodeLayers map preserves explicit weights, clamped to [0, 1]', () => {
-    const g = ir(`a:\n  nodeLayers: { svc: 0.5, dado: 1, neg: -0.3, big: 2 }\n`);
-    const m = node(g, 'a').nodeCollision;
-    assert.equal(m.get('svc'), 0.5);
-    assert.equal(m.get('dado'), 1);
-    assert.equal(m.get('neg'), 0);
-    assert.equal(m.get('big'), 1);
+  test('overlap no nó vira node.overlap (Set); a sobreposição em si é testada no motor', () => {
+    const g = ir(`a:\n  overlap: [svc]\n`);
+    assert.deepEqual([...node(g, 'a').overlap], ['svc']);
   });
 
   test('edgeLayers on an edge maps to edge.edgeCollision', () => {
@@ -131,29 +120,6 @@ describe('buildIR — viewLayers / nodeLayers / edgeLayers', () => {
     const g = ir(`connections:\n  - [a, b]\na:\n  viewLayers: [public]\n? [a, b]\n: { viewLayers: [bus] }\n`);
     assert.ok(g.layers.includes('public'));
     assert.ok(g.layers.includes('bus'));
-  });
-
-  test('warning: aresta declara nodeLayers compartilhada com endpoint', () => {
-    // 'a' declara nodeLayers [svc]; aresta a→b também declara [svc].
-    // 'a' está em endpointAllowedSet da aresta → colisão neutralizada → warning.
-    const g = ir(`connections:\n  - [a, b]\na:\n  nodeLayers: [svc]\n? [a, b]\n: { nodeLayers: [svc] }\n`);
-    assert.ok(g.warnings.some(w => /nodeLayers: "svc".*"a".*\(endpoint\).*necessidade geom/.test(w.msg)),
-      `esperado warning paradoxal, got: ${JSON.stringify(g.warnings.map(w => w.msg))}`);
-  });
-
-  test('warning: aresta declara nodeLayers compartilhada com ancestral', () => {
-    // 'a' está dentro de container 'box'. Aresta a→b declara nodeLayers [svc].
-    // 'box' (ancestral de a) também declara [svc] → warning identifica ancestral.
-    const g = ir(`connections:\n  - [a, b]\nbox:\n  nodeLayers: [svc]\na:\n  parent: box\n? [a, b]\n: { nodeLayers: [svc] }\n`);
-    assert.ok(g.warnings.some(w => /nodeLayers: "svc".*"box".*\(ancestral\)/.test(w.msg)),
-      `esperado warning paradoxal com role ancestral, got: ${JSON.stringify(g.warnings.map(w => w.msg))}`);
-  });
-
-  test('sem warning quando nodeLayers não conflita com endpoint nem ancestral', () => {
-    const g = ir(`connections:\n  - [a, b]\nc:\n  nodeLayers: [svc]\n? [a, b]\n: { nodeLayers: [svc] }\n`);
-    // 'c' tem svc mas não é endpoint/ancestral de a→b → sem warning paradoxal.
-    assert.ok(!g.warnings.some(w => /colisão será ignorada/.test(w.msg)),
-      `não esperava warning paradoxal, got: ${JSON.stringify(g.warnings.map(w => w.msg))}`);
   });
 });
 

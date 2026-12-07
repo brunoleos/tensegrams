@@ -137,16 +137,12 @@ b:
 blk:
   label: Block
   pin: [190, 0]
-  nodeLayers: [wire]
-
-? [a, b]
-: { nodeLayers: [wire] }
 `;
   // Pins put the obstacle (blk) between a and b, so this exercises real
   // obstacle routing. (blk ficava em y −30…18, fora da reta y = 24 entre as
   // âncoras: o teste nunca exercitou um desvio de verdade.)
-  async function routeCOLL(routerId) {
-    const ir = buildIR(parse(COLL));
+  async function routeCOLL(routerId, src = COLL) {
+    const ir = buildIR(parse(src));
     const adapter = await getLayoutAdapter();
     const router = await getRouter(routerId);
     const session = adapter.start(ir, {});
@@ -154,7 +150,8 @@ blk:
     const rects = new Map(session.positions);
     for (const [id, rc] of session.containers) rects.set(id, rc);
     const raw = router.route(ir, rects);
-    const resolver = buildCollisionResolver(ir);
+    // Como no app: arestas desviam de todo nó que não é ponta (S4/V2).
+    const resolver = buildCollisionResolver(ir, { avoidAllNodes: true });
     const out = applyObstacleRouting(ir, raw, rects, resolver, {
       orthogonal: routerId === 'orthogonal',
     });
@@ -189,15 +186,23 @@ blk:
     assertAvoids(re, blk);
   });
 
-  test('collision attrs survive layer filtering', () => {
+  // S4: aresta e nó na mesma camada de sobreposição → a aresta passa por cima.
+  test('live + straight: aresta e blk na mesma camada de sobreposição → sem desvio', async () => {
+    const src = COLL.replace('  pin: [190, 0]\n', '  pin: [190, 0]\n  overlap: [wire]\n')
+      + '? [a, b]\n: { overlap: [wire] }\n';
+    const { re } = await routeCOLL('straight', src);
+    assert.equal(re.points.length, 2, `esperava a reta, veio ${JSON.stringify(re.points)}`);
+  });
+
+  test('overlap da aresta sobrevive junto com viewLayers', () => {
     const ir = buildIR(parse(`
 connections:
   - [a, b]
 
 ? [a, b]
-: { nodeLayers: { wire: 0.5 }, viewLayers: [net] }
+: { overlap: [wire], viewLayers: [net] }
 `));
-    assert.equal(ir.edges[0].nodeCollision.get('wire'), 0.5);
+    assert.deepEqual([...ir.edges[0].overlap], ['wire']);
     assert.deepEqual(ir.edges[0].layers, ['net']);
   });
 });

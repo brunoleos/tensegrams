@@ -12,8 +12,8 @@
 // default:    the value used when the user "resets" a field
 // help:       short string shown in the popover
 //
-// Collision LAYERS are declared inline in the DSL (`nodeLayers` /
-// `edgeLayers`); the YAML config only carries the two global pad knobs.
+// Overlap layers, node weights and edgeLayers are declared inline in the DSL;
+// the config carries the global knobs (pads, avoidNodes, default weight).
 
 export const SCHEMA = [
   // ----- live adapter -----
@@ -47,7 +47,9 @@ export const SCHEMA = [
   { path: ['collision', 'edgePad'], type: 'number', min: 0, max: 60, step: 1, default: 8,
     help: 'Folga de arestas no roteamento que evita obstáculos.' },
   { path: ['collision', 'avoidNodes'], type: 'boolean', default: true,
-    help: 'Arestas desviam de todo nó que não é sua ponta (com nodeLayers na aresta, só dos nós dessas layers).' },
+    help: 'Arestas desviam de todo nó que não é sua ponta, salvo os de uma camada de sobreposição da aresta (overlap).' },
+  { path: ['collision', 'weight'], type: 'number', min: 0, max: 1, step: 0.05, default: 0.5,
+    help: 'Peso padrão dos nós na separação (0 cede tudo, 1 não cede); o atributo weight do nó sobrepõe.' },
 ];
 
 // Build a path → schema lookup once (paths are arrays so we serialize).

@@ -135,28 +135,19 @@ describe('parseWeightedMap (YAML list or map form)', () => {
     assert.ok(warns.warnings.some(w => /nodeLayers/.test(w.msg)));
   });
 
-  test('full DSL parse: block list with weighted entries', () => {
+  test('full DSL parse: edge edgeLayers in block list with weighted entries', () => {
     const ir = buildIR(parse(`
-a:
-  label: A
-  nodeLayers:
+connections:
+  - [a, b]
+? [a, b]
+:
+  edgeLayers:
     - L1
     - L2
     - L3: 0.5
     - L4: 1
 `));
-    const c = ir.nodes.find(n => n.id === 'a').nodeCollision;
-    assert.equal(c.get('L1'), 0);
-    assert.equal(c.get('L2'), 0);
-    assert.equal(c.get('L3'), 0.5);
-    assert.equal(c.get('L4'), 1);
-  });
-
-  test('full DSL parse: inline flow list with weighted entries', () => {
-    const ir = buildIR(parse(`
-a: { label: A, nodeLayers: [L1, L2, {L3: 0.5}, {L4: 1}] }
-`));
-    const c = ir.nodes.find(n => n.id === 'a').nodeCollision;
+    const c = ir.edges[0].edgeCollision;
     assert.equal(c.get('L1'), 0);
     assert.equal(c.get('L2'), 0);
     assert.equal(c.get('L3'), 0.5);
@@ -176,22 +167,53 @@ connections:
   });
 });
 
-describe('collision attrs in IR', () => {
-  test('node nodeLayers populates nodeCollision (list form → weight 0)', () => {
-    const ir = buildIR(parse(`a:\n  nodeLayers: [grp]\n`));
-    assert.equal(ir.nodes.find(n => n.id === 'a').nodeCollision.get('grp'), 0);
+// Sobreposição (docs/ESPECIFICACAO.md, S1–S5): `overlap` e `weight` no nó,
+// `overlap` na aresta; `nodeLayers` saiu com aviso de migração.
+describe('overlap e weight na IR', () => {
+  test('nó: overlap vira Set de camadas; sem overlap, Set vazio', () => {
+    const ir = buildIR(parse(`a:\n  overlap: [vidro, rede]\nb:\n  label: B\n`));
+    assert.deepEqual([...ir.nodes.find(n => n.id === 'a').overlap], ['vidro', 'rede']);
+    assert.equal(ir.nodes.find(n => n.id === 'b').overlap.size, 0);
   });
 
-  test('edge nodeLayers + edgeLayers', () => {
-    const ir = buildIR(parse(`connections:\n  - [a, b]\n? [a, b]\n: { nodeLayers: { x: 0.5 }, edgeLayers: { y: 1 } }\n`));
+  test('nó: weight em [0, 1]; sem weight, null (usa o padrão da config)', () => {
+    const ir = buildIR(parse(`a:\n  weight: 0.25\nb:\n  label: B\n`));
+    assert.equal(ir.nodes.find(n => n.id === 'a').weight, 0.25);
+    assert.equal(ir.nodes.find(n => n.id === 'b').weight, null);
+    assert.equal(ir.warnings.length, 0);
+  });
+
+  test('nó: weight fora de [0, 1] é grampeado com aviso; não numérico vira padrão com aviso', () => {
+    const ir = buildIR(parse(`a:\n  weight: 3\nb:\n  weight: -1\nc:\n  weight: muito\n`));
+    const w = (id) => ir.nodes.find(n => n.id === id).weight;
+    assert.equal(w('a'), 1);
+    assert.equal(w('b'), 0);
+    assert.equal(w('c'), null);
+    assert.equal(ir.warnings.filter(x => /weight em/.test(x.msg)).length, 3);
+  });
+
+  test('aresta: overlap vira Set de camadas; edgeLayers continua mapa com peso', () => {
+    const ir = buildIR(parse(`connections:\n  - [a, b]\n? [a, b]\n: { overlap: [vidro], edgeLayers: { y: 1 } }\n`));
     const e = ir.edges[0];
-    assert.equal(e.nodeCollision.get('x'), 0.5);
+    assert.deepEqual([...e.overlap], ['vidro']);
     assert.equal(e.edgeCollision.get('y'), 1);
   });
 
-  test('node without nodeLayers gets an empty map', () => {
-    const ir = buildIR(parse(`a:\n  label: A\n`));
-    assert.equal(ir.nodes.find(n => n.id === 'a').nodeCollision.size, 0);
+  test('nodeLayers no nó: ignorado, com aviso de migração para overlap/weight', () => {
+    const ir = buildIR(parse(`a:\n  nodeLayers: { grp: 1 }\n`));
+    const n = ir.nodes.find(x => x.id === 'a');
+    assert.equal(n.overlap.size, 0);
+    assert.equal(n.weight, null);
+    const msg = ir.warnings.map(w => w.msg).join('\n');
+    assert.match(msg, /nodeLayers saiu/);
+    assert.match(msg, /overlap/);
+    assert.match(msg, /weight/);
+  });
+
+  test('nodeLayers na aresta: ignorado, com aviso de migração para overlap', () => {
+    const ir = buildIR(parse(`connections:\n  - [a, b]\n? [a, b]\n: { nodeLayers: [x] }\n`));
+    assert.equal(ir.edges[0].overlap.size, 0);
+    assert.ok(ir.warnings.some(w => /nodeLayers saiu/.test(w.msg) && /overlap/.test(w.msg)));
   });
 
   test('edgeLayers on a node is rejected as unknown attr (warning)', () => {

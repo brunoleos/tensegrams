@@ -15,8 +15,8 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const PAIR = `
 connections:
   - [a, b]
-a: { size: [80, 40], nodeLayers: [g] }
-b: { size: [80, 40], nodeLayers: [g] }
+a: { size: [80, 40] }
+b: { size: [80, 40] }
 `;
 
 function dragTo(s, id, x, y, ticks = 30) {
@@ -87,7 +87,7 @@ b: { size: [80, 40] }
     s1.update({ release: 'a', pin: true });
     const userPins = s1.userPins;
     const seedPositions = new Map([...s1.positions]);
-    const s2 = start(PAIR + 'c: { size: [80, 40], nodeLayers: [g] }\n', { userPins, seedPositions, seedAlpha: s1.alpha });
+    const s2 = start(PAIR + 'c: { size: [80, 40] }\n', { userPins, seedPositions, seedAlpha: s1.alpha });
     run(s2, 300);
     assert.ok(dist(pos(s2, 'a'), { x: 400, y: 400 }) < 0.5);
     assert.ok(s2.userPins.has('a'));
@@ -96,8 +96,8 @@ b: { size: [80, 40] }
 
 describe('v2 — live.collision: false', () => {
   const STACK = `
-a: { size: [80, 40], nodeLayers: [g] }
-b: { size: [80, 40], nodeLayers: [g] }
+a: { size: [80, 40] }
+b: { size: [80, 40] }
 `;
   const seedPositions = new Map([
     ['a', { x: 0, y: 0, width: 80, height: 40 }],

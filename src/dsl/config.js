@@ -6,13 +6,12 @@
 // adapters can read them without a parser change):
 //
 //   live:      { ...knobs do motor físico }
-//   collision: { nodePad: <px>, edgePad: <px>, avoidNodes: <bool> }
+//   collision: { nodePad: <px>, edgePad: <px>, avoidNodes: <bool>, weight: <0..1> }
 //   router:    { ...router knobs }
 //   routing:   { engine: physics, ... } (routing físico antigo, F-0017)
 //
-// Collision LAYERS themselves are declared inline in the DSL
-// (`nodeLayers` / `edgeLayers` attributes per node/edge); only the
-// global pad knobs live here.
+// Overlap layers, node weights and edgeLayers are declared inline in the
+// DSL (`overlap`, `weight`, `edgeLayers`); only the global knobs live here.
 
 import { parse as parseYaml, LineCounter } from 'yaml';
 

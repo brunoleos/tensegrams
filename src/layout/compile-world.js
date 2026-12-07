@@ -8,11 +8,13 @@
 //   - corpos = leaves + containers vazios. Container com filhos é CORPO
 //     COMPOSTO (src/layout/container-bodies.js): rect derivado dos
 //     descendentes, colide com peers e hospeda um atrator-região (ADR-0010).
-//   - pesos de nodeLayers (ADR-0021): split POR PAR na colisão, pelas layers
-//     compartilhadas (splitFor, a mesma regra do v1); não viram massa. Massa
-//     = 1, ou infinita (invMass 0) para pin da DSL e nó arrastado.
-//   - layers de colisão = chaves de `nodeCollision`. Exclusão ancestral
-//     (nó × container ancestral) via `pairFilter` (a física é agnóstica).
+//   - sobreposição (docs/ESPECIFICACAO.md, S1–S5): todo par de nós colide,
+//     salvo os que compartilham camada de sobreposição (`node.overlap`, que
+//     vira `layers` do corpo). Exclusão ancestral (nó × container ancestral)
+//     via `pairFilter` (a física é agnóstica).
+//   - peso do nó (`node.weight`, padrão `collision.weight` da config, 0,5):
+//     split POR PAR na colisão (weightSplit, ADR-0021); não vira massa.
+//     Massa = 1, ou infinita (invMass 0) para pin da DSL e nó arrastado.
 //   - forças: atrator central (default) + tag attract/repel (viewLayers) +
 //     colisão P + atrator-região; mola de conectividade opt-in.
 //   - constraints: axis/rect/circle/parent-bounds por nó.
@@ -21,7 +23,7 @@
 // por invariante + equivalência visual, não byte-a-byte.
 
 import { buildAncestors } from '../dsl/ancestry.js';
-import { splitFor } from './collision.js';
+import { weightSplit as splitByWeight, DEFAULT_WEIGHT } from './collision.js';
 import { stressSeed } from './stress-seed.js';
 import {
   createHierarchy, createCoverage, createContainerSet, computeRects,
@@ -136,6 +138,8 @@ function coldSeed(ir, neighbors, kind = 'stress') {
 export function startLayoutV2(ir, opts = {}) {
   const cfg = { ...DEFAULTS, ...(opts.live || {}) };
   if (opts.collision?.nodePad != null) cfg.collisionPadding = opts.collision.nodePad;
+  const defaultWeight = Number.isFinite(opts.collision?.weight)
+    ? Math.min(1, Math.max(0, opts.collision.weight)) : DEFAULT_WEIGHT;
 
   const ancestors = buildAncestors(ir);
 
@@ -238,7 +242,7 @@ export function startLayoutV2(ir, opts = {}) {
       x: cx, y: cy, invMass,
       halfW: w / 2, halfH: h / 2,
       kind: SHAPE.RECT, dof: n.pinned ? DOF.FIXED0 : DOF.FREE2,
-      layers: n.nodeCollision && n.nodeCollision.size ? new Set(n.nodeCollision.keys()) : null,
+      layers: n.overlap && n.overlap.size ? n.overlap : null,
     });
     idToSlot.set(n.id, slot);
     slotToNode.set(slot, n);
@@ -247,10 +251,10 @@ export function startLayoutV2(ir, opts = {}) {
   });
   for (const slot of userPinned) world.data[slot * STRIDE + INV_MASS] = 0;
 
-  // Hierarquia + regra de cobertura (container-bodies.js): um par só colide
-  // diretamente se suas unidades sob o ancestral comum não compartilham layer.
+  // Hierarquia + regra de cobertura (container-bodies.js): um par não colide
+  // diretamente quando suas unidades sob o ancestral comum já colidem.
   const H = createHierarchy(ir);
-  const layerSets = new Map(ir.nodes.map((n) => [n.id, n.nodeCollision && n.nodeCollision.size ? new Set(n.nodeCollision.keys()) : null]));
+  const layerSets = new Map(ir.nodes.map((n) => [n.id, n.overlap && n.overlap.size ? n.overlap : null]));
   const layersOf = (id) => layerSets.get(id) || null;
   const covered = createCoverage(H, layersOf);
   const containerSet = createContainerSet(ir, H, idToSlot);
@@ -266,7 +270,7 @@ export function startLayoutV2(ir, opts = {}) {
     return true;
   }
 
-  // Split por par dos pesos de nodeLayers (ADR-0021), memoizado por par de ids
+  // Split por par dos pesos dos nós (ADR-0021), memoizado por par de ids
   // (pesos são estáticos na sessão). Com um lado imóvel (pin ou arrasto),
   // força igual e oposta: a massa infinita já decide quem cede.
   const EVEN = [0.5, 0.5];
@@ -275,12 +279,12 @@ export function startLayoutV2(ir, opts = {}) {
     const key = `${idA}\u0000${idB}`;
     let v = splitMemo.get(key);
     if (v) return v;
-    const sp = splitFor(byIdSpec(idA), byIdSpec(idB));
-    v = sp ? [sp.a, sp.b] : EVEN;
+    const sp = splitByWeight(weightOf(idA), weightOf(idB));
+    v = [sp.a, sp.b];
     splitMemo.set(key, v);
     return v;
   };
-  function byIdSpec(id) { return H.byId.get(id)?.nodeCollision || null; }
+  function weightOf(id) { return H.byId.get(id)?.weight ?? defaultWeight; }
   function pairSplit(a, b) {
     const d = world.data;
     if (d[a * STRIDE + INV_MASS] === 0 || d[b * STRIDE + INV_MASS] === 0) return EVEN;

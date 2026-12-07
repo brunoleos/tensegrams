@@ -28,9 +28,9 @@ describe('layout/compile-world (motor v2) — invariantes', () => {
 connections:
   - [a, b]
   - [b, c]
-a: { nodeLayers: [g], size: [40, 30] }
-b: { nodeLayers: [g], size: [40, 30] }
-c: { nodeLayers: [g], size: [40, 30] }
+a: { size: [40, 30] }
+b: { size: [40, 30] }
+c: { size: [40, 30] }
 `);
     const s = startLayoutV2(g, { live: {}, collision: { nodePad: 12 } });
     runUntilSettled(s);
@@ -46,7 +46,7 @@ c: { nodeLayers: [g], size: [40, 30] }
 connections:
   - [a, b]
 a: { pin: [100, 50], size: [40, 30] }
-b: { nodeLayers: [g], size: [40, 30] }
+b: { size: [40, 30] }
 `);
     const s = startLayoutV2(g, { live: {} });
     runUntilSettled(s);
@@ -59,8 +59,8 @@ b: { nodeLayers: [g], size: [40, 30] }
 connections:
   - [auth, worker]
 backend: {}
-auth: { parent: backend, nodeLayers: [g], size: [40, 30] }
-worker: { parent: backend, nodeLayers: [g], size: [40, 30] }
+auth: { parent: backend, size: [40, 30] }
+worker: { parent: backend, size: [40, 30] }
 `);
     const s = startLayoutV2(g, { live: {}, collision: { nodePad: 12 } });
     runUntilSettled(s);
@@ -130,9 +130,9 @@ describe('layout/compile-world — término do loop (R03)', () => {
 connections:
   - [a, b]
   - [b, c]
-a: { nodeLayers: [g], size: [40, 30] }
-b: { nodeLayers: [g], size: [40, 30] }
-c: { nodeLayers: [g], size: [40, 30] }
+a: { size: [40, 30] }
+b: { size: [40, 30] }
+c: { size: [40, 30] }
 `;
   // alpha decai geometricamente até o piso alphaMin (src/physics/solver.js):
   // o número de ticks até o piso é ln(alphaMin) / ln(1 − alphaDecay).
@@ -214,8 +214,8 @@ b: { size: [20, 20] }
     // sanity: cena com colisão segue sem overlap (invariante intacto)
     const g = irOf(`
 connections: [[a, b]]
-a: { nodeLayers: [g], size: [40, 30] }
-b: { nodeLayers: [g], size: [40, 30] }
+a: { size: [40, 30] }
+b: { size: [40, 30] }
 `);
     const s = startLayoutV2(g, { live: {}, collision: { nodePad: 12 } });
     settle(s);
@@ -229,9 +229,9 @@ describe('layout/compile-world — repouso cinético e limite de velocidade (R04
 connections:
   - [a, b]
   - [b, c]
-a: { nodeLayers: [g], size: [40, 30] }
-b: { nodeLayers: [g], size: [40, 30] }
-c: { nodeLayers: [g], size: [40, 30] }
+a: { size: [40, 30] }
+b: { size: [40, 30] }
+c: { size: [40, 30] }
 `;
   function runRecording(s, maxTicks = 2000) {
     const speeds = [];
@@ -263,7 +263,7 @@ c: { nodeLayers: [g], size: [40, 30] }
 
   test('a velocidade de nenhum corpo passa do limite (32 sem mola, 8 com mola)', () => {
     // 12 nós grandes empilhados no mesmo ponto: a colisão empurra forte.
-    const nodes = Array.from({ length: 12 }, (_, i) => `n${i}: { nodeLayers: [g], size: [200, 100] }`).join('\n');
+    const nodes = Array.from({ length: 12 }, (_, i) => `n${i}: { size: [200, 100] }`).join('\n');
     const conns = Array.from({ length: 11 }, (_, i) => `  - [n${i}, n${i + 1}]`).join('\n');
     const src = `connections:\n${conns}\n${nodes}\n`;
     for (const [opts, cap] of [[{}, 32], [{ connectivitySpring: true }, 8]]) {
@@ -282,10 +282,10 @@ connections:
   - [a, b]
   - [b, c]
   - [c, d]
-a: { nodeLayers: [g], size: [40, 30] }
-b: { nodeLayers: [g], size: [40, 30] }
-c: { nodeLayers: [g], size: [40, 30] }
-d: { nodeLayers: [g], size: [40, 30] }
+a: { size: [40, 30] }
+b: { size: [40, 30] }
+c: { size: [40, 30] }
+d: { size: [40, 30] }
 `;
   const settle = (s) => { runUntilSettled(s, 2000); return s; };
   const seedOf = (s) => {
@@ -311,7 +311,7 @@ d: { nodeLayers: [g], size: [40, 30] }
 
   test('+1 nó: existentes andam < 1 px no 1º tick e o novo nasce perto do vizinho', () => {
     const s0 = settle(startLayoutV2(ir(BASE), { live: {} }));
-    const plus = BASE.replace('  - [c, d]\n', '  - [c, d]\n  - [d, e]\n') + 'e: { nodeLayers: [g], size: [40, 30] }\n';
+    const plus = BASE.replace('  - [c, d]\n', '  - [c, d]\n  - [d, e]\n') + 'e: { size: [40, 30] }\n';
     const s1 = startLayoutV2(ir(plus), { live: { seedPositions: seedOf(s0), seedAlpha: s0.alpha } });
     const e0 = s1.positions.get('e');
     assert.ok(dist(e0, s0.positions.get('d')) < 120, 'e nasce junto de d (vizinho semeado)');
@@ -338,13 +338,13 @@ describe('layout/compile-world — nó novo sem vizinho no warm restart (R04)', 
     const BASE = `
 connections:
   - [a, b]
-a: { nodeLayers: [g], size: [40, 30] }
-b: { nodeLayers: [g], size: [40, 30] }
+a: { size: [40, 30] }
+b: { size: [40, 30] }
 `;
     const s0 = startLayoutV2(ir(BASE), { live: {} });
     runUntilSettled(s0, 2000);
     const seed = new Map(s0.positions);
-    const s1 = startLayoutV2(ir(BASE + 'z: { nodeLayers: [g], size: [40, 30] }\n'), { live: { seedPositions: seed, seedAlpha: s0.alpha } });
+    const s1 = startLayoutV2(ir(BASE + 'z: { size: [40, 30] }\n'), { live: { seedPositions: seed, seedAlpha: s0.alpha } });
     s1.tick();
     for (const id of ['a', 'b']) {
       const p = s1.positions.get(id), q = s0.positions.get(id);

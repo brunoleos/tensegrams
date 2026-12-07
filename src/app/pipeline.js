@@ -178,6 +178,7 @@ export function createPipeline(deps) {
     // on every tick by obstacle routing and anchor-clipping.
     const collisionResolver = buildCollisionResolver(ir, {
       avoidAllNodes: mergedOpts.collision?.avoidNodes !== false,
+      defaultWeight: Number.isFinite(mergedOpts.collision?.weight) ? mergedOpts.collision.weight : undefined,
     });
     const ancestors = collisionResolver.ancestors;
 

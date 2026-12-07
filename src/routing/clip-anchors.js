@@ -13,7 +13,7 @@
 // keeps the rule in a single place. Adding a router later costs zero
 // extra code for this guarantee.
 //
-// Pesos de colisão (`nodeLayers`/`edgeLayers`) NÃO são consultados aqui:
+// Camadas e pesos de colisão (`overlap`/`weight`/`edgeLayers`) NÃO são consultados aqui:
 // o `allowed set` é a única gating para "âncora pode ficar dentro de
 // container". Layers servem para roteamento ao redor de obstáculos,
 // jamais para bloquear o caminho geométrico até um endpoint.

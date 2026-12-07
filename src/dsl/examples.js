@@ -24,19 +24,15 @@ connections:
 
 a:
   label: A
-  nodeLayers: [top]
 
 b:
   label: B
-  nodeLayers: [top]
 
 c:
   label: C
-  nodeLayers: [top]
 
 d:
   label: D
-  nodeLayers: [top]
 
 ? [a, b]
 : { label: AB, edgeLayers: [edges] }
@@ -61,25 +57,21 @@ connections:
   - [api, db]
   - [api, cache]
 
-# nodeLayers agrupa nós que não podem se sobrepor. A diferença de peso
-# decide quem cede: pesos iguais → 50/50; (1, 0) → o lado de peso 0 cede
-# tudo. Sem layer de colisão declarada, os nós empilham no centro — a
-# separação é sempre explícita.
+# Nós nunca se sobrepõem. weight (0 a 1) decide quem cede quando dois se
+# empurram: pesos iguais → 50/50; (1, 0) → o lado de peso 0 cede tudo.
+# Para deixar nós se sobreporem, ponha-os numa mesma camada: overlap: [x].
 
 api:
   label: API
   viewLayers: [public]
-  nodeLayers: [svc]
 
 db:
   label: Database
   viewLayers: [data]
-  nodeLayers: [svc]
 
 cache:
   label: Redis
   viewLayers: [infra]
-  nodeLayers: [svc]
 
 ? [api, db]
 : { label: queries }
@@ -114,12 +106,10 @@ web:
   label: Web
   viewLayers: [client]
   size: [150, 52]
-  nodeLayers: [topo]
 
 api:
   label: API Gateway
   viewLayers: [public]
-  nodeLayers: [topo]
 
 # Containers via "parent": hierarquia por referência, não por
 # aninhamento. Um nó vira container quando é referenciado como
@@ -129,47 +119,40 @@ backend:
   label: Backend
   viewLayers: [infra]
   padding: 28
-  nodeLayers: [topo]
 
 auth:
   parent: backend
   label: Auth
   viewLayers: [public, security]
-  nodeLayers: [mod]
 
 worker:
   parent: backend
   label: Worker
   viewLayers: [app]
-  nodeLayers: [mod]
 
 queue:
   parent: backend
   label: Queue
   viewLayers: [app, data]
-  nodeLayers: [mod]
 
 store:
   parent: backend
   label: Persistência
   viewLayers: [data]
-  nodeLayers: [mod]
 
 db:
   parent: store
   label: Postgres
   viewLayers: [data]
   size: [150, 56]
-  nodeLayers: [dado]
 
 cache:
   parent: store
   label: Redis
   viewLayers: [data, infra]
-  nodeLayers: [dado]
 
-# Decorações de arestas. Pesos via mapa {tag: peso}; lista [tag]
-# equivale a peso 0 (cede totalmente). Use {tag: 1} pra resistência máxima.
+# Decorações de arestas. edgeLayers (arestas que se afastam entre si)
+# aceita pesos via mapa {tag: peso}; lista [tag] equivale a peso 0.
 
 ? [web, api]
 : { label: HTTPS }
@@ -206,8 +189,8 @@ cache:
 : { startStyle: none, endStyle: filledArrow }
 `,
 
-  forces: `# Demo de forças. Troque o Layout para "Live (forças)" e
-# ARRASTE os nós. Em nodeLayers, a diferença de pesos decide quem cede:
+  forces: `# Demo de forças:
+# ARRASTE os nós. weight decide quem cede quando dois se empurram:
 # pesos iguais → 50/50; (1, 0) → o lado com peso 0 absorve tudo.
 
 options:
@@ -242,12 +225,12 @@ orbit3:
 
 anchor:
   label: Âncora
-  nodeLayers: { zona: 1 }
+  weight: 1
   repelFrom: { anel: 3 }
 
 drifter:
   label: Flutuante
-  nodeLayers: { zona: 0 }
+  weight: 0
   attractTo: { anel: 2 }
 
 rail:

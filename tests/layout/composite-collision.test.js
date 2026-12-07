@@ -25,9 +25,9 @@ describe('rect do container (convenção do render)', () => {
       const s = startLayoutV2(ir(`
 connections:
   - [a1, a2]
-A: { nodeLayers: [top]${attr} }
-a1: { parent: A, nodeLayers: [in], size: [60, 40] }
-a2: { parent: A, nodeLayers: [in], size: [30, 70] }
+A: { label: A${attr} }
+a1: { parent: A, size: [60, 40] }
+a2: { parent: A, size: [30, 70] }
 `), { live: {} });
       for (let i = 0; i < 50; i++) s.tick();
       const A = s.containers.get('A');
@@ -48,12 +48,12 @@ a2: { parent: A, nodeLayers: [in], size: [30, 70] }
 // separação.
 function containerShare(wC, wL) {
   const g = ir(`
-C: { nodeLayers: { top: ${wC} } }
+C: { weight: ${wC} }
 c1: { parent: C, size: [40, 30] }
 c2: { parent: C, size: [40, 30] }
 c3: { parent: C, size: [40, 30] }
 c4: { parent: C, size: [40, 30] }
-L: { nodeLayers: { top: ${wL} }, size: [100, 100] }
+L: { weight: ${wL}, size: [100, 100] }
 `);
   const seedPositions = new Map([
     ['c1', { x: 0, y: 0, width: 40, height: 30 }], ['c2', { x: 50, y: 0, width: 40, height: 30 }],
@@ -70,7 +70,7 @@ L: { nodeLayers: { top: ${wL} }, size: [100, 100] }
   return dc / (dc + dl);
 }
 
-describe('container × folha: pesos de nodeLayers (F-0005 A2)', () => {
+describe('container × folha: pesos dos nós (F-0005 A2, ESPECIFICACAO S5)', () => {
   test('(1, 0): a folha de peso 0 absorve tudo; o container não anda', () => {
     assert.ok(containerShare(1, 0) < 0.01);
   });
@@ -83,24 +83,53 @@ describe('container × folha: pesos de nodeLayers (F-0005 A2)', () => {
   });
 });
 
-describe('container × folha sem layer em comum (F-0005 A1/A4)', () => {
-  test('sobreposição tolerada: nada os separa', () => {
-    const g = ir(`
-C: { nodeLayers: [p] }
-c1: { parent: C, size: [40, 30] }
-c2: { parent: C, size: [40, 30] }
-L: { nodeLayers: [q], size: [100, 100] }
-`);
+// S3: camada de sobreposição em comum libera a sobreposição só entre os
+// membros. Membros de um container não herdam a camada dele.
+describe('container × folha com camada de sobreposição (ESPECIFICACAO S3)', () => {
+  function overlapRun(src) {
     const seedPositions = new Map([
       ['c1', { x: 0, y: 0, width: 40, height: 30 }], ['c2', { x: 50, y: 0, width: 40, height: 30 }],
       ['L', { x: 20, y: 0, width: 100, height: 100 }],
     ]);
-    const s = startLayoutV2(g, { live: { center: 0, regionK: 0, seedPositions, seedAlpha: 1 } });
-    const before = interArea(s.containers.get('C'), s.positions.get('L'));
-    for (let i = 0; i < 200; i++) s.tick();
-    const after = interArea(s.containers.get('C'), s.positions.get('L'));
-    assert.ok(before > 0);
-    assert.ok(Math.abs(after - before) < 1e-6, `sobreposição ${before} → ${after}`);
+    const s = startLayoutV2(ir(src), { live: { center: 0, regionK: 0, seedPositions, seedAlpha: 1 } });
+    const P = () => ({ C: s.containers.get('C'), L: s.positions.get('L'), c1: s.positions.get('c1'), c2: s.positions.get('c2') });
+    const before = P();
+    for (let i = 0; i < 300; i++) s.tick();
+    return { before, after: P() };
+  }
+
+  test('todos na mesma camada (container, filhos e folha): nada os separa', () => {
+    const { before, after } = overlapRun(`
+C: { overlap: [p] }
+c1: { parent: C, overlap: [p], size: [40, 30] }
+c2: { parent: C, overlap: [p], size: [40, 30] }
+L: { overlap: [p], size: [100, 100] }
+`);
+    const b = interArea(before.C, before.L), a = interArea(after.C, after.L);
+    assert.ok(b > 0);
+    assert.ok(Math.abs(a - b) < 1e-6, `sobreposição ${b} → ${a}`);
+  });
+
+  test('container e folha na mesma camada, filhos fora dela: a folha sai de cima dos filhos', () => {
+    const { before, after } = overlapRun(`
+C: { overlap: [p] }
+c1: { parent: C, size: [40, 30] }
+c2: { parent: C, size: [40, 30] }
+L: { overlap: [p], size: [100, 100] }
+`);
+    assert.ok(interArea(before.c1, before.L) > 0 && interArea(before.c2, before.L) > 0);
+    assert.equal(interArea(after.c1, after.L), 0, 'c1 não pode ficar sob L');
+    assert.equal(interArea(after.c2, after.L), 0, 'c2 não pode ficar sob L');
+  });
+
+  test('sem camada: container e folha se separam', () => {
+    const { after } = overlapRun(`
+C: { label: C }
+c1: { parent: C, size: [40, 30] }
+c2: { parent: C, size: [40, 30] }
+L: { size: [100, 100] }
+`);
+    assert.equal(interArea(after.C, after.L), 0);
   });
 });
 
@@ -115,7 +144,7 @@ describe('createCompositeCollision — força', () => {
       idToSlot.set(id, addBody(world, { x: r[0], y: r[1], invMass: 1, halfW: r[2] / 2, halfH: r[3] / 2, kind: SHAPE.RECT, dof: DOF.FREE2, layers: null }));
     }
     const H = createHierarchy(g);
-    const layerSets = new Map(g.nodes.map((n) => [n.id, n.nodeCollision.size ? new Set(n.nodeCollision.keys()) : null]));
+    const layerSets = new Map(g.nodes.map((n) => [n.id, n.overlap.size ? n.overlap : null]));
     const layersOf = (id) => layerSets.get(id) || null;
     const set = createContainerSet(g, H, idToSlot);
     const cc = createCompositeCollision({ set, H, idToSlot, layersOf, covered: createCoverage(H, layersOf), Kp: 1, pad: 0 });
@@ -128,8 +157,8 @@ describe('createCompositeCollision — força', () => {
   test('par de containers: força 2·Kp·pen·0,5 por lado, inteira em cada descendente (o grupo translada como um corpo), aplicada uma vez', () => {
     // A: filhos a1, a2 (rect x de -24-… ), B: filho b1. Pesos iguais (0,5/0,5).
     const { f, rects } = build(`
-A: { nodeLayers: [top] }
-B: { nodeLayers: [top] }
+A: { label: A }
+B: { label: B }
 a1: { parent: A, size: [40, 20] }
 a2: { parent: A, size: [40, 20] }
 b1: { parent: B, size: [40, 20] }
@@ -145,13 +174,35 @@ b1: { parent: B, size: [40, 20] }
     for (const id of ['a1', 'a2', 'b1']) assert.equal(f(id)[1], 0);
   });
 
-  test('cobertura: folha dentro de B não é empurrada direto pelo container A quando A e B compartilham layer', () => {
-    // b1 também tem a layer `top`; a colisão A×B já os separa.
+  // S3: A e B podem se sobrepor (camada comum); A1 (em A) e B1 (em B) não
+  // estão na camada. Folhas a e b a 30 px (não colidem entre si; o colisor de
+  // folhas nem está aqui). Contornos: A1 [−24, 84], B1 [66, 174] em x →
+  // sobrepostos 18 px. Só A1×B1 empurra: o contorno de A/B é dispensado
+  // (unidades), mas containers mais fundos continuam se separando.
+  test('containers que podem se sobrepor: só os contornos das unidades são dispensados; containers mais fundos colidem', () => {
+    const { f, rects } = build(`
+A: { overlap: [conts] }
+B: { overlap: [conts] }
+A1: { parent: A }
+B1: { parent: B }
+a: { parent: A1, size: [60, 40] }
+b: { parent: B1, size: [60, 40] }
+`, { a: [30, 20, 60, 40], b: [120, 20, 60, 40] });
+    const A1 = rects.get('A1'), B1 = rects.get('B1');
+    const ox = Math.min(A1.x + A1.width, B1.x + B1.width) - Math.max(A1.x, B1.x);
+    assert.ok(Math.abs(ox - 18) < 1e-9, `A1 e B1 sobrepostos 18 px em x (veio ${ox})`);
+    const F = 2 * 1 * ox * 0.5;
+    assert.ok(Math.abs(f('a')[0] + F) < 1e-9, `a fx=${f('a')[0]}, esperado ${-F} (só A1×B1)`);
+    assert.ok(Math.abs(f('b')[0] - F) < 1e-9, `b fx=${f('b')[0]}, esperado ${F} (só A1×B1)`);
+  });
+
+  test('cobertura: folha dentro de B não é empurrada direto pelo container A quando A e B colidem', () => {
+    // A×B colidem (nenhuma camada de sobreposição); essa colisão já os separa.
     const { f } = build(`
-A: { nodeLayers: [top] }
-B: { nodeLayers: [top] }
+A: { label: A }
+B: { label: B }
 a1: { parent: A, size: [40, 20] }
-b1: { parent: B, nodeLayers: [top], size: [40, 20] }
+b1: { parent: B, size: [40, 20] }
 b2: { parent: B, size: [40, 20] }
 `, { a1: [0, 0, 40, 20], b1: [50, 0, 40, 20], b2: [50, 60, 40, 20] });
     // Só a força A×B: a mesma em b1 e b2.

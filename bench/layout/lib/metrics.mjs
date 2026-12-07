@@ -56,8 +56,28 @@ export function computeMetrics(graph, layout) {
   // ---- sobreposição -------------------------------------------------------
   const leafIds = graph.nodes.filter((n) => !n.isContainer && positions.get(n.id)).map((n) => n.id);
   const contIds = graph.nodes.filter((n) => n.isContainer && containers.get(n.id)).map((n) => n.id);
-  const layersOf = new Map(graph.nodes.map((n) => [n.id, new Set(n.collisionLayers || [])]));
-  const share = (a, b) => { const A = layersOf.get(a), B = layersOf.get(b); for (const l of A) if (B.has(l)) return true; return false; };
+  // Contrato (docs/ESPECIFICACAO.md S1–S3): todo par colide, salvo os que
+  // compartilham camada de sobreposição.
+  const layersOf = new Map(graph.nodes.map((n) => [n.id, new Set(n.overlapLayers || [])]));
+  const shareOverlap = (a, b) => { const A = layersOf.get(a), B = layersOf.get(b); for (const l of A) if (B.has(l)) return true; return false; };
+  // Containers que podem se sobrepor liberam o próprio contorno para os
+  // membros do outro (src/layout/container-bodies.js, createUnitOverlap): o
+  // par está dispensado quando as unidades sob o ancestral comum compartilham
+  // camada e um dos dois é a própria unidade.
+  const chainOf = (id) => { const c = [id]; let p = byId.get(id)?.parent; while (p) { c.push(p); p = byId.get(p)?.parent; } return c; };
+  const unitsUnderLca = (a, b) => {
+    const ca = chainOf(a), cb = chainOf(b), sb = new Set(cb);
+    const i = ca.findIndex((x) => sb.has(x));
+    const ua = i < 0 ? ca[ca.length - 1] : ca[i - 1];
+    const lca = i < 0 ? null : ca[i];
+    const j = lca ? cb.indexOf(lca) : cb.length;
+    return [ua, cb[j - 1]];
+  };
+  const frameFree = (a, b) => {
+    const [ua, ub] = unitsUnderLca(a, b);
+    return !!ua && !!ub && (ua === a || ub === b) && shareOverlap(ua, ub);
+  };
+  const mustSeparate = (a, b) => !shareOverlap(a, b) && !frameFree(a, b);
   const related = (a, b) => anc.get(a)?.has(b) || anc.get(b)?.has(a);
 
   let ovAll = 0, ovAllArea = 0, ovCol = 0, ovColArea = 0;
@@ -67,7 +87,7 @@ export function computeMetrics(graph, layout) {
       const ar = interArea(a, positions.get(leafIds[j]));
       if (!ar) continue;
       ovAll++; ovAllArea += ar;
-      if (share(leafIds[i], leafIds[j])) { ovCol++; ovColArea += ar; }
+      if (mustSeparate(leafIds[i], leafIds[j])) { ovCol++; ovColArea += ar; }
     }
   }
   // containers não-aparentados que se sobrepõem (ex.: dois irmãos)
@@ -76,7 +96,7 @@ export function computeMetrics(graph, layout) {
     for (let j = i + 1; j < contIds.length; j++) {
       if (related(contIds[i], contIds[j])) continue;
       const ar = interArea(containers.get(contIds[i]), containers.get(contIds[j]));
-      if (ar) { ovCont++; ovContArea += ar; if (share(contIds[i], contIds[j])) ovContCol++; }
+      if (ar) { ovCont++; ovContArea += ar; if (mustSeparate(contIds[i], contIds[j])) ovContCol++; }
     }
   }
   // folha estranha invadindo container do qual não descende
@@ -85,7 +105,7 @@ export function computeMetrics(graph, layout) {
     for (const c of contIds) {
       if (anc.get(l)?.has(c)) continue;
       const ar = interArea(positions.get(l), containers.get(c));
-      if (ar) { intrusion++; intrusionArea += ar; if (share(l, c)) intrusionCol++; }
+      if (ar) { intrusion++; intrusionArea += ar; if (mustSeparate(l, c)) intrusionCol++; }
     }
   }
 
@@ -156,7 +176,7 @@ export function computeMetrics(graph, layout) {
     ovCol, ovColArea: Math.round(ovColArea),
     ovCont, ovContArea: Math.round(ovContArea), ovContCol,
     intrusion, intrusionArea: Math.round(intrusionArea), intrusionCol,
-    // violações do CONTRATO de colisão (pares que compartilham nodeLayer)
+    // violações do CONTRATO de colisão (pares sem camada de sobreposição comum)
     colViol: ovCol + ovContCol + intrusionCol,
     contain, containMax: +containMax.toFixed(1),
     bboxW: Math.round(bw), bboxH: Math.round(bh),

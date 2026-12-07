@@ -85,9 +85,9 @@ connections:
   - [api, auth]
   - [auth, worker]
 
-w: { label: Web, nodeLayers: [g] }
-api: { label: API, nodeLayers: [g] }
-backend: { label: backend, nodeLayers: [g] }
+w: { label: Web }
+api: { label: API }
+backend: { label: backend }
 auth: { parent: backend, label: Auth }
 worker: { parent: backend, label: Worker }
 `);
@@ -125,9 +125,9 @@ connections:
   - [api, auth]
   - [auth, worker]
 
-w: { label: Web, nodeLayers: [g] }
-api: { label: API, nodeLayers: [g] }
-backend: { label: backend, nodeLayers: [g] }
+w: { label: Web }
+api: { label: API }
+backend: { label: backend }
 auth: { parent: backend, label: Auth }
 worker: { parent: backend, label: Worker }
 `);
@@ -208,10 +208,10 @@ connections:
   - [client, api]
   - [api, db]
 
-backend: { label: backend, nodeLayers: [g] }
+backend: { label: backend }
 api: { parent: backend, label: API }
 db:  { parent: backend, label: Database }
-client: { label: Client, nodeLayers: [g] }
+client: { label: Client }
 `);
     await waitSettled(page);
     await page.waitForTimeout(2500);
@@ -281,9 +281,9 @@ connections:
   - [a, b]
   - [b, c]
 
-a: { label: A, nodeLayers: [g] }
-b: { label: B, nodeLayers: [g] }
-c: { label: C, nodeLayers: [g] }
+a: { label: A }
+b: { label: B }
+c: { label: C }
 `);
     await waitSettled(page);
     await page.waitForTimeout(1500);
@@ -311,9 +311,9 @@ connections:
   - [a, b]
   - [b, c]
 
-a: { label: A, nodeLayers: [g] }
-b: { label: B, nodeLayers: [g] }
-c: { label: C, nodeLayers: [g] }
+a: { label: A }
+b: { label: B }
+c: { label: C }
 `);
     await waitSettled(page);
     await page.waitForTimeout(5500); // let initial sim settle

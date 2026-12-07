@@ -6,6 +6,9 @@
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
+// Nó sem camada de sobreposição (colide com todos): caixa neutra.
+const NO_LAYER_COLOR = '#94a3b8';
+
 const DEFAULT_LAYER_COLORS = {
   edges: '#ff6b6b',
   top: '#4ecdc4',
@@ -88,8 +91,8 @@ export function renderCollisionDebugOverlay(parent, ir, currentLayout, mergedOpt
 
   // Slot spaces are SEPARATE by collision type so changes to one space don't
   // shift the other:
-  //  - "/" (node-collision) marks live in a node-layer space, built from
-  //    every node.nodeCollision AND every edge.nodeCollision key.
+  //  - "/" marks (overlap layers, ESPECIFICACAO S3/S4) live in a node-layer
+  //    space, built from every node.overlap AND every edge.overlap layer.
   //  - "\" (edge-collision) marks live in an edge-layer space, built from
   //    every edge.edgeCollision key.
   // Nodes never carry edgeLayers, so adding/removing an edgeLayer MUST NOT
@@ -101,10 +104,10 @@ export function renderCollisionDebugOverlay(parent, ir, currentLayout, mergedOpt
   const addNodeLayer = (L) => { if (!nodeSeen.has(L)) { nodeSeen.add(L); nodeLayerOrder.push(L); } };
   const addEdgeLayer = (L) => { if (!edgeSeen.has(L)) { edgeSeen.add(L); edgeLayerOrder.push(L); } };
   for (const n of ir.nodes || []) {
-    if (n.nodeCollision) for (const L of n.nodeCollision.keys()) addNodeLayer(L);
+    if (n.overlap) for (const L of n.overlap) addNodeLayer(L);
   }
   for (const e of ir.edges || []) {
-    if (e.nodeCollision) for (const L of e.nodeCollision.keys()) addNodeLayer(L);
+    if (e.overlap) for (const L of e.overlap) addNodeLayer(L);
     if (e.edgeCollision) for (const L of e.edgeCollision.keys()) addEdgeLayer(L);
   }
   const Nnode = Math.max(nodeLayerOrder.length, 1);
@@ -126,11 +129,12 @@ export function renderCollisionDebugOverlay(parent, ir, currentLayout, mergedOpt
   for (const L of edgeLayerOrder) ensureColor(L);
   const colorOf = (L) => colorByLayer.get(L) || colorForLayer(L);
 
-  // ---- Node BBoxes + per-layer vertical lines (only collidable nodes) ----
+  // ---- Node BBoxes + one "/" per overlap layer ----
+  // Every node collides (S1), so every node gets its padded BBox; the
+  // colour is its first overlap layer's, or neutral without one.
   if (ir.nodes && currentLayout.positions) {
     for (const node of ir.nodes) {
-      const cl = node.nodeCollision;
-      if (!cl || !cl.size) continue; // no collision layer → not collidable → no BBox
+      const cl = node.overlap || new Set();
       const rect = currentLayout.positions.get(node.id);
       if (!rect) continue;
 
@@ -139,16 +143,16 @@ export function renderCollisionDebugOverlay(parent, ir, currentLayout, mergedOpt
       const bw = rect.width + nodePad * 2;
       const bh = rect.height + nodePad * 2;
 
-      const firstColor = colorOf(cl.keys().next().value);
+      const firstColor = cl.size ? colorOf(cl.values().next().value) : NO_LAYER_COLOR;
       const box = createRect(bx, by, bw, bh, firstColor, 0.10, firstColor, 0.7);
       box.setAttribute('data-kind', 'node');
       box.setAttribute('data-node', node.id);
       debugGroup.appendChild(box);
 
-      // One ASCENDING-diagonal "/" per layer, at its fixed NODE-layer slot,
-      // spanning the BBox height. The diagonal direction distinguishes NODE
-      // layers (/) from EDGE layers (\).
-      for (const layer of cl.keys()) {
+      // One ASCENDING-diagonal "/" per overlap layer, at its fixed slot,
+      // spanning the BBox height. The diagonal direction distinguishes
+      // overlap layers (/) from EDGE layers (\).
+      for (const layer of cl) {
         const sx = bx + (slotNode(layer) + 0.5) * (bw / Nnode);
         const r = Math.min((bw / Nnode) * 0.35, 14); // horizontal half-run
         const line = createLayerLine(sx - r, by + bh, sx + r, by, colorOf(layer));
@@ -168,15 +172,15 @@ export function renderCollisionDebugOverlay(parent, ir, currentLayout, mergedOpt
       const pts = routed.points;
       const straight = routed.kind !== 'curve' && routed.kind !== 'spline';
       const ecl = edge.edgeCollision;
-      const ncl = edge.nodeCollision; // edge's nodeLayers → collides with NODES
+      const ncl = edge.overlap; // overlap layers: nodes this edge may cross
       const hasCol = !!((ecl && ecl.size) || (ncl && ncl.size));
 
       if (straight && hasCol) {
         // The segment box is an EDGE thing — its colour reflects the edge's
-        // EDGE-layer (its primary aspect), and only falls back to its node-
+        // EDGE-layer (its primary aspect), and only falls back to its overlap
         // layer when no edgeLayers are declared. Keeps the box colour stable
-        // when an edge gains/loses its nodeLayers.
-        const firstLayer = (ecl && ecl.size ? ecl : ncl).keys().next().value;
+        // when an edge gains/loses overlap layers.
+        const firstLayer = ecl && ecl.size ? ecl.keys().next().value : ncl.values().next().value;
         const color = colorOf(firstLayer);
         const lastSeg = pts.length - 2; // index of the last segment
 
@@ -210,7 +214,7 @@ export function renderCollisionDebugOverlay(parent, ir, currentLayout, mergedOpt
         }
 
         // Layer marks at the edge centre, spread along the segment within the
-        // edge's BBox space. Direction encodes the collision TYPE: nodeLayers
+        // edge's BBox space. Direction encodes the TYPE: overlap layers
         // (edge-vs-NODE) as ASCENDING "/", edgeLayers (edge-vs-EDGE) as
         // DESCENDING "\" — so an edge can show BOTH.
         const midSeg = Math.floor((pts.length - 1) / 2);
@@ -219,7 +223,7 @@ export function renderCollisionDebugOverlay(parent, ir, currentLayout, mergedOpt
         const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
         const horizontal = Math.abs(b.y - a.y) < Math.abs(b.x - a.x);
         const marks = [];
-        if (ncl) for (const L of ncl.keys()) marks.push({ L, type: 'node' });
+        if (ncl) for (const L of ncl) marks.push({ L, type: 'node' });
         if (ecl) for (const L of ecl.keys()) marks.push({ L, type: 'edge' });
         const k = marks.length;
         const d = edgePad, step = 2 * edgePad + 3;

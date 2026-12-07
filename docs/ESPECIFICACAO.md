@@ -136,24 +136,30 @@ sobreposição). Esta especificação usa um termo para cada coisa:
 ## 5. Sobreposição (G6)
 
 - S1. **Por padrão, dois nós nunca se sobrepõem.** Vale entre nós, entre
-  containers, e entre nó e container alheio. **[muda]** (hoje só se separam
-  nós que declaram uma layer em comum; ver 11.1)
+  containers, e entre nó e container alheio. **[existe]** (desde 2026-12-07;
+  ver 11.1)
 - S2. Exceção fixa: um membro sempre está sobre o seu container e os
   ancestrais dele. **[existe]**
 - S3. **Camada de sobreposição**: os membros de uma mesma camada podem se
   sobrepor entre si. Um membro continua sem poder se sobrepor a quem está
   fora da camada. Um nó pode estar em várias camadas; dois nós podem se
-  sobrepor se tiverem ao menos uma camada em comum. **[muda]**
+  sobrepor se tiverem ao menos uma camada em comum. **[existe]**
+- S3a. Membros não herdam a camada do container. Quando dois containers
+  podem se sobrepor, os membros de um podem ficar sobre o **contorno** do
+  outro; membros entre si (folhas ou containers mais fundos) só se sobrepõem
+  se tiverem camada em comum. Motivo: o contorno de um container cobre a área
+  dos membros; exigir que nenhum membro de um fique sob o contorno do outro é
+  geometricamente contraditório (medido: 20 violações e forças que se
+  anulam). **[existe]**
 - S4. A mesma regra vale para arestas: por padrão a aresta desvia de todo nó
   que não é sua ponta (já é assim); uma aresta numa camada de sobreposição
-  pode passar por cima dos nós dessa camada. **[muda]** (hoje `nodeLayers` na
-  aresta lista de quem ela desvia, não por quem ela pode passar)
+  pode passar por cima dos nós dessa camada. **[existe]**
 - S5. Quando dois nós se separam, cada um cede uma fração. Cada nó tem um
   **peso** de 0 a 1, declarável no nó; quem não declara usa o peso padrão da
   configuração (0,5). A divisão segue o ADR-0021:
   `fração = 0,5 − (meu peso − peso do outro)/2`; pesos iguais, metade cada.
   O peso não é massa: não muda a resposta do nó a outras forças nem ao
-  arrasto. **[muda]** (hoje o peso é declarado por layer de colisão)
+  arrasto. **[existe]** (`weight` no nó, `collision.weight` na configuração)
 - S6. Nós que podem se sobrepor têm ordem de desenho definida: a ordem de
   declaração, ou um valor explícito. **[novo]**
 
@@ -344,7 +350,8 @@ O código faz o contrário: dois nós só se separam se declararem uma
 funcionam porque todos declaram a mesma layer). O critério 1 do MVP herdou a
 forma antiga ("nós que compartilham layer"). **Proposta:** vale G6 (S1 a
 S4), em corte seco (ADR-0008). Consequência: o peso por layer do ADR-0021
-perde o lugar onde é declarado (S5).
+perde o lugar onde é declarado (S5). **Resolvido em 2026-12-07:** S1 a S5 no
+código; `nodeLayers` vira aviso com a migração.
 
 ### 11.2 "Estratégias configuráveis" × "um motor só" (G4 × DECISOES)
 
@@ -395,8 +402,6 @@ Fixar um nó pelo arrasto vale só na sessão; a descrição não muda. Decidido
 
 | Regra | O que falta |
 |---|---|
-| S1 a S4 | inverter o padrão de colisão; `nodeLayers` vira camada de sobreposição; atualizar exemplos, bancada e critério 1 |
-| S5 | mover o peso para o nó |
 | S6 | ordem de desenho |
 | N2 | desenhar as formas declaradas |
 | A4 | desenhar a espessura declarada |
@@ -407,7 +412,7 @@ Fixar um nó pelo arrasto vale só na sessão; a descrição não muda. Decidido
 | V4 | desvio ao vivo em diagramas grandes |
 | V5 | texto de aresta como obstáculo |
 
-Para o MVP, só S1 a S4 mudam o que já foi medido. O resto é posterior.
+S1 a S5 entraram em 2026-12-07. O resto é posterior ao MVP.
 
 ## 13. Decisões (2026-12-07)
 

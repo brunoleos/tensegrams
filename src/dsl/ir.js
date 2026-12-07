@@ -174,47 +174,7 @@ export function buildIR(parsed) {
   for (const e of ir.edges) for (const l of e.layers) layerSet.add(l);
   ir.layers = Array.from(layerSet);
 
-  // --- paradoxical nodeLayers warning ---
-  // Quando uma aresta declara nodeLayers compartilhadas com seu endpoint
-  // (ou um ancestral), a colisão é silenciosamente neutralizada pelo
-  // `endpointAllowedSet` (princípio da necessidade geométrica — veja
-  // src/layout/collision.js). Avisar o autor pra ele remover a declaração
-  // redundante e entender por que aquela layer não tem efeito ali.
-  warnParadoxicalNodeLayers(ir);
-
   return ir;
-}
-
-function warnParadoxicalNodeLayers(ir) {
-  const byId = new Map(ir.nodes.map(n => [n.id, n]));
-  // Build ancestor sets inline (importar buildAncestors criaria ciclo).
-  const ancestorsOf = (id) => {
-    const set = new Set();
-    let cur = byId.get(id)?.parent;
-    while (cur) { set.add(cur); cur = byId.get(cur)?.parent; }
-    return set;
-  };
-  for (const edge of ir.edges) {
-    if (!edge.nodeCollision || !edge.nodeCollision.size) continue;
-    const allowed = new Set([edge.source, edge.target,
-      ...ancestorsOf(edge.source), ...ancestorsOf(edge.target)]);
-    const seen = new Set();
-    for (const id of allowed) {
-      const n = byId.get(id);
-      if (!n || !n.nodeCollision || !n.nodeCollision.size) continue;
-      for (const layer of edge.nodeCollision.keys()) {
-        if (!n.nodeCollision.has(layer)) continue;
-        const tag = `${layer}|${id}`;
-        if (seen.has(tag)) continue;
-        seen.add(tag);
-        const role = id === edge.source || id === edge.target ? 'endpoint' : 'ancestral';
-        ir.warnings.push({
-          line: edge._line || 0,
-          msg: `aresta [${edge.source}, ${edge.target}] declara nodeLayers: "${layer}" presente em "${id}" (${role}) — colisão será ignorada pelo resolvedor (necessidade geométrica)`,
-        });
-      }
-    }
-  }
 }
 
 // ---------- node helpers ----------
@@ -228,7 +188,8 @@ function makeNode(id, label, line, ir) {
     _isContainerSyntax: false,
     _parentRaw: null,           // raw parent string from attrs; resolved later
     layers: [],
-    nodeCollision: new Map(),
+    overlap: new Set(),         // camadas de sobreposição (ESPECIFICACAO S3)
+    weight: null,               // peso na separação, 0..1; null = padrão da config (S5)
     width: DEFAULT_NODE_SIZE.width,
     height: DEFAULT_NODE_SIZE.height,
     pinned: false,
@@ -238,8 +199,17 @@ function makeNode(id, label, line, ir) {
   };
 }
 
+// `nodeLayers` saiu em 2026-12-07 (ESPECIFICACAO S1–S5, corte seco): o
+// padrão virou "nada se sobrepõe". Aviso específico, para migrar.
+const NODE_LAYERS_GONE = 'nodeLayers saiu: nós não se sobrepõem por padrão. Use overlap: [camada] para liberar sobreposição entre nós da mesma camada, e weight: 0..1 para quem cede mais (0 cede tudo, 1 não cede)';
+const EDGE_NODE_LAYERS_GONE = 'nodeLayers saiu: a aresta desvia de todo nó que não é sua ponta. Use overlap: [camada] para deixá-la passar sobre os nós dessa camada';
+
 function applyNodeAttrs(node, attrs, line, ir) {
   for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'nodeLayers') {
+      ir.warnings.push({ line, msg: `"${node.id}": ${NODE_LAYERS_GONE}` });
+      continue;
+    }
     if (!NODE_ATTRS.has(k)) {
       ir.warnings.push({
         line,
@@ -251,7 +221,8 @@ function applyNodeAttrs(node, attrs, line, ir) {
       case 'label':       node.label = String(v ?? node.id); break;
       case 'parent':      node._parentRaw = v == null ? null : String(v); break;
       case 'viewLayers':  node.layers = parseLayerList(v, line, ir, node.id); break;
-      case 'nodeLayers':  node.nodeCollision = parseWeightedMap(v, line, ir, node.id, 'nodeLayers'); break;
+      case 'overlap':     node.overlap = new Set(parseLayerList(v, line, ir, node.id, 'overlap')); break;
+      case 'weight':      node.weight = parseWeight(v, line, ir, node.id); break;
       case 'size':        applyPair(v, ([w, h]) => {
                             if (Number.isFinite(w)) node.width = w;
                             if (Number.isFinite(h)) node.height = h;
@@ -332,7 +303,7 @@ function makeEdge(a, b, key, canonical, line) {
     parallelKey: key == null ? null : String(key),
     label: '',
     layers: [],
-    nodeCollision: new Map(),
+    overlap: new Set(),         // nós sobre os quais a aresta pode passar (S4)
     edgeCollision: new Map(),
     snap: 'inherit',
     onHidden: 'omit',
@@ -344,6 +315,10 @@ function makeEdge(a, b, key, canonical, line) {
 
 function applyEdgeAttrs(edge, attrs, line, ir) {
   for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'nodeLayers') {
+      ir.warnings.push({ line, msg: `aresta [${edge.source}, ${edge.target}]: ${EDGE_NODE_LAYERS_GONE}` });
+      continue;
+    }
     if (!EDGE_ATTRS.has(k)) {
       ir.warnings.push({
         line,
@@ -354,7 +329,7 @@ function applyEdgeAttrs(edge, attrs, line, ir) {
     switch (k) {
       case 'label':       edge.label = String(v ?? ''); break;
       case 'viewLayers':  edge.layers = parseLayerList(v, line, ir, edgeName(edge)); break;
-      case 'nodeLayers':  edge.nodeCollision = parseWeightedMap(v, line, ir, edgeName(edge), 'nodeLayers'); break;
+      case 'overlap':     edge.overlap = new Set(parseLayerList(v, line, ir, edgeName(edge), 'overlap')); break;
       case 'edgeLayers':  edge.edgeCollision = parseWeightedMap(v, line, ir, edgeName(edge), 'edgeLayers'); break;
       case 'snap':        edge.snap = SNAP_VALUES.has(String(v)) ? String(v) : 'inherit'; break;
       case 'onHidden':    edge.onHidden = ON_HIDDEN_VALUES.has(String(v)) ? String(v) : 'omit'; break;
@@ -562,11 +537,11 @@ function applyPair(v, set) {
   }
 }
 
-function parseLayerList(v, line, ir, owner) {
+function parseLayerList(v, line, ir, owner, attrName = 'viewLayers') {
   if (v == null) return [];
   if (Array.isArray(v)) return v.filter(s => typeof s === 'string' && s).map(s => String(s));
   if (typeof v === 'string') return v.split(',').map(s => s.trim()).filter(Boolean);
-  ir.warnings.push({ line, msg: `viewLayers em ${owner} deve ser uma lista de tags` });
+  ir.warnings.push({ line, msg: `${attrName} em ${owner} deve ser uma lista de camadas` });
   return [];
 }
 
@@ -585,6 +560,18 @@ function parseLayerList(v, line, ir, owner) {
 // Inline (flow) form works the same way: `[L1, L2, {L3: 0.5}, {L4: 1}]`.
 // `max`: teto do peso. Pesos de colisão ficam em [0, 1] (ADR-0021);
 // intensidades de força (`attractTo`/`repelFrom`) só não podem ser negativas.
+// Peso de nó (S5): número em [0, 1]; fora disso é grampeado, com aviso.
+function parseWeight(v, line, ir, owner) {
+  const num = Number(v);
+  if (v == null || typeof v === 'boolean' || !Number.isFinite(num)) {
+    ir.warnings.push({ line, msg: `weight em ${owner}: "${v}" não é número; usado o padrão` });
+    return null;
+  }
+  const w = Math.min(1, Math.max(0, num));
+  if (w !== num) ir.warnings.push({ line, msg: `weight em ${owner}: ${num} fora de [0, 1]; usado ${w}` });
+  return w;
+}
+
 export function parseWeightedMap(v, line, ir, owner, attrName, max = 1) {
   const out = new Map();
   if (v == null) return out;

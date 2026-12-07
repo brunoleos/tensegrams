@@ -24,9 +24,9 @@ connections:
   - [a, b]
   - [b, c]
 box: {}
-a: { parent: box, nodeLayers: [g], size: [90, 30] }
-b: { parent: box, nodeLayers: [g], size: [40, 70] }
-c: { nodeLayers: [g], size: [130, 20] }
+a: { parent: box, size: [90, 30] }
+b: { parent: box, size: [40, 70] }
+c: { size: [130, 20] }
 `), { live: {} });
     settle(s);
     const rects = [...s.positions.values(), ...s.containers.values()];
@@ -44,8 +44,8 @@ describe('energia cinética e repouso', () => {
     const s = startLayoutV2(ir(`
 connections:
   - [a, b]
-a: { pin: [0, 0], nodeLayers: [g], size: [40, 30] }
-b: { nodeLayers: [g], size: [40, 30] }
+a: { pin: [0, 0], size: [40, 30] }
+b: { size: [40, 30] }
 `), { live: {} });
     assert.ok(settle(s), 'end emitido');
     assert.ok(Number.isFinite(s.kineticEnergy), `KE=${s.kineticEnergy}`);
@@ -58,7 +58,7 @@ describe('limite de velocidade (32 px/tick por eixo, sem mola)', () => {
     // Empilhados DE VERDADE (semente explícita): a semente por stress já os
     // espalharia e o limite nunca seria exercido.
     const N = 12;
-    const nodes = Array.from({ length: N }, (_, i) => `n${i}: { nodeLayers: [g], size: [200, 100] }`).join('\n');
+    const nodes = Array.from({ length: N }, (_, i) => `n${i}: { size: [200, 100] }`).join('\n');
     const seedPositions = new Map(Array.from({ length: N }, (_, i) => [`n${i}`, { x: i * 0.5, y: i * 0.25, width: 200, height: 100 }]));
     const s = startLayoutV2(ir(nodes + '\n'), { live: { seedPositions, seedAlpha: 1 } });
     let vmax = 0;

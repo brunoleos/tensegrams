@@ -23,7 +23,7 @@ describe('physics/solver — integração', () => {
   test('colisão + central acomodam nós sem sobreposição', () => {
     const w = createWorld(8);
     const ids = [];
-    for (let i = 0; i < 4; i++) ids.push(addBody(w, { x: i * 3 - 4, y: 0, halfW: 10, halfH: 10, layers: L('g') }));
+    for (let i = 0; i < 4; i++) ids.push(addBody(w, { x: i * 3 - 4, y: 0, halfW: 10, halfH: 10, layers: null }));
     const contributors = [createCollision({ Kp: 0.3, pad: 4 }), createCentral({ k: 0.03 })];
     const solver = createSolver({ contributors }, { integrator: { damping: 0.5 }, alpha0: 1, alphaDecay: 0 });
     for (let i = 0; i < 800; i++) solver.tick(w);
@@ -34,8 +34,8 @@ describe('physics/solver — integração', () => {
 
   test('nó pinado (invMass 0) permanece fixo sob colisão', () => {
     const w = createWorld(4);
-    const fixo = addBody(w, { x: 0, y: 0, halfW: 10, halfH: 10, invMass: 0, layers: L('g') });
-    addBody(w, { x: 6, y: 0, halfW: 10, halfH: 10, invMass: 1, layers: L('g') });
+    const fixo = addBody(w, { x: 0, y: 0, halfW: 10, halfH: 10, invMass: 0, layers: null });
+    addBody(w, { x: 6, y: 0, halfW: 10, halfH: 10, invMass: 1, layers: null });
     const contributors = [createCollision({ Kp: 0.3 })];
     const solver = createSolver({ contributors }, { integrator: { damping: 0.5 } });
     for (let i = 0; i < 400; i++) solver.tick(w);
@@ -44,8 +44,8 @@ describe('physics/solver — integração', () => {
 
   test('mola de conectividade puxa nós conectados para o rest length', () => {
     const w = createWorld(4);
-    const a = addBody(w, { x: -150, y: 0, halfW: 5, halfH: 5, layers: L('g') });
-    const b = addBody(w, { x: 150, y: 0, halfW: 5, halfH: 5, layers: L('g') });
+    const a = addBody(w, { x: -150, y: 0, halfW: 5, halfH: 5, layers: null });
+    const b = addBody(w, { x: 150, y: 0, halfW: 5, halfH: 5, layers: null });
     const contributors = [createConnectivitySpring({ k: 0.05, edges: [{ a, b, rest: 40 }] })];
     const solver = createSolver({ contributors }, { integrator: { damping: 0.5 } });
     const d0 = dist(w, a, b);

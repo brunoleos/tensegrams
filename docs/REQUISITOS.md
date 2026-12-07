@@ -32,7 +32,7 @@ Valem para todo diagrama, no motor único. São medidos na bancada
 
 | Id | Critério | Métrica da bancada | Estado |
 |---|---|---|---|
-| M1 | Nós e containers que compartilham layer não se sobrepõem; filhos sempre dentro do container | viol. colisão = 0; contenção = 0 | ✅ 0 no syn:100 (seed 7 no teste; 3 seeds na bancada) e no exemplo `containers` (`tests/layout/container-bodies.test.js`, `tests/layout/composite-collision.test.js`). A contenção vale por construção (o rect do container é derivado dos filhos); o teste confere a geometria do rect |
+| M1 | Nenhum nó ou container se sobrepõe a outro, salvo camada de sobreposição em comum; filhos sempre dentro do container | viol. colisão = 0; contenção = 0 | ✅ 0 no syn:100 (seed 7 no teste; 3 seeds na bancada) e no exemplo `containers` (`tests/layout/container-bodies.test.js`, `tests/layout/composite-collision.test.js`). A contenção vale por construção (o rect do container é derivado dos filhos); o teste confere a geometria do rect |
 | M2 | Menos cruzamentos de arestas, pela posição dos nós | cruzamentos contra a semente em círculo, mesmas seeds | ✅ medido: −32% (syn:100) a −55% (syn:30) com a semente por stress; teste: syn:30, 3 seeds, ≥ 20% menos que o círculo (`tests/layout/seed-and-spawn.test.js`) |
 | M3 | Estável ao editar: editar mexe pouco no resto e a simulação para sozinha | Δ warm, reaquecimento, ticks até `end` | ✅ emite `end` (`tests/layout/compile-world.test.js`); nó novo nasce em lugar livre (`tests/layout/seed-and-spawn.test.js`); no app, acrescentar um nó ao exemplo `containers` desloca os outros < 25 px (`e2e/22-mvp-edit-and-detour.spec.js`); syn:100: reabrir desloca até 5,7 px, uma edição 4,4 px (bancada, 3 seeds) |
 | M4 | Arestas desviam de nós, mesmo com o diagrama em movimento | aresta×nó | ✅ por padrão, de todo nó que não é ponta, nos três estilos, também durante o arrasto (`tests/routing/obstacle-route.test.js`, `tests/integration.test.js`, `e2e/22-mvp-edit-and-detour.spec.js`); ao vivo até 12 ms por quadro, senão ao assentar. O ortogonal (o padrão) roteia entre stubs perpendiculares às faces: antes, `enforcePerpendicularLegs` desfazia o desvio (corrigido em 2026-12-05) |
@@ -108,7 +108,7 @@ Testes: `tests/dsl/unified-model.test.js`, `tests/controls/drill.test.js`,
 - ✅ A4. Double-tap no corpo dá drill-in; breadcrumb ou Esc voltam.
 - ✅ A5. Tap simples no corpo seleciona o nó (não dá drill).
 
-## F-0005 · Collision layers
+## F-0005 · Sobreposição e pesos
 
 Testes: `tests/dsl/collision-attrs.test.js`,
 `tests/layout/weights-parity.test.js`, `tests/layout/collision.test.js`,
@@ -116,22 +116,28 @@ Testes: `tests/dsl/collision-attrs.test.js`,
 `tests/layout/engine-observables.test.js`, `e2e/09-overlap-and-context.spec.js`,
 `e2e/22-mvp-edit-and-detour.spec.js`.
 
-- ✅ A1. Dois elementos colidem quando seus conjuntos de tags se intersectam;
-  sem tag em comum, não há colisão.
-- ✅ A2. Nós que compartilham layer são separados; cada lado absorve
-  0,5 − (seu peso − peso do outro)/2 da separação, com os pesos médios das
-  layers compartilhadas. Vale entre folhas (`weights-parity.test.js`) e entre
-  container e folha (`composite-collision.test.js`): cada descendente recebe a
-  força composta inteira, e o container translada como um corpo (antes ela
-  era dividida entre os n descendentes, e o container absorvia 1/(n + 1);
-  corrigido em 2026-12-05).
-- ✅ A3. Aresta com `nodeLayers` desvia dos nós desses grupos, por rota
-  calculada (A*), recalculada com o diagrama em movimento
-  (`obstacle-route.test.js`: rota ótima, sem atravessar obstáculo, folga
-  `nodePad`; `integration.test.js`). O `e2e/18` exercita o routing físico
-  antigo (`routing.engine: physics`), não o A*.
-- ✅ A4. Sobreposição sem layer em comum é tolerada, sem erro.
-- ✅ A5. Peso fora de [0, 1] é grampeado e gera aviso.
+- ✏️ A1. Por padrão nenhum nó se sobrepõe a outro (folha, container, folha
+  com container alheio); nós com camada de sobreposição (`overlap`) em comum
+  podem se sobrepor, e quem está fora da camada continua separado deles
+  (`live.test.js`, `collision.test.js`, `physics/collision.test.js`). Mudou
+  em 2026-12-07 (ESPECIFICACAO S1–S3); antes, só se separavam nós com
+  `nodeLayers` em comum.
+- ✏️ A2. Cada lado de uma separação absorve 0,5 − (seu peso − peso do
+  outro)/2; o peso é o `weight` do nó, ou o padrão `collision.weight` (0,5).
+  Vale entre folhas (`weights-parity.test.js`) e entre container e folha
+  (`composite-collision.test.js`): cada descendente recebe a força composta
+  inteira, e o container translada como um corpo.
+- ✏️ A3. A aresta desvia de todo nó que não é ponta, por rota calculada
+  (A*), recalculada com o diagrama em movimento, salvo os nós numa camada de
+  sobreposição da aresta (`obstacle-route.test.js`: rota ótima, sem
+  atravessar obstáculo, folga `nodePad`; `integration.test.js`). O `e2e/18`
+  exercita o routing físico antigo (`routing.engine: physics`), não o A*.
+- ✏️ A4. Containers na mesma camada de sobreposição: os membros de um podem
+  ficar sobre o contorno do outro; membros entre si (folhas ou containers mais
+  fundos) continuam separados (`composite-collision.test.js`,
+  `container-bodies.test.js`).
+- ✏️ A5. `weight` fora de [0, 1] é grampeado e gera aviso; `nodeLayers` gera
+  aviso com a migração (`collision-attrs.test.js`).
 - ✏️ A6. Intensidades de `attractTo`/`repelFrom` não são pesos de colisão:
   aceitam qualquer valor não negativo (antes eram grampeadas em 1 sem aviso,
   e o exemplo `forces` perdia as forças 2 e 3). O motor lê a intensidade:

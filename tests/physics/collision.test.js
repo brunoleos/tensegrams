@@ -20,10 +20,10 @@ describe('physics/collision — contato P', () => {
     assert.ok(!layersIntersect(L('a'), null));
   });
 
-  test('par sobreposto na mesma layer recebe força oposta no eixo de menor overlap', () => {
+  test('par sobreposto sem camada em comum recebe força oposta no eixo de menor overlap', () => {
     const w = createWorld(4);
-    const a = addBody(w, { x: 0, y: 0, halfW: 10, halfH: 10, layers: L('g') });
-    const b = addBody(w, { x: 12, y: 0, halfW: 10, halfH: 10, layers: L('g') }); // overlap x=8
+    const a = addBody(w, { x: 0, y: 0, halfW: 10, halfH: 10, layers: null });
+    const b = addBody(w, { x: 12, y: 0, halfW: 10, halfH: 10, layers: null }); // overlap x=8
     const col = createCollision({ Kp: 0.5 });
     clearForces(w); col.apply(w);
     assert.ok(w.data[a * STRIDE + FX] < 0, 'a empurrado para -x');
@@ -32,20 +32,30 @@ describe('physics/collision — contato P', () => {
     assert.equal(w.data[b * STRIDE + FX], 4, 'f = Kp·penetração (0,5·8)');
   });
 
-  test('sem layer em comum, nenhuma força', () => {
+  // `layers` do corpo = camadas de sobreposição (ESPECIFICACAO S3).
+  test('mesma camada de sobreposição, nenhuma força', () => {
     const w = createWorld(4);
-    const a = addBody(w, { x: 0, halfW: 10, halfH: 10, layers: L('a') });
-    const b = addBody(w, { x: 5, halfW: 10, halfH: 10, layers: L('b') });
+    const a = addBody(w, { x: 0, halfW: 10, halfH: 10, layers: L('o', 'x') });
+    const b = addBody(w, { x: 5, halfW: 10, halfH: 10, layers: L('o') });
     const col = createCollision();
     clearForces(w); col.apply(w);
     assert.equal(w.data[a * STRIDE + FX], 0);
     assert.equal(w.data[b * STRIDE + FX], 0);
   });
 
+  test('camadas diferentes colidem (só camada em comum libera)', () => {
+    const w = createWorld(4);
+    const a = addBody(w, { x: 0, halfW: 10, halfH: 10, layers: L('a') });
+    const b = addBody(w, { x: 5, halfW: 10, halfH: 10, layers: L('b') });
+    const col = createCollision();
+    clearForces(w); col.apply(w);
+    assert.ok(w.data[a * STRIDE + FX] < 0 && w.data[b * STRIDE + FX] > 0);
+  });
+
   test('massa: corpo pinado (invMass 0) não cede; o leve absorve o movimento', () => {
     const w = createWorld(4);
-    const fixo = addBody(w, { x: 0, halfW: 10, halfH: 10, invMass: 0, layers: L('g') });
-    const livre = addBody(w, { x: 12, halfW: 10, halfH: 10, invMass: 1, layers: L('g') });
+    const fixo = addBody(w, { x: 0, halfW: 10, halfH: 10, invMass: 0, layers: null });
+    const livre = addBody(w, { x: 12, halfW: 10, halfH: 10, invMass: 1, layers: null });
     const col = createCollision({ Kp: 0.4 });
     for (let i = 0; i < 300; i++) {
       clearForces(w); col.apply(w); integrate(w, { damping: 0.6 });
@@ -57,8 +67,8 @@ describe('physics/collision — contato P', () => {
 
   test('pairFilter exclui pares (exclusão de domínio injetada)', () => {
     const w = createWorld(4);
-    const a = addBody(w, { x: 0, halfW: 10, halfH: 10, layers: L('g') });
-    const b = addBody(w, { x: 5, halfW: 10, halfH: 10, layers: L('g') });
+    const a = addBody(w, { x: 0, halfW: 10, halfH: 10, layers: null });
+    const b = addBody(w, { x: 5, halfW: 10, halfH: 10, layers: null });
     const col = createCollision({ pairFilter: () => false });
     clearForces(w); col.apply(w);
     assert.equal(w.data[a * STRIDE + FX], 0, 'par filtrado não gera força');
@@ -71,8 +81,8 @@ describe('physics/collision — contrato de pad (gap por lado)', () => {
     // padded (e pode derivar além por inércia). O contrato é o limite inferior:
     // nenhuma sobreposição da BBox inflada por `pad` em cada lado.
     const w = createWorld(4);
-    const a = addBody(w, { x: -5, halfW: 10, halfH: 10, layers: L('g'), invMass: 1 });
-    const b = addBody(w, { x: 5, halfW: 10, halfH: 10, layers: L('g'), invMass: 1 });
+    const a = addBody(w, { x: -5, halfW: 10, halfH: 10, layers: null, invMass: 1 });
+    const b = addBody(w, { x: 5, halfW: 10, halfH: 10, layers: null, invMass: 1 });
     const pad = 8;
     const col = createCollision({ Kp: 0.3, pad });
     for (let i = 0; i < 1500; i++) { clearForces(w); col.apply(w); integrate(w, { damping: 0.5 }); }
@@ -89,10 +99,9 @@ describe('physics/collision — anel sob carga assenta sem ciclo-limite (R04/M0)
   // do motor), e Kp 0,9 com 1 sub-passo vibra (KE ≈ 0,014).
   function ring() {
     const w = createWorld(8);
-    const g = new Set(['g']);
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2;
-      addBody(w, { x: Math.cos(a) * 20, y: Math.sin(a) * 20, invMass: 1, halfW: 20, halfH: 15, layers: g });
+      addBody(w, { x: Math.cos(a) * 20, y: Math.sin(a) * 20, invMass: 1, halfW: 20, halfH: 15, layers: null });
     }
     const solver = createSolver({ contributors: [createCentral({ k: 0.012 }), createCollision({ Kp: 0.9, pad: 12 })] },
       { integrator: { damping: 0.82, dampingOrder: 'after', velocityCap: 32 }, substeps: 2, alpha0: 1, alphaDecay: 0, alphaMin: 1 });

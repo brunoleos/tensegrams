@@ -62,12 +62,12 @@ c: { label: C }
   test('avisos da DSL aparecem na barra, com a linha (REQUISITOS F-0001 A6)', async ({ page }) => {
     await gotoFresh(page);
     await setDSL(page, `
-a: { label: A, nodeLayers: { g: 2 } }
+a: { label: A, weight: 2 }
 `);
     const bar = page.locator('#errors');
     await expect(bar).toHaveClass(/has-warnings/);
     await expect(bar).not.toHaveClass(/has-errors/);
-    await expect(bar).toContainText(/⚠ L2: nodeLayers em a: peso 2/);
+    await expect(bar).toContainText(/⚠ L2: weight em a: 2 fora de \[0, 1\]/);
   });
 
   test('invalid config surfaces an error in the errors region', async ({ page }) => {
@@ -82,8 +82,8 @@ a: { label: A, nodeLayers: { g: 2 } }
     // Two nodes sharing a collision layer — the only thing that spreads
     // them; collision.nodePad governs the gap.
     await setDSL(page, `
-a: { label: A, nodeLayers: [g] }
-b: { label: B, nodeLayers: [g] }
+a: { label: A }
+b: { label: B }
 `);
     await waitSettled(page);
     const gap = () => {

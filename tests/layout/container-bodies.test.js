@@ -9,7 +9,7 @@ import { EXAMPLES } from '../../src/dsl/examples.js';
 import { startLayoutV2 } from '../../src/layout/compile-world.js';
 import { graphFromIR } from '../../bench/layout/lib/graph.mjs';
 import { computeMetrics } from '../../bench/layout/lib/metrics.mjs';
-import { synthYaml } from '../../bench/layout/lib/scenarios.mjs';
+import { synthYaml, misalignedYaml } from '../../bench/layout/lib/scenarios.mjs';
 
 const ir = (src) => buildIR(parse(src));
 
@@ -28,13 +28,13 @@ connections:
   - [a1, b1]
   - [a1, a2]
   - [b1, b2]
-A: { nodeLayers: [top] }
-B: { nodeLayers: [top] }
-a1: { parent: A, nodeLayers: [inA], size: [60, 40] }
-a2: { parent: A, nodeLayers: [inA], size: [60, 40] }
-b1: { parent: B, nodeLayers: [inB], size: [60, 40] }
-b2: { parent: B, nodeLayers: [inB], size: [60, 40] }
-solo: { nodeLayers: [top], size: [60, 40] }
+A: {}
+B: {}
+a1: { parent: A, size: [60, 40] }
+a2: { parent: A, size: [60, 40] }
+b1: { parent: B, size: [60, 40] }
+b2: { parent: B, size: [60, 40] }
+solo: { size: [60, 40] }
 `;
 
 describe('layout/container-bodies — container como corpo composto (R10)', () => {
@@ -70,27 +70,35 @@ describe('layout/container-bodies — container como corpo composto (R10)', () =
     assert.ok(m.bboxArea < 2 * base.bboxArea, `bbox ${m.bboxArea} vs ${base.bboxArea} sem mola`);
   });
 
-  test('layer global em todos (allcollide): assenta e 0 violações', () => {
-    const src = synthYaml(60, { seed: 5 }).replace(/nodeLayers: \[([^\]]*)\]/g, (_, l) => `nodeLayers: [${l ? l + ', ' : ''}all]`);
-    const { ended, m } = settle(ir(src));
-    assert.ok(ended, 'assenta (o gating direto divergia aqui)');
+  // Containers numa camada de sobreposição comum, folhas sem camada: os
+  // containers podem se sobrepor, mas as folhas de containers diferentes
+  // não (a colisão dos containers não as cobre; elas colidem direto).
+  test('containers na mesma camada de sobreposição, folhas fora (probe:misaligned): assenta e 0 violações', () => {
+    const { ended, m } = settle(ir(misalignedYaml(synthYaml(60, { seed: 5 }))));
+    assert.ok(ended, 'assenta');
     assert.equal(m.colViol, 0, `colViol=${m.colViol}`);
   });
 
-  test('layers desalinhadas (containers sem layer, folhas na mesma layer): folhas de containers diferentes não se sobrepõem', () => {
+  test('containers na mesma camada de sobreposição: folhas de containers diferentes não se sobrepõem', () => {
     const src = `
 connections:
   - [a1, b1]
-A: {}
-B: {}
-a1: { parent: A, nodeLayers: [all], size: [60, 40] }
-a2: { parent: A, nodeLayers: [all], size: [60, 40] }
-b1: { parent: B, nodeLayers: [all], size: [60, 40] }
-b2: { parent: B, nodeLayers: [all], size: [60, 40] }
+A: { overlap: [conts] }
+B: { overlap: [conts] }
+a1: { parent: A, size: [60, 40] }
+a2: { parent: A, size: [60, 40] }
+b1: { parent: B, size: [60, 40] }
+b2: { parent: B, size: [60, 40] }
 `;
-    const { ended, m } = settle(ir(src));
+    const { ended, m, s } = settle(ir(src));
     assert.ok(ended);
     assert.equal(m.colViol, 0, `colViol=${m.colViol}`);
+    for (const a of ['a1', 'a2']) for (const b of ['b1', 'b2']) {
+      const ra = s.positions.get(a), rb = s.positions.get(b);
+      const ix = Math.min(ra.x + ra.width, rb.x + rb.width) - Math.max(ra.x, rb.x);
+      const iy = Math.min(ra.y + ra.height, rb.y + rb.height) - Math.max(ra.y, rb.y);
+      assert.ok(ix <= 0 || iy <= 0, `${a} sobrepõe ${b}`);
+    }
   });
 
   test('session.containers segue a convenção do render: padding nos lados e padding + header no topo', () => {

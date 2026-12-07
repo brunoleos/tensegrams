@@ -31,10 +31,10 @@ test.describe('Perimeter rail redesign — screenshots', () => {
       '  - [b, c]',
       '  - [c, d]',
       '  - [d, a]',
-      'a: { nodeLayers: [g] }',
-      'b: { nodeLayers: [g] }',
-      'c: { nodeLayers: [g] }',
-      'd: { nodeLayers: [g] }',
+      'a: {}',
+      'b: {}',
+      'c: {}',
+      'd: {}',
     ].join('\n'));
     await setConfig(page, 'routing:\n  engine: physics\n');
     await page.waitForTimeout(1500);
@@ -52,12 +52,12 @@ test.describe('Perimeter rail redesign — screenshots', () => {
       '  - [hub, c]',
       '  - [hub, d]',
       '  - [hub, e]',
-      'hub: { nodeLayers: [g] }',
-      'a: { nodeLayers: [g] }',
-      'b: { nodeLayers: [g] }',
-      'c: { nodeLayers: [g] }',
-      'd: { nodeLayers: [g] }',
-      'e: { nodeLayers: [g] }',
+      'hub: {}',
+      'a: {}',
+      'b: {}',
+      'c: {}',
+      'd: {}',
+      'e: {}',
     ].join('\n'));
     await setConfig(page, [
       'routing:',
@@ -101,9 +101,9 @@ test.describe('Perimeter rail redesign — screenshots', () => {
       '  - [a, b]',
       '  - [b, c]',
       '  - [c, a]',
-      'a: { nodeLayers: [g] }',
-      'b: { nodeLayers: [g] }',
-      'c: { nodeLayers: [g] }',
+      'a: {}',
+      'b: {}',
+      'c: {}',
     ].join('\n'));
     await setConfig(page, [
       'routing:',
@@ -123,9 +123,9 @@ test.describe('Perimeter rail redesign — screenshots', () => {
       'connections:',
       '  - [a, b]',
       '  - [a, c]',
-      'a: { nodeLayers: [g] }',
-      'b: { nodeLayers: [g] }',
-      'c: { nodeLayers: [g] }',
+      'a: {}',
+      'b: {}',
+      'c: {}',
       '? [a, b]',
       ': { endpoints: { source: { side: 24 } } }',
     ].join('\n'));

@@ -39,10 +39,10 @@ node bench/layout/run.mjs --external bench/layout/example-external.mjs --only-ex
 Flags:
 
 - `--scenarios`: nomes ou prefixos separados por vírgula (`ex:`, `syn:30`, `probe:`).
-  Sondas: `probe:allcollide` (todo nó também na layer global `all`),
-  `probe:misaligned` (containers sem layer, folhas só em `all`) — layers fora do
-  alinhamento com a hierarquia, os casos difíceis do gating de containers —,
-  `probe:deep6` e `probe:deep6-childfirst` (cadeia de 6 níveis).
+  Sondas: `probe:misaligned` (containers numa camada de sobreposição comum,
+  folhas sem camada: os containers podem se sobrepor, as folhas de containers
+  diferentes não; o caso difícil do gating de containers), `probe:deep6` e
+  `probe:deep6-childfirst` (cadeia de 6 níveis).
 - `--variants`: nomes das variantes.
 - `--seeds 1,2,3`: gera cada sintético em cada seed (`syn:N@sK`). Sem a flag, usa
   uma seed fixa por tamanho, comparável com as medições da avaliação.
@@ -71,7 +71,7 @@ bancada, nunca no importmap nem em `dist/` (ADR-0006).
 import { externalVariant } from './lib/variants.mjs';
 
 export default externalVariant('ext:elk', async (graph, { ir, prev }) => {
-  // graph.nodes: [{ id, width, height, parent, isContainer, collisionLayers, pinned, padding }]
+  // graph.nodes: [{ id, width, height, parent, isContainer, overlapLayers, pinned, padding }]
   // graph.edges: [{ id, source, target }]
   // prev: layout anterior {positions, containers} quando a bancada mede warm start
   //       (null no cold start) — use-o se a lib aceita posições iniciais.
@@ -87,8 +87,9 @@ Contrato:
 
 - **Entrada**: grafo neutro (`lib/graph.mjs`). Só folhas e containers VAZIOS têm
   tamanho próprio; `isContainer: true` = container com filhos (rect derivado).
-  Hierarquia é por `parent` (ADR-0004). `collisionLayers` = chaves de `nodeLayers`
-  (o contrato do app: só pares que compartilham layer NÃO podem se sobrepor).
+  Hierarquia é por `parent` (ADR-0004). `overlapLayers` = as camadas de
+  sobreposição do nó (`overlap` na DSL). O contrato do app: nenhum par se
+  sobrepõe, salvo os que compartilham camada de sobreposição.
   A IR original vem em `ctx.ir` para quem precisar de mais campos.
 - **Saída**: posições das folhas (`Map` ou objeto; `width/height` opcionais —
   default = tamanho do grafo). Sem `containers`, a bancada deriva bottom-up
@@ -104,8 +105,8 @@ Contrato:
 | ticks / end? | ticks até o adapter emitir `end`; `end?=NÃO` = não terminou em `--max-ticks`. O `end` é repouso cinético (ou o fim do cronograma de alpha, que é o teto) |
 | ticks assent. | primeiro tick após o qual nenhum corpo anda >0,1 px/tick por 20 ticks seguidos (critério cinético, independente do alpha) |
 | tempo ms, ms/tick | wall-clock do runner (inclui snapshot por tick, ~desprezível) |
-| viol. colisão | pares que COMPARTILHAM nodeLayer e se sobrepõem: folha×folha + container×container + folha×container alheio. Contrato do app = 0 |
-| overlap folhas (total) | qualquer par de folhas sobreposto (inclui pares sem layer comum, que o app permite por design) |
+| viol. colisão | pares SEM camada de sobreposição em comum que se sobrepõem: folha×folha + container×container + folha×container alheio. Contrato do app = 0 |
+| overlap folhas (total) | qualquer par de folhas sobreposto (inclui pares na mesma camada de sobreposição, que o app permite por design) |
 | cont×cont / folha×cont alheio | sobreposição visual entre containers não-aparentados / folha invadindo container do qual não descende |
 | contenção | filho (folha ou container) fora do rect do pai (>0,5 px) |
 | área bbox, aspecto, densid. | bbox de tudo; aspecto = lado maior/menor; densidade = Σárea folhas / área bbox (>1 ⇒ empilhamento) |

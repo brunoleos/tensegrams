@@ -61,17 +61,14 @@ connections:
 api:
   label: API
   viewLayers: [public]
-  nodeLayers: [svc]
 
 db:
   label: Database
   viewLayers: [data]
-  nodeLayers: [svc]
 
 cache:
   label: Redis
   viewLayers: [infra]
-  nodeLayers: [svc]
 
 ? [api, db]
 : { label: queries }
@@ -98,7 +95,8 @@ Presets aceitos: `none`, `filledArrow`, `outlineArrow`, `crowfoot`, `diamond`, `
 | `label` | Texto exibido (default = id) |
 | `parent` | Id de outro nó — esse nó passa a ser container desse |
 | `viewLayers` | Lista de tags pra filtro de visibilidade (chip por tag) |
-| `nodeLayers` | Lista `[tag]` (peso 0 default) **ou** mapa `{tag: peso}` — colisão contra outros nós |
+| `overlap` | Lista de camadas de sobreposição: nós com camada em comum podem se sobrepor (por padrão, nenhum se sobrepõe) |
+| `weight` | `0..1` — quem cede quando dois nós se separam (padrão: `collision.weight` da config, 0,5) |
 | `size` | `[w, h]` — tamanho explícito |
 | `pin` | `[x, y]` — posição fixa em coordenadas de mundo |
 | `padding` | Folga interna do container (px) |
@@ -111,7 +109,7 @@ Presets aceitos: `none`, `filledArrow`, `outlineArrow`, `crowfoot`, `diamond`, `
 |---|---|
 | `label` | Texto exibido sobre a aresta |
 | `viewLayers` | Lista de tags pra filtro de visibilidade |
-| `nodeLayers` | Lista ou mapa — nós dos quais a aresta desvia (roteamento obstacle-aware) |
+| `overlap` | Lista de camadas: a aresta pode passar sobre os nós dessas camadas (por padrão, desvia de todo nó que não é ponta) |
 | `edgeLayers` | Lista ou mapa — outras arestas das quais esta desvia (bundling) |
 | `snap` | `on\|off\|inherit` — override por aresta de `snapContainerAnchor` |
 | `onHidden` | `omit\|promote` — comportamento quando um endpoint é filtrado |
@@ -297,29 +295,32 @@ Os dois modos compartilham o mesmo estado: editar num atualiza o outro.
 - **DSL — configs de alto nível.** Estrutura do diagrama (nós, arestas, containers, hierarquia) e regras de comportamento que mudam o *significado* da cena: quais elementos colidem entre si, se uma aresta atravessa a parede de um container, em qual face um anchor pousa, layers, constraints físicas.
 - **Config — configs de baixo nível.** Knobs algorítmicos do motor que não afetam topologia nem regra visível: feel da animação (`center`, `damping`, `collisionK`, resfriamento), `collision.nodePad`/`edgePad`.
 
-### Collision layers
+### Sobreposição
 
-Colisão é declarada **inline na DSL**, por nó/aresta:
+Regra (docs/ESPECIFICACAO.md, S1–S5): **nenhum nó se sobrepõe a outro**, por
+padrão — folhas, containers, e folha com container alheio. Um membro sempre
+fica dentro do seu container.
 
-- `nodeLayers` em **nó** — esse nó participa do(s) grupo(s) declarado(s) e separa de outros nós nos mesmos grupos.
-- `nodeLayers` em **aresta** — a aresta desvia de nós no(s) grupo(s).
-- `edgeLayers` em **aresta** — outras arestas no(s) grupo(s) das quais esta desvia (bundling).
+- `overlap: [camada]` em **nó** — nós com uma camada em comum podem se
+  sobrepor entre si; quem está fora da camada continua separado deles. Quando
+  dois containers podem se sobrepor, os membros de um podem ficar sobre o
+  contorno do outro; membros entre si só se sobrepõem se tiverem camada em
+  comum.
+- `overlap: [camada]` em **aresta** — a aresta pode passar sobre os nós dessa
+  camada.
+- `edgeLayers` em **aresta** — outras arestas no(s) grupo(s) das quais esta
+  desvia (bundling).
 
-Forma lista (peso default 0 — "yielding"):
 ```yaml
-api: { nodeLayers: [services] }
+mapa:   { overlap: [fundo] }   # pode ficar sob a nota
+nota:   { overlap: [fundo] }
+api:    { weight: 1 }          # não cede
+cache:  { weight: 0 }          # cede tudo
 ```
 
-Forma mapa (peso explícito em [0, 1]):
-```yaml
-api:    { nodeLayers: { services: 1 } }      # immovable
-db:     { nodeLayers: { services: 0.5 } }    # cede metade
-cache:  { nodeLayers: [services] }            # cede totalmente (peso 0)
-```
-
-**Quando dois elementos colidem.** Dois elementos colidem quando seus conjuntos de tags têm interseção não-vazia. Sem tag em comum → sem colisão.
-
-**Pesos.** `peso 0` = totalmente *driven*; `peso 1` = resistência máxima. O que decide quem cede é a **diferença** de pesos do par, calculada só sobre as layers que os dois compartilham (com várias, a média de cada lado):
+**Pesos.** Cada nó tem um `weight` em [0, 1]; quem não declara usa o padrão da
+config (`collision.weight`, 0,5). O que decide quem cede é a **diferença** de
+pesos do par (ADR-0021):
 
 ```
 diff  = pesoX - pesoY
@@ -327,17 +328,22 @@ fracX = 0.5 - diff/2        # fração da separação que X absorve
 fracY = 0.5 + diff/2
 ```
 
-Pesos iguais → 50/50, seja 0 ou 1; `(1, 0)` → o lado de peso 0 absorve tudo; `(0.75, 0.25)` → 25% / 75%. Um peso numa layer que o outro lado não tem não conta. Pesos fora de [0, 1] são grampeados, com aviso. O peso não vira massa, então não muda a resposta do nó a outras forças nem ao arrasto.
+Pesos iguais → 50/50; `(1, 0)` → o lado de peso 0 absorve tudo;
+`(0.75, 0.25)` → 25% / 75%. Peso fora de [0, 1] é grampeado, com aviso. O
+peso não vira massa, então não muda a resposta do nó a outras forças nem ao
+arrasto. O antigo `nodeLayers` saiu (corte seco): vira aviso com a migração.
 
-Os knobs globais de folga ficam no config:
+Os knobs globais ficam no config:
 
 ```yaml
 collision:
   nodePad: 12
   edgePad: 8
+  weight: 0.5        # peso de quem não declara
+  avoidNodes: true   # arestas desviam de nós
 ```
 
-**Roteamento obstacle-aware.** Por padrão, toda aresta desvia dos nós que não são suas pontas (nem ancestrais delas), por pathfinding A*. `nodeLayers` numa aresta restringe o desvio aos nós dessas layers; `collision.avoidNodes: false` desliga o desvio padrão. O desvio é recalculado a cada quadro enquanto couber em 12 ms; em diagramas maiores, durante o movimento as arestas seguem a rota simples e o desvio é refeito quando o motor assenta.
+**Roteamento obstacle-aware.** Por padrão, toda aresta desvia dos nós que não são suas pontas (nem ancestrais delas), por pathfinding A*, salvo os que estão numa camada de sobreposição da aresta (`overlap`); `collision.avoidNodes: false` desliga o desvio. O desvio é recalculado a cada quadro enquanto couber em 12 ms; em diagramas maiores, durante o movimento as arestas seguem a rota simples e o desvio é refeito quando o motor assenta.
 
 Há ainda um **solver físico de routing** (`src/routing/physics/`) opt-in via `routing.engine: physics` na config: substitui o caminho algébrico por um relaxamento força-dirigido das arestas (snap discreto de portas, seleção de face anti-cruzamento, fissão/fusão de feixes). Default permanece o roteador algébrico.
 

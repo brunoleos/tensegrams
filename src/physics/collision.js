@@ -13,8 +13,9 @@
 // nodeLayers, calculados pelo compilador). O corpo a recebe 2·fa·f e o b
 // 2·fb·f: a taxa de separação do par é a mesma do 50/50, só a divisão muda.
 //
-// Gate por camada: dois corpos só colidem se seus conjuntos de layers se
-// intersectam. Exclusões de domínio (nó × seu container ancestral, aresta ×
+// Gate por camada de sobreposição (docs/ESPECIFICACAO.md, S1–S3): todo par
+// colide, salvo se os dois compartilham uma camada de sobreposição
+// (`layers` do corpo). Exclusões de domínio (nó × seu container ancestral, aresta ×
 // seus endpoints) são injetadas pelo compilador via `pairFilter` — a física
 // permanece agnóstica de domínio.
 
@@ -42,7 +43,7 @@ export function createCollision(opts = {}) {
     const { data, layers } = world;
 
     eachCandidatePair(grid, (a, b) => {
-      if (!layersIntersect(layers[a], layers[b])) return;
+      if (layersIntersect(layers[a], layers[b])) return; // mesma camada: pode sobrepor
       if (pairFilter && !pairFilter(world, a, b)) return;
 
       const oa = a * STRIDE, ob = b * STRIDE;

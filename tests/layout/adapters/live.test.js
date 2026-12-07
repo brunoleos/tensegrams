@@ -237,12 +237,12 @@ connections:
   - [a, b]
   - [b, c]
 
-a: { label: A }
-b: { label: B }
-c: { label: C }
+a: { label: A, overlap: [o] }
+b: { label: B, overlap: [o] }
+c: { label: C, overlap: [o] }
 `);
     runUntilSettled(session);
-    // No collision layers → nothing spreads the bodies; the attractor
+    // Same overlap layer → nothing spreads the bodies; the attractor
     // pulls every node onto the board centre.
     for (const id of ['a', 'b', 'c']) {
       const p = session.positions.get(id);
@@ -277,13 +277,13 @@ connections:
   - [worker, service]
   - [service, queue]
 
-hub:     { label: Hub,      pin: [0, 0], nodeLayers: [g] }
-client1: { label: Client A, nodeLayers: [g] }
-client2: { label: Client B, nodeLayers: [g] }
-client3: { label: Client C, nodeLayers: [g] }
-worker:  { label: Worker,   nodeLayers: [g] }
-service: { label: Service,  nodeLayers: [g] }
-queue:   { label: Queue,    nodeLayers: [g] }
+hub:     { label: Hub,      pin: [0, 0] }
+client1: { label: Client A }
+client2: { label: Client B }
+client3: { label: Client C }
+worker:  { label: Worker }
+service: { label: Service }
+queue:   { label: Queue }
 `));
     const session = adapter.start(ir, {});
     runUntilSettled(session);
@@ -291,7 +291,27 @@ queue:   { label: Queue,    nodeLayers: [g] }
     assert.equal(hit, null, hit ? `still overlapping: ${JSON.stringify(hit)}` : '');
   });
 
-  test('nodes without a shared collision layer are free to overlap', () => {
+  // S3: nós com uma camada de sobreposição em comum podem se sobrepor.
+  test('nodes sharing an overlap layer are free to overlap', () => {
+    const ir = buildIR(parse(`
+connections:
+  - [hub, a]
+  - [hub, b]
+
+hub: { label: Hub, pin: [0, 0], overlap: [o] }
+a: { label: A, overlap: [o] }
+b: { label: B, overlap: [o] }
+`));
+    const session = adapter.start(ir, {});
+    runUntilSettled(session);
+    // Mesma camada → nada os separa: o atrator central os junta na origem,
+    // sobrepostos.
+    assert.equal(overlaps(session.positions.get('a'), session.positions.get('b')), true);
+    assert.equal(overlaps(session.positions.get('a'), session.positions.get('hub')), true);
+  });
+
+  // S1: sem declarar nada, ninguém se sobrepõe.
+  test('by default (no overlap layer) nodes never overlap', () => {
     const ir = buildIR(parse(`
 connections:
   - [hub, a]
@@ -303,10 +323,30 @@ b: { label: B }
 `));
     const session = adapter.start(ir, {});
     runUntilSettled(session);
-    // No collision labels → nada os separa: o atrator central os junta na
-    // origem, sobrepostos. (Antes o teste só conferia positions.size >= 3.)
-    assert.equal(overlaps(session.positions.get('a'), session.positions.get('b')), true);
-    assert.equal(overlaps(session.positions.get('a'), session.positions.get('hub')), true);
+    const P = session.positions;
+    for (const [x, y] of [['a', 'b'], ['a', 'hub'], ['b', 'hub']]) {
+      assert.equal(overlaps(P.get(x), P.get(y)), false, `${x} sobrepõe ${y}`);
+    }
+  });
+
+  // S3: camada em comum libera só entre os membros; quem está fora continua
+  // separado deles.
+  test('an overlap layer frees only its members, not outsiders', () => {
+    const ir = buildIR(parse(`
+connections:
+  - [hub, a]
+  - [hub, b]
+
+hub: { label: Hub, pin: [0, 0], overlap: [o] }
+a: { label: A, overlap: [o] }
+b: { label: B }
+`));
+    const session = adapter.start(ir, {});
+    runUntilSettled(session);
+    const P = session.positions;
+    assert.equal(overlaps(P.get('a'), P.get('hub')), true, 'a e hub compartilham a camada');
+    assert.equal(overlaps(P.get('b'), P.get('hub')), false, 'b está fora da camada');
+    assert.equal(overlaps(P.get('b'), P.get('a')), false, 'b está fora da camada');
   });
 
   test('kill-switch: opts.live.collision=false disables resolution', () => {
@@ -314,8 +354,8 @@ b: { label: B }
 connections:
   - [a, b]
 
-a: { label: A, nodeLayers: [g] }
-b: { label: B, nodeLayers: [g] }
+a: { label: A }
+b: { label: B }
 `));
     const session = adapter.start(ir, { live: { collision: false } });
     runUntilSettled(session);
@@ -327,8 +367,8 @@ b: { label: B, nodeLayers: [g] }
 
   test('both sides share a layer → split push, no overlap', () => {
     const ir = buildIR(parse(`
-a: { label: A, nodeLayers: [g] }
-b: { label: B, nodeLayers: [g] }
+a: { label: A }
+b: { label: B }
 `));
     const session = adapter.start(ir, {});
     runUntilSettled(session);
@@ -341,8 +381,8 @@ b: { label: B, nodeLayers: [g] }
     // alone is elastic and freezes with residual overlap inside the pad zone —
     // this test locks in the hard separation guarantee.
     const ir = buildIR(parse(`
-a: { label: A, nodeLayers: [g] }
-b: { label: B, nodeLayers: [g] }
+a: { label: A }
+b: { label: B }
 `));
     const session = adapter.start(ir, {});
     runUntilSettled(session);
@@ -361,10 +401,10 @@ b: { label: B, nodeLayers: [g] }
 
   test('sibling containers sharing a layer separate', () => {
     const ir = buildIR(parse(`
-box1: { label: box1, nodeLayers: [g] }
+box1: { label: box1 }
 a: { parent: box1, label: A, pin: [0, 0] }
 b: { parent: box1, label: B, pin: [80, 0] }
-box2: { label: box2, nodeLayers: [g] }
+box2: { label: box2 }
 c: { parent: box2, label: C }
 d: { parent: box2, label: D }
 `));
@@ -378,10 +418,10 @@ d: { parent: box2, label: D }
 
   test('foreign leaf is pushed out of a container sharing its layer', () => {
     const ir = buildIR(parse(`
-box: { label: box, nodeLayers: [g] }
+box: { label: box }
 inner1: { parent: box, label: I1, pin: [0, 0] }
 inner2: { parent: box, label: I2, pin: [80, 0] }
-loose: { label: L, nodeLayers: [g] }
+loose: { label: L }
 `));
     const session = adapter.start(ir, {});
     runUntilSettled(session);
@@ -396,9 +436,9 @@ loose: { label: L, nodeLayers: [g] }
     // antes, o teste passava por causa do pin): container e filhos nunca
     // colidem, então o grupo assenta no lugar, sem ser empurrado por si mesmo.
     const ir = buildIR(parse(`
-box: { label: box, nodeLayers: [g] }
-c1: { parent: box, label: C1, nodeLayers: [g] }
-c2: { parent: box, label: C2, nodeLayers: [g] }
+box: { label: box }
+c1: { parent: box, label: C1 }
+c2: { parent: box, label: C2 }
 `));
     const session = adapter.start(ir, {});
     let ended = false;
@@ -647,8 +687,8 @@ b: { label: B }
 describe('live adapter — config knobs', () => {
   test('opts.collision.nodePad widens the gap between colliding nodes', () => {
     const src = `
-a: { label: A, nodeLayers: [g] }
-b: { label: B, nodeLayers: [g] }
+a: { label: A }
+b: { label: B }
 `;
     const tight = adapter.start(buildIR(parse(src)), { collision: { nodePad: 4 } });
     const wide  = adapter.start(buildIR(parse(src)), { collision: { nodePad: 90 } });
@@ -670,8 +710,8 @@ describe('live adapter — warmKick separado do alphaKick (R04)', () => {
   const SRC = `
 connections:
   - [a, b]
-a: { nodeLayers: [g], size: [40, 30] }
-b: { nodeLayers: [g], size: [40, 30] }
+a: { size: [40, 30] }
+b: { size: [40, 30] }
 `;
   const irOf = () => buildIR(parse(SRC));
 

@@ -1,15 +1,16 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildCollisionResolver, computeSplit, splitFor } from '../../src/layout/collision.js';
+import { buildCollisionResolver, computeSplit, weightSplit, shareOverlap } from '../../src/layout/collision.js';
 
 function spec(obj) { return new Map(Object.entries(obj || {})); }
-function node(id, collision, extra = {}) {
-  return { id, hasChildren: false, nodeCollision: spec(collision), ...extra };
+// Nó: `overlap` (camadas de sobreposição) e `weight` (null = padrão).
+function node(id, { overlap = [], weight = null, ...extra } = {}) {
+  return { id, hasChildren: false, overlap: new Set(overlap), weight, ...extra };
 }
 function edge(id, source, target, opts = {}) {
   return {
     id, source, target,
-    nodeCollision: spec(opts.nodeCollision),
+    overlap: new Set(opts.overlap || []),
     edgeCollision: spec(opts.edgeCollision),
   };
 }
@@ -17,6 +18,7 @@ function ir(nodes, edges = []) {
   return { nodes, edges, layers: [], meta: {}, errors: [] };
 }
 
+// computeSplit: split entre ARESTAS (edgeLayers, mapa com peso).
 describe('computeSplit', () => {
   test('equal weights → 0.5 / 0.5', () => {
     const s = computeSplit(spec({ g: 0.7 }), spec({ g: 0.7 }), ['g']);
@@ -63,104 +65,111 @@ describe('computeSplit', () => {
   });
 });
 
-describe('splitFor (o split usado pelo motor)', () => {
-  test('sem layer em comum → null (não colidem)', () => {
-    assert.equal(splitFor(spec({ g: 1 }), spec({ h: 0 })), null);
-    assert.equal(splitFor(spec({}), spec({ h: 0 })), null);
-    assert.equal(splitFor(null, spec({ h: 0 })), null);
+describe('weightSplit e shareOverlap (o que o motor usa)', () => {
+  test('weightSplit: pesos iguais 50/50; (1, 0) o de peso 0 cede tudo; (0,75, 0,25) 25/75', () => {
+    assert.deepEqual(weightSplit(0.5, 0.5), { a: 0.5, b: 0.5 });
+    assert.deepEqual(weightSplit(1, 0), { a: 0, b: 1 });
+    assert.deepEqual(weightSplit(0.75, 0.25), { a: 0.25, b: 0.75 });
   });
-  test('só as layers compartilhadas pesam', () => {
-    assert.deepEqual(splitFor(spec({ g: 1, h: 0 }), spec({ h: 0 })), { a: 0.5, b: 0.5 });
-    assert.deepEqual(splitFor(spec({ h: 0.75 }), spec({ h: 0.25, z: 1 })), { a: 0.25, b: 0.75 });
+  test('shareOverlap: só true com camada em comum; vazio ou null nunca', () => {
+    assert.equal(shareOverlap(new Set(['g']), new Set(['g', 'h'])), true);
+    assert.equal(shareOverlap(new Set(['g']), new Set(['h'])), false);
+    assert.equal(shareOverlap(new Set(), new Set(['h'])), false);
+    assert.equal(shareOverlap(null, new Set(['h'])), false);
   });
 });
 
+// S1–S3, S5: todo par de nós colide, salvo camada de sobreposição em comum.
 describe('collision resolver — node-node', () => {
-  test('no shared label → null', () => {
-    const r = buildCollisionResolver(ir([node('a', { x: 1 }), node('b', { y: 1 })]));
+  test('por padrão (nada declarado) dois nós colidem, 50/50', () => {
+    const r = buildCollisionResolver(ir([node('a'), node('b')]));
+    const p = r.nodeNodePair('a', 'b');
+    assert.ok(p);
+    assert.deepEqual(p.frac, { a: 0.5, b: 0.5 });
+  });
+
+  test('camada de sobreposição em comum → null (podem se sobrepor)', () => {
+    const r = buildCollisionResolver(ir([node('a', { overlap: ['g'] }), node('b', { overlap: ['g', 'h'] })]));
     assert.equal(r.nodeNodePair('a', 'b'), null);
   });
 
-  test('shared label → pair with shared list and frac', () => {
-    const r = buildCollisionResolver(ir([node('a', { g: 0.5 }), node('b', { g: 0.5 })]));
-    const p = r.nodeNodePair('a', 'b');
-    assert.ok(p);
-    assert.deepEqual(p.shared, ['g']);
-    assert.equal(p.frac.a, 0.5);
+  test('camadas diferentes → colidem', () => {
+    const r = buildCollisionResolver(ir([node('a', { overlap: ['g'] }), node('b', { overlap: ['h'] })]));
+    assert.ok(r.nodeNodePair('a', 'b'));
   });
 
-  test('weight 1 vs 0 → high-weight side immovable', () => {
-    const r = buildCollisionResolver(ir([node('a', { g: 1 }), node('b', { g: 0 })]));
-    const p = r.nodeNodePair('a', 'b');
-    assert.equal(p.frac.a, 0);
-    assert.equal(p.frac.b, 1);
+  test('weight 1 vs 0 → o de peso 1 não cede', () => {
+    const r = buildCollisionResolver(ir([node('a', { weight: 1 }), node('b', { weight: 0 })]));
+    assert.deepEqual(r.nodeNodePair('a', 'b').frac, { a: 0, b: 1 });
+  });
+
+  test('sem weight usa o padrão: defaultWeight 1 contra weight 0', () => {
+    const r = buildCollisionResolver(ir([node('a'), node('b', { weight: 0 })]), { defaultWeight: 1 });
+    assert.deepEqual(r.nodeNodePair('a', 'b').frac, { a: 0, b: 1 });
   });
 
   test('parent/child is never a collision', () => {
     const r = buildCollisionResolver(ir([
-      node('box', { g: 0 }, { hasChildren: true }),
-      node('a', { g: 0 }, { parent: 'box' }),
+      node('box', { hasChildren: true }),
+      node('a', { parent: 'box' }),
     ]));
     assert.equal(r.nodeNodePair('a', 'box'), null);
     assert.equal(r.nodeNodePair('box', 'a'), null);
   });
 });
 
+// S4: com avoidAllNodes (padrão do app), a aresta desvia de todo nó que não é
+// ponta nem ancestral delas, salvo camada de sobreposição em comum.
 describe('collision resolver — edge-node', () => {
-  test('edge avoids a node with a shared label', () => {
-    // edge wire=1, node wire=0.5 → diff=0.5 → edge cedes 0.25, node cedes 0.75
-    const r = buildCollisionResolver(ir(
-      [node('a'), node('b'), node('c', { wire: 0.5 })],
-      [edge('e1', 'a', 'b', { nodeCollision: { wire: 1 } })],
-    ));
-    const p = r.edgeNodePair('e1', 'c');
-    assert.ok(p);
-    assert.ok(Math.abs(p.frac.edge - 0.25) < 1e-9);
-    assert.ok(Math.abs(p.frac.node - 0.75) < 1e-9);
-  });
+  const g = ir(
+    [
+      node('box', { hasChildren: true }),
+      node('a', { parent: 'box' }),
+      node('b'),
+      node('c'),
+      node('d', { overlap: ['vidro'] }),
+    ],
+    [
+      edge('e1', 'a', 'b'),
+      edge('e2', 'a', 'b', { overlap: ['vidro'] }),
+    ],
+  );
 
-  test('edge never collides with its own endpoints', () => {
-    const r = buildCollisionResolver(ir(
-      [node('a', { wire: 1 }), node('b', { wire: 1 })],
-      [edge('e1', 'a', 'b', { nodeCollision: { wire: 1 } })],
-    ));
+  test('desvia de todo nó que não é ponta nem ancestral; a aresta cede tudo', () => {
+    const r = buildCollisionResolver(g, { avoidAllNodes: true });
+    assert.ok(r.edgesWithObstacles.has('e1'));
+    assert.deepEqual(r.edgeNodePair('e1', 'c').frac, { edge: 1, node: 0 });
+    assert.ok(r.edgeNodePair('e1', 'd'));
     assert.equal(r.edgeNodePair('e1', 'a'), null);
     assert.equal(r.edgeNodePair('e1', 'b'), null);
+    assert.equal(r.edgeNodePair('e1', 'box'), null, 'ancestral da ponta');
   });
 
-  test('edge excludes an ancestor of an endpoint', () => {
-    const r = buildCollisionResolver(ir(
-      [
-        node('box', { wire: 1 }, { hasChildren: true }),
-        node('a', { wire: 1 }, { parent: 'box' }),
-        node('b', { wire: 1 }),
-      ],
-      [edge('e1', 'a', 'b', { nodeCollision: { wire: 1 } })],
-    ));
-    assert.equal(r.edgeNodePair('e1', 'box'), null);
+  test('overlap na aresta: passa sobre os nós dessa camada, desvia dos outros', () => {
+    const r = buildCollisionResolver(g, { avoidAllNodes: true });
+    assert.equal(r.edgeNodePair('e2', 'd'), null);
+    assert.ok(r.edgeNodePair('e2', 'c'));
   });
 
-  test('geometric necessity wins: edge with paradoxical layer still excludes endpoint+ancestors', () => {
-    // Princípio: layers de colisão NÃO bloqueiam a aresta de atravessar
-    // o container que contém seu endpoint, mesmo que a aresta declare a
-    // mesma layer do container. Multi-level ancestry: nested containers.
+  test('necessidade geométrica: ancestrais aninhados da ponta nunca são obstáculo', () => {
     const r = buildCollisionResolver(ir(
       [
-        node('outer', { wire: 1 }, { hasChildren: true }),
-        node('inner', { wire: 1 }, { hasChildren: true, parent: 'outer' }),
-        node('leaf',  { wire: 1 }, { parent: 'inner' }),
-        node('peer',  { wire: 1 }),
+        node('outer', { hasChildren: true }),
+        node('inner', { hasChildren: true, parent: 'outer' }),
+        node('leaf',  { parent: 'inner' }),
+        node('peer'),
       ],
-      [edge('e1', 'leaf', 'peer', { nodeCollision: { wire: 1 } })],
-    ));
-    assert.equal(r.edgeNodePair('e1', 'outer'), null,
-      'aresta NÃO deve colidir com container ancestral mesmo compartilhando wire=1');
-    assert.equal(r.edgeNodePair('e1', 'inner'), null,
-      'aresta NÃO deve colidir com container intermediário ancestral');
-    assert.equal(r.edgeNodePair('e1', 'leaf'),  null,
-      'aresta NÃO deve colidir com o próprio endpoint');
-    assert.equal(r.edgeNodePair('e1', 'peer'),  null,
-      'aresta NÃO deve colidir com o outro endpoint');
+      [edge('e1', 'leaf', 'peer')],
+    ), { avoidAllNodes: true });
+    for (const id of ['outer', 'inner', 'leaf', 'peer']) {
+      assert.equal(r.edgeNodePair('e1', id), null, id);
+    }
+  });
+
+  test('sem avoidAllNodes (collision.avoidNodes: false), nenhuma aresta desvia de nó', () => {
+    const r = buildCollisionResolver(g);
+    assert.equal(r.edgesWithObstacles.has('e1'), false);
+    assert.equal(r.edgeNodePair('e1', 'c'), null);
   });
 });
 
@@ -188,54 +197,13 @@ describe('collision resolver — edge-edge', () => {
     ));
     assert.equal(r.edgeEdgePair('e1', 'e2'), null);
   });
-});
 
-describe('collision resolver — edgesWithObstacles', () => {
-  test('only edges that declare collision labels are listed', () => {
+  test('sem avoidAllNodes, só arestas com edgeLayers entram no roteamento', () => {
     const r = buildCollisionResolver(ir(
       [node('a'), node('b'), node('c'), node('d')],
-      [
-        edge('e1', 'a', 'b', { nodeCollision: { w: 1 } }),
-        edge('e2', 'c', 'd'),
-      ],
+      [edge('e1', 'a', 'b', { edgeCollision: { w: 1 } }), edge('e2', 'c', 'd')],
     ));
     assert.ok(r.edgesWithObstacles.has('e1'));
     assert.equal(r.edgesWithObstacles.has('e2'), false);
   });
 });
-
-describe('collision resolver — avoidAllNodes (padrão do app)', () => {
-  const g = {
-    nodes: [
-      { id: 'box', nodeCollision: new Map() },
-      { id: 'a', parent: 'box', nodeCollision: new Map() },
-      { id: 'b', nodeCollision: new Map() },
-      { id: 'c', nodeCollision: new Map() },
-      { id: 'd', nodeCollision: new Map([['g', 0]]) },
-    ],
-    edges: [
-      { id: 'e1', source: 'a', target: 'b', nodeCollision: new Map(), edgeCollision: new Map() },
-      { id: 'e2', source: 'a', target: 'b', nodeCollision: new Map([['g', 0]]), edgeCollision: new Map() },
-    ],
-  };
-  test('aresta sem nodeLayers desvia de todo nó que não é ponta nem ancestral', () => {
-    const r = buildCollisionResolver(g, { avoidAllNodes: true });
-    assert.ok(r.edgesWithObstacles.has('e1'));
-    assert.ok(r.edgeNodePair('e1', 'c'));
-    assert.ok(r.edgeNodePair('e1', 'd'));
-    assert.equal(r.edgeNodePair('e1', 'a'), null);
-    assert.equal(r.edgeNodePair('e1', 'b'), null);
-    assert.equal(r.edgeNodePair('e1', 'box'), null, 'ancestral da ponta');
-  });
-  test('nodeLayers na aresta restringe aos nós dessas layers', () => {
-    const r = buildCollisionResolver(g, { avoidAllNodes: true });
-    assert.equal(r.edgeNodePair('e2', 'c'), null);
-    assert.ok(r.edgeNodePair('e2', 'd'));
-  });
-  test('sem a opção, só desviam as arestas que declaram colisão', () => {
-    const r = buildCollisionResolver(g);
-    assert.equal(r.edgesWithObstacles.has('e1'), false);
-    assert.equal(r.edgeNodePair('e1', 'c'), null);
-  });
-});
-

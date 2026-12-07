@@ -4,16 +4,20 @@ import { applyObstacleRouting, hananRoute } from '../../src/routing/obstacle-rou
 import { buildCollisionResolver } from '../../src/layout/collision.js';
 
 function spec(o) { return new Map(Object.entries(o || {})); }
-function node(id, collision, extra = {}) {
-  return { id, hasChildren: false, nodeCollision: spec(collision), ...extra };
+// Nó e aresta da IR; `overlap` (camadas de sobreposição) e edgeLayers
+// opcionais. Arestas desviam de todo nó que não é ponta (resolver com
+// avoidAllNodes, como no app; docs/ESPECIFICACAO.md S4).
+function node(id, { overlap = [], ...extra } = {}) {
+  return { id, hasChildren: false, overlap: new Set(overlap), ...extra };
 }
 function edge(id, source, target, opts = {}) {
   return {
     id, source, target,
-    nodeCollision: spec(opts.nodeCollision),
+    overlap: new Set(opts.overlap || []),
     edgeCollision: spec(opts.edgeCollision),
   };
 }
+const resolverOf = (ir) => buildCollisionResolver(ir, { avoidAllNodes: true });
 function mkIr(nodes, edges) {
   return { nodes, edges, layers: [], meta: {}, errors: [] };
 }
@@ -65,7 +69,7 @@ describe('hananRoute — A* over Hanan grid', () => {
 describe('applyObstacleRouting', () => {
   test('edge without collision labels is left untouched', () => {
     const ir = mkIr([node('a'), node('b')], [edge('e1', 'a', 'b')]);
-    const resolver = buildCollisionResolver(ir);
+    const resolver = resolverOf(ir);
     const re = { points: [{ x: 0, y: 0 }, { x: 200, y: 0 }],
                  sourceAnchor: { x: 0, y: 0 }, targetAnchor: { x: 200, y: 0 } };
     const out = applyObstacleRouting(ir, new Map([['e1', re]]), new Map(), resolver, {});
@@ -74,10 +78,10 @@ describe('applyObstacleRouting', () => {
 
   test('edge detours around a node sharing its collision label', () => {
     const ir = mkIr(
-      [node('a'), node('b'), node('blocker', { wire: 0 })],
-      [edge('e1', 'a', 'b', { nodeCollision: { wire: 0 } })],
+      [node('a'), node('b'), node('blocker')],
+      [edge('e1', 'a', 'b')],
     );
-    const resolver = buildCollisionResolver(ir);
+    const resolver = resolverOf(ir);
     const rects = new Map([
       ['blocker', { x: 80, y: -50, width: 40, height: 100 }],
     ]);
@@ -94,10 +98,10 @@ describe('applyObstacleRouting', () => {
 
   test('keeps the original route when no path is found', () => {
     const ir = mkIr(
-      [node('a'), node('b'), node('blk', { w: 0 })],
-      [edge('e1', 'a', 'b', { nodeCollision: { w: 0 } })],
+      [node('a'), node('b'), node('blk')],
+      [edge('e1', 'a', 'b')],
     );
-    const resolver = buildCollisionResolver(ir);
+    const resolver = resolverOf(ir);
     const rects = new Map([['blk', { x: -10, y: -10, width: 100, height: 100 }]]);
     const re = { points: [{ x: 0, y: 0 }, { x: 200, y: 0 }],
                  sourceAnchor: { x: 0, y: 0 }, targetAnchor: { x: 200, y: 0 } };
@@ -107,10 +111,10 @@ describe('applyObstacleRouting', () => {
 
   test('curved edge becomes a spline when detoured', () => {
     const ir = mkIr(
-      [node('a'), node('b'), node('blocker', { wire: 0 })],
-      [edge('e1', 'a', 'b', { nodeCollision: { wire: 0 } })],
+      [node('a'), node('b'), node('blocker')],
+      [edge('e1', 'a', 'b')],
     );
-    const resolver = buildCollisionResolver(ir);
+    const resolver = resolverOf(ir);
     const rects = new Map([
       ['blocker', { x: 80, y: -50, width: 40, height: 100 }],
     ]);
@@ -122,10 +126,10 @@ describe('applyObstacleRouting', () => {
 
   test('orthogonal router keeps every detour segment axis-aligned', () => {
     const ir = mkIr(
-      [node('a'), node('b'), node('blocker', { w: 0 })],
-      [edge('e1', 'a', 'b', { nodeCollision: { w: 0 } })],
+      [node('a'), node('b'), node('blocker')],
+      [edge('e1', 'a', 'b')],
     );
-    const resolver = buildCollisionResolver(ir);
+    const resolver = resolverOf(ir);
     const rects = new Map([
       ['blocker', { x: 80, y: -50, width: 40, height: 100 }],
     ]);
@@ -148,10 +152,10 @@ describe('applyObstacleRouting', () => {
   for (const nodePad of [0, 12]) {
     test(`orthogonal detour survives endpoint rects (nodePad ${nodePad})`, () => {
       const ir = mkIr(
-        [node('a'), node('b'), node('blocker', { w: 0 })],
-        [edge('e1', 'a', 'b', { nodeCollision: { w: 0 } })],
+        [node('a'), node('b'), node('blocker')],
+        [edge('e1', 'a', 'b')],
       );
-      const resolver = buildCollisionResolver(ir);
+      const resolver = resolverOf(ir);
       const blocker = { x: 80, y: -50, width: 40, height: 100 };
       const rects = new Map([
         ['a', { x: -40, y: -20, width: 40, height: 40 }],
@@ -181,10 +185,10 @@ describe('applyObstacleRouting', () => {
   // correção de perpendicularidade devolvia a reta pelo obstáculo.
   test('orthogonal: obstacle hugging the target face still forces a detour', () => {
     const ir = mkIr(
-      [node('a'), node('b'), node('blocker', { w: 0 })],
-      [edge('e1', 'a', 'b', { nodeCollision: { w: 0 } })],
+      [node('a'), node('b'), node('blocker')],
+      [edge('e1', 'a', 'b')],
     );
-    const resolver = buildCollisionResolver(ir);
+    const resolver = resolverOf(ir);
     const blocker = { x: 150, y: -50, width: 46, height: 100 };
     const rects = new Map([
       ['a', { x: -40, y: -20, width: 40, height: 40 }],
@@ -205,10 +209,10 @@ describe('applyObstacleRouting', () => {
 
   test('curved edge keeps its Bezier when the detour stays straight', () => {
     const ir = mkIr(
-      [node('a'), node('b'), node('c', { w: 0 })],
-      [edge('e1', 'a', 'b', { nodeCollision: { w: 0 } })],
+      [node('a'), node('b'), node('c')],
+      [edge('e1', 'a', 'b')],
     );
-    const resolver = buildCollisionResolver(ir);
+    const resolver = resolverOf(ir);
     // Obstacle's top border lies on the straight anchor line: it "hits" the
     // segment, but A* may run along the border, so the path stays straight.
     const rects = new Map([['c', { x: 80, y: 0, width: 40, height: 50 }]]);
@@ -221,10 +225,10 @@ describe('applyObstacleRouting', () => {
 
   test('a label-sharing node off the straight path triggers no reroute', () => {
     const ir = mkIr(
-      [node('a'), node('b'), node('far', { w: 0 })],
-      [edge('e1', 'a', 'b', { nodeCollision: { w: 0 } })],
+      [node('a'), node('b'), node('far')],
+      [edge('e1', 'a', 'b')],
     );
-    const resolver = buildCollisionResolver(ir);
+    const resolver = resolverOf(ir);
     const rects = new Map([['far', { x: 40, y: 200, width: 40, height: 40 }]]);
     const re = { points: [{ x: 0, y: 0 }, { x: 200, y: 0 }],
                  sourceAnchor: { x: 0, y: 0 }, targetAnchor: { x: 200, y: 0 } };
@@ -281,13 +285,13 @@ describe('applyObstacleRouting — só desvia do que está NO segmento', () => {
   test('o desvio mantém nodePad de folga em todos os lados do nó', () => {
     // Bloco deslocado para cima: a volta mais curta é por baixo (borda y = 20).
     const ir = mkIr(
-      [node('a'), node('b'), node('blk', { w: 0 })],
-      [edge('e1', 'a', 'b', { nodeCollision: { w: 0 } })],
+      [node('a'), node('b'), node('blk')],
+      [edge('e1', 'a', 'b')],
     );
     const blk = { x: 80, y: -80, width: 40, height: 100 };
     const re = { points: [{ x: 0, y: 0 }, { x: 200, y: 0 }],
                  sourceAnchor: { x: 0, y: 0 }, targetAnchor: { x: 200, y: 0 } };
-    const out = applyObstacleRouting(ir, new Map([['e1', re]]), new Map([['blk', blk]]), buildCollisionResolver(ir), { nodePad: 15 });
+    const out = applyObstacleRouting(ir, new Map([['e1', re]]), new Map([['blk', blk]]), resolverOf(ir), { nodePad: 15 });
     const pts = out.get('e1').points;
     const grown = { x: blk.x - 15, y: blk.y - 15, width: blk.width + 30, height: blk.height + 30 };
     assert.equal(pathEntersInterior(pts, grown), false, `rota dentro da folga: ${JSON.stringify(pts)}`);
@@ -296,10 +300,10 @@ describe('applyObstacleRouting — só desvia do que está NO segmento', () => {
 
   test('nó colinear além da ponta de destino não provoca desvio', () => {
     const ir = mkIr(
-      [node('a'), node('b'), node('beyond', { w: 0 })],
-      [edge('e1', 'a', 'b', { nodeCollision: { w: 0 } })],
+      [node('a'), node('b'), node('beyond')],
+      [edge('e1', 'a', 'b')],
     );
-    const resolver = buildCollisionResolver(ir);
+    const resolver = resolverOf(ir);
     const rects = new Map([['beyond', { x: 300, y: -20, width: 40, height: 40 }]]);
     const re = { points: [{ x: 0, y: 0 }, { x: 200, y: 0 }],
                  sourceAnchor: { x: 0, y: 0 }, targetAnchor: { x: 200, y: 0 } };
@@ -319,7 +323,7 @@ describe('M4 — padrão do app (avoidAllNodes): aresta desvia de nó que não �
   const re = { points: [{ x: 140, y: 24 }, { x: 400, y: 24 }],
                sourceAnchor: { x: 140, y: 24 }, targetAnchor: { x: 400, y: 24 } };
   const run = (orthogonal) => applyObstacleRouting(ir, new Map([['e', re]]), rects,
-    buildCollisionResolver(ir, { avoidAllNodes: true }), { orthogonal }).get('e').points;
+    resolverOf(ir), { orthogonal }).get('e').points;
 
   test('reto/curvo: a rota contorna m, com a folga padrão de 12 px', () => {
     const pts = run(false);
@@ -335,8 +339,8 @@ describe('M4 — padrão do app (avoidAllNodes): aresta desvia de nó que não �
     assert.equal(pathEntersInterior(pts, rects.get('m')), false, JSON.stringify(pts));
   });
 
-  test('sem avoidAllNodes (antigo), a aresta sem layer não desvia', () => {
-    const out = applyObstacleRouting(ir, new Map([['e', re]]), rects, buildCollisionResolver(ir), {});
+  test('sem avoidAllNodes (collision.avoidNodes: false), a aresta não desvia', () => {
+    const out = applyObstacleRouting(ir, new Map([['e', re]]), rects, buildCollisionResolver(ir, { avoidAllNodes: false }), {});
     assert.equal(out.get('e'), re);
   });
 });

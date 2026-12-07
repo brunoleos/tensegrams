@@ -63,7 +63,7 @@ test.describe('debug overlay — BBox/layer rendering contract', () => {
 
   test('node layer marks: one ascending-diagonal per layer, at a fixed global slot', async ({ page }) => {
     await gotoFresh(page);
-    await setDSL(page, 'connections:\n  - [a, b]\na: { nodeLayers: [top] }\nb: { nodeLayers: [top, nb] }\n');
+    await setDSL(page, 'connections:\n  - [a, b]\na: { overlap: [top] }\nb: { overlap: [top, nb] }\n');
     await enableDebug(page);
 
     // ALL layers shown (was: only the first) — a=[top]→1, b=[top,nb]→2.
@@ -101,7 +101,7 @@ test.describe('debug overlay — BBox/layer rendering contract', () => {
 
   test('layer colours are distinct per layer; shared layers share a colour', async ({ page }) => {
     await gotoFresh(page);
-    await setDSL(page, 'connections:\n  - [a, b]\n  - [b, c]\na: { nodeLayers: [top] }\nb: { nodeLayers: [top, nb] }\nc: { nodeLayers: [top, nc] }\n');
+    await setDSL(page, 'connections:\n  - [a, b]\n  - [b, c]\na: { overlap: [top] }\nb: { overlap: [top, nb] }\nc: { overlap: [top, nc] }\n');
     await enableDebug(page);
     const c = await page.evaluate(() => {
       const s = (sel) => document.querySelector(sel)?.getAttribute('stroke');
@@ -139,7 +139,7 @@ test.describe('debug overlay — BBox/layer rendering contract', () => {
 
   test('edge marks: ascending "/" for its node layers, descending "\\" for its edge layers', async ({ page }) => {
     await gotoFresh(page);
-    await setDSL(page, 'connections:\n  - [a, b]\n? [a, b]\n: { label: AB, nodeLayers: [top], edgeLayers: [edges, e1] }\n');
+    await setDSL(page, 'connections:\n  - [a, b]\n? [a, b]\n: { label: AB, overlap: [top], edgeLayers: [edges, e1] }\n');
     await enableDebug(page);
     const marks = await page.evaluate(() => {
       return [...document.querySelectorAll('line.dbg-layer-line[data-owner="e:a|b"]')].map(el => {
@@ -153,7 +153,7 @@ test.describe('debug overlay — BBox/layer rendering contract', () => {
     });
     const nodeMarks = marks.filter(m => m.type === 'node').map(m => m.layer).sort();
     const edgeMarks = marks.filter(m => m.type === 'edge').map(m => m.layer).sort();
-    expect(nodeMarks).toEqual(['top']);              // edge's nodeLayers → node-collision marks
+    expect(nodeMarks).toEqual(['top']);              // edge's overlap layers → "/" marks
     expect(edgeMarks).toEqual(['e1', 'edges']);      // edge's edgeLayers → edge-collision marks
     // direction encodes the collision TYPE, not the owner kind
     expect(marks.filter(m => m.type === 'node').every(m => m.asc)).toBe(true);   // "/"
@@ -164,7 +164,7 @@ test.describe('debug overlay — BBox/layer rendering contract', () => {
     // Slots for "/" marks live in a node-only space; adding/removing edgeLayers
     // (which nodes never carry) must NOT shift node-layer slot positions.
     await gotoFresh(page);
-    await setDSL(page, 'connections:\n  - [a, b]\na: { nodeLayers: [top] }\nb: { nodeLayers: [top, nb] }\n? [a, b]\n: { edgeLayers: [edges, e1, e2] }\n');
+    await setDSL(page, 'connections:\n  - [a, b]\na: { overlap: [top] }\nb: { overlap: [top, nb] }\n? [a, b]\n: { edgeLayers: [edges, e1, e2] }\n');
     await enableDebug(page);
     const ratio = await page.evaluate(() => {
       const n = (el, a) => Number(el.getAttribute(a));
@@ -181,9 +181,9 @@ test.describe('debug overlay — BBox/layer rendering contract', () => {
   test('edge segment BBox stroke reflects the edge-layer, not the node-layer', async ({ page }) => {
     // The edge box is an EDGE thing; its colour should track its edgeLayer
     // ('edges' → amber/red), independent of whether the edge also carries
-    // nodeLayers (which would shift it to the nodeLayer colour).
+    // overlap layers (which would shift it to the overlap-layer colour).
     await gotoFresh(page);
-    await setDSL(page, 'connections:\n  - [a, b]\n? [a, b]\n: { nodeLayers: [top], edgeLayers: [edges] }\n');
+    await setDSL(page, 'connections:\n  - [a, b]\n? [a, b]\n: { overlap: [top], edgeLayers: [edges] }\n');
     await enableDebug(page);
     const stroke = await page.locator('rect.dbg-bbox[data-kind="edge-seg"]').first().getAttribute('stroke');
     expect(stroke).toBe('#ff6b6b'); // 'edges' default colour
@@ -191,7 +191,7 @@ test.describe('debug overlay — BBox/layer rendering contract', () => {
 
   test('edge segments keep BBoxes (incl. first/last) but clipped at the connection point', async ({ page }) => {
     await gotoFresh(page);
-    await setDSL(page, 'connections:\n  - [a, b]\na: { nodeLayers: [top] }\nb: { nodeLayers: [top] }\n? [a, b]\n: { label: AB, edgeLayers: [edges] }\n');
+    await setDSL(page, 'connections:\n  - [a, b]\na: { overlap: [top] }\nb: { overlap: [top] }\n? [a, b]\n: { label: AB, edgeLayers: [edges] }\n');
     await waitSettled(page);
     await enableDebug(page);
     // The endpoint POINT has no BBox, but the first/last SEGMENT still does.

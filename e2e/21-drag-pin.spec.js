@@ -9,9 +9,9 @@ connections:
   - [a, b]
   - [b, c]
 
-a: { label: A, nodeLayers: [g] }
-b: { label: B, nodeLayers: [g] }
-c: { label: C, nodeLayers: [g] }
+a: { label: A }
+b: { label: B }
+c: { label: C }
 `;
 
 // Posição do nó no modelo (top-left), a mesma que o motor entrega.
@@ -55,7 +55,7 @@ test.describe('fixar ao soltar', () => {
     expect(dist(settled, dropped), `a saiu de onde caiu: ${JSON.stringify(dropped)} → ${JSON.stringify(settled)}`).toBeLessThan(1);
 
     // Edição da DSL (nó novo): o pin do usuário continua valendo.
-    await setDSL(page, SCENE + 'd: { label: D, nodeLayers: [g] }\n');
+    await setDSL(page, SCENE + 'd: { label: D }\n');
     await waitSettled(page);
     const afterEdit = await modelPos(page, 'a');
     expect(dist(afterEdit, dropped), `a saiu do pin após a edição: ${JSON.stringify(afterEdit)}`).toBeLessThan(1);

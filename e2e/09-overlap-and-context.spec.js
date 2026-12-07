@@ -15,8 +15,8 @@ test.describe('config placeholder', () => {
   });
 });
 
-test.describe('collision layers in live mode', () => {
-  test('foreign leaf is pushed out of a container sharing its layer', async ({ page }) => {
+test.describe('sobreposição no app (ESPECIFICACAO S1–S3)', () => {
+  test('by default a foreign leaf is pushed out of a container', async ({ page }) => {
     await gotoFresh(page);
     await setDSL(page, `
 connections:
@@ -25,10 +25,9 @@ connections:
 
 box:
   label: box
-  nodeLayers: [g]
 inner1: { parent: box, label: I1 }
 inner2: { parent: box, label: I2 }
-outside: { label: Outside, nodeLayers: [g] }
+outside: { label: Outside }
 `);
     await waitSettled(page);
     // Let the sim settle.
@@ -54,17 +53,17 @@ outside: { label: Outside, nodeLayers: [g] }
     expect(result.overlaps, `outside ${JSON.stringify(result.a)} should not overlap box ${JSON.stringify(result.b)}`).toBe(false);
   });
 
-  test('two sibling containers sharing a layer separate', async ({ page }) => {
+  test('by default two sibling containers separate', async ({ page }) => {
     await gotoFresh(page);
     await setDSL(page, `
 connections:
   - [a1, b1]
   - [a2, b2]
 
-box1: { label: box1, nodeLayers: [g] }
+box1: { label: box1 }
 a1: { parent: box1, label: A1 }
 b1: { parent: box1, label: B1 }
-box2: { label: box2, nodeLayers: [g] }
+box2: { label: box2 }
 a2: { parent: box2, label: A2 }
 b2: { parent: box2, label: B2 }
 `);
@@ -91,24 +90,23 @@ b2: { parent: box2, label: B2 }
     expect(result.overlap, `box1 ${JSON.stringify(result.a)} overlaps box2 ${JSON.stringify(result.b)}`).toBe(false);
   });
 
-  test('without collision labels, foreign overlap is tolerated (no error)', async ({ page }) => {
+  test('with a shared overlap layer, a leaf over the container frame is tolerated (no error)', async ({ page }) => {
     await gotoFresh(page);
     const errs = [];
     page.on('pageerror', (e) => errs.push(e.message));
     await setDSL(page, `
-box: { label: box }
+box: { label: box, overlap: [o] }
 inner1: { parent: box, label: I1 }
 inner2: { parent: box, label: I2 }
-outside: { label: Outside }
+outside: { label: Outside, overlap: [o] }
 `);
     await waitSettled(page);
-    await page.waitForTimeout(2500);
-    // No collision labels → resolver never forces separation; we only
-    // assert the simulation completed without throwing.
+    // box e outside podem se sobrepor; os filhos de box não estão na camada.
+    // Aqui só se confere que a simulação assenta sem erro.
     expect(errs).toEqual([]);
   });
 
-  test('an edge with nodeLayers routes without error', async ({ page }) => {
+  test('an edge with an overlap layer routes without error', async ({ page }) => {
     await gotoFresh(page);
     const errs = [];
     page.on('pageerror', (e) => errs.push(e.message));
@@ -118,10 +116,10 @@ connections:
 
 a: { label: A }
 b: { label: B }
-blocker: { label: Block, nodeLayers: [wire] }
+blocker: { label: Block, overlap: [wire] }
 
 ? [a, b]
-: { nodeLayers: [wire] }
+: { overlap: [wire] }
 `);
     await waitSettled(page);
     await page.waitForTimeout(2500);
@@ -217,9 +215,9 @@ connections:
   - [a, c]
   - [b, c]
 
-a: { label: A, viewLayers: [infra], nodeLayers: [g] }
-b: { label: B, viewLayers: [data],  nodeLayers: [g] }
-c: { label: C, viewLayers: [data],  nodeLayers: [g] }
+a: { label: A, viewLayers: [infra] }
+b: { label: B, viewLayers: [data] }
+c: { label: C, viewLayers: [data] }
 `);
     // Let it settle around the 3-node configuration.
     await waitSettled(page);

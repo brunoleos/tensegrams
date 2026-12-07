@@ -1,48 +1,24 @@
-// Collision resolver. Derived directly from the GraphIR — the model
-// lives in the DSL (`nodeLayers` on nodes/edges and `edgeLayers` on
-// edges), not in the YAML config blob.
+// Collision resolver for routing, derived from the GraphIR
+// (docs/ESPECIFICACAO.md, S1–S5).
 //
-// Two elements collide when their collision-label sets intersect (share
-// at least one label). No shared label → no collision → free overlap.
-//   - node.nodeCollision × node.nodeCollision → node-node
-//   - edge.nodeCollision × node.nodeCollision → edge avoids node
-//   - edge.edgeCollision × edge.edgeCollision → edge avoids edge
-// (IR field names kept stable for downstream code; DSL attribute names
-//  are `nodeLayers` and `edgeLayers`.)
+// Nodes: by default no two nodes overlap. Two nodes that share an overlap
+// layer (`overlap: [camada]` in the DSL → `node.overlap`) may overlap.
+// Who cedes in a separation comes from each node's `weight` in [0, 1]
+// (null → the config default), by the linear difference (ADR-0021):
+//   fracX = 0.5 - (wX - wY)/2 ;  fracY = 0.5 + (wX - wY)/2
+// Equal weights → 50/50; (1, 0) → the weight-0 side absorbs everything.
 //
-// Weights (float in [0,1]) determine how the displacement is split via
-// the linear DIFFERENCE between the two sides:
-//   diff  = wX - wY
-//   fracX = 0.5 - diff/2     // X's share of the push
-//   fracY = 0.5 + diff/2     // Y's share of the push
-// Equal weights → 0.5/0.5 regardless of magnitude (both 0 and both 1
-// behave the same: pure 50/50 split). The gap between weights skews the
-// split: (1, 0) → (0, 1) — the weight-0 side absorbs everything. With
-// several shared labels, each side's weight is averaged over them
-// (equivalent, by linearity, to averaging the per-layer diffs).
+// Edges × nodes: an edge avoids every node that is not one of its
+// endpoints nor their ancestors (geometric necessity: an edge must leave
+// its own container), unless the edge shares an overlap layer with the
+// node. `avoidAllNodes: false` (config `collision.avoidNodes`) turns node
+// avoidance off.
 //
-// The total displacement magnitude (push beyond the just-touching
-// minimum) is the layout algorithm's concern (collision.* knobs / force
-// constants), never the DSL.
-//
-// Exclusions: a node never collides with its own ancestor container; an
-// edge never collides with its source/target nodes nor their ancestors;
-// two edges sharing an endpoint never collide (the common point jitters).
-//
-// Princípio da necessidade geométrica — camadas NUNCA bloqueiam:
-// a) uma aresta cujo endpoint está dentro de um container atravessar a
-//    borda desse container (o conjunto `endpointAllowedSet` exclui o
-//    container do par de colisão, independentemente da layer compartilhada);
-// b) a âncora ir para o face externo da perimetria do endpoint
-//    (clip-anchors e snap-container-anchors operam sem consultar pesos).
-// Layers só modulam roteamento e separação durante a simulação — nunca
-// previnem geometria correta. Declarar `nodeLayers` numa aresta cujo
-// endpoint (ou ancestral) também declare aquela layer é silenciosamente
-// neutralizado por este princípio; um warning de DSL avisa o autor.
+// Edges × edges: unchanged — `edgeLayers` (weighted map) declare which
+// edges keep apart; two edges sharing an endpoint never collide.
 
 import { buildAncestors, endpointAllowedSet } from '../dsl/ancestry.js';
 
-const EMPTY = new Map();
 
 // Average weight of `spec` (Map<label,weight>) over the given labels.
 function avgWeight(spec, labels) {
@@ -67,12 +43,21 @@ export function computeSplit(specA, specB, shared) {
   return { a: 0.5 - diff / 2, b: 0.5 + diff / 2 };
 }
 
-// Split of a pair straight from the two weight maps: {a, b}, or null when
-// they share no label (no collision). Same rule in v1 and v2 (ADR-0021).
-export function splitFor(specA, specB) {
-  const shared = sharedLabels(specA, specB);
-  return shared.length ? computeSplit(specA, specB, shared) : null;
+// Split of a node pair from the two weights (ADR-0021): {a, b}, a + b = 1.
+export function weightSplit(wa, wb) {
+  const diff = wa - wb;
+  return { a: 0.5 - diff / 2, b: 0.5 + diff / 2 };
 }
+
+// Do two overlap-layer sets share a layer? (null/empty → no.)
+export function shareOverlap(a, b) {
+  if (!a || !b || !a.size || !b.size) return false;
+  const [small, big] = a.size <= b.size ? [a, b] : [b, a];
+  for (const l of small) if (big.has(l)) return true;
+  return false;
+}
+
+export const DEFAULT_WEIGHT = 0.5;
 
 // Labels present in BOTH specs (iterating the smaller one).
 function sharedLabels(specA, specB) {
@@ -83,16 +68,14 @@ function sharedLabels(specA, specB) {
   return out;
 }
 
-// `avoidAllNodes` (padrão do app, docs/DECISOES.md): toda aresta sem
-// `nodeLayers` desvia de todo nó que não é sua ponta nem ancestral delas;
-// com `nodeLayers`, só dos nós que compartilham layer. Sem a opção, só
-// desviam as arestas que declaram colisão (comportamento antigo).
-export function buildCollisionResolver(ir, { avoidAllNodes = false } = {}) {
+// `avoidAllNodes` (config `collision.avoidNodes`, on by default in the app).
+// `defaultWeight`: weight of nodes that declare none (config
+// `collision.weight`).
+export function buildCollisionResolver(ir, { avoidAllNodes = false, defaultWeight = DEFAULT_WEIGHT } = {}) {
   const ancestors = buildAncestors(ir);
   const nodeById = new Map(ir.nodes.map(n => [n.id, n]));
   const edgeById = new Map(ir.edges.map(e => [e.id, e]));
-
-  const nodeSpec = (id) => nodeById.get(id)?.nodeCollision || EMPTY;
+  const weightOf = (id) => nodeById.get(id)?.weight ?? defaultWeight;
 
   // Per-edge allowed-id set (endpoints + their ancestors) — precomputed
   // so the hot edge-node loop never re-allocates.
@@ -101,12 +84,11 @@ export function buildCollisionResolver(ir, { avoidAllNodes = false } = {}) {
     edgeAllowed.set(e.id, endpointAllowedSet(e.source, e.target, ancestors));
   }
 
-  // Edges that declare any collision label — only these need obstacle
-  // routing; every other edge short-circuits the whole pathfinding step.
+  // Edges that may need obstacle routing; every other edge short-circuits
+  // the whole pathfinding step.
   const edgesWithObstacles = new Set();
   for (const e of ir.edges) {
-    if (avoidAllNodes || (e.nodeCollision && e.nodeCollision.size) ||
-        (e.edgeCollision && e.edgeCollision.size)) {
+    if (avoidAllNodes || (e.edgeCollision && e.edgeCollision.size)) {
       edgesWithObstacles.add(e.id);
     }
   }
@@ -115,24 +97,21 @@ export function buildCollisionResolver(ir, { avoidAllNodes = false } = {}) {
     if (idA === idB) return null;
     if (ancestors.get(idA)?.has(idB)) return null;
     if (ancestors.get(idB)?.has(idA)) return null;
-    const sa = nodeSpec(idA), sb = nodeSpec(idB);
-    const shared = sharedLabels(sa, sb);
-    if (!shared.length) return null;
-    return { shared, frac: computeSplit(sa, sb, shared) };
+    const na = nodeById.get(idA), nb = nodeById.get(idB);
+    if (!na || !nb) return null;
+    if (shareOverlap(na.overlap, nb.overlap)) return null;
+    return { shared: [], frac: weightSplit(weightOf(idA), weightOf(idB)) };
   }
 
   function edgeNodePair(edge, nodeId) {
     const e = typeof edge === 'string' ? edgeById.get(edge) : edge;
     if (!e) return null;
+    if (!avoidAllNodes) return null;
     if (edgeAllowed.get(e.id)?.has(nodeId)) return null;
-    if (avoidAllNodes && !(e.nodeCollision && e.nodeCollision.size)) {
-      if (!nodeById.has(nodeId)) return null;
-      return { shared: [], frac: { edge: 1, node: 0 } };
-    }
-    const shared = sharedLabels(e.nodeCollision, nodeSpec(nodeId));
-    if (!shared.length) return null;
-    const f = computeSplit(e.nodeCollision, nodeSpec(nodeId), shared);
-    return { shared, frac: { edge: f.a, node: f.b } };
+    const n = nodeById.get(nodeId);
+    if (!n) return null;
+    if (shareOverlap(e.overlap, n.overlap)) return null;
+    return { shared: [], frac: { edge: 1, node: 0 } };
   }
 
   function edgeEdgePair(edgeA, edgeB) {

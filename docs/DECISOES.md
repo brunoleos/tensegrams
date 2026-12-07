@@ -21,8 +21,8 @@ Decisões que ela fixou:
 
 - **Sobreposição invertida:** por padrão nenhum nó se sobrepõe; camada de
   sobreposição libera entre seus membros. Peso por nó (0 a 1), com padrão na
-  configuração; a divisão continua a do ADR-0021. Muda o critério 1 abaixo
-  quando entrar no código.
+  configuração; a divisão continua a do ADR-0021. **No código desde
+  2026-12-07**; o critério 1 abaixo já vale nessa forma.
 - **Região** unifica atrator central, forças por tag, coesão de container,
   `constraint` e `pin`, com o perfil da zona de força do ADR-0011 (rampa
   linear limitada do contorno externo ao interno).
@@ -36,8 +36,9 @@ Decisões que ela fixou:
 
 Medidos na bancada (`bench/layout`) antes de escolher qualquer modo:
 
-1. **Nós não se sobrepõem:** zero violações entre nós e containers que
-   compartilham layer; filhos sempre dentro do container.
+1. **Nós não se sobrepõem:** zero violações entre nós e containers, salvo
+   os que compartilham camada de sobreposição; filhos sempre dentro do
+   container.
 2. **Menos cruzamentos de arestas:** quem reduz é a posição dos nós (a força
    das arestas aproxima nós ligados). Repelir arestas serve só para elas não
    se sobreporem: três protótipos mediram que repulsão não reduz cruzamentos.
@@ -87,7 +88,7 @@ Decidido (sua escolha, 2026-12-05):
   padrão: reduz cruzamentos de 32% a 55% sem sobreposição. A reação das
   arestas nos nós (mola) fica opcional e desligada (`live.connectivitySpring`).
 - **Arestas desviam de todos os nós** que não são suas pontas, por padrão
-  (`collision.avoidNodes`); `nodeLayers` na aresta restringe. O A* ganhou
+  (`collision.avoidNodes`); `overlap` na aresta libera os nós dessa camada. O A* ganhou
   bloqueio pré-calculado e obstáculos sob demanda (syn:100: 333 → 56 ms por
   roteamento completo); acima de 12 ms por quadro, o desvio é refeito quando
   o motor assenta.
@@ -160,7 +161,7 @@ Mutação não é gate (custa ~15 min); rodar ao mexer no motor ou no routing.
 | ADR-0006 | Sem bundler: ES modules + importmap; `dist/` é só cópia. |
 | ADR-0007 | DSL = o que o diagrama é; Config = ajuste fino do motor. |
 | ADR-0008 | DSL e config em YAML; mudanças de formato por hard cut. |
-| ADR-0021 | Peso de `nodeLayers` = split por par nas layers compartilhadas: `fracX = 0,5 − (pesoX − pesoY)/2`; não é massa; fora de [0,1] grampeia com aviso. |
+| ADR-0021 | Peso do nó (`weight`, padrão `collision.weight`) = split por par: `fracX = 0,5 − (pesoX − pesoY)/2`; não é massa; fora de [0,1] grampeia com aviso. |
 | proposta 0022 | Container com filhos é corpo composto: rect derivado dos descendentes, colide com peers, atrator-região; um par só colide direto se suas unidades sob o ancestral comum não compartilham layer. Aceita (implementada no R10). |
 | proposta 0019 (parte) | 'end' por repouso cinético; warm start honra posições anteriores; nó novo no primeiro lugar livre perto dos vizinhos. |
 
