@@ -8,7 +8,7 @@
 //   - FAB action "Ocultar conteúdo" mirrors the menu
 
 import { test, expect } from '@playwright/test';
-import { gotoFresh, setDSL, waitSettled } from './helpers.js';
+import { gotoFresh, setDSL, waitSettled, fitAndWait } from './helpers.js';
 
 const DSL = `
 connections:
@@ -24,8 +24,10 @@ client: { label: Client }
 async function setup(page) {
   await gotoFresh(page);
   await setDSL(page, DSL);
-  // Taps need still targets: wait for the physics to settle.
+  // Taps need still targets: wait for the physics to settle, then frame the
+  // scene (a new DSL is not refit, and the header may start off-screen).
   await waitSettled(page);
+  await fitAndWait(page, 'backend');
 }
 
 // `g.node`'s boundingBox can be wider than the visible frame (label
@@ -42,7 +44,10 @@ async function tapBody(page, id, button) {
 }
 async function dblTapBody(page, id) {
   const r = await rectBox(page, id);
-  const x = r.x + r.width * 0.05;
+  // Canto inferior DIREITO: no celular, o primeiro toque seleciona e o
+  // botão de ações (canto inferior esquerdo) se expande; o segundo toque no
+  // canto esquerdo cairia nele.
+  const x = r.x + r.width * 0.95;
   const y = r.y + r.height - 6;
   // Em viewport com touch (Pixel 7 etc.), page.mouse.dblclick não emite
   // o `dblclick` nativo que touch devices não geram — a app trata

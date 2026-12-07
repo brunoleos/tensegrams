@@ -91,3 +91,33 @@ b: { size: [40, 30] }
     assert.ok(Math.max(sepX, sepY) >= 2 * pad - 1e-6, `z nasceu a ${Math.max(sepX, sepY).toFixed(1)} px de a (contrato padded: ${2 * pad})`);
   });
 });
+
+// Nó novo sem vizinho num warm restart, num diagrama com containers
+// aninhados: o lugar livre evita também o CONTORNO dos containers alheios
+// (envoltório recursivo: o de `store` cresce dentro do de `backend`). Antes,
+// ele nascia no vão entre folhas, sobre o contorno de `backend`, e empurrava
+// o container inteiro (db andava 76 px no e2e/22).
+describe('warm restart: nó novo não nasce sobre o contorno de container alheio (S1, M3)', () => {
+  test('acrescentar um nó isolado ao exemplo containers', async () => {
+    const { EXAMPLES } = await import('../../src/dsl/examples.js');
+    const src = EXAMPLES.containers;
+    const run = (s) => { let e = false; s.on('end', () => { e = true; }); for (let t = 0; !e && t < 3000; t++) s.tick(); return s; };
+    const s1 = run(startLayoutV2(buildIR(parse(src)), {}));
+    const seedPositions = new Map([...s1.positions, ...s1.containers]);
+    const s2 = startLayoutV2(buildIR(parse(src + '\nzz_new: { label: Z }\n')), { live: { seedPositions, seedAlpha: 0.01 } });
+    const z = s2.positions.get('zz_new');
+    for (const [id, r] of s2.containers) {
+      const ix = Math.min(z.x + z.width, r.x + r.width) - Math.max(z.x, r.x);
+      const iy = Math.min(z.y + z.height, r.y + r.height) - Math.max(z.y, r.y);
+      assert.ok(ix <= 0 || iy <= 0, `zz_new nasceu sobre ${id}`);
+    }
+    run(s2);
+    let worst = 0, who = '';
+    for (const [id, p] of s1.positions) {
+      const q = s2.positions.get(id);
+      const d = Math.hypot(q.x - p.x, q.y - p.y);
+      if (d > worst) { worst = d; who = id; }
+    }
+    assert.ok(worst < 15, `${who} andou ${worst.toFixed(1)} px`);
+  });
+});

@@ -27,7 +27,7 @@ import { weightSplit as splitByWeight, DEFAULT_WEIGHT } from './collision.js';
 import { stressSeed } from './stress-seed.js';
 import {
   createHierarchy, createCoverage, createContainerSet, computeRects,
-  createCompositeCollision, createRegionAttractor, HEADER,
+  createCompositeCollision, createRegionAttractor, HEADER, DEFAULT_PADDING,
 } from './container-bodies.js';
 import {
   createWorld, addBody, STRIDE, X, Y, VX, VY, INV_MASS, SHAPE, DOF,
@@ -189,15 +189,54 @@ export function startLayoutV2(ir, opts = {}) {
   // Corpo novo num warm restart: primeiro lugar livre (contrato padded) numa
   // espiral em volta do centróide dos vizinhos já posicionados, começando no
   // ângulo do hash do id. Nascer em cima de um vizinho empurraria a cena toda.
+  // "Livre" inclui o contorno dos containers que não são ancestrais do nó: o
+  // vão entre folhas pode estar dentro de um container alheio, e nascer ali o
+  // faria empurrar o container inteiro (S1).
   const pad = cfg.collisionPadding;
+  const parentOfId = new Map(ir.nodes.map((m) => [m.id, m.parent || null]));
+  const ancestorsOfId = (id) => { const out = []; let p = parentOfId.get(id); while (p) { out.push(p); p = parentOfId.get(p); } return out; };
+  const containerIds = [...new Set(bodyNodes.flatMap((m) => ancestorsOfId(m.id)))];
+  const paddingOf = new Map(ir.nodes.map((m) => [m.id, m.padding ?? DEFAULT_PADDING]));
+  // Contorno atual de um container, pelos centros já definidos (mesma regra
+  // de computeRects, bottom-up: envoltório dos filhos — folhas e contornos dos
+  // containers filhos — + padding, + header no topo).
+  const childrenOfId = new Map();
+  for (const m of ir.nodes) {
+    if (!m.parent) continue;
+    if (!childrenOfId.has(m.parent)) childrenOfId.set(m.parent, []);
+    childrenOfId.get(m.parent).push(m.id);
+  }
+  const bodyById = new Map(bodyNodes.map((m) => [m.id, m]));
+  const containerBox = (cid) => {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const kid of childrenOfId.get(cid) || []) {
+      let r = null;
+      const body = bodyById.get(kid);
+      if (body) {
+        const c = center.get(kid);
+        if (c) { const [mw, mh] = sizeOf(body); r = { x0: c[0] - mw / 2, y0: c[1] - mh / 2, x1: c[0] + mw / 2, y1: c[1] + mh / 2 }; }
+      } else r = containerBox(kid);
+      if (!r) continue;
+      x0 = Math.min(x0, r.x0); y0 = Math.min(y0, r.y0); x1 = Math.max(x1, r.x1); y1 = Math.max(y1, r.y1);
+    }
+    if (x0 === Infinity) return null;
+    const p = paddingOf.get(cid);
+    return { x0: x0 - p, y0: y0 - p - HEADER, x1: x1 + p, y1: y1 + p };
+  };
   const freeSpot = (n, cx0, cy0) => {
     const [w, h] = sizeOf(n);
+    const own = new Set(ancestorsOfId(n.id));
+    const boxes = containerIds.filter((cid) => !own.has(cid)).map(containerBox).filter(Boolean);
     const fits = (x, y) => {
       for (const m of bodyNodes) {
         const c = center.get(m.id);
         if (!c || m === n) continue;
         const [mw, mh] = sizeOf(m);
         if (Math.abs(x - c[0]) < (w + mw) / 2 + 2 * pad && Math.abs(y - c[1]) < (h + mh) / 2 + 2 * pad) return false;
+      }
+      for (const b of boxes) {
+        if (x + w / 2 + pad > b.x0 - pad && x - w / 2 - pad < b.x1 + pad &&
+            y + h / 2 + pad > b.y0 - pad && y - h / 2 - pad < b.y1 + pad) return false;
       }
       return true;
     };

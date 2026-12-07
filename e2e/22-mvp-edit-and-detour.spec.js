@@ -2,7 +2,7 @@
 // arestas desviam de nós que não são suas pontas, por padrão, inclusive com o
 // diagrama em movimento (arrasto).
 import { test, expect } from '@playwright/test';
-import { gotoFresh, setDSL, waitSettled, selectRouter } from './helpers.js';
+import { gotoFresh, setDSL, waitSettled, selectRouter, fitAndWait } from './helpers.js';
 
 const positionsOf = (page) => page.evaluate(() => {
   const out = {};
@@ -87,8 +87,7 @@ m: { label: M }
     await selectRouter(page, 'straight');
     await waitSettled(page);
     // Enquadra: nó fora da tela não é desenhado (culling).
-    await page.click('#fit');
-    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    await fitAndWait(page, 'm');
     const center = (id) => page.evaluate((nid) => {
       const r = document.querySelector(`g.node[data-id="${nid}"] .node-rect`).getBoundingClientRect();
       return { x: r.x + r.width / 2, y: r.y + r.height / 2 };

@@ -61,3 +61,21 @@ export async function nodeBox(page, id) {
     };
   }, id);
 }
+
+// Enquadra a cena ("Ajustar") e espera a animação do zoom terminar: o
+// contorno de `id` precisa ficar parado por dois quadros seguidos. Uma DSL
+// nova não é reenquadrada (o alvo pode estar fora da tela), e tocar durante a
+// animação faz o toque cair em outro lugar.
+export async function fitAndWait(page, id) {
+  await page.click('#fit');
+  const sel = `g.node[data-id="${id}"] .node-rect`;
+  let prev = null;
+  for (let i = 0; i < 60; i++) {
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r())));
+    const b = await page.locator(sel).boundingBox();
+    const key = b && [b.x, b.y, b.width, b.height].map((v) => v.toFixed(1)).join(',');
+    if (key && key === prev) return;
+    prev = key;
+  }
+  throw new Error(`${id} não parou depois de Ajustar`);
+}

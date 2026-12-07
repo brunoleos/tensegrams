@@ -191,7 +191,9 @@ test.describe('debug overlay — BBox/layer rendering contract', () => {
 
   test('edge segments keep BBoxes (incl. first/last) but clipped at the connection point', async ({ page }) => {
     await gotoFresh(page);
-    await setDSL(page, 'connections:\n  - [a, b]\na: { overlap: [top] }\nb: { overlap: [top] }\n? [a, b]\n: { label: AB, edgeLayers: [edges] }\n');
+    // a e b sem camada de sobreposição: se separam (com camada em comum
+    // poderiam se sobrepor, e a caixa encostaria na ponta por proximidade).
+    await setDSL(page, 'connections:\n  - [a, b]\na: { label: A }\nb: { label: B }\n? [a, b]\n: { label: AB, edgeLayers: [edges] }\n');
     await waitSettled(page);
     await enableDebug(page);
     // The endpoint POINT has no BBox, but the first/last SEGMENT still does.

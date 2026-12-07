@@ -43,6 +43,8 @@ export function createPipeline(deps) {
   let currentFullIR = null;
   let currentIR = null;
   let currentSession = null;
+  // A sessão atual emitiu 'end' (repouso) e nada a reaqueceu desde então.
+  let currentSessionAtRest = false;
   let currentLayout = null;
   let currentAdapter = null;
   let currentRouter = null;
@@ -146,7 +148,11 @@ export function createPipeline(deps) {
       for (const [id, rect] of currentSession.containers) {
         if (!seedPositions.has(id)) seedPositions.set(id, rect);
       }
-      seedAlpha = currentSession.alpha ?? 0;
+      // Cena em repouso está fria: o alpha que sobrou quando o motor parou por
+      // repouso cinético (pode ser 0,2) não vira calor do reinício, senão a
+      // edição reacende o atrator central e o nó novo empurra a cena (M3).
+      // Só uma sessão ainda em movimento passa o calor adiante.
+      seedAlpha = currentSessionAtRest ? 0 : (currentSession.alpha ?? 0);
       // Nós que o usuário fixou ao soltar continuam fixos depois da edição.
       if (currentSession.userPins && currentSession.userPins.size) userPins = currentSession.userPins;
       currentSession.stop();
@@ -170,6 +176,7 @@ export function createPipeline(deps) {
     if (userPins) mergedOpts.live = { ...(mergedOpts.live || {}), userPins };
     const session = adapter.start(ir, mergedOpts);
     currentSession = session;
+    currentSessionAtRest = false;
     currentAdapter = adapter;
     currentRouter = router;
     currentMergedOpts = mergedOpts;
@@ -203,6 +210,7 @@ export function createPipeline(deps) {
         currentLayout = { ...currentLayout, routedEdges: route(true) };
         paint();
       }
+      currentSessionAtRest = true;
       setLayoutState('settled');
     });
 
@@ -210,6 +218,7 @@ export function createPipeline(deps) {
       if (session !== currentSession) return;
       // 'tick' vem antes de 'end' no mesmo passo; um tick depois do 'end'
       // (arrasto, edição) volta a 'running'.
+      currentSessionAtRest = false;
       setLayoutState('running');
       currentLayout = {
         positions: session.positions,

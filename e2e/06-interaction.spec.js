@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { gotoFresh, setDSL, waitSettled, nodeBox } from './helpers.js';
+import { gotoFresh, setDSL, waitSettled, nodeBox, fitAndWait } from './helpers.js';
 
 test.describe('viewport: wheel zoom, drag pan, fit', () => {
   test('mouse wheel zooms in/out and updates the HUD', async ({ page }) => {
@@ -249,7 +249,8 @@ db:  { parent: backend, label: Database }
 client: { label: Client }
 `);
     await waitSettled(page);
-    await page.waitForTimeout(1500);
+    // Enquadra: uma DSL nova não é reenquadrada e o header pode estar fora da tela.
+    await fitAndWait(page, 'backend');
     const beforeApi = await nodeBox(page, 'api');
     const beforeDb  = await nodeBox(page, 'db');
     // Header strip — guaranteed to hit the container, not a child leaf.
