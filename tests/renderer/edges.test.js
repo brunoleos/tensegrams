@@ -280,7 +280,7 @@ describe('renderEdges — forma do d por tipo', () => {
     assert.equal(render({ points: pts }, {}), 'M 0 0 L 100 0 L 100 100', 'sem raio: canto vivo');
   });
 
-  test('spline (desvio do curvo): passa por todos os pontos com tangente contínua (C1)', () => {
+  test('spline (desvio do curvo): passa por todos os pontos, sem quina (tangentes alinhadas)', () => {
     const pts = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 200, y: 120 }];
     const d = render({ kind: 'spline', points: pts });
     const segs = d.split('C').slice(1).map(nums); // [c1x, c1y, c2x, c2y, x, y]
@@ -289,12 +289,52 @@ describe('renderEdges — forma do d por tipo', () => {
     segs.forEach((s, i) => assert.deepEqual([s[4], s[5]], [pts[i + 1].x, pts[i + 1].y], `segmento ${i} termina no ponto ${i + 1}`));
     for (let i = 0; i + 1 < segs.length; i++) {
       // em cada ponto interno: c2 do segmento que chega, o ponto e c1 do que
-      // sai são colineares e equidistantes (Catmull-Rom uniforme).
-      const p = pts[i + 1], inC = [segs[i][2], segs[i][3]], outC = [segs[i + 1][0], segs[i + 1][1]];
-      assert.ok(Math.abs((p.x - inC[0]) - (outC[0] - p.x)) < 1e-9 && Math.abs((p.y - inC[1]) - (outC[1] - p.y)) < 1e-9,
-        `tangente descontínua no ponto ${i + 1}: ${inC} | ${outC}`);
+      // sai são colineares e em lados opostos (G1: a curva não faz quina).
+      const p = pts[i + 1];
+      const a = [p.x - segs[i][2], p.y - segs[i][3]], b = [segs[i + 1][0] - p.x, segs[i + 1][1] - p.y];
+      const cross = a[0] * b[1] - a[1] * b[0], dot = a[0] * b[0] + a[1] * b[1];
+      assert.ok(Math.abs(cross) < 1e-6 * Math.hypot(...a) * Math.hypot(...b) && dot > 0,
+        `quina no ponto ${i + 1}: ${a} | ${b}`);
     }
-    // e a tangente no ponto interno é paralela a (próximo − anterior)/6
-    assert.ok(Math.abs(segs[1][0] - (100 + (100 - 0) / 6)) < 1e-9 && Math.abs(segs[1][1] - (0 + (100 - 0) / 6)) < 1e-9);
+  });
+
+  // O caso do print (2026-12-08): desvio do curvo em volta de uma pilha de
+  // nós, com um pé de 6 px antes da dobra. A Catmull-Rom uniforme jogava o
+  // ponto de controle 29 px para o lado (gancho junto ao nó).
+  const DETOUR = [{ x: 272, y: 710 }, { x: 272, y: 716 }, { x: 446, y: 716 }, { x: 446, y: 1173 }, { x: 272, y: 1173 }];
+  const bezierAt = (p0, c1, c2, p1, t) => {
+    const u = 1 - t;
+    return { x: u * u * u * p0.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t * t * t * p1.x,
+             y: u * u * u * p0.y + 3 * u * u * t * c1.y + 3 * u * t * t * c2.y + t * t * t * p1.y };
+  };
+  const sample = (d) => {
+    const segs = d.split('C').slice(1).map(nums);
+    let prev = { x: nums(d.split('C')[0])[0], y: nums(d.split('C')[0])[1] };
+    const out = [];
+    for (const s of segs) {
+      const c1 = { x: s[0], y: s[1] }, c2 = { x: s[2], y: s[3] }, e = { x: s[4], y: s[5] };
+      for (let k = 0; k <= 40; k++) out.push(bezierAt(prev, c1, c2, e, k / 40));
+      prev = e;
+    }
+    return out;
+  };
+
+  test('spline: sem gancho — a curva não sai para o lado oposto ao desvio', () => {
+    const pts = sample(render({ kind: 'spline', points: DETOUR }));
+    const minX = Math.min(...pts.map((p) => p.x));
+    assert.ok(minX > 272 - 4, `a curva vai até x=${minX.toFixed(1)} (gancho à esquerda do nó)`);
+  });
+
+  test('máscara cobre a curva inteira, não só os pontos por onde ela passa', () => {
+    const g = makeG();
+    const ir = { edges: [{ id: 'e1', source: 'a', target: 'b', label: '', layers: [] }] };
+    renderEdges(g, ir, new Map([['e1', { kind: 'spline', points: DETOUR, sourceAnchor: {}, targetAnchor: {} }]]));
+    const el = g.children[0];
+    const m = el.querySelector('mask');
+    const [x, y, w, h] = ['x', 'y', 'width', 'height'].map((a) => Number(m.getAttribute(a)));
+    for (const p of sample(el.querySelector('path').getAttribute('d'))) {
+      assert.ok(p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + h,
+        `ponto (${p.x.toFixed(1)}, ${p.y.toFixed(1)}) fora da máscara [${x}, ${y}, ${w}, ${h}]`);
+    }
   });
 });

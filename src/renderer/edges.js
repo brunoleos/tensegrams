@@ -32,7 +32,7 @@ export function renderEdges(group, ir, routedEdges, opts = {}) {
     // da edge inteira em qualquer caminho (com ou sem label). Sem
     // isso o rect fica em 0x0 (default SVG) e a mask vira preto
     // total — path com mask=url(...) some por completo.
-    sizeMask(mask, maskFill, re.points);
+    sizeMask(mask, maskFill, geometryPoints(re));
     if (e.label) {
       const mid = midPoint(re.points);
       label.setAttribute('x', mid.x);
@@ -115,10 +115,12 @@ function setMarker(path, attr, url) {
   else path.removeAttribute(attr);
 }
 
-// Calcula o BBox dos pontos da polyline + padding pra cobrir o stroke
-// e arredondamentos. Aplica ao <mask> e ao <rect.edge-mask-fill> —
-// ambos precisam englobar a aresta inteira pra que "fora da mask"
-// seja invisível (= preto fora do rect).
+// Calcula o BBox dos pontos + padding pra cobrir o stroke e
+// arredondamentos. Aplica ao <mask> e ao <rect.edge-mask-fill> — ambos
+// precisam englobar a aresta inteira pra que "fora da mask" seja
+// invisível (= preto fora do rect). Recebe geometryPoints(re): numa curva,
+// os pontos de controle também (a curva sai da caixa dos pontos por onde
+// passa, e o pedaço de fora sumia).
 function sizeMask(mask, fill, points) {
   if (!points || !points.length) return;
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -176,26 +178,59 @@ export function roundedD(p, r) {
   return d + ` L ${z.x} ${z.y}`;
 }
 
-// Catmull-Rom spline through every point, emitted as chained cubic
-// Beziers. Endpoints are duplicated so the curve starts/ends on them.
+// Pontos que contêm a geometria desenhada: uma Bezier cúbica fica sempre
+// dentro do envoltório dos seus pontos de controle.
+export function geometryPoints(re) {
+  const p = re.points || [];
+  if (re.kind === 'spline' && p.length >= 3) {
+    const out = [p[0]];
+    for (const [c1, c2, end] of splineSegments(p)) out.push(c1, c2, end);
+    return out;
+  }
+  return p; // reta/ortogonal: os vértices; 'curve': [início, c1, c2, fim]
+}
+
+// Catmull-Rom CENTRÍPETA (α = 0,5) por todos os pontos, como cúbicas
+// encadeadas [c1, c2, fim]. A uniforme dava laço quando um trecho curto
+// (o pé do desvio, 6 px) vem antes de uma dobra fechada: o ponto de controle
+// ia 29 px para o lado e a aresta fazia um gancho junto ao nó. A centrípeta
+// pondera pelo tamanho dos trechos e não faz laço nem cúspide. Pontas
+// duplicadas: a curva começa e termina nelas. Conversão de Barry–Goldman
+// para Bezier (Yuksel et al., 2011).
+export function splineSegments(points) {
+  const last = points.length - 1;
+  const segs = [];
+  const knot = (a, b) => Math.sqrt(Math.hypot(b.x - a.x, b.y - a.y));
+  const EPS = 1e-9;
+  for (let i = 0; i < last; i++) {
+    const p0 = points[i - 1] || points[0];
+    const p1 = points[i];
+    const p2 = points[i + 1];
+    const p3 = points[i + 2] || points[last];
+    const d1 = knot(p0, p1), d2 = knot(p1, p2), d3 = knot(p2, p3);
+    let c1, c2;
+    if (d1 < EPS || d2 < EPS) c1 = { x: p1.x + (p2.x - p1.x) / 3, y: p1.y + (p2.y - p1.y) / 3 };
+    else {
+      const k = 3 * d1 * (d1 + d2), a = d1 * d1, b = d2 * d2, m = 2 * a + 3 * d1 * d2 + b;
+      c1 = { x: (a * p2.x - b * p0.x + m * p1.x) / k, y: (a * p2.y - b * p0.y + m * p1.y) / k };
+    }
+    if (d3 < EPS || d2 < EPS) c2 = { x: p2.x + (p1.x - p2.x) / 3, y: p2.y + (p1.y - p2.y) / 3 };
+    else {
+      const k = 3 * d3 * (d3 + d2), a = d3 * d3, b = d2 * d2, m = 2 * a + 3 * d3 * d2 + b;
+      c2 = { x: (a * p1.x - b * p3.x + m * p2.x) / k, y: (a * p1.y - b * p3.y + m * p2.y) / k };
+    }
+    segs.push([c1, c2, p2]);
+  }
+  return segs;
+}
+
 function splineD(points) {
   if (!points || points.length < 3) {
     let d = `M ${points[0].x} ${points[0].y}`;
     for (let i = 1; i < points.length; i++) d += ` L ${points[i].x} ${points[i].y}`;
     return d;
   }
-  const last = points.length - 1;
   let d = `M ${points[0].x} ${points[0].y}`;
-  for (let i = 0; i < last; i++) {
-    const p0 = points[i - 1] || points[0];
-    const p1 = points[i];
-    const p2 = points[i + 1];
-    const p3 = points[i + 2] || points[last];
-    const c1x = p1.x + (p2.x - p0.x) / 6;
-    const c1y = p1.y + (p2.y - p0.y) / 6;
-    const c2x = p2.x - (p3.x - p1.x) / 6;
-    const c2y = p2.y - (p3.y - p1.y) / 6;
-    d += ` C ${c1x} ${c1y}, ${c2x} ${c2y}, ${p2.x} ${p2.y}`;
-  }
+  for (const [c1, c2, e] of splineSegments(points)) d += ` C ${c1.x} ${c1.y}, ${c2.x} ${c2.y}, ${e.x} ${e.y}`;
   return d;
 }
