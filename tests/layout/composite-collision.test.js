@@ -7,7 +7,7 @@ import { parse } from '../../src/dsl/parser.js';
 import { buildIR } from '../../src/dsl/ir.js';
 import { startLayoutV2 } from '../../src/layout/compile-world.js';
 import {
-  createHierarchy, createCoverage, createContainerSet, createCompositeCollision, createRegionAttractor,
+  createHierarchy, createCoverage, createContainerSet, createCompositeCollision,
 } from '../../src/layout/container-bodies.js';
 import { createWorld, addBody, clearForces, STRIDE, FX, FY, SHAPE, DOF } from '../../src/physics/world.js';
 
@@ -209,39 +209,5 @@ b2: { parent: B, size: [40, 20] }
     const [b1x] = f('b1'), [b2x] = f('b2');
     assert.ok(b1x > 0, 'B empurrado para a direita');
     assert.ok(Math.abs(b1x - b2x) < 1e-9, `b1 fx=${b1x} ≠ b2 fx=${b2x}: b1 recebeu força direta de A`);
-  });
-});
-
-// Atrator-região direto: antes só morria de tabela, por testes de bancada
-// ("0 violações"), e deixou de morrer quando a força composta foi corrigida.
-describe('createRegionAttractor — força', () => {
-  function region(alpha) {
-    const g = ir(`
-C: {}
-c1: { parent: C, size: [20, 20] }
-c2: { parent: C, size: [20, 20] }
-`);
-    const world = createWorld(4);
-    const idToSlot = new Map([
-      ['c1', addBody(world, { x: 0, y: 0, invMass: 1, halfW: 10, halfH: 10, kind: SHAPE.RECT, dof: DOF.FREE2, layers: null })],
-      ['c2', addBody(world, { x: 100, y: 40, invMass: 1, halfW: 10, halfH: 10, kind: SHAPE.RECT, dof: DOF.FREE2, layers: null })],
-    ]);
-    const set = createContainerSet(g, createHierarchy(g), idToSlot);
-    clearForces(world);
-    createRegionAttractor({ set, k: 0.1 }).apply(world, { alpha });
-    const f = (id) => { const o = idToSlot.get(id) * STRIDE; return [world.data[o + FX], world.data[o + FY]]; };
-    return { c1: f('c1'), c2: f('c2') };
-  }
-
-  test('puxa cada membro para o centróide do grupo, proporcional à distância', () => {
-    // Centróide (50, 20): c1 está a (−50, −20) dele, c2 a (+50, +20).
-    const { c1, c2 } = region(1);
-    assert.deepEqual(c1.map((v) => +v.toFixed(9)), [5, 2]);
-    assert.deepEqual(c2.map((v) => +v.toFixed(9)), [-5, -2]);
-  });
-
-  test('escala com alpha (esfria junto com o motor)', () => {
-    const { c1 } = region(0.25);
-    assert.deepEqual(c1.map((v) => +v.toFixed(9)), [1.25, 0.5]);
   });
 });

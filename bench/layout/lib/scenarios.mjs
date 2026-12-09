@@ -158,7 +158,7 @@ export function perturbations(ir) {
   if (leaves.length) {
     const sibId = leaves[Math.floor(leaves.length / 3)];
     const sib = ir.nodes.find((n) => n.id === sibId);
-    const nn = { ...sib, id: '__pert_new', label: 'Novo', pinned: false, constraint: null, forces: null, overlap: new Set(sib.overlap), weight: sib.weight, layers: [...sib.layers] };
+    const nn = { ...sib, id: '__pert_new', label: 'Novo', pinned: false, regions: [], order: null, overlap: new Set(sib.overlap), weight: sib.weight, layers: [...sib.layers] };
     out.push({ kind: 'addNode', desc: `add node ao lado de ${sibId}`, ir: { ...ir, nodes: [...ir.nodes, nn], edges: [...ir.edges, mkEdge(sibId, '__pert_new')] } });
   }
   if (leaves.length >= 3) {

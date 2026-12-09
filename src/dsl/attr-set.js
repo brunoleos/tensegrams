@@ -50,11 +50,9 @@ export const NODE_ATTRS = new Set([
   'overlap',     // camadas de sobreposição: nós com camada em comum podem se sobrepor
   'weight',      // 0..1, quem cede na separação (ADR-0021); padrão na config
   'size',
-  'pin',
   'padding',
-  'attractTo',
-  'repelFrom',
-  'constraint',
+  'region',      // nome, lista de nomes ou região anônima (ESPECIFICACAO 6)
+  'order',       // posição numa região ordenável
   'shape',       // 'rect' (default) | 'circle' | 'diamond' | 'polygon' | 'star'
   'snap',        // lista heterogênea de snap points (nomes, ângulos, coords)
   'snapGroups',  // override do default global por grupos
@@ -89,6 +87,7 @@ export const EDGE_STYLE_SUBKEYS = new Set([
 export const RESERVED_TOP_KEYS = new Set([
   'options',
   'connections',
+  'regions',
 ]);
 
 // Preset names for arrow / endpoint shapes. The renderer maps each to

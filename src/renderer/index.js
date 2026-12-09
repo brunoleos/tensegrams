@@ -1,5 +1,6 @@
 import { renderNodes } from './nodes.js';
 import { renderEdges } from './edges.js';
+import { renderRegions } from './regions.js';
 import { ensureMarkers } from './edge-end-styles.js';
 import { renderCollisionDebugOverlay, clearCollisionDebugOverlay } from './collision-debug.js';
 
@@ -12,6 +13,7 @@ const LOD_SIMPLE_BELOW = 0.18;       // render leaves as dots, drop labels entir
 export function createRenderer(svg) {
   ensureMarkers(svg);
   const viewport = ensureGroup(svg, 'vp');
+  const regionsGroup = ensureGroup(viewport, 'regions');
   const containersGroup = ensureGroup(viewport, 'containers');
   const edgesGroup = ensureGroup(viewport, 'edges');
   const nodesGroup = ensureGroup(viewport, 'nodes');
@@ -38,6 +40,7 @@ export function createRenderer(svg) {
       svg.classList.toggle('lod-no-labels', lod === 'no-labels' || lod === 'simple');
       svg.classList.toggle('lod-simple', lod === 'simple');
 
+      renderRegions(regionsGroup, layout.regions, visibleWorld);
       renderNodes(
         containersGroup,
         { nodes: culled.containerNodes, edges: [] },

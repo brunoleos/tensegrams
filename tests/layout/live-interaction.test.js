@@ -57,7 +57,7 @@ describe('v2 — soltar um nó arrastado', () => {
 
   test('nó com pin na DSL volta ao pin declarado', () => {
     const s = start(`
-a: { size: [80, 40], pin: [100, 50] }
+a: { size: [80, 40], region: { shape: point, x: 140, y: 70, k: rigid } }
 b: { size: [80, 40] }
 `);
     run(s, 50);

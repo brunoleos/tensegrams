@@ -4,7 +4,7 @@ import { createWorld, addBody, clearForces, STRIDE, X, Y, VX, VY, FX, FY, HALF_W
 import { createCollision, layersIntersect } from '../../src/physics/collision.js';
 import { integrate } from '../../src/physics/integrator.js';
 import { createSolver } from '../../src/physics/solver.js';
-import { createCentral } from '../../src/physics/contributors/central.js';
+import { createRegionForces } from '../../src/layout/region-engine.js';
 
 const L = (...t) => new Set(t);
 
@@ -92,6 +92,13 @@ describe('physics/collision — contrato de pad (gap por lado)', () => {
   });
 });
 
+// Atrator central do motor: região interna (ponto na origem, perfil linear;
+// inclinação k dentro do alcance de 600 px).
+const central = (slots, k) => createRegionForces({ entries: [{
+  zone: { type: 'point', x: 0, y: 0 }, effect: 'attract', k: k * 600, reach: 600,
+  anchor: () => [0, 0], bodies: slots, groups: [],
+}] });
+
 describe('physics/collision — anel sob carga assenta sem ciclo-limite (R04/M0)', () => {
   // 6 corpos em anel, sobrepostos e puxados ao centro, com os parâmetros
   // default do motor (Kp 0,9, 2 sub-passos): a energia cinética vai a zero.
@@ -103,7 +110,7 @@ describe('physics/collision — anel sob carga assenta sem ciclo-limite (R04/M0)
       const a = (i / 6) * Math.PI * 2;
       addBody(w, { x: Math.cos(a) * 20, y: Math.sin(a) * 20, invMass: 1, halfW: 20, halfH: 15, layers: null });
     }
-    const solver = createSolver({ contributors: [createCentral({ k: 0.012 }), createCollision({ Kp: 0.9, pad: 12 })] },
+    const solver = createSolver({ contributors: [central([0, 1, 2, 3, 4, 5], 0.012), createCollision({ Kp: 0.9, pad: 12 })] },
       { integrator: { damping: 0.82, dampingOrder: 'after', velocityCap: 32 }, substeps: 2, alpha0: 1, alphaDecay: 0, alphaMin: 1 });
     for (let t = 0; t < 3000; t++) solver.tick(w);
     let ke = 0;

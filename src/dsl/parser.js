@@ -49,6 +49,7 @@ export function parse(text) {
   const out = {
     options: {},
     connections: [],
+    regions: new Map(),     // nome → { attrs, line } (ESPECIFICACAO 6)
     nodes: new Map(),
     edges: new Map(),
     errors,
@@ -76,6 +77,17 @@ export function parse(text) {
     if (key === 'connections') {
       const line = topLines.get('connections') ?? 0;
       out.connections.push(...parseConnections(value, line, errors));
+      continue;
+    }
+
+    if (key === 'regions') {
+      const line = topLines.get('regions') ?? 0;
+      if (value == null) continue;
+      if (!(value instanceof Map)) {
+        errors.push({ line, msg: '"regions" deve ser um mapa de nome → região' });
+        continue;
+      }
+      for (const [name, v] of value) out.regions.set(String(name), { attrs: unwrap(v), line });
       continue;
     }
 
@@ -251,6 +263,7 @@ function emptyOk(errors, warnings) {
     fatal: errors.length > 0,
     options: {},
     connections: [],
+    regions: new Map(),
     nodes: new Map(),
     edges: new Map(),
     errors,

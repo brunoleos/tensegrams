@@ -94,7 +94,7 @@ describe('pipeline — live + straight', () => {
     const r = await pipeline(`
 a:
   label: A
-  pin: [10, 20]
+  region: { shape: point, x: 80, y: 44, k: rigid }
 `, { routerId: 'straight' });
     assert.deepEqual(r.positions.get('a'), { x: 10, y: 20, width: 140, height: 48 });
   });
@@ -130,13 +130,13 @@ connections:
 
 a:
   label: A
-  pin: [0, 0]
+  region: { shape: point, x: 70, y: 24, k: rigid }
 b:
   label: B
-  pin: [400, 0]
+  region: { shape: point, x: 470, y: 24, k: rigid }
 blk:
   label: Block
-  pin: [190, 0]
+  region: { shape: point, x: 260, y: 24, k: rigid }
 `;
   // Pins put the obstacle (blk) between a and b, so this exercises real
   // obstacle routing. (blk ficava em y −30…18, fora da reta y = 24 entre as
@@ -188,7 +188,7 @@ blk:
 
   // S4: aresta e nó na mesma camada de sobreposição → a aresta passa por cima.
   test('live + straight: aresta e blk na mesma camada de sobreposição → sem desvio', async () => {
-    const src = COLL.replace('  pin: [190, 0]\n', '  pin: [190, 0]\n  overlap: [wire]\n')
+    const src = COLL.replace('  region: { shape: point, x: 260, y: 24, k: rigid }\n', '  region: { shape: point, x: 260, y: 24, k: rigid }\n  overlap: [wire]\n')
       + '? [a, b]\n: { overlap: [wire] }\n';
     const { re } = await routeCOLL('straight', src);
     assert.equal(re.points.length, 2, `esperava a reta, veio ${JSON.stringify(re.points)}`);

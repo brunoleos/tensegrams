@@ -33,6 +33,7 @@ import {
   ENDPOINT_SUBKEYS,
 } from './attr-set.js';
 import { didYouMean } from './diagnostics.js';
+import { parseRegion, parseNodeRegions, resolveNodeRegions, MIGRATED_NODE_ATTRS } from './regions-ir.js';
 
 const DEFAULT_NODE_SIZE = { width: 140, height: 48 };
 const DEFAULT_CONTAINER_PADDING = 24;
@@ -54,7 +55,14 @@ export function buildIR(parsed) {
     },
     errors: [...(parsed.errors || [])],
     warnings: [...(parsed.warnings || [])],
+    regions: new Map(),         // nome → região normalizada (dsl/regions-ir.js)
   };
+
+  // --- regions (antes dos nós: o nó pode citar regiões por nome) ---
+  for (const [name, def] of parsed.regions || []) {
+    const r = parseRegion(name, def.attrs, def.line, ir);
+    if (r) ir.regions.set(name, r);
+  }
 
   // --- options ---
   for (const [k, v] of Object.entries(parsed.options || {})) {
@@ -174,6 +182,9 @@ export function buildIR(parsed) {
   for (const e of ir.edges) for (const l of e.layers) layerSet.add(l);
   ir.layers = Array.from(layerSet);
 
+  // Regiões dos nós: nomes conferidos; ponto rígido vira `pinned`.
+  resolveNodeRegions(ir);
+
   return ir;
 }
 
@@ -192,9 +203,9 @@ function makeNode(id, label, line, ir) {
     weight: null,               // peso na separação, 0..1; null = padrão da config (S5)
     width: DEFAULT_NODE_SIZE.width,
     height: DEFAULT_NODE_SIZE.height,
-    pinned: false,
-    constraint: null,
-    forces: null,
+    pinned: false,              // derivado de região rígida de ponto (resolveNodeRegions)
+    regions: [],                // nomes em ir.regions
+    order: null,                // posição numa região ordenável
     padding: undefined,
   };
 }
@@ -208,6 +219,10 @@ function applyNodeAttrs(node, attrs, line, ir) {
   for (const [k, v] of Object.entries(attrs)) {
     if (k === 'nodeLayers') {
       ir.warnings.push({ line, msg: `"${node.id}": ${NODE_LAYERS_GONE}` });
+      continue;
+    }
+    if (MIGRATED_NODE_ATTRS[k]) {
+      ir.warnings.push({ line, msg: `"${node.id}": ${MIGRATED_NODE_ATTRS[k]}` });
       continue;
     }
     if (!NODE_ATTRS.has(k)) {
@@ -227,19 +242,13 @@ function applyNodeAttrs(node, attrs, line, ir) {
                             if (Number.isFinite(w)) node.width = w;
                             if (Number.isFinite(h)) node.height = h;
                           }); break;
-      case 'pin':         applyPair(v, ([x, y]) => {
-                            if (Number.isFinite(x) && Number.isFinite(y)) node.pinned = { x, y };
-                          }); break;
       case 'padding':     if (Number.isFinite(Number(v))) node.padding = Number(v); break;
-      case 'attractTo':   node.forces = node.forces || { attractTo: {}, repelFrom: {} };
-                          for (const [t, w] of parseWeightedMap(v, line, ir, node.id, 'attractTo', Infinity)) {
-                            node.forces.attractTo[t] = w;
+      case 'region':      node.regions.push(...parseNodeRegions(v, line, ir, node)); break;
+      case 'order':       { const o = Number(v);
+                            if (v == null || typeof v === 'boolean' || !Number.isFinite(o)) {
+                              ir.warnings.push({ line, msg: `order em "${node.id}" deve ser um número` });
+                            } else node.order = o;
                           } break;
-      case 'repelFrom':   node.forces = node.forces || { attractTo: {}, repelFrom: {} };
-                          for (const [t, w] of parseWeightedMap(v, line, ir, node.id, 'repelFrom', Infinity)) {
-                            node.forces.repelFrom[t] = w;
-                          } break;
-      case 'constraint':  node.constraint = parseConstraint(v, line, ir, node.id); break;
       // Lidos só pelo routing físico antigo (snap-resolver/snap-endpoints):
       // `shape` dá a geometria dos snap points; o renderer desenha retângulos.
       case 'shape':       node.shape = v == null ? null : String(v); break;
@@ -545,6 +554,18 @@ function parseLayerList(v, line, ir, owner, attrName = 'viewLayers') {
   return [];
 }
 
+// Peso de nó (S5): número em [0, 1]; fora disso é grampeado, com aviso.
+function parseWeight(v, line, ir, owner) {
+  const num = Number(v);
+  if (v == null || typeof v === 'boolean' || !Number.isFinite(num)) {
+    ir.warnings.push({ line, msg: `weight em ${owner}: "${v}" não é número; usado o padrão` });
+    return null;
+  }
+  const w = Math.min(1, Math.max(0, num));
+  if (w !== num) ir.warnings.push({ line, msg: `weight em ${owner}: ${num} fora de [0, 1]; usado ${w}` });
+  return w;
+}
+
 // Accepts three shapes, all converging on Map<tag, weight ∈ [0, 1]>:
 //   1. ["tag", "tag2"]              — bare list, every tag defaults to
 //                                     weight 0 ("I'm in this layer, I
@@ -558,20 +579,7 @@ function parseLayerList(v, line, ir, owner, attrName = 'viewLayers') {
 //                                     contribute every pair.
 //
 // Inline (flow) form works the same way: `[L1, L2, {L3: 0.5}, {L4: 1}]`.
-// `max`: teto do peso. Pesos de colisão ficam em [0, 1] (ADR-0021);
-// intensidades de força (`attractTo`/`repelFrom`) só não podem ser negativas.
-// Peso de nó (S5): número em [0, 1]; fora disso é grampeado, com aviso.
-function parseWeight(v, line, ir, owner) {
-  const num = Number(v);
-  if (v == null || typeof v === 'boolean' || !Number.isFinite(num)) {
-    ir.warnings.push({ line, msg: `weight em ${owner}: "${v}" não é número; usado o padrão` });
-    return null;
-  }
-  const w = Math.min(1, Math.max(0, num));
-  if (w !== num) ir.warnings.push({ line, msg: `weight em ${owner}: ${num} fora de [0, 1]; usado ${w}` });
-  return w;
-}
-
+// `max`: teto do peso (pesos de colisão ficam em [0, 1], ADR-0021).
 export function parseWeightedMap(v, line, ir, owner, attrName, max = 1) {
   const out = new Map();
   if (v == null) return out;
@@ -628,20 +636,3 @@ function addWeight(out, tag, w, max = 1) {
   return num;
 }
 
-function parseConstraint(v, line, ir, owner) {
-  if (!v || typeof v !== 'object' || Array.isArray(v)) {
-    ir.warnings.push({ line, msg: `constraint em ${owner} deve ser um mapa com "type"` });
-    return null;
-  }
-  const type = v.type;
-  switch (type) {
-    case 'axis-x': return { type: 'axis', axis: 'x', value: Number(v.value) };
-    case 'axis-y': return { type: 'axis', axis: 'y', value: Number(v.value) };
-    case 'rect':   return { type: 'rect', x: Number(v.x), y: Number(v.y), w: Number(v.w), h: Number(v.h) };
-    case 'circle': return { type: 'circle', cx: Number(v.x ?? v.cx), cy: Number(v.y ?? v.cy), r: Number(v.r) };
-    case 'parent-bounds': return { type: 'parent-bounds' };
-    default:
-      ir.warnings.push({ line, msg: `constraint.type desconhecido em ${owner}: "${type}"` });
-      return null;
-  }
-}

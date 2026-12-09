@@ -28,7 +28,7 @@
 // unidades não compartilham layer (layers desalinhadas da hierarquia), a e b
 // colidem direto, como antes.
 
-import { STRIDE, X, Y, FX, FY, HALF_W, HALF_H, INV_MASS } from '../physics/world.js';
+import { STRIDE, X, Y, FX, FY, HALF_W, HALF_H } from '../physics/world.js';
 import { layersIntersect } from '../physics/collision.js';
 
 export const HEADER = 22;
@@ -225,36 +225,6 @@ export function createCompositeCollision({ set, H, idToSlot, layersOf, covered, 
             const f = 2 * Kp * oy * (dy >= 0 ? 1 : -1);
             push(d, a, 0, -f * sa); push(d, b, 0, f * sb);
           }
-        }
-      }
-    },
-  };
-}
-
-// Atrator-região: cada corpo móvel → centróide dos corpos descendentes de cada
-// container ancestral (soma zero no grupo). Escala por alpha (como o atrator
-// central).
-export function createRegionAttractor({ set, k = 0.02 }) {
-  const groups = [];
-  for (const c of set.conts) {
-    const slots = set.descSlots.get(c.id);
-    if (slots.length < 2) continue;
-    groups.push(slots);
-  }
-  return {
-    apply(world, ctx) {
-      const g = k * (ctx?.alpha ?? 1);
-      if (!g) return;
-      const d = world.data;
-      for (const slots of groups) {
-        let cx = 0, cy = 0;
-        for (const s of slots) { cx += d[s * STRIDE + X]; cy += d[s * STRIDE + Y]; }
-        cx /= slots.length; cy /= slots.length;
-        for (const s of slots) {
-          const o = s * STRIDE;
-          if (d[o + INV_MASS] === 0) continue;
-          d[o + FX] -= (d[o + X] - cx) * g;
-          d[o + FY] -= (d[o + Y] - cy) * g;
         }
       }
     },

@@ -146,9 +146,9 @@ describe('buildIR — parent / containers', () => {
   });
 });
 
-describe('buildIR — pin, size, padding', () => {
-  test('pin as [x, y]', () => {
-    const g = ir(`a:\n  pin: [120, 80]\n`);
+describe('buildIR — ponto rígido, size, padding', () => {
+  test('ponto rígido sem âncora vira pinned (canto = centro − meio tamanho)', () => {
+    const g = ir(`a:\n  region: { shape: point, x: 190, y: 104, k: rigid }\n`);
     assert.deepEqual(node(g, 'a').pinned, { x: 120, y: 80 });
   });
 
@@ -161,27 +161,6 @@ describe('buildIR — pin, size, padding', () => {
   test('padding overrides the container default', () => {
     const g = ir(`a:\n  parent: outer\n  label: A\nouter:\n  padding: 42\n`);
     assert.equal(node(g, 'outer').padding, 42);
-  });
-});
-
-describe('buildIR — constraints', () => {
-  test('axis-y constraint', () => {
-    const g = ir(`a:\n  constraint: { type: axis-y, value: 300 }\n`);
-    assert.deepEqual(node(g, 'a').constraint, { type: 'axis', axis: 'y', value: 300 });
-  });
-  test('circle constraint accepts x/y or cx/cy', () => {
-    const g = ir(`a:\n  constraint: { type: circle, x: 0, y: 0, r: 240 }\n`);
-    assert.deepEqual(node(g, 'a').constraint, { type: 'circle', cx: 0, cy: 0, r: 240 });
-  });
-});
-
-describe('buildIR — forces', () => {
-  test('attractTo / repelFrom accept tag→weight maps', () => {
-    const g = ir(`a:\n  attractTo: { data: 1, cache: 0.5 }\n  repelFrom: { client: 1 }\n`);
-    const n = node(g, 'a');
-    assert.equal(n.forces.attractTo.data, 1);
-    assert.equal(n.forces.attractTo.cache, 0.5);
-    assert.equal(n.forces.repelFrom.client, 1);
   });
 });
 

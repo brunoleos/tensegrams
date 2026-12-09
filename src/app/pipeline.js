@@ -229,6 +229,7 @@ export function createPipeline(deps) {
         containers: session.containers,
         routedEdges: route(detourLive),
         bounds: session.bounds,
+        regions: session.regions,
       };
       paint();
     });

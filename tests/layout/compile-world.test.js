@@ -45,7 +45,7 @@ c: { size: [40, 30] }
     const g = ir(`
 connections:
   - [a, b]
-a: { pin: [100, 50], size: [40, 30] }
+a: { region: { shape: point, x: 120, y: 65, k: rigid }, size: [40, 30] }
 b: { size: [40, 30] }
 `);
     const s = startLayoutV2(g, { live: {} });
@@ -91,8 +91,8 @@ b: { size: [40, 30] }
   test('emite tick e end via on()', async () => {
     const g = ir(`
 connections: [[a, b]]
-a: { pin: [0, 0], size: [20, 20] }
-b: { pin: [80, 0], size: [20, 20] }
+a: { region: { shape: point, x: 10, y: 10, k: rigid }, size: [20, 20] }
+b: { region: { shape: point, x: 90, y: 10, k: rigid }, size: [20, 20] }
 `);
     const s = startLayoutV2(g, { live: {} });
     // tudo pinado → alpha inicial 0 → end assíncrono
@@ -195,7 +195,7 @@ describe('layout/compile-world — mola de conectividade (Fase 3, opt-in)', () =
   const SRC = `
 connections:
   - [a, b]
-a: { pin: [0, 0], size: [20, 20] }
+a: { region: { shape: point, x: 10, y: 10, k: rigid }, size: [20, 20] }
 b: { size: [20, 20] }
 `;
 

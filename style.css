@@ -861,6 +861,25 @@ textarea#config-editor.editor-input::selection {
 }
 
 .edge { color: var(--edge); }
+/* Regiões com draw: true (ESPECIFICACAO 6): fundo, tracejadas. */
+.regions .region-shape {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 5;
+  opacity: 0.55;
+  vector-effect: non-scaling-stroke;
+}
+.regions .region-repel .region-shape { stroke: var(--danger); }
+.regions .region-area { fill: var(--accent-soft); fill-opacity: 0.12; }
+.regions .region-repel .region-area { fill: var(--danger-soft); fill-opacity: 0.25; }
+.regions .region-label {
+  fill: var(--muted);
+  font-size: 11px;
+  opacity: 0.8;
+}
+.lod-no-labels .regions .region-label { display: none; }
+
 .edge-path {
   stroke: currentColor;
   stroke-width: 1.5;

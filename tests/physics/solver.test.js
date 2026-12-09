@@ -2,7 +2,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld, addBody, STRIDE, X, Y, HALF_W, HALF_H } from '../../src/physics/world.js';
 import { createSolver } from '../../src/physics/solver.js';
-import { createCentral } from '../../src/physics/contributors/central.js';
+import { createRegionForces } from '../../src/layout/region-engine.js';
 import { createConnectivitySpring } from '../../src/physics/contributors/connectivity-spring.js';
 import { createCollision } from '../../src/physics/collision.js';
 
@@ -19,12 +19,19 @@ function dist(w, a, b) {
   return Math.hypot(w.data[ob + X] - w.data[oa + X], w.data[ob + Y] - w.data[oa + Y]);
 }
 
+// Atrator central do motor: região interna (ponto na origem, perfil linear;
+// inclinação k dentro do alcance de 600 px).
+const central = (slots, k) => createRegionForces({ entries: [{
+  zone: { type: 'point', x: 0, y: 0 }, effect: 'attract', k: k * 600, reach: 600,
+  anchor: () => [0, 0], bodies: slots, groups: [],
+}] });
+
 describe('physics/solver — integração', () => {
   test('colisão + central acomodam nós sem sobreposição', () => {
     const w = createWorld(8);
     const ids = [];
     for (let i = 0; i < 4; i++) ids.push(addBody(w, { x: i * 3 - 4, y: 0, halfW: 10, halfH: 10, layers: null }));
-    const contributors = [createCollision({ Kp: 0.3, pad: 4 }), createCentral({ k: 0.03 })];
+    const contributors = [createCollision({ Kp: 0.3, pad: 4 }), central(ids, 0.03)];
     const solver = createSolver({ contributors }, { integrator: { damping: 0.5 }, alpha0: 1, alphaDecay: 0 });
     for (let i = 0; i < 800; i++) solver.tick(w);
     for (let a = 0; a < ids.length; a++)

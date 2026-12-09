@@ -46,3 +46,8 @@ describe('stressSeed — semente de cold start por stress', () => {
     assert.ok(c < 0.2, `ciclo: erro médio ${c.toFixed(3)}`);
   });
 });
+
+test('um nó só: posição finita (antes, 0/0 dava NaN e o nó sumia)', () => {
+  const [[, p]] = [...stressSeed(['a'], [])];
+  assert.ok(Number.isFinite(p[0]) && Number.isFinite(p[1]), JSON.stringify(p));
+});

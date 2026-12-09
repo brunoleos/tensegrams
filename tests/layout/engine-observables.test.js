@@ -44,7 +44,7 @@ describe('energia cinética e repouso', () => {
     const s = startLayoutV2(ir(`
 connections:
   - [a, b]
-a: { pin: [0, 0], size: [40, 30] }
+a: { region: { shape: point, x: 20, y: 15, k: rigid }, size: [40, 30] }
 b: { size: [40, 30] }
 `), { live: {} });
     assert.ok(settle(s), 'end emitido');
@@ -69,12 +69,11 @@ describe('limite de velocidade (32 px/tick por eixo, sem mola)', () => {
   });
 });
 
-describe('attractTo da DSL chega ao motor (F-0005 A6)', () => {
-  // `x` é puxado para o nó pinado com a tag `svc`; o atrator central o puxa
-  // para a origem. Intensidade maior → x fica mais perto do alvo. Intensidade
-  // acima de 1 não é grampeada (antes o exemplo `forces` perdia 2 e 3).
+describe('região ancorada numa camada chega ao motor (ESPECIFICACAO 6)', () => {
+  // `x` é puxado para o centro da camada `svc` (o nó pinado t); o atrator
+  // central o puxa para a origem. k maior → x fica mais perto do alvo.
   const src = (attr) => `
-t: { pin: [200, 0], viewLayers: [svc], size: [40, 30] }
+t: { region: { shape: point, x: 220, y: 15, k: rigid }, viewLayers: [svc], size: [40, 30] }
 x: { size: [40, 30]${attr} }
 `;
   const distToTarget = (attr) => {
@@ -83,10 +82,11 @@ x: { size: [40, 30]${attr} }
     const [x, y] = center(s.positions.get('x'));
     return Math.hypot(x - 220, y - 15);
   };
-  test('sem attractTo < intensidade 1 < intensidade 3 (distância ao alvo)', () => {
+  test('sem região < k 2 < k 6 (distância ao alvo)', () => {
+    const reg = (k) => `, region: { shape: point, x: 0, y: 0, k: ${k}, reach: 400, anchor: { layer: svc } }`;
     const none = distToTarget('');
-    const one = distToTarget(', attractTo: { svc: 1 }');
-    const three = distToTarget(', attractTo: { svc: 3 }');
+    const one = distToTarget(reg(2));
+    const three = distToTarget(reg(6));
     assert.ok(one < none - 20, `1: ${one.toFixed(1)} vs nenhum: ${none.toFixed(1)}`);
     assert.ok(three < one - 20, `3: ${three.toFixed(1)} vs 1: ${one.toFixed(1)}`);
   });

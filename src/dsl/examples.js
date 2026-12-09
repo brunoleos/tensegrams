@@ -189,55 +189,47 @@ cache:
 : { startStyle: none, endStyle: filledArrow }
 `,
 
-  forces: `# Demo de forças:
-# ARRASTE os nós. weight decide quem cede quando dois se empurram:
-# pesos iguais → 50/50; (1, 0) → o lado com peso 0 absorve tudo.
+  forces: `# Demo de regiões (atração, repulsão, rígida, ordem).
+# ARRASTE os nós: as regiões puxam ou empurram o CENTRO de cada nó.
+# k é a força plena; reach é a rampa onde ela cresce (ou cai) em linha reta;
+# k: rigid é regra que sempre vale. draw: true desenha a região.
 
 options:
-  title: Demo de forças
+  title: Demo de regiões
+
+regions:
+  # Anel rígido em volta do hub (anchor: a região anda com ele).
+  anel:     { shape: ring, x: 0, y: 0, r: [200, 240], anchor: hub, k: rigid, draw: true }
+  # Trilho: reta rígida, com ordem ao longo de x (order no nó).
+  trilho:   { shape: line, y: 320, k: rigid, order: x, draw: true }
+  # Área proibida: repele todo nó (targets: all).
+  proibida: { shape: rect, x: -320, y: -300, w: 160, h: 140, effect: repel, targets: all, draw: true }
 
 connections:
   - [hub, orbit1]
   - [hub, orbit2]
   - [hub, orbit3]
-  - [hub, anchor]
-  - [anchor, drifter]
-  - [hub, rail]
+  - [hub, passo1]
+  - [passo1, passo2]
+  - [passo2, passo3]
+  - [hub, flutuante]
 
 hub:
   label: Hub
-  pin: [0, 0]
+  region: { shape: point, x: 0, y: 0, k: rigid }
 
-orbit1:
-  label: Órbita A
-  viewLayers: [anel]
-  constraint: { type: circle, x: 0, y: 0, r: 240 }
+orbit1: { label: Órbita A, region: anel, viewLayers: [orbita] }
+orbit2: { label: Órbita B, region: anel, viewLayers: [orbita] }
+orbit3: { label: Órbita C, region: anel, viewLayers: [orbita] }
 
-orbit2:
-  label: Órbita B
-  viewLayers: [anel]
-  constraint: { type: circle, x: 0, y: 0, r: 240 }
+passo1: { label: Passo 1, region: trilho, order: 1 }
+passo2: { label: Passo 2, region: trilho, order: 2 }
+passo3: { label: Passo 3, region: trilho, order: 3 }
 
-orbit3:
-  label: Órbita C
-  viewLayers: [anel]
-  constraint: { type: circle, x: 0, y: 0, r: 240 }
-
-anchor:
-  label: Âncora
-  weight: 1
-  repelFrom: { anel: 3 }
-
-drifter:
+# Atraído ao centro da camada orbita.
+flutuante:
   label: Flutuante
   weight: 0
-  attractTo: { anel: 2 }
-
-rail:
-  label: No trilho
-  constraint: { type: axis-y, value: 300 }
-
-? [hub, anchor]
-: { label: tração }
+  region: { shape: point, x: 0, y: 0, k: 3, reach: 300, anchor: { layer: orbita } }
 `,
 };

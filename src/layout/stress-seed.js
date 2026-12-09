@@ -62,7 +62,8 @@ export function stressSeed(ids, edges, { initial, length = 160, iterations } = {
         sy += w * (X[j][1] + (dij * dy) / dist);
         wsum += w;
       }
-      Y[i] = [sx / wsum, sy / wsum];
+      // Nó sozinho (N = 1): sem outro termo, fica onde está (0/0 dava NaN).
+      Y[i] = wsum > 0 ? [sx / wsum, sy / wsum] : xi;
     }
     X = Y;
   }

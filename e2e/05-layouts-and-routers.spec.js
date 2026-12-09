@@ -24,10 +24,10 @@ c: { label: C }
     await setDSL(page, `
 a:
   label: A
-  pin: [20, 30]
+  region: { shape: point, x: 90, y: 54, k: rigid }
 b:
   label: B
-  pin: [400, 200]
+  region: { shape: point, x: 470, y: 224, k: rigid }
 `);
     await waitSettled(page);
     // Refit so both far-apart pins are inside the viewport (off-screen
@@ -54,7 +54,7 @@ connections:
 
 hub:
   label: Hub
-  pin: [0, 0]
+  region: { shape: point, x: 70, y: 24, k: rigid }
 client1: { label: Client A }
 client2: { label: Client B }
 client3: { label: Client C }
@@ -120,8 +120,8 @@ c: { label: C }
     await setDSL(page, `
 connections:
   - [a, b]
-a: { label: A, pin: [0, 0] }
-b: { label: B, pin: [300, 160] }
+a: { label: A, region: { shape: point, x: 70, y: 24, k: rigid } }
+b: { label: B, region: { shape: point, x: 370, y: 184, k: rigid } }
 `);
     await selectRouter(page, 'orthogonal');
     await waitSettled(page);
@@ -138,8 +138,8 @@ b: { label: B, pin: [300, 160] }
     await setDSL(page, `
 connections:
   - [a, b]
-a: { label: A, pin: [0, 0] }
-b: { label: B, pin: [300, 160] }
+a: { label: A, region: { shape: point, x: 70, y: 24, k: rigid } }
+b: { label: B, region: { shape: point, x: 370, y: 184, k: rigid } }
 `);
     await selectRouter(page, 'curved');
     await waitSettled(page);

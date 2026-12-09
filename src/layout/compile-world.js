@@ -27,20 +27,26 @@ import { weightSplit as splitByWeight, DEFAULT_WEIGHT } from './collision.js';
 import { stressSeed } from './stress-seed.js';
 import {
   createHierarchy, createCoverage, createContainerSet, computeRects,
-  createCompositeCollision, createRegionAttractor, HEADER, DEFAULT_PADDING,
+  createCompositeCollision, HEADER, DEFAULT_PADDING,
 } from './container-bodies.js';
 import {
   createWorld, addBody, STRIDE, X, Y, VX, VY, INV_MASS, SHAPE, DOF,
 } from '../physics/world.js';
 import { createSolver } from '../physics/solver.js';
-import { createCentral } from '../physics/contributors/central.js';
-import { createTagForces } from '../physics/contributors/tag-forces.js';
 import { createConnectivitySpring } from '../physics/contributors/connectivity-spring.js';
 import { createCollision } from '../physics/collision.js';
-import { createConstraint } from '../physics/constraints/index.js';
+import {
+  createRegionForces, createRigidRegion, createOrderConstraint,
+  anchorOfSlot, anchorOfSlots, zoneInWorld,
+} from './region-engine.js';
 
 const DEFAULTS = {
+  // Atrator central = região interna: ponto na origem que atrai todo corpo,
+  // no perfil linear limitado (ESPECIFICACAO R1). `center` é a inclinação
+  // (força por px) dentro do alcance `centerReach`; além dele, satura em
+  // center·centerReach. Até 600 px é o mesmo atrator de antes (k·d).
   center: 0.012,
+  centerReach: 600,
   damping: 0.82,
   // Contato P puro (ADR-0011): f = Kp·pen. O termo integral (Ki 0,04) mantinha
   // ciclo-limite e dobrava o tempo de assentamento; saiu do motor. Kp 0,9 com
@@ -49,8 +55,6 @@ const DEFAULTS = {
   // sub-passo vibra. Medição: bench/layout, ex:+syn:30+syn:100 × 5 seeds (R04).
   collisionK: 0.9,        // Kp do contato de colisão
   collisionPadding: 12,
-  tagAttract: 60,
-  tagRepel: 4000,
   alphaDecay: 0.012,
   alphaMin: 0.003,
   alphaKick: 0.5,   // reaquecimento de drag/release
@@ -61,9 +65,11 @@ const DEFAULTS = {
   warmKick: 0.01,
   substeps: 2,
   // Containers compostos (R10): Kp da colisão container×peer (null = o mesmo
-  // collisionK) e força do atrator-região (escala por alpha).
+  // collisionK). Coesão de container = região interna (ponto no centróide dos
+  // descendentes, atrai): inclinação regionK até regionReach, depois satura.
   compositeK: null,
   regionK: 0.02,
+  regionReach: 300,
   // Repouso cinético (R04): 'end' quando nenhum corpo móvel anda mais que
   // restSpeed px/tick por restTicks ticks seguidos. Alpha vira só teto.
   // restSpeed 0 desliga o critério (só o cronograma de alpha termina).
@@ -273,6 +279,40 @@ export function startLayoutV2(ir, opts = {}) {
     }
   }
 
+  // ---- regiões (ESPECIFICACAO 6): membros por região ----
+  const regionList = ir.regions ? [...ir.regions.values()] : [];
+  const membersOf = new Map(regionList.map((r) => [r.name, new Set()]));
+  for (const n of ir.nodes) for (const name of n.regions || []) membersOf.get(name)?.add(n);
+  for (const r of regionList) {
+    if (r.targets === 'all') for (const n of bodyNodes) membersOf.get(r.name).add(n);
+    else if (r.targets && r.targets.layers) {
+      const want = new Set(r.targets.layers);
+      for (const n of ir.nodes) if ((n.layers || []).some((l) => want.has(l))) membersOf.get(r.name).add(n);
+    }
+    // A âncora não age sobre si mesma.
+    if (r.anchor && r.anchor.node) for (const n of membersOf.get(r.name)) if (n.id === r.anchor.node) membersOf.get(r.name).delete(n);
+  }
+  const ordered = regionList.filter((r) => r.order);
+  const orderGroups = (r) => {
+    const byOrder = new Map();
+    for (const n of membersOf.get(r.name)) {
+      if (n.order == null || !bodyById.has(n.id)) continue;
+      if (!byOrder.has(n.order)) byOrder.set(n.order, []);
+      byOrder.get(n.order).push(n);
+    }
+    return [...byOrder.keys()].sort((a, b) => a - b).map((k) => byOrder.get(k).sort((a, b) => (a.id < b.id ? -1 : 1)));
+  };
+  // Cold start: os nós de cada região ordenável nascem já na ordem (as
+  // coordenadas do eixo são redistribuídas entre eles, na ordem declarada).
+  if (!warmRestart) {
+    for (const r of ordered) {
+      const seq = orderGroups(r).flat().filter((n) => !n.pinned);
+      const ax = r.order === 'x' ? 0 : 1;
+      const vals = seq.map((n) => center.get(n.id)[ax]).sort((a, b) => a - b);
+      seq.forEach((n, i) => { const c = center.get(n.id); c[ax] = vals[i]; });
+    }
+  }
+
   bodyNodes.forEach((n) => {
     const [w, h] = sizeOf(n);
     const [cx, cy] = center.get(n.id);
@@ -339,26 +379,49 @@ export function startLayoutV2(ir, opts = {}) {
   }
   const compositeSplit = (idA, idB) => (immovable(idA) || immovable(idB) ? EVEN : weightSplit(idA, idB));
 
-  // tag-forces sobre viewLayers (como no live legado).
-  const tagToSlots = new Map();
-  for (const n of bodyNodes) {
-    if (!n.layers) continue;
-    const slot = idToSlot.get(n.id);
-    for (const t of n.layers) {
-      let bucket = tagToSlots.get(t);
-      if (!bucket) { bucket = []; tagToSlots.set(t, bucket); }
-      bucket.push(slot);
+  // Âncora de uma região como função do World.
+  const anchorFor = (r) => {
+    if (!r.anchor) return () => [0, 0];
+    if (r.anchor.node) {
+      const id = r.anchor.node;
+      if (idToSlot.has(id)) return anchorOfSlot(idToSlot.get(id));
+      if (containerSet.descSlots.has(id)) return anchorOfSlots(containerSet.descSlots.get(id));
+      return () => [0, 0];
+    }
+    const slots = bodyNodes.filter((n) => (n.layers || []).includes(r.anchor.layer)).map((n) => idToSlot.get(n.id));
+    return anchorOfSlots(slots);
+  };
+  const anchors = new Map(regionList.map((r) => [r.name, anchorFor(r)]));
+
+  // Forças de região: as declaradas (k numérico) + as internas (atrator
+  // central e coesão de container), todas no perfil linear limitado.
+  const forceEntries = [{
+    zone: { type: 'point', x: 0, y: 0 }, effect: 'attract',
+    k: cfg.center * cfg.centerReach, reach: cfg.centerReach, anchor: () => [0, 0],
+    bodies: bodyNodes.map((n) => idToSlot.get(n.id)), groups: [],
+  }];
+  for (const c of containerSet.conts) {
+    const slots = containerSet.descSlots.get(c.id);
+    if (slots.length < 2) continue;
+    forceEntries.push({
+      zone: { type: 'point', x: 0, y: 0 }, effect: 'attract',
+      k: cfg.regionK * cfg.regionReach, reach: cfg.regionReach, anchor: anchorOfSlots(slots),
+      bodies: slots, groups: [],
+    });
+  }
+  for (const r of regionList) {
+    if (r.k === 'rigid') continue;
+    const bodies = [], groups = [];
+    for (const n of membersOf.get(r.name)) {
+      if (idToSlot.has(n.id)) bodies.push(idToSlot.get(n.id));
+      else if (containerSet.descSlots.has(n.id)) groups.push(containerSet.descSlots.get(n.id));
+    }
+    if (bodies.length || groups.length) {
+      forceEntries.push({ zone: r.zone, effect: r.effect, k: r.k, reach: r.reach, anchor: anchors.get(r.name), bodies, groups });
     }
   }
-  const tagEntries = bodyNodes
-    .filter((n) => n.forces)
-    .map((n) => ({ slot: idToSlot.get(n.id), attractTo: n.forces.attractTo, repelFrom: n.forces.repelFrom }));
 
-  const contributors = [
-    createCentral({ k: cfg.center }),
-    createTagForces({ entries: tagEntries, tagToSlots, kAttract: cfg.tagAttract, kRepel: cfg.tagRepel }),
-    createRegionAttractor({ set: containerSet, k: cfg.regionK }),
-  ];
+  const contributors = [createRegionForces({ entries: forceEntries })];
   // `live.collision: false` desliga a separação (nós podem se sobrepor).
   if (cfg.collision !== false) {
     contributors.push(
@@ -389,18 +452,22 @@ export function startLayoutV2(ir, opts = {}) {
     if (edges.length) contributors.push(createConnectivitySpring({ k: cfg.edgeSpring, edges }));
   }
 
-  // Estado de saída + cache de containers (para parent-bounds com lag de 1 tick).
-  let lastContainers = new Map();
-  const getParentRect = (parentId) => lastContainers.get(parentId) || null;
-
+  // Regras rígidas (k: rigid) por corpo e ordem por região ordenável. O nó
+  // com `pinned` (ponto rígido sem âncora) já está fixo: nenhuma projeção o
+  // move. Container com filhos não recebe regra rígida (a IR avisa).
   const constraints = [];
-  for (const n of bodyNodes) {
-    if (!n.constraint) continue;
-    const c = createConstraint(idToSlot.get(n.id), n.constraint, {
-      getParentRect: () => getParentRect(n.parent),
-      header: HEADER,
-    });
-    if (c) constraints.push(c);
+  for (const r of regionList) {
+    if (r.k !== 'rigid') continue;
+    for (const n of membersOf.get(r.name)) {
+      if (n.pinned || !idToSlot.has(n.id)) continue;
+      constraints.push(createRigidRegion({
+        slot: idToSlot.get(n.id), zone: r.zone, effect: r.effect, reach: r.reach, anchor: anchors.get(r.name),
+      }));
+    }
+  }
+  for (const r of ordered) {
+    const groups = orderGroups(r).map((g) => g.map((n) => idToSlot.get(n.id)));
+    if (groups.length > 1) constraints.push(createOrderConstraint({ axis: r.order, groups, pad: cfg.collisionPadding }));
   }
 
   const solver = createSolver(
@@ -441,7 +508,6 @@ export function startLayoutV2(ir, opts = {}) {
       const r = rects.get(c.id);
       if (r) containers.set(c.id, { ...r });
     }
-    lastContainers = containers;
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     const merge = (x, y, w, h) => {
       if (x < minX) minX = x; if (y < minY) minY = y;
@@ -516,6 +582,13 @@ export function startLayoutV2(ir, opts = {}) {
   }
 
   const session = {
+    // Regiões com `draw: true`, na posição atual (âncora aplicada).
+    get regions() {
+      return regionList.filter((r) => r.draw).map((r) => {
+        const [ox, oy] = anchors.get(r.name)(world);
+        return { name: r.name, label: r.label ?? r.name, effect: r.effect, zone: zoneInWorld(r.zone, ox, oy) };
+      });
+    },
     positions: new Map(),
     containers: new Map(),
     bounds: { x: 0, y: 0, width: 0, height: 0 },

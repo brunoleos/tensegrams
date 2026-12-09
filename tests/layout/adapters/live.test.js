@@ -30,8 +30,8 @@ describe('live adapter — caps & lifecycle', () => {
 
   test('emits initial tick and (eventually) end', async () => {
     const ir = buildIR(parse(`
-a: { label: A, pin: [0, 0] }
-b: { label: B, pin: [200, 0] }
+a: { label: A, region: { shape: point, x: 70, y: 24, k: rigid } }
+b: { label: B, region: { shape: point, x: 270, y: 24, k: rigid } }
 `));
     const session = adapter.start(ir);
     let ticks = 0;
@@ -64,7 +64,7 @@ connections:
   - [a, b]
   - [a, c]
 
-a: { label: A, pin: [50, 80] }
+a: { label: A, region: { shape: point, x: 120, y: 104, k: rigid } }
 b: { label: B }
 c: { label: C }
 `);
@@ -95,27 +95,27 @@ c: { label: C }
   });
 });
 
-describe('live adapter — constraints', () => {
-  test('axis-x keeps the node on a vertical line', () => {
+describe('live adapter — regiões rígidas (antigas constraints)', () => {
+  test('reta vertical rígida mantém o centro na reta', () => {
     const session = start(`
 connections:
   - [a, b]
 
-a: { label: A, constraint: { type: axis-x, value: 100 } }
+a: { label: A, region: { shape: line, x: 170, k: rigid } }
 b: { label: B }
 `);
     runUntilSettled(session);
     const pa = session.positions.get('a');
-    // axis-x:100 puts the node TL.x = 100.
+    // Centro em x = 170 → canto em 100 (largura 140).
     assert.equal(pa.x, 100);
   });
 
-  test('axis-y keeps the node on a horizontal line', () => {
+  test('reta horizontal rígida mantém o centro na reta', () => {
     const session = start(`
 connections:
   - [a, b]
 
-a: { label: A, constraint: { type: axis-y, value: 50 } }
+a: { label: A, region: { shape: line, y: 74, k: rigid } }
 b: { label: B }
 `);
     runUntilSettled(session);
@@ -123,13 +123,13 @@ b: { label: B }
     assert.equal(pa.y, 50);
   });
 
-  test('circle constraint keeps node within radius', () => {
+  test('círculo rígido mantém o nó dentro do raio', () => {
     const session = start(`
 connections:
   - [hub, client]
 
-hub: { label: Hub, pin: [0, 0] }
-client: { label: Client, constraint: { type: circle, x: 0, y: 0, r: 200 } }
+hub: { label: Hub, region: { shape: point, x: 70, y: 24, k: rigid } }
+client: { label: Client, region: { shape: circle, x: 0, y: 0, r: 200, k: rigid } }
 `);
     runUntilSettled(session);
     const pc = session.positions.get('client');
@@ -140,20 +140,18 @@ client: { label: Client, constraint: { type: circle, x: 0, y: 0, r: 200 } }
     assert.ok(d <= 200 + 0.01, `expected distance ≤ 200, got ${d}`);
   });
 
-  test('rect constraint keeps node inside the rectangle', () => {
+  test('retângulo rígido mantém o nó inteiro dentro', () => {
     const session = start(`
 connections:
   - [a, b]
 
-a: { label: A, constraint: { type: rect, x: 0, y: 0, w: 300, h: 200 } }
-b: { label: B, pin: [500, 500] }
+a: { label: A, region: { shape: rect, x: 0, y: 0, w: 300, h: 200, k: rigid } }
+b: { label: B, region: { shape: point, x: 570, y: 524, k: rigid } }
 `);
     runUntilSettled(session);
     const pa = session.positions.get('a');
-    const cx = pa.x + pa.width / 2;
-    const cy = pa.y + pa.height / 2;
-    assert.ok(cx >= 0 && cx <= 300, `cx ${cx} not in [0,300]`);
-    assert.ok(cy >= 0 && cy <= 200, `cy ${cy} not in [0,200]`);
+    assert.ok(pa.x >= -1e-6 && pa.x + pa.width <= 300 + 1e-6, `x ${pa.x}..${pa.x + pa.width} fora de [0, 300]`);
+    assert.ok(pa.y >= -1e-6 && pa.y + pa.height <= 200 + 1e-6, `y ${pa.y}..${pa.y + pa.height} fora de [0, 200]`);
   });
 });
 
@@ -161,8 +159,8 @@ describe('live adapter — containers from children', () => {
   test('container bbox derived from member positions', () => {
     const session = start(`
 outer: { label: outer }
-a: { parent: outer, label: A, pin: [0, 0] }
-b: { parent: outer, label: B, pin: [200, 100] }
+a: { parent: outer, label: A, region: { shape: point, x: 70, y: 24, k: rigid } }
+b: { parent: outer, label: B, region: { shape: point, x: 270, y: 124, k: rigid } }
 `);
     runUntilSettled(session);
     const c = session.containers.get('outer');
@@ -217,7 +215,7 @@ c: { label: C }
 connections:
   - [a, b]
 
-a: { label: A, pin: [10, 20] }
+a: { label: A, region: { shape: point, x: 80, y: 44, k: rigid } }
 b: { label: B }
 `);
     session.update({ drag: { id: 'a', x: 999, y: 999 } });
@@ -277,7 +275,7 @@ connections:
   - [worker, service]
   - [service, queue]
 
-hub:     { label: Hub,      pin: [0, 0] }
+hub:     { label: Hub,      region: { shape: point, x: 70, y: 24, k: rigid } }
 client1: { label: Client A }
 client2: { label: Client B }
 client3: { label: Client C }
@@ -298,7 +296,7 @@ connections:
   - [hub, a]
   - [hub, b]
 
-hub: { label: Hub, pin: [0, 0], overlap: [o] }
+hub: { label: Hub, region: { shape: point, x: 70, y: 24, k: rigid }, overlap: [o] }
 a: { label: A, overlap: [o] }
 b: { label: B, overlap: [o] }
 `));
@@ -317,7 +315,7 @@ connections:
   - [hub, a]
   - [hub, b]
 
-hub: { label: Hub, pin: [0, 0] }
+hub: { label: Hub, region: { shape: point, x: 70, y: 24, k: rigid } }
 a: { label: A }
 b: { label: B }
 `));
@@ -337,7 +335,7 @@ connections:
   - [hub, a]
   - [hub, b]
 
-hub: { label: Hub, pin: [0, 0], overlap: [o] }
+hub: { label: Hub, region: { shape: point, x: 70, y: 24, k: rigid }, overlap: [o] }
 a: { label: A, overlap: [o] }
 b: { label: B }
 `));
@@ -402,8 +400,8 @@ b: { label: B }
   test('sibling containers sharing a layer separate', () => {
     const ir = buildIR(parse(`
 box1: { label: box1 }
-a: { parent: box1, label: A, pin: [0, 0] }
-b: { parent: box1, label: B, pin: [80, 0] }
+a: { parent: box1, label: A, region: { shape: point, x: 70, y: 24, k: rigid } }
+b: { parent: box1, label: B, region: { shape: point, x: 150, y: 24, k: rigid } }
 box2: { label: box2 }
 c: { parent: box2, label: C }
 d: { parent: box2, label: D }
@@ -419,8 +417,8 @@ d: { parent: box2, label: D }
   test('foreign leaf is pushed out of a container sharing its layer', () => {
     const ir = buildIR(parse(`
 box: { label: box }
-inner1: { parent: box, label: I1, pin: [0, 0] }
-inner2: { parent: box, label: I2, pin: [80, 0] }
+inner1: { parent: box, label: I1, region: { shape: point, x: 70, y: 24, k: rigid } }
+inner2: { parent: box, label: I2, region: { shape: point, x: 150, y: 24, k: rigid } }
 loose: { label: L }
 `));
     const session = adapter.start(ir, {});
