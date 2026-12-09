@@ -177,7 +177,7 @@ Uma região tem seis propriedades:
 
 | Propriedade | Valores |
 |---|---|
-| **Contornos** | Um contorno interno (o núcleo) e um externo (o alcance). A faixa entre os dois é a rampa da força. Sem contorno externo, a força é um degrau no interno; sem interno, o núcleo é o próprio contorno externo encolhido a zero (um ponto, uma reta). |
+| **Contornos** | Um contorno interno (o núcleo) e um externo (o alcance, `reach` px além do núcleo). A faixa entre os dois é a rampa da força. O alcance padrão é 120 px; `reach: 0` dá o degrau, que o ADR-0011 mediu tremendo (por isso não é o padrão). |
 | **Âncora** | Onde a zona fica: no mundo; presa a um nó ou container (move-se com ele); ou derivada de um grupo (seu envoltório ou seu centro). |
 | **Alvo** | Em quem age: todos os nós, um grupo, ou os nós que a declaram. |
 | **Efeito** | Atrair para a zona, ou repelir da zona. |
@@ -190,22 +190,23 @@ Uma região tem seis propriedades:
   `k` do lado de dentro do contorno interno, e cresce em linha reta de um
   para o outro. Força máxima limitada é o que a mantém estável; o
   equilíbrio emerge do balanço com as outras forças, não é garantido.
-  **[parcial]** (é o perfil da colisão; as forças por tag e o atrator
-  central usam outros perfis)
+  **[existe]** (2026-12-09: regiões declaradas, atrator central e coesão de
+  container no mesmo perfil; as forças por tag saíram)
 - R2. **Repelir**: o nó que entra no alcance é empurrado para fora, pela
   saída mais curta, com o perfil R1: fraco na borda do alcance, pleno no
   núcleo. É o que a colisão entre nós já faz: cada nó é uma região
   repulsora cujo núcleo é o próprio corpo e cujo alcance é o corpo mais a
-  folga. **[existe]** para a colisão; **[novo]** para regiões declaradas.
+  folga. **[existe]**
 - R3. **Atrair**: o perfil espelhado. Dentro do núcleo, nenhuma força (o nó
   já chegou); na rampa, puxado para o núcleo com força que cresce com a
-  distância; fora do alcance, puxado com a força plena `k`. **[novo]**
+  distância; fora do alcance, puxado com a força plena `k`. **[existe]**
 - R3a. **Rígida**: o nó é levado ao núcleo (ou para fora do alcance) a cada
   passo, sem depender de outras forças; é a precedência 2 da seção 9.
-  **[existe]** (é o `constraint` atual)
+  **[existe]** (substitui `constraint` e `pin`; ainda não vale para
+  container com filhos, que gera aviso)
 - R4. Zonas com tratamento direto, por serem simples e frequentes: ponto,
   reta ou segmento, círculo e anel, retângulo e moldura. Contorno livre
-  (polígono) fica para depois. **[parcial]**
+  (polígono) fica para depois. **[existe]** (as sete; polígono não)
 
 ### 6.2 O que as zonas simples resolvem
 
@@ -219,28 +220,35 @@ Uma região tem seis propriedades:
 ### 6.3 Como as regiões se relacionam (G8)
 
 - R5. Regiões não interagem entre si: cada uma age sobre os nós do seu alvo,
-  e as forças se somam. **[novo]**
+  e as forças se somam. **[existe]**
 - R6. Posição relativa entre regiões se obtém pela âncora: uma região presa
   a um container move-se com ele; uma região derivada de um grupo acompanha
-  o grupo. **[novo]**
+  o grupo. **[existe]** (âncora num nó, num container ou no centro de uma
+  camada de visão)
 - R7. Se duas regiões rígidas do mesmo nó não têm ponto em comum, vale a
-  declarada por último, e o sistema avisa. **[novo]**
+  declarada por último, e o sistema avisa. **[parcial]** (o aviso só existe
+  para dois pontos rígidos; outras regras rígidas aplicam-se na ordem do
+  bloco `regions:`, sem aviso)
 
 ### 6.5 Ordem dentro de uma região
 
 - O1. Uma região pode ser **ordenável**: declara um eixo (a direção da reta,
-  ou horizontal ou vertical numa faixa ou retângulo). **[novo]**
+  ou horizontal ou vertical numa faixa ou retângulo). **[existe]**
+  (`order: x | y` na região)
 - O2. Cada nó do alvo pode declarar sua **posição na ordem** (um número).
   Ao longo do eixo, nós de número menor ficam antes; números iguais não se
-  ordenam entre si; nó sem número não entra na ordem. **[novo]**
+  ordenam entre si; nó sem número não entra na ordem. **[existe]**
 - O3. A ordem é restrição (precedência 2): o posicionador nunca deixa dois
   nós ordenados trocarem de lugar ao longo do eixo; perpendicular ao eixo,
-  eles se movem livremente, sob as outras regras. **[novo]**
+  eles se movem livremente, sob as outras regras. Nós ordenados também não
+  se sobrepõem ao longo do eixo (a ordem não depende da colisão para ficar
+  limpa) e nascem já ordenados. **[existe]** (não vale para container com
+  filhos)
 - O4. Ordem com reta e camadas resolve árvore, organograma e diagrama em
   níveis (uma região por nível, ordenável na horizontal); raias (uma faixa
   ordenável por raia); linha do tempo e sequência (mensagens numa região
   ordenável na vertical). Alinhamento ("na mesma linha") é uma região reta
-  rígida, sem ordem. **[novo]**
+  rígida, sem ordem. **[existe]** (as primitivas; ver o exemplo `forces`)
 
 ### 6.4 O que hoje já é uma região
 
@@ -406,8 +414,9 @@ Fixar um nó pelo arrasto vale só na sessão; a descrição não muda. Decidido
 | N2 | desenhar as formas declaradas |
 | A4 | desenhar a espessura declarada |
 | A7 | rotear e desenhar o laço |
-| Seção 6 | sintaxe de região; reescrever os cinco mecanismos sobre ela, com o perfil R1 (as forças por tag e o atrator central mudam de perfil) |
-| 6.5 | regiões ordenáveis e posição na ordem |
+| R3a, O3 | regra rígida e ordem em container com filhos |
+| R7 | aviso de conflito entre regras rígidas além de dois pontos |
+| R4 | zona de contorno livre (polígono) |
 | T4, seção 9 | aviso de conflito de regras |
 | V4 | desvio ao vivo em diagramas grandes |
 | V5 | texto de aresta como obstáculo |

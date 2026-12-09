@@ -27,7 +27,11 @@ Decisões que ela fixou:
   `constraint` e `pin`, com o perfil da zona de força do ADR-0011 (rampa
   linear limitada do contorno externo ao interno).
 - **Ordem** é propriedade do nó dentro de uma região ordenável; alinhar é
-  região reta rígida.
+  região reta rígida. **No código desde 2026-12-09** (regiões e ordem
+  juntas), com sintaxe `regions:` no topo + `region:`/`order:` no nó (região
+  anônima inline permitida, para não exigir um nome só para fixar um nó);
+  `pin`, `constraint`, `attractTo`, `repelFrom` saíram em corte seco. Regra
+  rígida e ordem ainda não valem para container com filhos.
 - **Estratégia** é configuração do motor único, não motor alternativo.
 - Fixar pelo arrasto não altera a descrição. Laço (aresta de um nó para ele
   mesmo) é permitido.

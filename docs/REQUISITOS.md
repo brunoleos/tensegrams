@@ -66,17 +66,19 @@ Testes: `tests/layout/registry.test.js`,
 
 - ✏️ A1. Há um motor só, físico e vivo; não há seletor de Layout. (Os motores
   `live` v1, `custom` e `off` saíram em 2026-12-05.)
-- ✏️ A2. Nó com `pin` fica no pin (`tests/integration.test.js`).
+- ✏️ A2. Nó num ponto rígido (`region: { shape: point, x, y, k: rigid }`,
+  o antigo `pin`) fica no ponto (`tests/integration.test.js`,
+  `tests/dsl/regions-ir.test.js`).
 - ✏️ A3. Nós que compartilham collision layer são separados até não haver
   sobreposição (critério M1).
 - Observáveis da sessão (`bounds`, energia cinética finita com nó pinado,
   limite de velocidade com nós empilhados de verdade):
   `tests/layout/engine-observables.test.js`.
 - ✏️ A4. O motor expõe o contrato de sessão (`positions`, `containers`,
-  `bounds`, `on`, `update`, `tick`, `stop`, `alpha`). O modelo de forças é o
-  de DECISOES.md (atrator central, atrator-região, forças por tag, reação das
-  arestas, colisão por layers); não é mais "só atrator central e arestas
-  passivas".
+  `bounds`, `on`, `update`, `tick`, `stop`, `alpha`, `regions`). O modelo de
+  forças: colisão, regiões (inclusive as internas: atrator central e coesão
+  de container, no perfil linear limitado) e, opcional, a reação das arestas
+  (mola). Forças por tag (`attractTo`/`repelFrom`) saíram em 2026-12-09.
 
 ## F-0003 · Estilos de aresta
 
@@ -138,10 +140,8 @@ Testes: `tests/dsl/collision-attrs.test.js`,
   `container-bodies.test.js`).
 - ✏️ A5. `weight` fora de [0, 1] é grampeado e gera aviso; `nodeLayers` gera
   aviso com a migração (`collision-attrs.test.js`).
-- ✏️ A6. Intensidades de `attractTo`/`repelFrom` não são pesos de colisão:
-  aceitam qualquer valor não negativo (antes eram grampeadas em 1 sem aviso,
-  e o exemplo `forces` perdia as forças 2 e 3). O motor lê a intensidade:
-  3 puxa mais que 1 (`engine-observables.test.js`).
+- ❌ A6. `attractTo`/`repelFrom` saíram em 2026-12-09 (viraram regiões
+  ancoradas numa camada; ver F-0020).
 
 ## F-0006 · Filtro de camadas
 
@@ -198,7 +198,7 @@ Testes: `tests/layout/adapters/live.test.js`,
 - ✏️ A7. Toque longo (450 ms) antes de arrastar (celular) fixa o nó onde foi
   solto (`e2e/21-drag-pin.spec.js`, com eventos de toque sintéticos); o menu
   de contexto não abre no toque: ⚠️ sem teste.
-- ✏️ A8. Nó com `pin` na DSL volta ao pin ao ser solto
+- ✏️ A8. Nó num ponto rígido da DSL volta ao ponto ao ser solto
   (`live-interaction.test.js`, `live.test.js`).
 
 ## F-0010 · Abas e destaque de sintaxe
@@ -300,3 +300,32 @@ Testes: `e2e/07-mobile.spec.js`.
 - ✅ A2. O toggle do drawer esconde o textarea.
 - ✅ A3. Um dedo no fundo desloca o viewport.
 - ✅ A4. Pinch de dois dedos dá zoom.
+
+## F-0020 · Regiões e ordem
+
+Testes: `tests/layout/regions.test.js`, `tests/layout/region-engine.test.js`,
+`tests/layout/regions-world.test.js`, `tests/dsl/regions-ir.test.js`,
+`tests/renderer/regions.test.js`, `e2e/23-regions.spec.js`.
+
+- ✅ A1. Bloco `regions:` com zonas point, line, segment, circle, ring, rect,
+  frame; erro de forma ou parâmetro vira aviso e a região é ignorada.
+- ✅ A2. O nó entra com `region:` (nome, lista ou região anônima inline);
+  região desconhecida gera aviso.
+- ✅ A3. Perfil linear limitado: atrair é zero no núcleo, cresce na rampa e
+  satura em `k`; repelir é `k` no núcleo e cai até zero no alcance; `reach: 0`
+  é degrau.
+- ✅ A4. `k: rigid`: atrair leva o centro ao núcleo (num círculo ou
+  retângulo, o nó inteiro dentro); repelir leva para fora do alcance.
+- ✅ A5. Âncora num nó (a região anda com ele, inclusive no arrasto) ou no
+  centro de uma camada de visão.
+- ✅ A6. `targets: all` ou camadas: a região age sobre nós que não a declaram.
+- ✅ A7. Ordem: numa região com `order: x|y`, os nós com `order` ficam na
+  ordem declarada ao longo do eixo, separados nele, também depois de um
+  arrasto que tenta invertê-la; nascem já ordenados.
+- ✅ A8. `draw: true` desenha a região (tracejada, no fundo; cor pelo efeito).
+- ✅ A9. O atrator central e a coesão de container são regiões internas no
+  mesmo perfil; dentro do alcance, a mesma força de antes.
+- ✅ A10. `pin`, `constraint`, `attractTo`, `repelFrom` saíram; cada um gera
+  aviso com a migração.
+- ⚠️ A11. Regra rígida e `order` em container com filhos ainda não valem
+  (aviso; sem implementação).

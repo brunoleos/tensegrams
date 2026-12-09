@@ -98,10 +98,9 @@ Presets aceitos: `none`, `filledArrow`, `outlineArrow`, `crowfoot`, `diamond`, `
 | `overlap` | Lista de camadas de sobreposição: nós com camada em comum podem se sobrepor (por padrão, nenhum se sobrepõe) |
 | `weight` | `0..1` — quem cede quando dois nós se separam (padrão: `collision.weight` da config, 0,5) |
 | `size` | `[w, h]` — tamanho explícito |
-| `pin` | `[x, y]` — posição fixa em coordenadas de mundo |
 | `padding` | Folga interna do container (px) |
-| `attractTo`, `repelFrom` | Mapas `{tag: força}` — atração/repulsão por tag (efeito visível no layout `live`) |
-| `constraint` | Mapa `{type: axis-x\|axis-y\|rect\|circle\|parent-bounds, ...}` — restrição de movimento |
+| `region` | Nome de uma região do bloco `regions:`, lista de nomes, ou região anônima inline (ver Regiões) |
+| `order` | Número — posição do nó numa região ordenável |
 
 ### Atributos de aresta
 
@@ -184,7 +183,7 @@ A propriedade `hasChildren` é derivada da topologia (existe outro nó cujo `par
 
 ## Arquitetura
 
-**Motor de layout** — um só, físico e vivo (`src/physics/`, compilado da IR por `src/layout/compile-world.js`, exposto pelo adapter `live`). Forças: atrator central, atrator-região por container, forças por tag (`attractTo`/`repelFrom`) e colisão por collision layers (contato proporcional à penetração; containers com filhos são corpos compostos). Honra `pin` e `constraint`. Assenta sozinho: emite `end` quando nenhum nó se move mais que 0,1 px/tick por 20 ticks. Objetivo, critérios e o modelo de arestas em teste: [docs/DECISOES.md](docs/DECISOES.md).
+**Motor de layout** — um só, físico e vivo (`src/physics/`, compilado da IR por `src/layout/compile-world.js`, exposto pelo adapter `live`). Forças: colisão (todo par se separa, salvo camada de sobreposição; contato proporcional à penetração; containers com filhos são corpos compostos) e regiões de atração-repulsão (`src/layout/regions.js`, `region-engine.js`), inclusive as internas: o atrator central e a coesão de container, no mesmo perfil linear limitado. Assenta sozinho: emite `end` quando nenhum nó se move mais que 0,1 px/tick por 20 ticks. Objetivo, critérios e o modelo de arestas em teste: [docs/DECISOES.md](docs/DECISOES.md).
 
 **Edge routers** (`src/routing/routers/`)
 - `orthogonal` (padrão) — Manhattan
@@ -229,9 +228,11 @@ O renderer faz **culling por viewport** (só desenha elementos dentro do retâng
 │   │   ├── compile-world.js # IR → mundo físico (o motor)
 │   │   ├── container-bodies.js # containers como corpos compostos
 │   │   ├── stress-seed.js   # semente de cold start por stress
+│   │   ├── regions.js       # zonas das regiões e perfil de força (puro)
+│   │   ├── region-engine.js # regiões no motor: força, regra rígida, ordem
 │   │   └── adapters/live/index.js
 │   ├── physics/             # world, solver, integrator, collision, spatial-grid,
-│   │                        # contributors/{central,tag-forces,connectivity-spring}, constraints/
+│   │                        # contributors/connectivity-spring
 │   ├── routing/
 │   │   ├── {router,registry,geometry,crossings,face-select}.js
 │   │   ├── {anchor-utils,clip-anchors,obstacle-route}.js
@@ -292,7 +293,7 @@ Os dois modos compartilham o mesmo estado: editar num atualiza o outro.
 
 ### Separação de responsabilidade — DSL vs config
 
-- **DSL — configs de alto nível.** Estrutura do diagrama (nós, arestas, containers, hierarquia) e regras de comportamento que mudam o *significado* da cena: quais elementos colidem entre si, se uma aresta atravessa a parede de um container, em qual face um anchor pousa, layers, constraints físicas.
+- **DSL — configs de alto nível.** Estrutura do diagrama (nós, arestas, containers, hierarquia) e regras de comportamento que mudam o *significado* da cena: quais elementos colidem entre si, se uma aresta atravessa a parede de um container, em qual face um anchor pousa, camadas, regiões.
 - **Config — configs de baixo nível.** Knobs algorítmicos do motor que não afetam topologia nem regra visível: feel da animação (`center`, `damping`, `collisionK`, resfriamento), `collision.nodePad`/`edgePad`.
 
 ### Sobreposição
@@ -347,6 +348,49 @@ collision:
 
 Há ainda um **solver físico de routing** (`src/routing/physics/`) opt-in via `routing.engine: physics` na config: substitui o caminho algébrico por um relaxamento força-dirigido das arestas (snap discreto de portas, seleção de face anti-cruzamento, fissão/fusão de feixes). Default permanece o roteador algébrico.
 
+### Regiões
+
+Regiões de atração-repulsão (docs/ESPECIFICACAO.md, seção 6): lugares do
+plano que puxam, empurram ou prendem o **centro** dos nós. Declaradas num
+bloco `regions:` no topo; o nó entra com `region:` (nome, lista, ou região
+anônima inline) e, numa região ordenável, `order:`.
+
+```yaml
+regions:
+  nivel1:   { shape: line, y: 0, k: rigid, order: x, draw: true }
+  proibida: { shape: rect, x: 0, y: 200, w: 300, h: 100, effect: repel, targets: all }
+  orbita:   { shape: ring, x: 0, y: 0, r: [200, 260], anchor: hub }
+
+ceo:  { region: nivel1, order: 1 }
+cto:  { region: nivel1, order: 2 }
+fixo: { region: { shape: point, x: 0, y: 0, k: rigid } }   # fixa o nó
+```
+
+| Chave | Valores |
+|---|---|
+| `shape` | `point` (x, y) · `line` (y = horizontal, x = vertical, ou from/to) · `segment` (from, to) · `circle` (x, y, r) · `ring` (x, y, r: [interno, externo]) · `rect` (x, y, w, h; canto de cima à esquerda) · `frame` (rect + `band`, a faixa junto à borda) |
+| `effect` | `attract` (padrão) ou `repel` |
+| `k` | força plena (padrão 4), ou `rigid` (regra que sempre vale) |
+| `reach` | largura da rampa em px (padrão 120); `0` = degrau |
+| `anchor` | id de nó (a região anda com ele) ou `{ layer: camada }` (centro dos nós da camada de visão) |
+| `targets` | `all`, ou lista de camadas de visão: age também sobre nós que não declaram a região |
+| `order` | `x` ou `y`: os membros com `order` ficam nessa ordem ao longo do eixo, sem se sobrepor nele |
+| `draw` | `true` desenha a região (tracejada, no fundo) |
+
+**Perfil** (zona de força do ADR-0011): linear e limitado. Atrair: zero no
+núcleo, cresce em linha reta na rampa, `k` além dela. Repelir: `k` no núcleo,
+cai em linha reta até zero na borda do alcance. Regra rígida: atrair leva o
+centro ao núcleo (num círculo ou retângulo, o nó inteiro fica dentro); repelir
+leva para fora do alcance. As forças escalam com a temperatura do motor e se
+somam às outras: o equilíbrio emerge do balanço, não é garantido; para
+garantir, use `k: rigid`.
+
+O atrator central e a coesão dos containers são regiões internas no mesmo
+perfil (config `live.center`/`centerReach`, `live.regionK`/`regionReach`).
+`pin`, `constraint`, `attractTo` e `repelFrom` saíram (corte seco): viram aviso
+com a migração. Regra rígida e `order` ainda não valem para containers com
+filhos (aviso).
+
 ### Layer filter
 
 Os chips de layer (segunda linha do header do preview) toggle a visibilidade por tag. O filtro é aplicado no IR (não via CSS): nós escondidos são removidos antes do layout, então o live mode redistribui os que sobraram. Esconder um container esconde toda sua subtree.
@@ -370,13 +414,13 @@ collision:
   edgePad: 8
 ```
 
-`center` (rigidez do atrator central) e `damping` controlam o *feel* da animação; `collision: false` desliga a separação. `collision.nodePad`/`edgePad` são globais. Chaves desconhecidas são preservadas (forward-compat).
+`center` (atrator central: força por px até `centerReach`, depois constante) e `damping` controlam o *feel* da animação; `collision: false` desliga a separação. `collision.nodePad`/`edgePad` são globais. Chaves desconhecidas são preservadas (forward-compat).
 
 ### Arrasto
 
 - Arrastar e soltar: o nó volta às forças.
 - **Shift + arrastar** (desktop) ou **toque longo e arrastar** (celular): o nó fica fixo onde foi solto, inclusive depois de editar a DSL. Arrastar de novo sem o gesto o devolve às forças.
-- Nó com `pin` na DSL sempre volta ao pin.
+- Nó num ponto rígido da DSL (`region: { shape: point, x, y, k: rigid }`) sempre volta ao ponto.
 - Por padrão (`interactionMode: frozen`), durante o arrasto os outros nós congelam.
 
 Pra simulação contínua durante o arrasto:
