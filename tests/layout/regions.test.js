@@ -65,6 +65,10 @@ describe('regionForce — perfil linear limitado (ADR-0011)', () => {
     near(g(70)[0], 2, 'meio da rampa');
     assert.deepEqual(g(130), [0, 0]);
   });
+  test('atrair: dentro de um núcleo com área (retângulo), nenhuma força — não puxa para a borda', () => {
+    const z = { type: 'rect', x: 0, y: 0, w: 100, h: 100 };
+    assert.deepEqual(regionForce('attract', 4, 50, queryZone(z, 90, 50), 90, 50), [0, 0]);
+  });
   test('reach 0 é degrau: atrai com k fora do núcleo; repele só dentro', () => {
     near(f('attract', 3, 0)[0], -4);
     assert.deepEqual(f('repel', 3, 0), [0, 0]);
@@ -82,6 +86,9 @@ describe('rigidTarget e shrinkForNode — regra rígida', () => {
     const t = rigidTarget('repel', 20, queryZone(z, 95, 50), 95, 50);
     near(t[0], 120); near(t[1], 50);
     assert.equal(rigidTarget('repel', 20, queryZone(z, 130, 50), 130, 50), null);
+    const ramp = rigidTarget('repel', 20, queryZone(z, 110, 50), 110, 50);
+    assert.ok(ramp, 'na rampa (10 px do núcleo, alcance 20): também é empurrado');
+    near(ramp[0], 120); near(ramp[1], 50);
   });
   test('retângulo e círculo encolhem para o nó caber inteiro', () => {
     assert.deepEqual(shrinkForNode({ type: 'rect', x: 0, y: 0, w: 100, h: 50 }, 20, 10), { type: 'rect', x: 20, y: 10, w: 60, h: 30 });

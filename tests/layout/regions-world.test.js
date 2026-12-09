@@ -37,6 +37,11 @@ b: { region: nivel, order: 2 }
       assert.ok(xs[i + 1][0] - xs[i][0] >= 140 + 24 - 0.5, `ordem/separação ${i}: ${xs[i][0]} → ${xs[i + 1][0]}`);
     }
   });
+  test('nascem já na ordem (cold start), antes de qualquer passo', () => {
+    const s = startLayoutV2(buildIR(parse(SRC)), {});
+    const xs = ['a', 'b', 'c', 'd'].map((id) => center(s, id)[0]);
+    for (let i = 0; i + 1 < xs.length; i++) assert.ok(xs[i] <= xs[i + 1], JSON.stringify(xs));
+  });
   test('arrastar um nó para o outro lado não inverte a ordem', () => {
     const s = run(SRC, { live: { interactionMode: 'flow' } });
     const [cx] = center(s, 'c');
@@ -109,5 +114,37 @@ describe('atrator central no perfil linear limitado (R1)', () => {
     const s = run(`a: {}\n`, { live: { seedPositions: new Map([['a', { x: 3000, y: 0, width: 140, height: 48 }]]), seedAlpha: 1 } });
     const [x, y] = center(s, 'a');
     assert.ok(Math.hypot(x, y) < 600, `a terminou a ${Math.hypot(x, y).toFixed(0)} px da origem`);
+  });
+});
+
+describe('regiões e nós fixos ou âncoras', () => {
+  test('a região não age sobre o próprio nó que a ancora (senão ele foge dela)', () => {
+    const s = run(`
+regions:
+  r: { shape: point, x: 0, y: 0, effect: repel, k: 8, reach: 300, anchor: hub, targets: all }
+connections:
+  - [hub, a]
+hub: {}
+a: {}
+`);
+    const [x, y] = center(s, 'hub');
+    assert.ok(Math.hypot(x, y) < 200, `hub fugiu para ${x.toFixed(0)}, ${y.toFixed(0)}`);
+  });
+  test('regra rígida não move nó fixo (ponto rígido vence)', () => {
+    const s = run(`
+regions:
+  fixo: { shape: point, x: 0, y: 0, k: rigid }
+  linha: { shape: line, y: 300, k: rigid }
+connections:
+  - [a, b]
+a: { region: [fixo, linha] }
+b: { region: linha }
+`);
+    // b (livre) faz o motor andar; a reta rígida vale para b, não para a.
+    // O ponto vem antes da reta: sem o filtro de `pinned`, a reta seria a
+    // última projeção e levaria a para y = 300.
+    assert.ok(Math.abs(center(s, 'b')[1] - 300) < 1e-6, 'b na reta');
+    const [x, y] = center(s, 'a');
+    assert.ok(Math.abs(x) < 1e-6 && Math.abs(y) < 1e-6, `a foi para ${x}, ${y}`);
   });
 });
