@@ -44,9 +44,11 @@ const DEFAULTS = {
   // Atrator central = região interna: ponto na origem que atrai todo corpo,
   // no perfil linear limitado (ESPECIFICACAO R1). `center` é a inclinação
   // (força por px) dentro do alcance `centerReach`; além dele, satura em
-  // center·centerReach. Até 600 px é o mesmo atrator de antes (k·d).
+  // center·centerReach. Até 2000 px é o mesmo atrator de antes (k·d). Com
+  // 600 px a cena de 100 nós (raio > 600) ficava frouxa: inserir um nó
+  // deslocava a cena 166 px em vez de 31 px (bancada, syn:100, addNode).
   center: 0.012,
-  centerReach: 600,
+  centerReach: 2000,
   damping: 0.82,
   // Contato P puro (ADR-0011): f = Kp·pen. O termo integral (Ki 0,04) mantinha
   // ciclo-limite e dobrava o tempo de assentamento; saiu do motor. Kp 0,9 com

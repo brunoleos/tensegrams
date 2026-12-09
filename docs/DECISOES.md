@@ -32,6 +32,11 @@ Decisões que ela fixou:
   anônima inline permitida, para não exigir um nome só para fixar um nó);
   `pin`, `constraint`, `attractTo`, `repelFrom` saíram em corte seco. Regra
   rígida e ordem ainda não valem para container com filhos.
+  Bancada antes (508e95a) e depois: exemplos e syn:30/100 iguais dentro do
+  ruído (0 sobreposições; syn:100 382→374 cruzamentos, Δ após edição
+  9,3→9,9 px). O alcance do atrator central ficou em 2000 px: com 600 px a
+  cena de 100 nós (raio maior que 600) ficava frouxa e inserir um nó a
+  deslocava 166 px em vez de 31 px.
 - **Estratégia** é configuração do motor único, não motor alternativo.
 - Fixar pelo arrasto não altera a descrição. Laço (aresta de um nó para ele
   mesmo) é permitido.

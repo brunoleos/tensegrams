@@ -72,7 +72,7 @@ b: { region: anel }
   test('arrastar o hub leva o anel junto', () => {
     const s = run(SRC, { live: { interactionMode: 'flow' } });
     for (let i = 0; i < 40; i++) { s.update({ drag: { id: 'hub', x: 900, y: 700 } }); s.tick(); }
-    for (const id of ['a', 'b']) { const d = dist(s, id); assert.ok(d >= 200 - 1e-6 && d <= 240 + 1e-6, `${id} a ${d} do hub arrastado`); }
+    for (const id of ['a', 'b']) { const d = dist(s, id); assert.ok(d >= 200 - 1e-3 && d <= 240 + 1e-3, `${id} a ${d} do hub arrastado`); } // float32 longe da origem
   });
 });
 
@@ -108,12 +108,12 @@ a: {}
 });
 
 describe('atrator central no perfil linear limitado (R1)', () => {
-  test('um nó longe (3000 px) é puxado para dentro do alcance (600 px)', () => {
+  test('um nó longe (6000 px) é puxado para dentro do alcance (2000 px)', () => {
     // Além do alcance a força satura (não cresce com a distância): o nó
     // anda com força constante e entra no alcance antes do motor esfriar.
-    const s = run(`a: {}\n`, { live: { seedPositions: new Map([['a', { x: 3000, y: 0, width: 140, height: 48 }]]), seedAlpha: 1 } });
+    const s = run(`a: {}\n`, { live: { seedPositions: new Map([['a', { x: 6000, y: 0, width: 140, height: 48 }]]), seedAlpha: 1 } });
     const [x, y] = center(s, 'a');
-    assert.ok(Math.hypot(x, y) < 600, `a terminou a ${Math.hypot(x, y).toFixed(0)} px da origem`);
+    assert.ok(Math.hypot(x, y) < 2000, `a terminou a ${Math.hypot(x, y).toFixed(0)} px da origem`);
   });
 });
 

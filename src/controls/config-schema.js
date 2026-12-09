@@ -19,7 +19,7 @@ export const SCHEMA = [
   // ----- live adapter -----
   { path: ['live', 'center'],           type: 'number', min: 0, max: 1,    step: 0.001, default: 0.012,
     help: 'Atrator central: força por px de distância à origem (dentro do alcance; além dele, satura).' },
-  { path: ['live', 'centerReach'],      type: 'number', min: 0, max: 5000, step: 10,    default: 600,
+  { path: ['live', 'centerReach'],      type: 'number', min: 0, max: 5000, step: 10,    default: 2000,
     help: 'Alcance do atrator central (px): a força cresce até aqui e depois fica constante.' },
   { path: ['live', 'damping'],          type: 'number', min: 0, max: 1,    step: 0.01, default: 0.82,
     help: 'Amortecimento (fração de velocidade que sobrevive a cada tick).' },
