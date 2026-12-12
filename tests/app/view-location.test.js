@@ -89,6 +89,10 @@ describe('frameBounds — o que "Ajustar" enquadra', () => {
     ];
     assert.deepEqual(frameBounds({ bounds, regions }), { x: -400, y: -260, width: 750, height: 570 });
   });
+  test('anel: conta a borda de fora', () => {
+    const regions = [{ zone: { type: 'ring', x: 50, y: 50, r0: 100, r1: 200 } }];
+    assert.deepEqual(frameBounds({ bounds, regions }), { x: -150, y: -150, width: 400, height: 400 });
+  });
   test('sem bounds válidos: devolve como veio', () => {
     assert.equal(frameBounds(null), null);
     assert.deepEqual(frameBounds({ bounds: { x: 0, y: 0, width: 0, height: 0 } }), { x: 0, y: 0, width: 0, height: 0 });
