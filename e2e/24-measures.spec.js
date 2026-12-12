@@ -44,6 +44,15 @@ test('nó sem size se ajusta ao texto; rótulo curto fica no mínimo', async ({ 
   });
   expect(fit.left).toBeGreaterThanOrEqual(8);
   expect(fit.right).toBeGreaterThanOrEqual(8);
+  // A largura vem da fonte real do navegador (não da tabela de fora dele):
+  // texto medido num canvas + uma linha de margem de cada lado, par.
+  const expected = await page.evaluate(() => {
+    const ctx = document.createElement('canvas').getContext('2d');
+    ctx.font = '500 13px -apple-system, "Segoe UI", Roboto, sans-serif';
+    const w = ctx.measureText('Serviço de conciliação de pagamentos internacionais').width;
+    return Math.ceil((w + 32) / 2) * 2;
+  });
+  expect(longo.width).toBe(expected);
 });
 
 test('variáveis, line e referência ao tamanho de outro nó', async ({ page }) => {
