@@ -13,6 +13,16 @@ function makeG() {
 }
 
 describe('renderEdges', () => {
+  test('thickness declarado vira espessura inline; sem ele volta ao tema (P8)', () => {
+    const g = makeG();
+    const routed = new Map([['e1', { points: [{ x: 0, y: 0 }, { x: 100, y: 0 }], sourceAnchor: {}, targetAnchor: {} }]]);
+    renderEdges(g, { edges: [{ id: 'e1', source: 'a', target: 'b', label: '', layers: [], thickness: 4 }] }, routed);
+    const path = g.children[0].querySelector('path.edge-path');
+    assert.equal(path.style.strokeWidth, '4');
+    renderEdges(g, { edges: [{ id: 'e1', source: 'a', target: 'b', label: '', layers: [] }] }, routed);
+    assert.ok(!path.style.strokeWidth);
+  });
+
   test('creates a path for each edge', () => {
     const g = makeG();
     const ir = { edges: [{ id: 'e1', source: 'a', target: 'b', label: '', layers: [] }] };

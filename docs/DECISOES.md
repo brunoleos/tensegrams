@@ -54,10 +54,19 @@ Decisões que ela fixou:
   mudança, `syn:100` × 5 seeds): 0 sobreposições, cruzamentos e deslocamento
   após edição iguais dentro do ruído (2,2–5,9 px nos dois). Conferido por
   `tests/layout/translation-invariance.test.js`.
-- **Próximas premissas, já decididas** (ESPECIFICACAO 1.1 e 14): nenhuma
-  dimensão em pixels (`1` = borda mais fina, `line` = linha de texto,
-  variáveis e referências entre elementos), o zoom não muda o layout, zoom
-  sem porcentagem, escala aninhada.
+- **Sem pixels (2026-12-12, premissa do autor).** Toda medida é um número
+  na unidade do diagrama (`1` = a borda mais fina; `line` = uma linha de
+  texto = 16) ou uma expressão com `vars:` e com o tamanho de outro nó
+  (`a.width`). A unidade vale numericamente o que o "px" valia, então nenhum
+  diagrama precisou de conversão. O nó sem `size` se ajusta ao texto, com
+  mínimo de 140 × 48 (rótulos curtos dão nós iguais, como antes). No
+  navegador o texto é medido com a fonte real; fora dele (testes, bancada),
+  por uma tabela fixa, para o resultado ser o mesmo em qualquer máquina. O
+  tamanho de um nó não cita container com filhos nem fecha ciclo. A borda
+  padrão passou de 1,5 para 1 (é a unidade); `border` e `thickness` são
+  desenhados. Config continua só com números, na mesma unidade.
+- **Próximas premissas, já decididas** (ESPECIFICACAO 1.1 e 14): o zoom não
+  muda o layout, zoom sem porcentagem, escala aninhada.
 - **Estratégia** é configuração do motor único, não motor alternativo.
 - Fixar pelo arrasto não altera a descrição. Laço (aresta de um nó para ele
   mesmo) é permitido.

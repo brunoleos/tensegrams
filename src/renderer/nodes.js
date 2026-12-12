@@ -1,4 +1,5 @@
-import { ensureEl, createSvgEl } from './ensure-el.js';
+import { ensureEl, createSvgEl, setStrokeWidth } from './ensure-el.js';
+import { LINE } from '../dsl/text-metrics.js';
 
 // View-state is passed in by the pipeline. The renderer does NOT read
 // it from the IR — keeps the SVG layer agnostic of how selection /
@@ -72,11 +73,45 @@ function placeLeaf(el, node, rect) {
   const r = el.querySelector('.node-rect');
   r.setAttribute('width', rect.width);
   r.setAttribute('height', rect.height);
+  setBorder(r, node);
   const label = el.querySelector('.node-label');
   label.setAttribute('x', rect.width / 2);
-  label.setAttribute('y', rect.height / 2 + 5);
-  label.textContent = node.label;
+  setLabelLines(label, node.label, rect.width / 2, rect.height / 2);
   el.setAttribute('data-layers', node.layers.join(' '));
+}
+
+// Espessura da borda declarada (`border`, em unidades; 1 = a mais fina). Sem
+// declaração vale o tema (CSS).
+function setBorder(rectEl, node) {
+  setStrokeWidth(rectEl, node.border);
+}
+
+// Rótulo centrado no nó, uma linha de texto por linha do rótulo (`\n`).
+// A altura da linha é LINE (a mesma do tamanho automático do nó).
+function setLabelLines(label, text, cx, cy) {
+  const lines = String(text ?? '').split('\n');
+  if (lines.length === 1) {
+    label.setAttribute('y', cy + 5);
+    if (label.childElementCount || label.textContent !== lines[0]) label.textContent = lines[0];
+    delete label.dataset.lines;
+    return;
+  }
+  const key = lines.join('\n');
+  if (label.dataset.lines !== key) {
+    label.textContent = '';
+    for (const l of lines) {
+      const t = createSvgEl('tspan');
+      t.textContent = l;
+      label.appendChild(t);
+    }
+    label.dataset.lines = key;
+  }
+  const y0 = cy + 5 - ((lines.length - 1) * LINE) / 2;
+  label.removeAttribute('y');
+  Array.from(label.children).forEach((t, i) => {
+    t.setAttribute('x', cx);
+    t.setAttribute('y', y0 + i * LINE);
+  });
 }
 
 function placeContainer(el, node, rect, isCollapsed) {
@@ -84,6 +119,7 @@ function placeContainer(el, node, rect, isCollapsed) {
   const r = el.querySelector('.node-rect');
   r.setAttribute('width', rect.width);
   r.setAttribute('height', rect.height);
+  setBorder(r, node);
   const header = el.querySelector('.container-header');
   if (header) {
     header.setAttribute('width', rect.width);

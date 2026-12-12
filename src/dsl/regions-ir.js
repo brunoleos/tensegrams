@@ -61,7 +61,7 @@ export function parseRegion(name, attrs, line, ir) {
   let reach = DEFAULT_REACH;
   if (attrs.reach != null) {
     reach = num(attrs.reach);
-    if (!Number.isFinite(reach) || reach < 0) { warn(`reach "${attrs.reach}" inválido (px ≥ 0)`); reach = DEFAULT_REACH; }
+    if (!Number.isFinite(reach) || reach < 0) { warn(`reach "${attrs.reach}" inválido (número ≥ 0, em unidades)`); reach = DEFAULT_REACH; }
   }
 
   let anchor = null;

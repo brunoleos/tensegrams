@@ -195,17 +195,24 @@ cache:
 # k: rigid é regra que sempre vale. draw: true desenha a região.
 # Não há posição absoluta: toda região tem uma âncora (anchor) e x, y são
 # deslocamentos a partir dela.
+# Não há pixels: toda medida é um número na unidade do diagrama (1 = a borda
+# mais fina; line = uma linha de texto) ou uma conta com variáveis (vars) e
+# com o tamanho de outro nó (hub.width).
 
 options:
   title: Demo de regiões
 
+vars:
+  raio: 200            # raio interno do anel
+  faixa: 40            # largura do anel
+
 regions:
   # Anel rígido em volta do hub (anchor: a região anda com ele).
-  anel:     { shape: ring, r: [200, 240], anchor: hub, k: rigid, draw: true }
-  # Trilho: reta rígida 320 abaixo do hub, com ordem ao longo de x (order no nó).
-  trilho:   { shape: line, y: 320, anchor: hub, k: rigid, order: x, draw: true }
+  anel:     { shape: ring, r: [raio, raio + faixa], anchor: hub, k: rigid, draw: true }
+  # Trilho: reta rígida 20 linhas abaixo do hub, com ordem ao longo de x (order no nó).
+  trilho:   { shape: line, y: 20 * line, anchor: hub, k: rigid, order: x, draw: true }
   # Área proibida, acima e à esquerda do hub: repele todo nó (targets: all).
-  proibida: { shape: rect, x: -240, y: -230, w: 160, h: 140, anchor: hub, effect: repel, targets: all, draw: true }
+  proibida: { shape: rect, x: -(raio + faixa), y: -230, w: hub.width + 20, h: 140, anchor: hub, effect: repel, targets: all, draw: true }
 
 connections:
   - [hub, orbit1]

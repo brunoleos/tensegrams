@@ -49,8 +49,9 @@ export const NODE_ATTRS = new Set([
   'viewLayers',
   'overlap',     // camadas de sobreposição: nós com camada em comum podem se sobrepor
   'weight',      // 0..1, quem cede na separação (ADR-0021); padrão na config
-  'size',
+  'size',        // [largura, altura] | auto — número, expressão ou auto por dimensão (P8)
   'padding',
+  'border',      // espessura da borda, em unidades (1 = a mais fina)
   'region',      // nome, lista de nomes ou região anônima (ESPECIFICACAO 6)
   'order',       // posição numa região ordenável
   'shape',       // 'rect' (default) | 'circle' | 'diamond' | 'polygon' | 'star'
@@ -67,6 +68,7 @@ export const EDGE_ATTRS = new Set([
   'onHidden',
   'startStyle',
   'endStyle',
+  'thickness',   // espessura do traço, em unidades (1 = a borda mais fina)
   'style',       // { strokeWidth?: number, edgePad?: number } (fase 5.x)
   'endpoints',   // { source?: { edgeLayers?, side? }, target?: { edgeLayers?, side? } }
 ]);
@@ -88,6 +90,7 @@ export const RESERVED_TOP_KEYS = new Set([
   'options',
   'connections',
   'regions',
+  'vars',
 ]);
 
 // Preset names for arrow / endpoint shapes. The renderer maps each to

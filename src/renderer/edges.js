@@ -1,4 +1,4 @@
-import { ensureEl, createSvgEl } from './ensure-el.js';
+import { ensureEl, createSvgEl, setStrokeWidth } from './ensure-el.js';
 import { markerUrl } from './edge-end-styles.js';
 import { midPoint } from '../routing/geometry.js';
 
@@ -18,6 +18,8 @@ export function renderEdges(group, ir, routedEdges, opts = {}) {
 
     const path = el.querySelector('path.edge-path');
     path.setAttribute('d', edgeD(re, cornerRadius));
+    // Espessura declarada (`thickness`, em unidades); sem ela vale o tema.
+    setStrokeWidth(path, e.thickness);
     // startStyle attaches at the `from` endpoint (source); endStyle at
     // `to` (target). Both fall back to safe defaults applied by the IR
     // builder so we never see undefined here.

@@ -6,7 +6,7 @@
 // adapters can read them without a parser change):
 //
 //   live:      { ...knobs do motor físico }
-//   collision: { nodePad: <px>, edgePad: <px>, avoidNodes: <bool>, weight: <0..1> }
+//   collision: { nodePad: <unidades>, edgePad: <unidades>, avoidNodes: <bool>, weight: <0..1> }
 //   router:    { ...router knobs }
 //   routing:   { engine: physics, ... } (routing físico antigo, F-0017)
 //

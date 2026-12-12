@@ -34,6 +34,7 @@ import {
 } from './attr-set.js';
 import { didYouMean } from './diagnostics.js';
 import { parseRegion, parseNodeRegions, resolveNodeRegions, MIGRATED_NODE_ATTRS } from './regions-ir.js';
+import { resolveMeasures } from './measures.js';
 
 const DEFAULT_NODE_SIZE = { width: 140, height: 48 };
 const DEFAULT_CONTAINER_PADDING = 24;
@@ -57,6 +58,11 @@ export function buildIR(parsed) {
     warnings: [...(parsed.warnings || [])],
     regions: new Map(),         // nome → região normalizada (dsl/regions-ir.js)
   };
+
+  // --- medidas (P8): vars, expressões e tamanho dos nós. Troca, em `parsed`,
+  // cada expressão pelo número; daqui para baixo só há números. ---
+  const measures = resolveMeasures(parsed, ir);
+  ir.vars = measures.vars;
 
   // --- regions (antes dos nós: o nó pode citar regiões por nome) ---
   for (const [name, def] of parsed.regions || []) {
@@ -173,6 +179,13 @@ export function buildIR(parsed) {
   }
 
   // --- parent resolution + container intent ---
+  // Tamanho de cada nó (dsl/measures.js): declarado, por expressão ou
+  // automático pelo texto.
+  for (const n of ir.nodes) {
+    const sz = measures.sizes.get(n.id);
+    if (sz) { n.width = sz.width; n.height = sz.height; }
+  }
+
   resolveParents(ir.nodes, ir);
   finalizeContainerFlags(ir.nodes);
 
@@ -237,11 +250,13 @@ function applyNodeAttrs(node, attrs, line, ir) {
       case 'viewLayers':  node.layers = parseLayerList(v, line, ir, node.id); break;
       case 'overlap':     node.overlap = new Set(parseLayerList(v, line, ir, node.id, 'overlap')); break;
       case 'weight':      node.weight = parseWeight(v, line, ir, node.id); break;
-      case 'size':        applyPair(v, ([w, h]) => {
-                            if (Number.isFinite(w)) node.width = w;
-                            if (Number.isFinite(h)) node.height = h;
-                          }); break;
-      case 'padding':     if (Number.isFinite(Number(v))) node.padding = Number(v); break;
+      case 'size':        break; // resolvido em dsl/measures.js (número, expressão ou auto)
+      case 'padding':     if (v != null && typeof v !== 'boolean' && Number(v) >= 0) node.padding = Number(v);
+                          else ir.warnings.push({ line, msg: `padding em "${node.id}" deve ser um número ≥ 0` });
+                          break;
+      case 'border':      if (v != null && typeof v !== 'boolean' && Number(v) >= 0) node.border = Number(v);
+                          else ir.warnings.push({ line, msg: `border em "${node.id}" deve ser um número ≥ 0` });
+                          break;
       case 'region':      node.regions.push(...parseNodeRegions(v, line, ir, node)); break;
       case 'order':       { const o = Number(v);
                             if (v == null || typeof v === 'boolean' || !Number.isFinite(o)) {
@@ -346,6 +361,9 @@ function applyEdgeAttrs(edge, attrs, line, ir) {
       // Fase 5.1: edge.style = { strokeWidth?, edgePad? }. Lido pelo
       // warm-start do solver físico pra calcular `seg.pad`. Sub-chaves
       // desconhecidas viram warning com sugestão.
+      case 'thickness':   if (v != null && typeof v !== 'boolean' && Number(v) > 0) edge.thickness = Number(v);
+                          else ir.warnings.push({ line, msg: `thickness em ${edgeName(edge)} deve ser um número > 0` });
+                          break;
       case 'style':       edge.style = parseEdgeStyle(v, line, ir, edgeName(edge)); break;
       case 'endpoints': {
         const eps = parseEdgeEndpoints(v, line, ir, edgeName(edge));

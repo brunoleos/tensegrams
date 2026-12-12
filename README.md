@@ -97,8 +97,9 @@ Presets aceitos: `none`, `filledArrow`, `outlineArrow`, `crowfoot`, `diamond`, `
 | `viewLayers` | Lista de tags pra filtro de visibilidade (chip por tag) |
 | `overlap` | Lista de camadas de sobreposição: nós com camada em comum podem se sobrepor (por padrão, nenhum se sobrepõe) |
 | `weight` | `0..1` — quem cede quando dois nós se separam (padrão: `collision.weight` da config, 0,5) |
-| `size` | `[w, h]` — tamanho explícito |
-| `padding` | Folga interna do container (px) |
+| `size` | `[largura, altura]` ou `auto` — cada dimensão um número, uma expressão ou `auto`. Sem `size`, o nó se ajusta ao texto (ver Medidas) |
+| `padding` | Folga interna do container (medida) |
+| `border` | Espessura da borda (medida; `1` = a mais fina, o padrão) |
 | `region` | Nome de uma região do bloco `regions:`, lista de nomes, ou região anônima inline (ver Regiões) |
 | `order` | Número — posição do nó numa região ordenável |
 
@@ -113,6 +114,44 @@ Presets aceitos: `none`, `filledArrow`, `outlineArrow`, `crowfoot`, `diamond`, `
 | `snap` | `on\|off\|inherit` — override por aresta de `snapContainerAnchor` |
 | `onHidden` | `omit\|promote` — comportamento quando um endpoint é filtrado |
 | `startStyle`, `endStyle` | Preset de ponta (ver lista acima) |
+| `thickness` | Espessura do traço (medida; padrão 1,5) |
+
+### Medidas: sem pixels
+
+Nenhuma dimensão da descrição é em pixels. Toda medida é um número na
+**unidade do diagrama** — `1` é a espessura da borda mais fina — ou uma
+expressão. O pixel só existe na tela: o zoom decide quantos pixels vale uma
+unidade.
+
+```yaml
+vars:
+  col: 9 * line          # line = altura de uma linha de texto (16 unidades)
+  folga: 2
+
+a: { label: Serviço de pagamentos }        # sem size: ajusta-se ao texto
+b: { size: [col, 3 * line] }               # números e expressões
+c: { size: [a.width, auto] }               # mesma largura de "a"; altura pelo texto
+d: { size: [2 * col + folga, max(a.height, 4 * line)], border: 2 }
+```
+
+| Na expressão | Significado |
+|---|---|
+| `+ - * /`, parênteses, `min(...)`, `max(...)` | contas |
+| `line` | altura de uma linha de texto |
+| nome | variável do bloco `vars:` (pode citar outras variáveis, em qualquer ordem) |
+| `id.width`, `id.height` | tamanho de outro nó (`"meu-no".width` se o id tiver hífen) |
+| `auto` | só em `size`: a dimensão vem do texto |
+
+Expressões valem em `size`, `padding`, `border`, `thickness` e em toda
+medida de região (`x`, `y`, `r`, `w`, `h`, `from`, `to`, `band`, `reach`).
+Uma expressão que começa com `*`, `-`, `[` ou `{` precisa de aspas no YAML.
+
+O tamanho de um nó não pode citar um container com filhos (o contorno dele
+depende do layout) nem fechar um ciclo; nos dois casos sai um aviso e a
+dimensão fica automática. Erro numa medida nunca derruba o diagrama.
+
+O tamanho automático tem um mínimo, para rótulos curtos darem nós iguais.
+No navegador o texto é medido com a fonte real.
 
 ### Paralelas
 

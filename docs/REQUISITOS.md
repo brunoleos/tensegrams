@@ -341,3 +341,28 @@ Testes: `tests/layout/regions.test.js`, `tests/layout/region-engine.test.js`,
 - ✅ A13. Nó arrastado ou fixado na sessão não é movido por regra rígida;
   um ponto rígido ancorado num nó mantém a posição relativa exata sem a
   cena deslizar.
+
+## F-0021 · Medidas sem pixels
+
+Testes: `tests/dsl/expr.test.js`, `tests/dsl/text-metrics.test.js`,
+`tests/dsl/measures.test.js`, `tests/dsl/measures-ir.test.js`,
+`tests/renderer/nodes.test.js`, `tests/renderer/edges.test.js`,
+`e2e/24-measures.spec.js`.
+
+- ✅ A1. Bloco `vars:`: nome → número ou expressão; variável cita variável
+  em qualquer ordem; ciclo, nome reservado ou inválido geram aviso.
+- ✅ A2. Expressões com `+ - * /`, parênteses, `min`, `max`, `line`,
+  variáveis e `id.width` / `id.height`; erro de sintaxe, nome inexistente e
+  divisão por zero geram aviso com a causa.
+- ✅ A3. Sem `size`, o nó tem o tamanho do texto mais a margem, nunca menor
+  que o mínimo; rótulo de várias linhas cresce na altura; no navegador o
+  texto cabe dentro do nó.
+- ✅ A4. `size: [l, a]` aceita número, expressão ou `auto` por dimensão;
+  referência ao tamanho de outro nó, em cadeia e fora de ordem.
+- ✅ A5. Ciclo de tamanhos e referência a container com filhos: aviso, e a
+  dimensão fica automática.
+- ✅ A6. Medidas de região, `padding`, `border` e `thickness` aceitam
+  expressão; inválida: aviso e vale o padrão.
+- ✅ A7. `border` muda a espessura da borda do nó e `thickness` a do traço da
+  aresta, no desenho.
+

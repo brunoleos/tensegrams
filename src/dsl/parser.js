@@ -50,6 +50,7 @@ export function parse(text) {
     options: {},
     connections: [],
     regions: new Map(),     // nome → { attrs, line } (ESPECIFICACAO 6)
+    vars: new Map(),        // nome → { value, line } (ESPECIFICACAO 3.4)
     nodes: new Map(),
     edges: new Map(),
     errors,
@@ -77,6 +78,17 @@ export function parse(text) {
     if (key === 'connections') {
       const line = topLines.get('connections') ?? 0;
       out.connections.push(...parseConnections(value, line, errors));
+      continue;
+    }
+
+    if (key === 'vars') {
+      const line = topLines.get('vars') ?? 0;
+      if (value == null) continue;
+      if (!(value instanceof Map)) {
+        errors.push({ line, msg: '"vars" deve ser um mapa de nome → número ou expressão' });
+        continue;
+      }
+      for (const [name, v] of value) out.vars.set(String(name), { value: unwrap(v), line });
       continue;
     }
 

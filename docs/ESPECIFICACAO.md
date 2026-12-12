@@ -51,7 +51,7 @@ teste, para poderem ser sempre garantidas.
   diagrama, ou uma referência a outro elemento ou a uma variável (seção
   3.4). O `1` é a espessura da borda mais fina; `line` é a altura de uma
   linha de texto. O pixel só existe na tela: o zoom decide quantos pixels
-  vale uma unidade. **[novo]**
+  vale uma unidade. **[existe]** (2026-12-12, seção 3.4)
 - P9. **O zoom não muda o layout.** As proporções entre os elementos são as
   mesmas em qualquer aproximação; o zoom é uma câmera. Ao afastar, só se
   omite ou substitui detalhe (o rótulo da folha some, o título do container
@@ -98,7 +98,8 @@ sobreposição). Esta especificação usa um termo para cada coisa:
 - N2. Formas: retângulo (padrão), círculo, losango, polígono regular,
   estrela. A forma desenhada é a forma declarada. **[parcial]** (a DSL aceita
   `shape`; o desenho é sempre retângulo)
-- N3. O tamanho vem do texto, ou é declarado. **[existe]**
+- N3. O tamanho vem do texto (automático), ou é declarado (seção 3.4). A
+  borda tem espessura configurável (`border`). **[existe]**
 - N4. Para as regras de espaço (sobreposição, desvio de arestas), o nó ocupa
   a caixa envolvente da sua forma mais uma folga configurável. Contorno exato
   da forma fica para depois. **[existe]**
@@ -115,8 +116,8 @@ sobreposição). Esta especificação usa um termo para cada coisa:
   ordem só diz qual terminal é o primeiro. **[existe]** (ADR-0003)
 - A3. Cada terminal tem uma forma: nenhuma, seta cheia, seta vazada, pé de
   galinha, losango, círculo. **[existe]**
-- A4. A aresta tem espessura configurável. **[parcial]** (a DSL aceita
-  `style.strokeWidth`; o desenho não usa)
+- A4. A aresta tem espessura configurável (`thickness`, em unidades).
+  **[existe]** (2026-12-12)
 - A5. A aresta pode ter um texto, desenhado sobre ela. **[existe]**
 - A6. Pode haver várias arestas entre o mesmo par de nós, distinguidas por
   um discriminador. **[existe]**
@@ -147,6 +148,32 @@ sobreposição). Esta especificação usa um termo para cada coisa:
 - C7. Um container pode ter tamanho mínimo ou fixo; com tamanho fixo, ele
   confina os membros em vez de se ajustar a eles. **[parcial]** (hoje:
   `constraint: parent-bounds` no membro)
+
+### 3.4 Medidas (P8)
+
+- M1. Toda medida da descrição (tamanho, folga, raio, deslocamento, alcance,
+  espessura) é um número na **unidade do diagrama** ou uma expressão. Não há
+  pixels. **[existe]** (2026-12-12)
+- M2. A unidade `1` é a espessura da **borda mais fina**. `line` é a altura
+  de uma linha de texto nessa unidade (o tema decide a razão; hoje 16).
+  **[existe]**
+- M3. **Variáveis**: o bloco `vars:` no topo dá nome a números ou
+  expressões; uma variável pode citar outras e `line`, em qualquer ordem.
+  **[existe]**
+- M4. **Expressões**: `+ − × ÷`, parênteses, `min(...)`, `max(...)`,
+  variáveis, `line`, e o tamanho de outro nó (`id.width`, `id.height`; id
+  entre aspas se tiver hífen). **[existe]**
+- M5. **Tamanho do nó**: automático pelo texto, com um mínimo (rótulos
+  curtos dão nós iguais), ou `size: [largura, altura]`, cada dimensão um
+  número, uma expressão ou `auto`. No navegador o texto é medido com a fonte
+  real; fora dele, por uma tabela fixa de larguras. **[existe]**
+- M6. O tamanho de um nó só cita tamanhos que não dependem do layout: citar
+  um container com filhos, ou fechar um ciclo (a cita b, b cita a), gera
+  aviso e a dimensão fica automática. **[existe]**
+- M7. Erro numa medida nunca derruba o diagrama: aviso, e vale o padrão.
+  **[existe]**
+- M8. As medidas da configuração (`collision.nodePad`, `router.cornerRadius`,
+  …) estão na mesma unidade. **[existe]** (só números, sem expressões)
 
 ## 4. Posicionamento (G4)
 
@@ -464,11 +491,10 @@ descrição só fixa em relação a outro elemento.
 |---|---|
 | S6 | ordem de desenho |
 | N2 | desenhar as formas declaradas |
-| A4 | desenhar a espessura declarada |
 | A7 | rotear e desenhar o laço |
 | R3a, O3 | regra rígida e ordem em container com filhos |
 | R7 | aviso de conflito entre regras rígidas |
-| P8 | unidade, variáveis, referências e tamanho automático (seção 3.4) |
+| M6 | citar o tamanho (vivo) de um container numa região |
 | P9, P11 | detalhe por zoom, zoom sem porcentagem, enquadramento |
 | P10 | escala aninhada |
 | R4 | zona de contorno livre (polígono) |

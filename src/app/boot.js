@@ -18,10 +18,13 @@ import { createPipeline } from './pipeline.js';
 import { EXAMPLES } from '../dsl/examples.js';
 import { createGestures } from './gestures.js';
 import { createWiring } from './wiring.js';
+import { installTextMeasurer } from './text-measurer.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 
 export async function boot() {
+  // Antes do primeiro parse: o tamanho automático dos nós usa a fonte real.
+  installTextMeasurer();
   const store = createStore();
   exposeForTests(store);
 

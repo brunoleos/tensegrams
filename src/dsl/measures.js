@@ -1,0 +1,182 @@
+// Medidas da descrição (ESPECIFICACAO 3.4, premissa P8): nenhuma dimensão em
+// pixels. Toda medida é um número na unidade do diagrama — 1 = a borda mais
+// fina — ou uma expressão (dsl/expr.js) sobre:
+//
+//   line            altura de uma linha de texto (o tema dá a razão)
+//   vars            o bloco `vars:` no topo: nome → número ou expressão
+//   id.width/height o tamanho de outro nó
+//
+// Este módulo roda ANTES do resto do IR e troca, na estrutura que veio do
+// parser, cada expressão pelo número que ela vale. O resto do IR só vê
+// números. Também decide o tamanho de cada nó:
+//
+//   size ausente ou `auto`   pelo texto (dsl/text-metrics.js), com um mínimo
+//   size: [l, a]             cada um número, expressão ou `auto`
+//
+// O tamanho de um nó só pode citar tamanhos que não dependem do layout:
+// citar um container com filhos (o contorno dele acompanha os filhos) ou
+// fechar um ciclo (a cita b, b cita a) vira aviso, e a dimensão fica `auto`.
+
+import { toTree, evaluate } from './expr.js';
+import { LINE, autoNodeSize } from './text-metrics.js';
+
+const BUILTINS = { line: LINE };
+const NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+// Atributos de região que são medidas (escalares ou pares).
+const REGION_MEASURES = ['x', 'y', 'r', 'w', 'h', 'from', 'to', 'band', 'reach'];
+
+export function resolveMeasures(parsed, ir) {
+  const warn = (line, msg) => ir.warnings.push({ line: line || 0, msg });
+
+  // ---- 1. variáveis ----
+  const vars = new Map();           // nome → número
+  const rawVars = parsed.vars || new Map();
+  const varTrees = new Map();
+  for (const [name, def] of rawVars) {
+    if (!NAME_RE.test(name)) { warn(def.line, `vars: nome "${name}" inválido (letras, dígitos e _; não começa com dígito)`); continue; }
+    if (name in BUILTINS || name === 'auto' || name === 'min' || name === 'max') {
+      warn(def.line, `vars: "${name}" é reservado`); continue;
+    }
+    try {
+      const tree = toTree(def.value);
+      if (!tree) { warn(def.line, `vars.${name}: sem valor`); continue; }
+      if (tree.auto) { warn(def.line, `vars.${name}: auto não é um valor`); continue; }
+      varTrees.set(name, { tree, line: def.line });
+    } catch (e) { warn(def.line, `vars.${name}: ${e.message}`); }
+  }
+  const visiting = new Set();
+  function varValue(name) {
+    if (vars.has(name)) return vars.get(name);
+    if (name in BUILTINS) return BUILTINS[name];
+    const d = varTrees.get(name);
+    if (!d) throw new Error(`"${name}" não existe (variável de vars: ou line)`);
+    if (visiting.has(name)) throw new Error(`ciclo entre variáveis (${[...visiting, name].join(' → ')})`);
+    visiting.add(name);
+    try {
+      const v = evaluate(d.tree, (n, prop) => {
+        if (prop) throw new Error(`vars não cita tamanho de nó (${n}.${prop}); use a expressão no próprio atributo`);
+        return varValue(n);
+      });
+      vars.set(name, v);
+      return v;
+    } finally { visiting.delete(name); }
+  }
+  for (const [name, d] of varTrees) {
+    try { varValue(name); } catch (e) { warn(d.line, `vars.${name}: ${e.message}`); varTrees.delete(name); }
+  }
+
+  // ---- 2. nós: quem existe, rótulo, quem é container ----
+  const info = new Map();           // id → { label, line, raw:[w,h]|null }
+  const see = (id, line) => { if (!info.has(id)) info.set(id, { label: id, line, raw: null }); return info.get(id); };
+  const hasChildren = new Set();
+  for (const [id, def] of parsed.nodes) {
+    const n = see(id, def.line);
+    const a = def.attrs || {};
+    if (a.label != null) n.label = String(a.label);
+    if (a.parent != null) hasChildren.add(String(a.parent));
+    if ('size' in a) n.raw = a.size;
+  }
+  for (const c of parsed.connections || []) { see(c.a, c.line); see(c.b, c.line); }
+
+  // ---- 3. tamanho de cada nó ----
+  const sizes = new Map();          // id → { width, height }
+  const autos = new Map();
+  const autoOf = (id) => {
+    if (!autos.has(id)) autos.set(id, autoNodeSize(info.get(id).label));
+    return autos.get(id);
+  };
+  const dimTrees = new Map();       // id → [árvore|null, árvore|null]
+  for (const [id, n] of info) {
+    let pair = [null, null];
+    if (n.raw != null) {
+      if (n.raw === 'auto') pair = [null, null];
+      else if (Array.isArray(n.raw) && n.raw.length === 2) {
+        pair = n.raw.map((raw, i) => {
+          try {
+            const t = toTree(raw);
+            return t && !t.auto ? t : null;
+          } catch (e) { warn(n.line, `size em "${id}" (${i ? 'altura' : 'largura'}): ${e.message}; fica auto`); return null; }
+        });
+      } else warn(n.line, `size em "${id}" deve ser [largura, altura] ou auto`);
+    }
+    dimTrees.set(id, pair);
+  }
+  const done = new Map();           // "id.prop" → número
+  const stack = [];
+  function dim(id, prop) {
+    const key = `${id}.${prop}`;
+    if (done.has(key)) return done.get(key);
+    if (!info.has(id)) throw new Error(`"${id}" não é um nó`);
+    if (stack.includes(key)) throw new Error(`ciclo de tamanhos (${[...stack, key].join(' → ')})`);
+    const tree = dimTrees.get(id)[prop === 'width' ? 0 : 1];
+    let v = autoOf(id)[prop];
+    if (tree) {
+      stack.push(key);
+      try {
+        v = evaluate(tree, (name, p) => {
+          if (!p) return varValue(name);
+          if (hasChildren.has(name)) throw new Error(`"${name}" é container: o tamanho dele depende do layout e não pode ser citado no tamanho de um nó`);
+          return dim(name, p);
+        });
+        if (!(v > 0)) throw new Error(`deu ${v}; precisa ser maior que zero`);
+      } catch (e) {
+        warn(info.get(id).line, `size em "${id}" (${prop === 'width' ? 'largura' : 'altura'}): ${e.message}; fica auto`);
+        v = autoOf(id)[prop];
+      } finally { stack.pop(); }
+    }
+    done.set(key, v);
+    return v;
+  }
+  for (const id of info.keys()) sizes.set(id, { width: dim(id, 'width'), height: dim(id, 'height') });
+
+  // ---- 4. as outras medidas viram número no lugar ----
+  // Fora do tamanho de nó, citar o tamanho de qualquer nó folha vale; o de
+  // um container com filhos ainda não (é vivo: muda a cada passo).
+  const resolve = (name, p) => {
+    if (!p) return varValue(name);
+    if (!info.has(name)) throw new Error(`"${name}" não é um nó`);
+    if (hasChildren.has(name)) throw new Error(`"${name}" é container: o tamanho dele muda com o layout e ainda não pode ser citado`);
+    return sizes.get(name)[p];
+  };
+  // Devolve o número, ou undefined (com aviso) se a expressão não vale.
+  const scalar = (raw, line, where) => {
+    if (typeof raw !== 'string') return raw;
+    try {
+      const t = toTree(raw);
+      if (!t) return raw;
+      if (t.auto) throw new Error('auto não vale aqui');
+      return evaluate(t, resolve);
+    } catch (e) { warn(line, `${where}: ${e.message}`); return undefined; }
+  };
+  const measure = (obj, key, line, where) => {
+    if (!(key in obj)) return;
+    const raw = obj[key];
+    if (Array.isArray(raw)) {
+      const out = raw.map((r) => scalar(r, line, `${where}.${key}`));
+      if (out.some((v) => v === undefined)) delete obj[key]; else obj[key] = out;
+    } else {
+      const v = scalar(raw, line, `${where}.${key}`);
+      if (v === undefined) delete obj[key]; else obj[key] = v;
+    }
+  };
+  const regionMeasures = (attrs, line, where) => {
+    if (!attrs || typeof attrs !== 'object' || Array.isArray(attrs)) return;
+    for (const k of REGION_MEASURES) measure(attrs, k, line, where);
+  };
+
+  for (const [name, def] of parsed.regions || []) regionMeasures(def.attrs, def.line, `região "${name}"`);
+  for (const [id, def] of parsed.nodes) {
+    const a = def.attrs || {};
+    measure(a, 'padding', def.line, `"${id}"`);
+    measure(a, 'border', def.line, `"${id}"`);
+    const items = Array.isArray(a.region) ? a.region : [a.region];
+    for (const it of items) regionMeasures(it, def.line, `region em "${id}"`);
+  }
+  for (const [, def] of parsed.edges || []) {
+    const a = def.attrs || {};
+    measure(a, 'thickness', def.line, 'aresta');
+  }
+
+  return { sizes, vars };
+}

@@ -822,7 +822,7 @@ textarea#config-editor.editor-input::selection {
 .node[data-kind="container"] > .node-rect {
   fill: var(--container-fill);
   stroke: var(--container-stroke);
-  stroke-width: 1.5;
+  stroke-width: 1;   /* a unidade do diagrama: a borda mais fina (P8) */
   stroke-dasharray: 4 2;
 }
 .node[data-kind="container"] > .container-header {
@@ -833,7 +833,7 @@ textarea#config-editor.editor-input::selection {
 .node[data-kind="leaf"] > .node-rect {
   fill: var(--node-fill);
   stroke: var(--node-stroke);
-  stroke-width: 1.5;
+  stroke-width: 1;   /* a unidade do diagrama: a borda mais fina (P8) */
 }
 .node.selected > .node-rect {
   stroke: var(--accent, #38bdf8);

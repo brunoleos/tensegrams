@@ -24,3 +24,14 @@ export function createSvgEl(name) {
 function escapeAttr(s) {
   return String(s).replace(/"/g, '\\"');
 }
+
+// Espessura de traço declarada na descrição (em unidades), por estilo inline
+// (vence o tema do CSS). `null` devolve a espessura ao tema.
+export function setStrokeWidth(el, value) {
+  const st = el && el.style;
+  if (!st) return;
+  if (value != null) st.strokeWidth = String(value);
+  else if (typeof st.removeProperty === 'function') st.removeProperty('stroke-width');
+  else st.strokeWidth = '';
+}
+

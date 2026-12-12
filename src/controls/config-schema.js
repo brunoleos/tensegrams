@@ -18,9 +18,9 @@
 export const SCHEMA = [
   // ----- live adapter -----
   { path: ['live', 'center'],           type: 'number', min: 0, max: 1,    step: 0.001, default: 0.012,
-    help: 'Atrator central: força por px de distância à origem (dentro do alcance; além dele, satura).' },
+    help: 'Atrator central: força por unidade de distância ao centro da cena (dentro do alcance; além dele, satura).' },
   { path: ['live', 'centerReach'],      type: 'number', min: 0, max: 5000, step: 10,    default: 2000,
-    help: 'Alcance do atrator central (px): a força cresce até aqui e depois fica constante.' },
+    help: 'Alcance do atrator central (em unidades; 1 = a borda mais fina): a força cresce até aqui e depois fica constante.' },
   { path: ['live', 'damping'],          type: 'number', min: 0, max: 1,    step: 0.01, default: 0.82,
     help: 'Amortecimento (fração de velocidade que sobrevive a cada tick).' },
   { path: ['live', 'collision'],        type: 'boolean', default: true,
@@ -43,13 +43,13 @@ export const SCHEMA = [
 
   // ----- router -----
   { path: ['router', 'cornerRadius'], type: 'number', min: 0, max: 40, step: 1, default: 8,
-    help: 'Raio dos cantos das arestas com dobras (0 = canto vivo).' },
+    help: 'Raio dos cantos das arestas com dobras, em unidades (0 = canto vivo).' },
 
   // ----- collision -----
   { path: ['collision', 'nodePad'], type: 'number', min: 0, max: 60, step: 1, default: 12,
-    help: 'Folga entre nós na resolução de colisão.' },
+    help: 'Folga entre nós na resolução de colisão, em unidades (1 = a borda mais fina; uma linha de texto = 16).' },
   { path: ['collision', 'edgePad'], type: 'number', min: 0, max: 60, step: 1, default: 8,
-    help: 'Folga de arestas no roteamento que evita obstáculos.' },
+    help: 'Folga de arestas no roteamento que evita obstáculos, em unidades.' },
   { path: ['collision', 'avoidNodes'], type: 'boolean', default: true,
     help: 'Arestas desviam de todo nó que não é sua ponta, salvo os de uma camada de sobreposição da aresta (overlap).' },
   { path: ['collision', 'weight'], type: 'number', min: 0, max: 1, step: 0.05, default: 0.5,
