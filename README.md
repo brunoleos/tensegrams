@@ -146,9 +146,10 @@ Expressões valem em `size`, `padding`, `border`, `thickness` e em toda
 medida de região (`x`, `y`, `r`, `w`, `h`, `from`, `to`, `band`, `reach`).
 Uma expressão que começa com `*`, `-`, `[` ou `{` precisa de aspas no YAML.
 
-O tamanho de um nó não pode citar um container com filhos (o contorno dele
-depende do layout) nem fechar um ciclo; nos dois casos sai um aviso e a
-dimensão fica automática. Erro numa medida nunca derruba o diagrama.
+O tamanho de um nó não pode citar o do próprio container (as medidas de
+dentro estão em outra escala; ver Escala aninhada) nem fechar um ciclo; nos
+dois casos sai um aviso e a dimensão fica automática. Erro numa medida nunca
+derruba o diagrama.
 
 O tamanho automático tem um mínimo, para rótulos curtos darem nós iguais.
 No navegador o texto é medido com a fonte real.
@@ -173,7 +174,24 @@ Misturar `[a, b]` (sem N) com `[a, b, M]` no mesmo par é erro.
 
 ### Hierarquia por referência
 
-Containers não são declarados por aninhamento. Um nó vira container quando alguém o referencia em `parent:`:
+Containers não são declarados por aninhamento. Um nó vira container quando alguém o referencia em `parent:`.
+
+**Escala aninhada.** Um container com filhos é um **subdiagrama com escala
+própria**. No diagrama de cima ele é um corpo como outro qualquer, com o
+`size` declarado ou um tamanho automático que cresce com o número de filhos
+diretos; o conteúdo é resolvido num mundo só dele e desenhado dentro do
+contorno, reduzido para caber (nunca ampliado). Escalas compõem: um nó dois
+níveis para dentro está na escala dos dois. Consequências:
+
+- o que acontece dentro de um container (arrastar, reorganizar, recolher)
+  não move nada fora dele;
+- as medidas de dentro valem na escala de dentro (`size: [140, 48]` num
+  filho é 140 × 48 no subdiagrama, menor na tela);
+- uma aresta vive na escala do subdiagrama que contém as duas pontas;
+- regiões valem no subdiagrama dos seus membros, e a âncora tem de estar
+  nele (ou ser um container que o contém);
+- entrar no container (duplo toque) o mostra como diagrama próprio, na
+  escala dele; o texto pequeno demais na tela some, e reaparece ao aproximar.
 
 ```yaml
 backend:
@@ -265,7 +283,8 @@ O renderer faz **culling por viewport** (só desenha elementos dentro do retâng
 │   │   ├── adapter.js       # contrato de sessão do motor (só JSDoc)
 │   │   ├── {registry,collision,collapse-filter,layer-filter}.js
 │   │   ├── compile-world.js # IR → mundo físico (o motor)
-│   │   ├── container-bodies.js # containers como corpos compostos
+│   │   ├── nested.js        # escala aninhada: um mundo por container
+│   │   ├── scale-of.js      # escala em que cada aresta vive
 │   │   ├── stress-seed.js   # semente de cold start por stress
 │   │   ├── regions.js       # zonas das regiões e perfil de força (puro)
 │   │   ├── region-engine.js # regiões no motor: força, regra rígida, ordem
@@ -338,14 +357,12 @@ Os dois modos compartilham o mesmo estado: editar num atualiza o outro.
 ### Sobreposição
 
 Regra (docs/ESPECIFICACAO.md, S1–S5): **nenhum nó se sobrepõe a outro**, por
-padrão — folhas, containers, e folha com container alheio. Um membro sempre
-fica dentro do seu container.
+padrão — folhas e containers, em cada subdiagrama. Um membro sempre fica
+dentro do seu container.
 
-- `overlap: [camada]` em **nó** — nós com uma camada em comum podem se
-  sobrepor entre si; quem está fora da camada continua separado deles. Quando
-  dois containers podem se sobrepor, os membros de um podem ficar sobre o
-  contorno do outro; membros entre si só se sobrepõem se tiverem camada em
-  comum.
+- `overlap: [camada]` em **nó** — nós com uma camada em comum, no mesmo
+  subdiagrama, podem se sobrepor entre si; quem está fora da camada continua
+  separado deles. Dois containers que se sobrepõem levam o conteúdo junto.
 - `overlap: [camada]` em **aresta** — a aresta pode passar sobre os nós dessa
   camada.
 - `edgeLayers` em **aresta** — outras arestas no(s) grupo(s) das quais esta
@@ -432,13 +449,13 @@ leva para fora do alcance. As forças escalam com a temperatura do motor e se
 somam às outras: o equilíbrio emerge do balanço, não é garantido; para
 garantir, use `k: rigid`.
 
-O atrator central e a coesão dos containers são regiões internas no mesmo
-perfil (config `live.center`/`centerReach`, `live.regionK`/`regionReach`). O
+O atrator central é uma região interna no mesmo perfil (config
+`live.center`/`centerReach`), um por subdiagrama. O
 atrator central puxa para o centro da própria cena (a média dos nós quando a
 sessão começa), não para um ponto do mundo.
 `pin`, `constraint`, `attractTo` e `repelFrom` saíram (corte seco): viram aviso
-com a migração. Regra rígida e `order` ainda não valem para containers com
-filhos (aviso).
+com a migração. Um container é um corpo no diagrama de cima: regra rígida e
+`order` valem para ele como para qualquer nó.
 
 ### Layer filter
 

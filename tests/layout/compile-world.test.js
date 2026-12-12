@@ -55,28 +55,6 @@ b: { size: [40, 30] }
     assert.ok(Math.abs(A.x - 100) < 1e-6 && Math.abs(A.y - 50) < 1e-6, 'pin respeitado');
   });
 
-  test('container deriva rect que contém os filhos', () => {
-    const g = ir(`
-connections:
-  - [auth, worker]
-backend: {}
-auth: { parent: backend, size: [40, 30] }
-worker: { parent: backend, size: [40, 30] }
-`);
-    const s = startPinned(startLayoutV2, g, { live: {}, collision: { nodePad: 12 } });
-    runUntilSettled(s);
-    const frame = s.containers.get('backend');
-    const auth = s.positions.get('auth'), worker = s.positions.get('worker');
-    assert.ok(frame, 'container derivado');
-    assert.ok(auth && worker, 'filhos posicionados');
-    // o frame deve englobar os filhos
-    for (const ch of [auth, worker]) {
-      assert.ok(ch.x >= frame.x - 1e-6 && ch.x + ch.width <= frame.x + frame.width + 1e-6, 'filho dentro (x)');
-      assert.ok(ch.y >= frame.y - 1e-6 && ch.y + ch.height <= frame.y + frame.height + 1e-6, 'filho dentro (y)');
-    }
-    assert.ok(!overlaps(auth, worker), 'irmãos não se sobrepõem');
-  });
-
   test('sem collision layer, overlap é tolerado (sem erro)', () => {
     const g = ir(`
 connections:

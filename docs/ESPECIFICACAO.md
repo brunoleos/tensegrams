@@ -59,7 +59,7 @@ teste, para poderem ser sempre garantidas.
 - P10. **Escala aninhada.** Um container com filhos é um subdiagrama com
   escala própria: no diagrama pai ele tem o tamanho que o pai decidir, com o
   conteúdo reduzido para caber; entrar nele reenquadra na escala dele. Editar
-  dentro não move nada fora. **[novo]**
+  dentro não move nada fora. **[existe]** (2026-12-12, seção 3.3)
 - P11. **Zoom sem porcentagem.** Não há "100%" global: a navegação é por
   enquadramento (ver tudo, este container, esta seleção) e a interface mostra
   onde se está (`Sistema › Dados`). O enquadramento não amplia além do
@@ -135,19 +135,36 @@ sobreposição). Esta especificação usa um termo para cada coisa:
 - C1. Container é um nó que tem membros; a pertinência é declarada no membro
   (`parent`), não por aninhamento do texto. Containers aninham. **[existe]**
   (ADR-0002, ADR-0004)
-- C2. O container **se ajusta aos membros**: seu contorno é o envoltório
-  deles mais uma folga, e cresce ou encolhe com eles. **[existe]**
-- C3. Membros ficam sempre dentro do container. **[existe]**
-- C4. O container é tratado como um corpo: não se sobrepõe a outros nós nem
-  a outros containers (regra S1), e se move como um bloco. **[existe]**
-- C5. O container pode **recolher**: vira um nó simples, os membros somem, e
-  as arestas dos membros passam a terminar nele (regra A8). Expandir desfaz.
-  **[existe]**
+- C2. O container é um **subdiagrama com escala própria** (P10). No
+  diagrama de cima ele tem o tamanho declarado (`size`) ou um automático que
+  cresce com o número de filhos diretos — nunca com a posição deles. O
+  conteúdo é posicionado num mundo só dele e desenhado dentro do contorno,
+  reduzido por um fator ≤ 1 para caber no interior (contorno menos cabeçalho
+  e folga) e centrado; não é ampliado. Escalas compõem. **[existe]**
+  (2026-12-12; antes, o contorno era o envoltório dos filhos)
+- C2a. O que acontece dentro de um container não move nada fora dele. A
+  exceção é mudar o **número** de filhos diretos de um container de tamanho
+  automático, que o redimensiona; `size` declarado o congela. **[existe]**
+- C2b. As medidas de dentro valem na escala de dentro. Uma aresta vive na
+  escala do subdiagrama que contém as duas pontas (o do ancestral comum).
+  Uma região vale no subdiagrama dos seus membros; a âncora tem de estar
+  nele ou ser um container que o contém. **[existe]**
+- C2c. Ao nascer (cold start), o conteúdo de um container é **virado**
+  (girado ou espelhado, como um todo) para que cada filho fique do lado dos
+  vizinhos que ele tem fora do container. É só a orientação da semente:
+  depois disso o que acontece fora não mexe dentro. **[existe]**
+- C3. Membros ficam sempre dentro do container. **[existe]** (por
+  construção: o conteúdo é enquadrado no interior)
+- C4. O container é um corpo no diagrama de cima: não se sobrepõe a outros
+  nós nem a outros containers (regra S1), aceita região rígida e ordem, e se
+  move como um bloco, levando o conteúdo. **[existe]**
+- C5. O container pode **recolher**: os membros somem e as arestas dos
+  membros passam a terminar nele (regra A8); o tamanho e a posição dele não
+  mudam. Expandir desfaz. **[existe]**
 - C6. Um nó pertence a no máximo um container. **[existe]** (limita
   diagramas de conjuntos; ver seção 10)
-- C7. Um container pode ter tamanho mínimo ou fixo; com tamanho fixo, ele
-  confina os membros em vez de se ajustar a eles. **[parcial]** (hoje:
-  `constraint: parent-bounds` no membro)
+- C7. Um container pode ter tamanho fixo (`size`); o conteúdo é reduzido
+  para caber nele. **[existe]**
 
 ### 3.4 Medidas (P8)
 
@@ -167,9 +184,10 @@ sobreposição). Esta especificação usa um termo para cada coisa:
   curtos dão nós iguais), ou `size: [largura, altura]`, cada dimensão um
   número, uma expressão ou `auto`. No navegador o texto é medido com a fonte
   real; fora dele, por uma tabela fixa de larguras. **[existe]**
-- M6. O tamanho de um nó só cita tamanhos que não dependem do layout: citar
-  um container com filhos, ou fechar um ciclo (a cita b, b cita a), gera
-  aviso e a dimensão fica automática. **[existe]**
+- M6. Todo tamanho é conhecido antes do layout, inclusive o de um
+  container. O tamanho de um nó não cita o do próprio container (as medidas
+  de dentro estão em outra escala) nem fecha ciclo (a cita b, b cita a): nos
+  dois casos sai aviso e a dimensão fica automática. **[existe]**
 - M7. Erro numa medida nunca derruba o diagrama: aviso, e vale o padrão.
   **[existe]**
 - M8. As medidas da configuração (`collision.nodePad`, `router.cornerRadius`,
@@ -209,13 +227,12 @@ sobreposição). Esta especificação usa um termo para cada coisa:
   sobrepor entre si. Um membro continua sem poder se sobrepor a quem está
   fora da camada. Um nó pode estar em várias camadas; dois nós podem se
   sobrepor se tiverem ao menos uma camada em comum. **[existe]**
-- S3a. Membros não herdam a camada do container. Quando dois containers
-  podem se sobrepor, os membros de um podem ficar sobre o **contorno** do
-  outro; membros entre si (folhas ou containers mais fundos) só se sobrepõem
-  se tiverem camada em comum. Motivo: o contorno de um container cobre a área
-  dos membros; exigir que nenhum membro de um fique sob o contorno do outro é
-  geometricamente contraditório (medido: 20 violações e forças que se
-  anulam). **[existe]**
+- S3a. A sobreposição se decide **em cada subdiagrama** (P10), entre os nós
+  dele. Membros não herdam a camada do container. Dois containers que podem
+  se sobrepor levam o conteúdo junto: os membros de um podem ficar sobre os
+  do outro, porque cada conteúdo é um diagrama à parte. **[existe]**
+  (2026-12-12; antes, membros de containers sobrepostos continuavam
+  separados entre si)
 - S4. A mesma regra vale para arestas: por padrão a aresta desvia de todo nó
   que não é sua ponta (já é assim); uma aresta numa camada de sobreposição
   pode passar por cima dos nós dessa camada. **[existe]**
@@ -271,8 +288,8 @@ Uma região tem seis propriedades:
   ou da borda continua deslizando. Nó imóvel (arrastado ou fixado na
   sessão) não é movido: fixar vence (precedência 1). **[existe]**
   (substitui `constraint`; `pin` saiu sem substituto absoluto: fixar em
-  relação a outro nó é um ponto rígido ancorado nele; ainda não vale para
-  container com filhos, que gera aviso)
+  relação a outro nó é um ponto rígido ancorado nele; vale também para
+  container, que é um corpo no diagrama de cima)
 - R4. Zonas com tratamento direto, por serem simples e frequentes: ponto,
   reta ou segmento, círculo e anel, retângulo e moldura. Contorno livre
   (polígono) fica para depois. **[existe]** (as sete; polígono não)
@@ -492,11 +509,8 @@ descrição só fixa em relação a outro elemento.
 | S6 | ordem de desenho |
 | N2 | desenhar as formas declaradas |
 | A7 | rotear e desenhar o laço |
-| R3a, O3 | regra rígida e ordem em container com filhos |
 | R7 | aviso de conflito entre regras rígidas |
-| M6 | citar o tamanho (vivo) de um container numa região |
 | P9, P11 | detalhe por zoom, zoom sem porcentagem, enquadramento |
-| P10 | escala aninhada |
 | R4 | zona de contorno livre (polígono) |
 | T4, seção 9 | aviso de conflito de regras |
 | V4 | desvio ao vivo em diagramas grandes |

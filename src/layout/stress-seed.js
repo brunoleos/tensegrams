@@ -70,3 +70,44 @@ export function stressSeed(ids, edges, { initial, length = 160, iterations } = {
   order.forEach((id, i) => out.set(id, X[i]));
   return out;
 }
+
+// Orienta uma semente: gira (e, se ajudar, espelha) o conjunto em torno do
+// centroide para que cada nó de `toward` fique do lado para onde aponta o
+// seu vetor. É o que resta decidir numa semente por stress, que só fixa as
+// distâncias — a rotação e o espelhamento são livres.
+//
+// Uso (layout/nested.js): no conteúdo de um container, `toward` aponta de
+// cada filho para os vizinhos que ele tem FORA do container; sem isso o
+// conteúdo nasce virado para qualquer lado e as arestas que saem se cruzam.
+//
+// Maximiza Σ (R·xᵢ)·dᵢ, com xᵢ a posição relativa ao centroide: para uma
+// rotação θ isso é cosθ·A + sinθ·B (A = Σ xᵢ·dᵢ, B = Σ xᵢ×dᵢ), máximo em
+// θ = atan2(B, A) com valor hypot(A, B). O espelho só entra se ganhar.
+export function orientSeeds(seeds, toward) {
+  if (!toward || !toward.size || seeds.size < 2) return seeds;
+  let cx = 0, cy = 0;
+  for (const [x, y] of seeds.values()) { cx += x; cy += y; }
+  cx /= seeds.size; cy /= seeds.size;
+  const score = (mirror) => {
+    let A = 0, B = 0;
+    for (const [id, [dx, dy]] of toward) {
+      const p = seeds.get(id);
+      if (!p) continue;
+      const x = (p[0] - cx) * (mirror ? -1 : 1), y = p[1] - cy;
+      A += x * dx + y * dy;
+      B += x * dy - y * dx;
+    }
+    return { A, B, v: Math.hypot(A, B) };
+  };
+  const plain = score(false), flipped = score(true);
+  if (plain.v < 1e-9 && flipped.v < 1e-9) return seeds;
+  const mirror = flipped.v > plain.v * (1 + 1e-9);
+  const { A, B } = mirror ? flipped : plain;
+  const th = Math.atan2(B, A), c = Math.cos(th), sn = Math.sin(th);
+  const out = new Map();
+  for (const [id, p] of seeds) {
+    const x = (p[0] - cx) * (mirror ? -1 : 1), y = p[1] - cy;
+    out.set(id, [cx + c * x - sn * y, cy + sn * x + c * y]);
+  }
+  return out;
+}

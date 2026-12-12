@@ -429,23 +429,26 @@ loose: { label: L }
       `loose at ${JSON.stringify(loose)} still overlaps box ${JSON.stringify(c)}`);
   });
 
-  test('a container child is never pushed out of its own container', () => {
-    // Filhos LIVRES na mesma layer do container (com o filho pinado, como
-    // antes, o teste passava por causa do pin): container e filhos nunca
-    // colidem, então o grupo assenta no lugar, sem ser empurrado por si mesmo.
+  test('os filhos ficam dentro do container, e ele não sai de onde nasceu', () => {
+    // Escala aninhada (P10): o container é um corpo no diagrama de cima; o
+    // que acontece dentro dele não o move.
     const ir = pinnedIR(`
 box: { label: box }
 c1: { parent: box, label: C1 }
 c2: { parent: box, label: C2 }
 `);
     const session = startPinned(adapter.start, ir, {});
+    const born = { ...session.containers.get('box') };
     let ended = false;
     session.on('end', () => { ended = true; });
     for (let t = 0; !ended && t < 3000; t++) session.tick();
     assert.ok(ended, 'assenta');
     const box = session.containers.get('box');
-    const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
-    assert.ok(Math.hypot(cx, cy) < 60, `container derivou para ${cx},${cy}`);
+    assert.ok(Math.hypot(box.x - born.x, box.y - born.y) < 1e-6, `container andou de ${born.x},${born.y} para ${box.x},${box.y}`);
+    for (const id of ['c1', 'c2']) {
+      const r = session.positions.get(id);
+      assert.ok(r.x >= box.x && r.y >= box.y && r.x + r.width <= box.x + box.width && r.y + r.height <= box.y + box.height, `${id} fora do container`);
+    }
     assert.equal(overlaps(session.positions.get('c1'), session.positions.get('c2')), false);
   });
 });
@@ -562,9 +565,8 @@ c: { label: C }
 
 describe('live adapter — container with all children filtered out still has a rect', () => {
   test('empty container is committed at its own px/py with default size', () => {
-    // Container de verdade vazio: o filho sai da IR (colapso). Antes o filho
-    // continuava na IR e o rect vinha dele (o caminho do container vazio
-    // nunca rodava; o tamanho mínimo 120 × 60 nunca foi testado).
+    // Container recolhido: o filho sai da IR e o container continua com o
+    // tamanho que tinha no diagrama de cima (recolher não mexe em nada fora).
     const full = pinnedIR(`
 empty: { label: empty, size: [80, 30] }
 _e_child: { parent: empty, label: ' ' }
@@ -576,8 +578,8 @@ _e_child: { parent: empty, label: ' ' }
     const rect = session.containers.get('empty');
     assert.ok(rect, 'empty container must be committed');
     assert.equal(session.positions.has('empty'), false);
-    assert.equal(rect.width, 120);
-    assert.equal(rect.height, 60);
+    assert.equal(rect.width, 80);
+    assert.equal(rect.height, 30);
   });
 
   test('empty container coexists with sibling leaves', () => {

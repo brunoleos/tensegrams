@@ -13,12 +13,14 @@
 //   size ausente ou `auto`   pelo texto (dsl/text-metrics.js), com um mínimo
 //   size: [l, a]             cada um número, expressão ou `auto`
 //
-// O tamanho de um nó só pode citar tamanhos que não dependem do layout:
-// citar um container com filhos (o contorno dele acompanha os filhos) ou
-// fechar um ciclo (a cita b, b cita a) vira aviso, e a dimensão fica `auto`.
+// Um container com filhos é um subdiagrama (P10): no diagrama de cima ele
+// tem o `size` declarado ou um tamanho automático que depende só de quantos
+// filhos tem. O tamanho de um nó não cita o do próprio container (as medidas
+// de dentro estão em outra escala) nem fecha ciclo (a cita b, b cita a): nos
+// dois casos sai aviso e a dimensão fica `auto`.
 
 import { toTree, evaluate } from './expr.js';
-import { LINE, autoNodeSize } from './text-metrics.js';
+import { LINE, autoNodeSize, autoContainerSize } from './text-metrics.js';
 
 const BUILTINS = { line: LINE };
 const NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -69,21 +71,38 @@ export function resolveMeasures(parsed, ir) {
   // ---- 2. nós: quem existe, rótulo, quem é container ----
   const info = new Map();           // id → { label, line, raw:[w,h]|null }
   const see = (id, line) => { if (!info.has(id)) info.set(id, { label: id, line, raw: null }); return info.get(id); };
-  const hasChildren = new Set();
+  const childCount = new Map();     // id do container → nº de filhos diretos
+  const parentOf = new Map();
   for (const [id, def] of parsed.nodes) {
     const n = see(id, def.line);
     const a = def.attrs || {};
     if (a.label != null) n.label = String(a.label);
-    if (a.parent != null) hasChildren.add(String(a.parent));
+    if (a.parent != null && String(a.parent) !== id) {
+      const p = String(a.parent);
+      parentOf.set(id, p);
+      childCount.set(p, (childCount.get(p) || 0) + 1);
+    }
     if ('size' in a) n.raw = a.size;
   }
   for (const c of parsed.connections || []) { see(c.a, c.line); see(c.b, c.line); }
+  // `a` está dentro de `b` (b é ancestral de a)?
+  const inside = (a, b) => {
+    const seen = new Set();
+    for (let p = parentOf.get(a); p != null && !seen.has(p); p = parentOf.get(p)) {
+      if (p === b) return true;
+      seen.add(p);
+    }
+    return false;
+  };
 
   // ---- 3. tamanho de cada nó ----
   const sizes = new Map();          // id → { width, height }
   const autos = new Map();
   const autoOf = (id) => {
-    if (!autos.has(id)) autos.set(id, autoNodeSize(info.get(id).label));
+    if (!autos.has(id)) {
+      const n = info.get(id);
+      autos.set(id, childCount.has(id) ? autoContainerSize(childCount.get(id), n.label) : autoNodeSize(n.label));
+    }
     return autos.get(id);
   };
   const dimTrees = new Map();       // id → [árvore|null, árvore|null]
@@ -116,7 +135,7 @@ export function resolveMeasures(parsed, ir) {
       try {
         v = evaluate(tree, (name, p) => {
           if (!p) return varValue(name);
-          if (hasChildren.has(name)) throw new Error(`"${name}" é container: o tamanho dele depende do layout e não pode ser citado no tamanho de um nó`);
+          if (inside(id, name)) throw new Error(`"${name}" contém "${id}": o tamanho de um nó não cita o do próprio container`);
           return dim(name, p);
         });
         if (!(v > 0)) throw new Error(`deu ${v}; precisa ser maior que zero`);
@@ -131,12 +150,11 @@ export function resolveMeasures(parsed, ir) {
   for (const id of info.keys()) sizes.set(id, { width: dim(id, 'width'), height: dim(id, 'height') });
 
   // ---- 4. as outras medidas viram número no lugar ----
-  // Fora do tamanho de nó, citar o tamanho de qualquer nó folha vale; o de
-  // um container com filhos ainda não (é vivo: muda a cada passo).
+  // Fora do tamanho de nó, citar o tamanho de qualquer nó vale (o de um
+  // container é o que ele tem no diagrama de cima: não depende do layout).
   const resolve = (name, p) => {
     if (!p) return varValue(name);
     if (!info.has(name)) throw new Error(`"${name}" não é um nó`);
-    if (hasChildren.has(name)) throw new Error(`"${name}" é container: o tamanho dele muda com o layout e ainda não pode ser citado`);
     return sizes.get(name)[p];
   };
   // Devolve o número, ou undefined (com aviso) se a expressão não vale.

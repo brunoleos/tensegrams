@@ -32,7 +32,7 @@ Valem para todo diagrama, no motor único. São medidos na bancada
 
 | Id | Critério | Métrica da bancada | Estado |
 |---|---|---|---|
-| M1 | Nenhum nó ou container se sobrepõe a outro, salvo camada de sobreposição em comum; filhos sempre dentro do container | viol. colisão = 0; contenção = 0 | ✅ 0 no syn:100 (seed 7 no teste; 3 seeds na bancada) e no exemplo `containers` (`tests/layout/container-bodies.test.js`, `tests/layout/composite-collision.test.js`). A contenção vale por construção (o rect do container é derivado dos filhos); o teste confere a geometria do rect |
+| M1 | Nenhum nó ou container se sobrepõe a outro, salvo camada de sobreposição em comum; filhos sempre dentro do container | viol. colisão = 0; contenção = 0 | ✅ irmãos separados em todos os níveis e filhos dentro do interior do container (`tests/layout/nested.test.js`, `tests/layout/adapters/live.test.js`). A contenção vale por construção (o conteúdo é enquadrado no interior do container) |
 | M2 | Menos cruzamentos de arestas, pela posição dos nós | cruzamentos contra a semente em círculo, mesmas seeds | ✅ medido: −32% (syn:100) a −55% (syn:30) com a semente por stress; teste: syn:30, 3 seeds, ≥ 20% menos que o círculo (`tests/layout/seed-and-spawn.test.js`) |
 | M3 | Estável ao editar: editar mexe pouco no resto e a simulação para sozinha | Δ warm, reaquecimento, ticks até `end` | ✅ emite `end` (`tests/layout/compile-world.test.js`); nó novo nasce em lugar livre (`tests/layout/seed-and-spawn.test.js`); no app, acrescentar um nó ao exemplo `containers` desloca os outros < 25 px (`e2e/22-mvp-edit-and-detour.spec.js`); syn:100: reabrir desloca até 5,7 px, uma edição 4,4 px (bancada, 3 seeds) |
 | M4 | Arestas desviam de nós, mesmo com o diagrama em movimento | aresta×nó | ✅ por padrão, de todo nó que não é ponta, nos três estilos, também durante o arrasto (`tests/routing/obstacle-route.test.js`, `tests/integration.test.js`, `e2e/22-mvp-edit-and-detour.spec.js`); ao vivo até 12 ms por quadro, senão ao assentar. O ortogonal (o padrão) roteia entre stubs perpendiculares às faces: antes, `enforcePerpendicularLegs` desfazia o desvio (corrigido em 2026-12-05) |
@@ -59,8 +59,8 @@ Testes: `tests/dsl/parser.test.js`, `tests/dsl/ir.test.js`,
 
 Testes: `tests/layout/registry.test.js`,
 `tests/layout/adapters/live.test.js`, `tests/layout/compile-world.test.js`,
-`tests/layout/container-bodies.test.js`, `tests/layout/weights-parity.test.js`,
-`tests/layout/composite-collision.test.js`, `tests/layout/seed-and-spawn.test.js`,
+`tests/layout/nested.test.js`, `tests/layout/weights-parity.test.js`,
+`tests/layout/seed-and-spawn.test.js`,
 `tests/layout/engine-observables.test.js`, `tests/physics/solver-schedule.test.js`,
 `tests/integration.test.js`, `e2e/05-layouts-and-routers.spec.js`.
 
@@ -114,7 +114,7 @@ Testes: `tests/dsl/unified-model.test.js`, `tests/controls/drill.test.js`,
 
 Testes: `tests/dsl/collision-attrs.test.js`,
 `tests/layout/weights-parity.test.js`, `tests/layout/collision.test.js`,
-`tests/layout/composite-collision.test.js`, `tests/routing/obstacle-route.test.js`,
+`tests/layout/nested.test.js`, `tests/routing/obstacle-route.test.js`,
 `tests/layout/engine-observables.test.js`, `e2e/09-overlap-and-context.spec.js`,
 `e2e/22-mvp-edit-and-detour.spec.js`.
 
@@ -126,18 +126,17 @@ Testes: `tests/dsl/collision-attrs.test.js`,
   `nodeLayers` em comum.
 - ✏️ A2. Cada lado de uma separação absorve 0,5 − (seu peso − peso do
   outro)/2; o peso é o `weight` do nó, ou o padrão `collision.weight` (0,5).
-  Vale entre folhas (`weights-parity.test.js`) e entre container e folha
-  (`composite-collision.test.js`): cada descendente recebe a força composta
-  inteira, e o container translada como um corpo.
+  Vale entre folhas e entre container e folha (`weights-parity.test.js`): o
+  container é um corpo no diagrama de cima.
 - ✏️ A3. A aresta desvia de todo nó que não é ponta, por rota calculada
   (A*), recalculada com o diagrama em movimento, salvo os nós numa camada de
   sobreposição da aresta (`obstacle-route.test.js`: rota ótima, sem
   atravessar obstáculo, folga `nodePad`; `integration.test.js`). O `e2e/18`
   exercita o routing físico antigo (`routing.engine: physics`), não o A*.
-- ✏️ A4. Containers na mesma camada de sobreposição: os membros de um podem
-  ficar sobre o contorno do outro; membros entre si (folhas ou containers mais
-  fundos) continuam separados (`composite-collision.test.js`,
-  `container-bodies.test.js`).
+- ✏️ A4. A sobreposição se decide em cada subdiagrama, entre os nós dele:
+  irmãos não se sobrepõem em nenhum nível (`nested.test.js`). Containers na
+  mesma camada de sobreposição levam o conteúdo junto (ESPECIFICACAO S3a,
+  revista em 2026-12-12).
 - ✏️ A5. `weight` fora de [0, 1] é grampeado e gera aviso; `nodeLayers` gera
   aviso com a migração (`collision-attrs.test.js`).
 - ❌ A6. `attractTo`/`repelFrom` saíram em 2026-12-09 (viraram regiões
@@ -332,8 +331,8 @@ Testes: `tests/layout/regions.test.js`, `tests/layout/region-engine.test.js`,
   mesmo perfil; dentro do alcance, a mesma força de antes.
 - ✅ A10. `pin`, `constraint`, `attractTo`, `repelFrom` saíram; cada um gera
   aviso com a migração.
-- ⚠️ A11. Regra rígida e `order` em container com filhos ainda não valem
-  (aviso; sem implementação).
+- ✅ A11. Regra rígida e `order` valem para container com filhos (é um
+  corpo no diagrama de cima), sem aviso (`tests/layout/nested.test.js`).
 - ✅ A12. Não há posição absoluta (ESPECIFICACAO P7): deslocar a cena inteira
   desloca o resultado pelo mesmo vetor, nos exemplos, com nó fixado na
   sessão e com cada tipo de âncora; um nó sozinho, longe da origem, fica
@@ -365,4 +364,37 @@ Testes: `tests/dsl/expr.test.js`, `tests/dsl/text-metrics.test.js`,
   expressão; inválida: aviso e vale o padrão.
 - ✅ A7. `border` muda a espessura da borda do nó e `thickness` a do traço da
   aresta, no desenho.
+
+## F-0022 · Escala aninhada
+
+Testes: `tests/layout/nested.test.js`, `tests/layout/stress-seed.test.js`,
+`tests/dsl/measures.test.js`,
+`tests/renderer/nodes.test.js`, `tests/renderer/edges.test.js`,
+`tests/routing/obstacle-route.test.js`, `e2e/25-nested-scale.spec.js`.
+
+- ✅ A1. O container tem no diagrama de cima o `size` declarado, ou um
+  tamanho automático que cresce com o número de filhos diretos (netos não
+  contam).
+- ✅ A2. O conteúdo fica dentro do interior do container (contorno menos
+  cabeçalho e folga), reduzido por um fator ≤ 1 e centrado; conteúdo menor
+  que o interior não é ampliado.
+- ✅ A3. Escalas compõem: o tamanho desenhado de um nó é o tamanho local
+  vezes a escala do nível; dois níveis para dentro, o produto dos fatores.
+- ✅ A4. Dentro não move fora: acrescentar um filho (container de tamanho
+  declarado), arrastar um filho ou recolher o container não desloca o
+  container nem os nós de fora.
+- ✅ A5. Arrasto em qualquer nível: o nó fica sob o cursor; durante o
+  arrasto o enquadramento do nível fica congelado; arrastar o container leva
+  o conteúdo; fixar ao soltar vale dentro de um container e atravessa a
+  edição.
+- ✅ A6. A aresta vive na escala do subdiagrama que contém as duas pontas:
+  traço, texto, raio dos cantos e folgas do desvio nessa escala.
+- ✅ A7. Região com membros dentro de um container vale lá dentro e é
+  desenhada na escala de lá; âncora em outro subdiagrama gera aviso.
+- ✅ A9. Ao nascer, o conteúdo de um container fica virado para os vizinhos
+  de fora (rotação ou espelho da semente; `tests/layout/stress-seed.test.js`,
+  `tests/layout/nested.test.js`); numa edição, fica como estava.
+- ✅ A8. No app: o nó de dentro é desenhado na escala do nível; o texto
+  pequeno demais na tela some e reaparece ao aproximar; o título do
+  container fica.
 

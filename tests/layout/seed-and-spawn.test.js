@@ -39,33 +39,6 @@ describe('M2 — a semente por stress (padrão) reduz cruzamentos', () => {
   });
 });
 
-describe('semente de cold start segue a hierarquia', () => {
-  test('irmãos de um container (sem arestas) nascem mais perto entre si que de nós de outro container', () => {
-    // Filhos distribuídos em rodízio (n1→A, n2→B, n3→C, n4→A…): a ordem dos
-    // ids não agrupa irmãos, só a hierarquia pode agrupá-los.
-    const parents = ['A', 'B', 'C'];
-    const parentOf = new Map();
-    const lines = parents.map((c) => `${c}: {}`);
-    for (let i = 1; i <= 9; i++) {
-      const pa = parents[(i - 1) % 3];
-      parentOf.set(`n${i}`, pa);
-      lines.push(`n${i}: { parent: ${pa}, size: [40, 30] }`);
-    }
-    const s = startLayoutV2(ir(lines.join('\n') + '\n'), { live: {} });
-    const p = (id) => center(s.positions.get(id));
-    let intra = 0, ni = 0, inter = 0, nx = 0;
-    const ids = [...parentOf.keys()];
-    for (let i = 0; i < ids.length; i++) {
-      for (let j = i + 1; j < ids.length; j++) {
-        const d = dist(p(ids[i]), p(ids[j]));
-        if (parentOf.get(ids[i]) === parentOf.get(ids[j])) { intra += d; ni++; } else { inter += d; nx++; }
-      }
-    }
-    intra /= ni; inter /= nx;
-    assert.ok(intra < 0.75 * inter, `média intra=${intra.toFixed(1)} inter=${inter.toFixed(1)}`);
-  });
-});
-
 describe('warm restart — nó novo sem vizinho posicionado', () => {
   const BASE = `
 connections:

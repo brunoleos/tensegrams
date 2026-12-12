@@ -60,3 +60,19 @@ export function autoNodeSize(label) {
   const h = lines.length * LINE + 2 * NODE_PAD;
   return { width: Math.max(NODE_MIN.width, w), height: Math.max(NODE_MIN.height, h) };
 }
+
+// Tamanho automático de um container com filhos, no diagrama de cima
+// (ESPECIFICACAO P10): depende só de QUANTOS filhos diretos ele tem, nunca
+// de onde eles estão — o conteúdo é reduzido para caber. Cresce com a raiz
+// do número de filhos, proporção 5:3 mais o cabeçalho, e nunca é mais
+// estreito que o título.
+export const CONTAINER_HEADER = 22;
+export function autoContainerSize(childCount, label = '') {
+  const n = Math.max(1, childCount | 0);
+  const byCount = NODE_MIN.width * (1 + Math.sqrt(n));
+  const byTitle = textWidth(String(label).toUpperCase(), 11) + 2 * NODE_PAD;
+  const width = Math.ceil(Math.max(byCount, byTitle) / 2) * 2;
+  const height = Math.ceil((byCount * 0.6 + CONTAINER_HEADER) / 2) * 2;
+  return { width, height };
+}
+

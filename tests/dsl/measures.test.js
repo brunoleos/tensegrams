@@ -3,7 +3,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { resolveMeasures } from '../../src/dsl/measures.js';
-import { LINE, NODE_MIN, autoNodeSize } from '../../src/dsl/text-metrics.js';
+import { LINE, NODE_MIN, autoNodeSize, autoContainerSize } from '../../src/dsl/text-metrics.js';
 
 function run({ vars = {}, nodes = {}, regions = {}, connections = [] }) {
   const parsed = {
@@ -72,10 +72,27 @@ describe('tamanho do nó', () => {
     assert.equal(sizes.get('b').width, NODE_MIN.width);
     assert.equal(sizes.get('a').height, 50);
   });
-  test('citar container no tamanho de um nó: aviso, fica auto', () => {
-    const { sizes, warnings } = run({ nodes: { grupo: {}, f: { parent: 'grupo', size: ['grupo.width / 2', 40] } } });
-    assert.ok(warnings.some((w) => /"grupo" é container/.test(w)));
-    assert.deepEqual(sizes.get('f'), { width: NODE_MIN.width, height: 40 });
+  test('citar o próprio container (em qualquer profundidade): aviso, fica auto', () => {
+    const { sizes, warnings } = run({ nodes: {
+      avo: {}, grupo: { parent: 'avo' },
+      f: { parent: 'grupo', size: ['grupo.width / 2', 'avo.height'] },
+    } });
+    assert.equal(warnings.filter((w) => /o tamanho de um nó não cita o do próprio container/.test(w)).length, 2);
+    assert.deepEqual(sizes.get('f'), NODE_MIN);
+  });
+  test('container: tamanho automático pelo número de filhos; citar outro container vale', () => {
+    const { sizes, warnings } = run({ nodes: {
+      g1: {}, a: { parent: 'g1' },
+      g4: {}, b: { parent: 'g4' }, c: { parent: 'g4' }, d: { parent: 'g4' }, e: { parent: 'g4' },
+      fora: { size: ['g4.width', 'g1.height'] },
+      decl: { size: [300, 200] }, z: { parent: 'decl' },
+    } });
+    assert.deepEqual(warnings, []);
+    assert.deepEqual(sizes.get('g1'), autoContainerSize(1, 'g1'));
+    assert.deepEqual(sizes.get('g4'), autoContainerSize(4, 'g4'));
+    assert.ok(sizes.get('g4').width > sizes.get('g1').width);
+    assert.deepEqual(sizes.get('fora'), { width: sizes.get('g4').width, height: sizes.get('g1').height });
+    assert.deepEqual(sizes.get('decl'), { width: 300, height: 200 });
   });
   test('valor não positivo, nó inexistente e formato errado: aviso', () => {
     const { sizes, warnings } = run({ nodes: { a: { size: [0, 'nada.height'] }, b: { size: 120 } } });
@@ -115,11 +132,12 @@ describe('medidas de região e de nó viram número', () => {
     assert.ok(!('r' in parsed.regions.get('z').attrs));
     assert.equal(warnings.length, 1);
   });
-  test('container citado numa região: aviso (tamanho vivo ainda não)', () => {
-    const { warnings } = run({
+  test('container citado numa região: vale o tamanho dele no diagrama de cima', () => {
+    const { parsed, sizes, warnings } = run({
       nodes: { g: {}, f: { parent: 'g' } },
       regions: { z: { shape: 'circle', r: 'g.width' } },
     });
-    assert.ok(warnings.some((w) => /"g" é container/.test(w)));
+    assert.deepEqual(warnings, []);
+    assert.equal(parsed.regions.get('z').attrs.r, sizes.get('g').width);
   });
 });

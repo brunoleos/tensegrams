@@ -5,19 +5,19 @@
 // bounds/on/tick/update/stop/alpha). É o motor do adapter `live`, o único.
 //
 // Modelo físico:
-//   - corpos = leaves + containers vazios. Container com filhos é CORPO
-//     COMPOSTO (src/layout/container-bodies.js): rect derivado dos
-//     descendentes, colide com peers e hospeda um atrator-região (ADR-0010).
+//   - corpos = TODOS os nós da IR. O motor resolve UM nível: quem compõe a
+//     hierarquia é src/layout/nested.js (escala aninhada, ESPECIFICACAO P10),
+//     que chama este módulo uma vez por container, com os filhos diretos
+//     como corpos simples.
 //   - sobreposição (docs/ESPECIFICACAO.md, S1–S5): todo par de nós colide,
 //     salvo os que compartilham camada de sobreposição (`node.overlap`, que
-//     vira `layers` do corpo). Exclusão ancestral (nó × container ancestral)
-//     via `pairFilter` (a física é agnóstica).
+//     vira `layers` do corpo).
 //   - peso do nó (`node.weight`, padrão `collision.weight` da config, 0,5):
 //     split POR PAR na colisão (weightSplit, ADR-0021); não vira massa.
 //     Massa = 1, ou infinita (invMass 0) para nó arrastado ou fixado na
 //     sessão (Shift + arrasto).
-//   - forças: regiões (declaradas + as internas: atrator central e coesão de
-//     container) + colisão P; mola de conectividade opt-in.
+//   - forças: regiões (declaradas + a interna: o atrator central) + colisão
+//     P; mola de conectividade opt-in.
 //   - constraints: regiões rígidas e ordem.
 //   - SEM COORDENADA ABSOLUTA (ESPECIFICACAO P7): nada no motor se apoia num
 //     ponto do mundo. O atrator central puxa para o centro da própria cena e
@@ -27,15 +27,10 @@
 // Calibração (massa/Kp/substeps) é deliberadamente provisória. Paridade é
 // por invariante + equivalência visual, não byte-a-byte.
 
-import { buildAncestors } from '../dsl/ancestry.js';
 import { weightSplit as splitByWeight, DEFAULT_WEIGHT } from './collision.js';
-import { stressSeed } from './stress-seed.js';
+import { stressSeed, orientSeeds } from './stress-seed.js';
 import {
-  createHierarchy, createCoverage, createContainerSet, computeRects,
-  createCompositeCollision, HEADER, DEFAULT_PADDING,
-} from './container-bodies.js';
-import {
-  createWorld, addBody, STRIDE, X, Y, VX, VY, INV_MASS, SHAPE, DOF,
+  createWorld, addBody, STRIDE, X, Y, VX, VY, INV_MASS, HALF_W, HALF_H, SHAPE, DOF,
 } from '../physics/world.js';
 import { createSolver } from '../physics/solver.js';
 import { createConnectivitySpring } from '../physics/contributors/connectivity-spring.js';
@@ -74,12 +69,6 @@ const DEFAULTS = {
   // mudar cruzamentos nem sobreposição (bancada, 3 seeds).
   warmKick: 0.01,
   substeps: 2,
-  // Containers compostos (R10): Kp da colisão container×peer (null = o mesmo
-  // collisionK). Coesão de container = região interna (ponto no centróide dos
-  // descendentes, atrai): inclinação regionK até regionReach, depois satura.
-  compositeK: null,
-  regionK: 0.02,
-  regionReach: 300,
   // Repouso cinético (R04): 'end' quando nenhum corpo móvel anda mais que
   // restSpeed px/tick por restTicks ticks seguidos. Alpha vira só teto.
   // restSpeed 0 desliga o critério (só o cronograma de alpha termina).
@@ -141,13 +130,12 @@ function circleSeeds(ids, neighbors) {
 
 // Semente de cold start: stress (padrão) ou o círculo por BFS (`seed:
 // 'circle'`, mantido para comparação na bancada). Calculada sobre todos os
-// nós da IR, com a hierarquia como aresta filho→pai.
+// nós da IR.
 function coldSeed(ir, neighbors, kind = 'stress') {
   const ids = ir.nodes.map((n) => n.id);
   const circle = circleSeeds(ids, neighbors);
   if (kind === 'circle') return circle;
   const links = ir.edges.map((e) => [e.source, e.target]);
-  for (const n of ir.nodes) if (n.parent) links.push([n.id, n.parent]);
   return stressSeed(ids, links, { initial: circle });
 }
 
@@ -157,11 +145,8 @@ export function startLayoutV2(ir, opts = {}) {
   const defaultWeight = Number.isFinite(opts.collision?.weight)
     ? Math.min(1, Math.max(0, opts.collision.weight)) : DEFAULT_WEIGHT;
 
-  const ancestors = buildAncestors(ir);
-
-  // Seleção de corpos: leaves + containers vazios (sem filho sobrevivente).
-  const childIdSet = new Set(ir.nodes.filter((n) => n.parent).map((n) => n.parent));
-  const bodyNodes = ir.nodes.filter((n) => !n.hasChildren || !childIdSet.has(n.id));
+  // Todo nó é um corpo (um nível só; a hierarquia é de layout/nested.js).
+  const bodyNodes = ir.nodes;
 
   const world = createWorld(Math.max(8, bodyNodes.length));
   const idToSlot = new Map();
@@ -206,54 +191,16 @@ export function startLayoutV2(ir, opts = {}) {
   // Corpo novo num warm restart: primeiro lugar livre (contrato padded) numa
   // espiral em volta do centróide dos vizinhos já posicionados, começando no
   // ângulo do hash do id. Nascer em cima de um vizinho empurraria a cena toda.
-  // "Livre" inclui o contorno dos containers que não são ancestrais do nó: o
-  // vão entre folhas pode estar dentro de um container alheio, e nascer ali o
-  // faria empurrar o container inteiro (S1).
   const pad = cfg.collisionPadding;
-  const parentOfId = new Map(ir.nodes.map((m) => [m.id, m.parent || null]));
-  const ancestorsOfId = (id) => { const out = []; let p = parentOfId.get(id); while (p) { out.push(p); p = parentOfId.get(p); } return out; };
-  const containerIds = [...new Set(bodyNodes.flatMap((m) => ancestorsOfId(m.id)))];
-  const paddingOf = new Map(ir.nodes.map((m) => [m.id, m.padding ?? DEFAULT_PADDING]));
-  // Contorno atual de um container, pelos centros já definidos (mesma regra
-  // de computeRects, bottom-up: envoltório dos filhos — folhas e contornos dos
-  // containers filhos — + padding, + header no topo).
-  const childrenOfId = new Map();
-  for (const m of ir.nodes) {
-    if (!m.parent) continue;
-    if (!childrenOfId.has(m.parent)) childrenOfId.set(m.parent, []);
-    childrenOfId.get(m.parent).push(m.id);
-  }
   const bodyById = new Map(bodyNodes.map((m) => [m.id, m]));
-  const containerBox = (cid) => {
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    for (const kid of childrenOfId.get(cid) || []) {
-      let r = null;
-      const body = bodyById.get(kid);
-      if (body) {
-        const c = center.get(kid);
-        if (c) { const [mw, mh] = sizeOf(body); r = { x0: c[0] - mw / 2, y0: c[1] - mh / 2, x1: c[0] + mw / 2, y1: c[1] + mh / 2 }; }
-      } else r = containerBox(kid);
-      if (!r) continue;
-      x0 = Math.min(x0, r.x0); y0 = Math.min(y0, r.y0); x1 = Math.max(x1, r.x1); y1 = Math.max(y1, r.y1);
-    }
-    if (x0 === Infinity) return null;
-    const p = paddingOf.get(cid);
-    return { x0: x0 - p, y0: y0 - p - HEADER, x1: x1 + p, y1: y1 + p };
-  };
   const freeSpot = (n, cx0, cy0) => {
     const [w, h] = sizeOf(n);
-    const own = new Set(ancestorsOfId(n.id));
-    const boxes = containerIds.filter((cid) => !own.has(cid)).map(containerBox).filter(Boolean);
     const fits = (x, y) => {
       for (const m of bodyNodes) {
         const c = center.get(m.id);
         if (!c || m === n) continue;
         const [mw, mh] = sizeOf(m);
         if (Math.abs(x - c[0]) < (w + mw) / 2 + 2 * pad && Math.abs(y - c[1]) < (h + mh) / 2 + 2 * pad) return false;
-      }
-      for (const b of boxes) {
-        if (x + w / 2 + pad > b.x0 - pad && x - w / 2 - pad < b.x1 + pad &&
-            y + h / 2 + pad > b.y0 - pad && y - h / 2 - pad < b.y1 + pad) return false;
       }
       return true;
     };
@@ -273,7 +220,13 @@ export function startLayoutV2(ir, opts = {}) {
   // não casa com o layout já existente e custaria caro a cada edição.
   let coldSeeds = null;
   const seedOf = (id) => {
-    if (!coldSeeds) coldSeeds = coldSeed(ir, neighbors, warmRestart ? 'circle' : cfg.seed);
+    if (!coldSeeds) {
+      coldSeeds = coldSeed(ir, neighbors, warmRestart ? 'circle' : cfg.seed);
+      // `live.seedToward` (layout/nested.js): vira o conteúdo de um container
+      // para os vizinhos de fora. Só no cold start: numa edição o layout que
+      // já existe manda.
+      if (!warmRestart && cfg.seedToward instanceof Map) coldSeeds = orientSeeds(coldSeeds, cfg.seedToward);
+    }
     return coldSeeds.get(id);
   };
   for (const n of bodyNodes) {
@@ -341,25 +294,6 @@ export function startLayoutV2(ir, opts = {}) {
   });
   for (const slot of userPinned) world.data[slot * STRIDE + INV_MASS] = 0;
 
-  // Hierarquia + regra de cobertura (container-bodies.js): um par não colide
-  // diretamente quando suas unidades sob o ancestral comum já colidem.
-  const H = createHierarchy(ir);
-  const layerSets = new Map(ir.nodes.map((n) => [n.id, n.overlap && n.overlap.size ? n.overlap : null]));
-  const layersOf = (id) => layerSets.get(id) || null;
-  const covered = createCoverage(H, layersOf);
-  const containerSet = createContainerSet(ir, H, idToSlot);
-
-  // Exclusão de domínio: nó não colide com seu container ancestral, nem com
-  // quem já está separado pela colisão das unidades (cobertura).
-  function pairFilter(_world, a, b) {
-    const na = slotToNode.get(a), nb = slotToNode.get(b);
-    if (!na || !nb) return true;
-    if (ancestors.get(na.id)?.has(nb.id)) return false;
-    if (ancestors.get(nb.id)?.has(na.id)) return false;
-    if (covered(na.id, nb.id)) return false;
-    return true;
-  }
-
   // Split por par dos pesos dos nós (ADR-0021), memoizado por par de ids
   // (pesos são estáticos na sessão). Com um lado imóvel (fixado ou arrasto),
   // força igual e oposta: a massa infinita já decide quem cede.
@@ -374,22 +308,12 @@ export function startLayoutV2(ir, opts = {}) {
     splitMemo.set(key, v);
     return v;
   };
-  function weightOf(id) { return H.byId.get(id)?.weight ?? defaultWeight; }
+  function weightOf(id) { return bodyById.get(id)?.weight ?? defaultWeight; }
   function pairSplit(a, b) {
     const d = world.data;
     if (d[a * STRIDE + INV_MASS] === 0 || d[b * STRIDE + INV_MASS] === 0) return EVEN;
     return weightSplit(slotToNode.get(a).id, slotToNode.get(b).id);
   }
-  // Container é imóvel se todos os descendentes são; corpo, pelo próprio slot.
-  function immovable(id) {
-    const d = world.data;
-    const slots = containerSet.descSlots.get(id);
-    if (!slots) return d[idToSlot.get(id) * STRIDE + INV_MASS] === 0;
-    for (const s of slots) if (d[s * STRIDE + INV_MASS] !== 0) return false;
-    return true;
-  }
-  const compositeSplit = (idA, idB) => (immovable(idA) || immovable(idB) ? EVEN : weightSplit(idA, idB));
-
   // Âncora de uma região como função do World (sempre relativa: P7).
   const allSlots = bodyNodes.map((n) => idToSlot.get(n.id));
   const sceneAnchor = anchorOfSlots(allSlots);
@@ -409,10 +333,7 @@ export function startLayoutV2(ir, opts = {}) {
   const sceneCenter0 = carried || (allSlots.length ? sceneAnchor(world) : [0, 0]);
   const slotsOfNodes = (nodes) => {
     const out = [];
-    for (const n of nodes) {
-      if (idToSlot.has(n.id)) out.push(idToSlot.get(n.id));
-      else if (containerSet.descSlots.has(n.id)) out.push(...containerSet.descSlots.get(n.id));
-    }
+    for (const n of nodes) if (idToSlot.has(n.id)) out.push(idToSlot.get(n.id));
     return out;
   };
   const anchors = new Map();
@@ -443,67 +364,40 @@ export function startLayoutV2(ir, opts = {}) {
   };
   for (const r of regionList) anchorFor(r);
 
-  // Forças de região: as declaradas (k numérico) + as internas (atrator
-  // central e coesão de container), todas no perfil linear limitado.
+  // Forças de região: as declaradas (k numérico) + a interna (atrator
+  // central), todas no perfil linear limitado.
   const forceEntries = [{
     zone: { type: 'point', x: 0, y: 0 }, effect: 'attract',
     k: cfg.center * cfg.centerReach, reach: cfg.centerReach, anchor: () => sceneCenter0,
     bodies: allSlots, groups: [],
   }];
-  for (const c of containerSet.conts) {
-    const slots = containerSet.descSlots.get(c.id);
-    if (slots.length < 2) continue;
-    forceEntries.push({
-      zone: { type: 'point', x: 0, y: 0 }, effect: 'attract',
-      k: cfg.regionK * cfg.regionReach, reach: cfg.regionReach, anchor: anchorOfSlots(slots),
-      bodies: slots, groups: [],
-    });
-  }
   for (const r of regionList) {
     if (r.k === 'rigid') continue;
-    const bodies = [], groups = [];
-    for (const n of membersOf.get(r.name)) {
-      if (idToSlot.has(n.id)) bodies.push(idToSlot.get(n.id));
-      else if (containerSet.descSlots.has(n.id)) groups.push(containerSet.descSlots.get(n.id));
-    }
-    if (bodies.length || groups.length) {
-      forceEntries.push({ zone: r.zone, effect: r.effect, k: r.k, reach: r.reach, anchor: anchors.get(r.name), bodies, groups });
+    const bodies = slotsOfNodes(membersOf.get(r.name));
+    if (bodies.length) {
+      forceEntries.push({ zone: r.zone, effect: r.effect, k: r.k, reach: r.reach, anchor: anchors.get(r.name), bodies, groups: [] });
     }
   }
 
   const contributors = [createRegionForces({ entries: forceEntries })];
   // `live.collision: false` desliga a separação (nós podem se sobrepor).
   if (cfg.collision !== false) {
-    contributors.push(
-      createCollision({ Kp: cfg.collisionK, pad: cfg.collisionPadding, pairFilter, split: pairSplit }),
-      createCompositeCollision({
-        set: containerSet, H, idToSlot, layersOf, covered, split: compositeSplit,
-        Kp: cfg.compositeK ?? cfg.collisionK, pad: cfg.collisionPadding,
-      }),
-    );
+    contributors.push(createCollision({ Kp: cfg.collisionK, pad: cfg.collisionPadding, split: pairSplit }));
   }
 
-  // Campo opt-in: mola de conectividade (Fase 3). Conecta endpoints que são
-  // corpos (leaves / containers vazios); arestas tocando container com filhos
-  // (posição derivada, sem corpo) são puladas.
+  // Campo opt-in: mola de conectividade (Fase 3) entre as pontas de cada
+  // aresta do nível.
   if (cfg.connectivitySpring) {
     const edges = [];
     for (const e of ir.edges) {
       const a = idToSlot.get(e.source), b = idToSlot.get(e.target);
       if (a === undefined || b === undefined) continue;
-      const edge = { a, b, rest: cfg.edgeRestLength };
-      // Ponta dentro de um container que não contém a outra: a força vai para
-      // o grupo inteiro (a unidade sob o LCA), como na colisão composta.
-      const [ua, ub] = H.unitsUnderLca(e.source, e.target);
-      if (ua !== e.source && containerSet.descSlots.has(ua)) edge.ga = containerSet.descSlots.get(ua);
-      if (ub !== e.target && containerSet.descSlots.has(ub)) edge.gb = containerSet.descSlots.get(ub);
-      edges.push(edge);
+      edges.push({ a, b, rest: cfg.edgeRestLength });
     }
     if (edges.length) contributors.push(createConnectivitySpring({ k: cfg.edgeSpring, edges }));
   }
 
   // Regras rígidas (k: rigid) por corpo e ordem por região ordenável.
-  // Container com filhos não recebe regra rígida (a IR avisa).
   const constraints = [];
   for (const r of regionList) {
     if (r.k !== 'rigid') continue;
@@ -541,21 +435,18 @@ export function startLayoutV2(ir, opts = {}) {
   }
 
   // ---- mapeamento World → modelo visual ----
-  const rectBuf = new Map();
   function commit() {
-    // Geometria única (container-bodies.computeRects), a mesma da colisão
-    // composta: corpos pelo AABB do slot, containers bottom-up.
-    const rects = computeRects(world, containerSet, idToSlot, rectBuf);
+    // Cada corpo pelo AABB do seu slot. Nó marcado como container (vazio ou
+    // recolhido) sai em `containers`; os outros, em `positions`.
     const positions = new Map();
     const containers = new Map();
+    const d = world.data;
     for (const n of bodyNodes) {
-      const r = rects.get(n.id);
+      const o = idToSlot.get(n.id) * STRIDE;
+      const hw = d[o + HALF_W], hh = d[o + HALF_H];
+      const r = { x: d[o + X] - hw, y: d[o + Y] - hh, width: 2 * hw, height: 2 * hh };
       if (n.hasChildren) containers.set(n.id, { ...r, padding: n.padding || 24 });
-      else positions.set(n.id, { x: r.x, y: r.y, width: r.width, height: r.height });
-    }
-    for (const c of containerSet.conts) {
-      const r = rects.get(c.id);
-      if (r) containers.set(c.id, { ...r });
+      else positions.set(n.id, r);
     }
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     const merge = (x, y, w, h) => {
@@ -622,7 +513,8 @@ export function startLayoutV2(ir, opts = {}) {
 
   function loop() { rafHandle = null; if (stopped) return; stepOnce(); if (!settled()) ensureRunning(); }
   function ensureRunning() {
-    if (stopped || rafHandle != null) return;
+    // `live.manual`: quem compõe sessões (layout/nested.js) dá os passos.
+    if (cfg.manual || stopped || rafHandle != null) return;
     if (typeof requestAnimationFrame !== 'undefined') rafHandle = requestAnimationFrame(loop);
   }
   function cancelLoop() {
@@ -697,6 +589,7 @@ export function startLayoutV2(ir, opts = {}) {
     tick() { stepOnce(); },
     stop() { stopped = true; cancelLoop(); },
     get alpha() { return solver.alpha; },
+    get settled() { return settled(); },
     // Centro da cena desta sessão (alvo do atrator central), para o pipeline
     // repassar à próxima sessão numa edição.
     get sceneCenter() { return [sceneCenter0[0], sceneCenter0[1]]; },
@@ -717,6 +610,8 @@ export function startLayoutV2(ir, opts = {}) {
   };
 
   commit(); // commit inicial para subscribers verem algo
+
+  if (cfg.manual) return session;
 
   if (solver.alpha <= cfg.alphaMin) {
     queueMicrotask(() => { if (stopped) return; emit('tick'); endEmitted = true; emit('end'); });

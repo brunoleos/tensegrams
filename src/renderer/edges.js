@@ -2,10 +2,17 @@ import { ensureEl, createSvgEl, setStrokeWidth } from './ensure-el.js';
 import { markerUrl } from './edge-end-styles.js';
 import { midPoint } from '../routing/geometry.js';
 
+const DEFAULT_THICKNESS = 1.5; // o mesmo de `.edge-path` no style.css
+const LABEL_FONT = 11;         // o mesmo de `.edge-label`
+const FAR_EDGE_LABEL = 0.4;    // abaixo disso na tela (zoom × escala), o texto some
+
 // `opts.cornerRadius`: raio dos cantos de polilinhas (ortogonal/reta com
 // desvio); 0 = canto vivo.
 export function renderEdges(group, ir, routedEdges, opts = {}) {
   const cornerRadius = Math.max(0, Number(opts.cornerRadius) || 0);
+  // Escala do subdiagrama em que cada aresta vive (P10) e zoom da câmera.
+  const scaleOf = typeof opts.scaleOf === 'function' ? opts.scaleOf : null;
+  const zoom = Number.isFinite(opts.zoom) ? opts.zoom : 1;
   const alive = new Set();
   for (const e of ir.edges) {
     const re = routedEdges.get(e.id);
@@ -17,9 +24,12 @@ export function renderEdges(group, ir, routedEdges, opts = {}) {
     el.setAttribute('data-target', e.target);
 
     const path = el.querySelector('path.edge-path');
-    path.setAttribute('d', edgeD(re, cornerRadius));
-    // Espessura declarada (`thickness`, em unidades); sem ela vale o tema.
-    setStrokeWidth(path, e.thickness);
+    const k = scaleOf ? scaleOf(e) : 1;
+    path.setAttribute('d', edgeD(re, cornerRadius * k));
+    // Espessura declarada (`thickness`, em unidades); sem ela vale o tema
+    // (1,5). Num subdiagrama, na escala dele.
+    setStrokeWidth(path, k === 1 ? e.thickness : (e.thickness ?? DEFAULT_THICKNESS) * k);
+    el.classList.toggle('lod-far', zoom * k < FAR_EDGE_LABEL);
     // startStyle attaches at the `from` endpoint (source); endStyle at
     // `to` (target). Both fall back to safe defaults applied by the IR
     // builder so we never see undefined here.
@@ -38,7 +48,8 @@ export function renderEdges(group, ir, routedEdges, opts = {}) {
     if (e.label) {
       const mid = midPoint(re.points);
       label.setAttribute('x', mid.x);
-      label.setAttribute('y', mid.y - 4);
+      label.setAttribute('y', mid.y - 4 * k);
+      if (label.style) label.style.fontSize = k === 1 ? '' : `${LABEL_FONT * k}px`;
       label.textContent = e.label;
       label.style.display = '';
       // Após o paint o text está laid out — medir uma vez e usar pra

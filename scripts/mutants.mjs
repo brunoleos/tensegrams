@@ -17,7 +17,7 @@
 const M = (id, file, find, replace, note, extra = {}) => ({ id, file, find, replace, note, ...extra });
 
 const CW = 'src/layout/compile-world.js';
-const CB = 'src/layout/container-bodies.js';
+const NS = 'src/layout/nested.js';
 const SS = 'src/layout/stress-seed.js';
 const LC = 'src/layout/collision.js';
 const PC = 'src/physics/collision.js';
@@ -72,29 +72,29 @@ export const MUTANTS = [
   M('CW-35', CW, 'const r = 180 + 35 * (i % 4);', 'const r = 180;', 'círculo da semente sem alternância de raio',
     { equivalent: 'o círculo só é o ponto de partida do SMACOF (stress), que converge para o mesmo layout até a escala/rotação; a diferença é absorvida pela física (seed: circle só na bancada)' }),
 
-  // ---------------- container-bodies ----------------
-  M('CB-01', CB, 'return [ca[ia - 1], cb[ib - 1]];', 'return [ca[ia], cb[ib]];', 'unitsUnderLca devolve o LCA'),
-  M('CB-02', CB, 'return !!ua && !!ub && !(ua === a && ub === b) && !layersIntersect', 'return !!ua && !!ub && !layersIntersect', 'cobertura cobre o próprio par'),
-  M('CB-03', CB, '  return function covered(a, b) {\n    const i = index.get(a), j = index.get(b);\n    if (i === undefined || j === undefined) return compute(a, b);\n    const k = i < j ? i * N + j : j * N + i;', '  return function covered(a, b) {\n    const i = index.get(a), j = index.get(b);\n    if (i === undefined || j === undefined) return compute(a, b);\n    const k = i * N + j;', 'memo de cobertura assimétrico',
-    { equivalent: 'a cobertura é simétrica (unitsUnderLca troca as unidades junto com o par), então o memo assimétrico só recalcula o mesmo valor' }),
-  M('CB-04', CB, 'x: x0 - pad, y: y0 - pad - HEADER,', 'x: x0 - pad, y: y0 - pad,', 'container sem header no topo'),
-  M('CB-05', CB, 'height: (y1 - y0) + 2 * pad + HEADER,', 'height: (y1 - y0) + 2 * pad,', 'altura sem header'),
-  M('CB-06', CB, 'const pad = c.padding || DEFAULT_PADDING;', 'const pad = DEFAULT_PADDING;', 'padding do container ignorado'),
-  M('CB-07', CB, 'if (r.x + r.width > x1) x1 = r.x + r.width;', 'if (r.x + r.width > x1) x1 = r.x;', 'bbox do container ignora largura do filho'),
-  M('CB-08', CB, '          if (ancA.includes(b) || H.chainOf(b).includes(a)) continue; // aparentados\n', '', 'composta colide aparentados'),
-  M('CB-09', CB, '          if (unitsOverlap(a, b)) continue;\n', '', 'composta ignora a camada de sobreposição das unidades'),
-  M('CB-30', CB, '(ua === a || ub === b) && layersIntersect(layersOf(ua), layersOf(ub))', 'layersIntersect(layersOf(ua), layersOf(ub))', 'dispensa do contorno vale também para membros mais fundos'),
-  M('CB-10', CB, '          if (covered(a, b)) continue;\n', '', 'composta sem cobertura'),
-  M('CB-11', CB, 'if (ox <= 0 || oy <= 0) continue;', 'if (ox <= 0 && oy <= 0) continue;', 'composta: || → &&'),
-  M('CB-12', CB, '          if (ox < oy) {', '          if (ox > oy) {', 'composta separa pelo eixo de maior penetração'),
-  M('CB-13', CB, 'const f = 2 * Kp * ox * (dx >= 0 ? 1 : -1);', 'const f = 2 * Kp * ox * (dx >= 0 ? -1 : 1);', 'composta empurra para dentro (x)'),
-  M('CB-14', CB, 'for (const s of slots) { const o = s * STRIDE; d[o + FX] += fx; d[o + FY] += fy; }', 'for (const s of slots) { const o = s * STRIDE; d[o + FX] += fx / slots.length; d[o + FY] += fy / slots.length; }', 'força composta dividida entre os descendentes (container com massa n)'),
-  M('CB-15', CB, 'push(d, a, -f * sa, 0); push(d, b, f * sb, 0);', 'push(d, a, -f * sb, 0); push(d, b, f * sa, 0);', 'split composto invertido (x)'),
-  M('CB-16', CB, '          if (isCont.has(b) && contIndex.get(b) < i) continue; // container×container uma vez\n', '', 'container×container aplicado duas vezes'),
-  M('CB-21', CB, 'H.depth(b.id) - H.depth(a.id)', 'H.depth(a.id) - H.depth(b.id)', 'containers top-down (rect do aninhado defasado)'),
-  M('CB-22', CB, 'for (const anc of H.chainOf(id).slice(1))', 'for (const anc of H.chainOf(id).slice(2))', 'descSlots sem os filhos diretos'),
+  // ---------------- nested (escala aninhada) ----------------
+  M('NS-01', NS, 'const f = Math.min(1, b.width > 0', 'const f = Math.min(Infinity, b.width > 0', 'conteúdo ampliado para encher o container'),
+  M('NS-02', NS, 'ih = Math.max(1e-6, g.height - 2 * pad - head);', 'ih = Math.max(1e-6, g.height - 2 * pad);', 'interior ignora o cabeçalho'),
+  M('NS-03', NS, 'return { s: parentScale * fr.f,', 'return { s: fr.f,', 'escalas não compõem'),
+  M('NS-04', NS, 'oy: g.y + head + pad + ih / 2,', 'oy: g.y + g.height / 2,', 'conteúdo centrado no contorno, não no interior'),
+  M('NS-05', NS, 'const pad = (node.padding ?? DEFAULT_PADDING) * parentScale;', 'const pad = DEFAULT_PADDING * parentScale;', 'padding do container ignorado'),
+  M('NS-06', NS, "          if (key !== ROOT && !frozen.has(key)) frozen.set(key, { f: t.f, cx: t.cx, cy: t.cy });\n", '', 'enquadramento não congela no arrasto'),
+  M('NS-07', NS, 'byLevel.get(key).push({ id: d.id, x: t.cx + (d.x - t.ox) / t.s, y: t.cy + (d.y - t.oy) / t.s });', 'byLevel.get(key).push({ id: d.id, x: d.x, y: d.y });', 'arrasto sem conversão para o nível'),
+  M('NS-08', NS, 'if (!set.size) { dragging.delete(key); frozen.delete(key); }', 'if (!set.size) { dragging.delete(key); }', 'enquadramento fica congelado depois de soltar'),
+  M('NS-09', NS, 'if (!a || !b || a === b) continue;', 'if (!a || !b) continue;', 'aresta interna vira laço no nível de cima'),
+  M('NS-10', NS, 'const nodes = (childrenOf.get(key) || []).map((n) => ({ ...n, parent: null, hasChildren: false }));', 'const nodes = ir.nodes.map((n) => ({ ...n, parent: null, hasChildren: false }));', 'nível recebe todos os nós'),
+  M('NS-11', NS, 'width: r.width * t.s, height: r.height * t.s,', 'width: r.width, height: r.height,', 'tamanho desenhado sem a escala do nível'),
+  M('NS-12', NS, "subs.get(key).update({ release: ids, pin: patch.pin });", "subs.get(key).update({ release: ids });", 'fixar ao soltar não chega ao nível'),
+  M('NS-13', NS, "for (const n of ir.nodes) if ((n.regions || []).includes(r.name)) set.add(levelOf(n));", "for (const n of ir.nodes) if ((n.regions || []).includes(r.name)) set.add(ROOT);", 'região de membros internos instanciada na raiz'),
+  M('NS-14', NS, "out.push({ ...r, zone: zoneToRoot(r.zone, t), scale: t.s });", "out.push({ ...r, scale: t.s });", 'região desenhada em coordenadas locais'),
+  M('NS-16', NS, 'seedToward: towardOf(key) },', 'seedToward: null },', 'conteúdo não é virado para os vizinhos de fora'),
+  M('NS-17', NS, 'v[0] += (q[0] - p[0]) / d; v[1] += (q[1] - p[1]) / d;', 'v[0] -= (q[0] - p[0]) / d; v[1] -= (q[1] - p[1]) / d;', 'conteúdo virado de costas para os vizinhos'),
+  M('NS-15', NS, "get seeds() { return merged((s) => [...s.positions, ...s.containers]); },", "get seeds() { return session.positions; },", 'sementes em coordenadas da raiz'),
 
   // ---------------- stress-seed ----------------
+  M('SS-20', SS, 'const mirror = flipped.v > plain.v * (1 + 1e-9);', 'const mirror = false;', 'orientSeeds nunca espelha'),
+  M('SS-21', SS, 'const th = Math.atan2(B, A), c = Math.cos(th)', 'const th = Math.atan2(-B, A), c = Math.cos(th)', 'orientSeeds gira para o lado errado'),
+  M('SS-22', SS, 'cx /= seeds.size; cy /= seeds.size;', 'cx = 0; cy = 0;', 'orientSeeds gira em torno da origem, não do centroide'),
   M('SS-01', SS, 'const w = 1 / (dij * dij);', 'const w = 1;', 'pesos do stress uniformes'),
   M('SS-02', SS, 'if (d[i] === Infinity) d[i] = maxd + 1;', 'if (d[i] === Infinity) d[i] = 1;', 'desconexos ficam a distância 1'),
   M('SS-03', SS, 'sx += w * (X[j][0] + (dij * dx) / dist);', 'sx += w * (X[j][0] - (dij * dx) / dist);', 'SMACOF com sinal trocado (x)'),
@@ -266,7 +266,7 @@ export const MUTANTS = [
   M('P8-05', 'src/dsl/text-metrics.js', '  return { width: Math.max(NODE_MIN.width, w), height: Math.max(NODE_MIN.height, h) };', '  return { width: NODE_MIN.width, height: Math.max(NODE_MIN.height, h) };', 'nó não cresce com o texto'),
   M('P8-06', 'src/dsl/text-metrics.js', '  const h = lines.length * LINE + 2 * NODE_PAD;', '  const h = LINE + 2 * NODE_PAD;', 'rótulo de várias linhas não cresce na altura'),
   M('P8-07', 'src/dsl/measures.js', "    if (stack.includes(key)) throw new Error(`ciclo de tamanhos (${[...stack, key].join(' → ')})`);\n", "    if (stack.includes(key)) return autoOf(id)[prop];\n", 'ciclo de tamanhos sem aviso'),
-  M('P8-08', 'src/dsl/measures.js', "          if (hasChildren.has(name)) throw new Error(`\"${name}\" é container: o tamanho dele depende do layout e não pode ser citado no tamanho de um nó`);\n", '', 'tamanho de nó cita container sem aviso'),
+  M('P8-08', 'src/dsl/measures.js', "          if (inside(id, name)) throw new Error(`\"${name}\" contém \"${id}\": o tamanho de um nó não cita o do próprio container`);\n", '', 'tamanho de nó cita o próprio container sem aviso'),
   M('P8-09', 'src/dsl/measures.js', "        if (!(v > 0)) throw new Error(`deu ${v}; precisa ser maior que zero`);\n", '', 'tamanho zero ou negativo passa'),
   M('P8-10', 'src/dsl/measures.js', "    if (visiting.has(name)) throw new Error(`ciclo entre variáveis (${[...visiting, name].join(' → ')})`);\n", "    if (visiting.has(name)) return 0;\n", 'ciclo entre variáveis sem aviso'),
   M('P8-11', 'src/dsl/ir.js', '    if (sz) { n.width = sz.width; n.height = sz.height; }', '    if (sz) { n.width = sz.width; }', 'altura resolvida não chega ao nó'),

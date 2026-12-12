@@ -852,6 +852,9 @@ textarea#config-editor.editor-input::selection {
   text-anchor: middle;
   pointer-events: none;
 }
+/* Título do container aberto: no cabeçalho, alinhado à esquerda (o atributo
+   text-anchor do SVG perde para o `middle` de .node-label). */
+.node[data-kind="container"]:not(.collapsed) > .node-label { text-anchor: start; }
 .node[data-kind="container"] > .node-label {
   font-size: 11px;
   font-weight: 700;
@@ -896,12 +899,14 @@ textarea#config-editor.editor-input::selection {
   pointer-events: none;
 }
 
-/* LOD: at low zoom, hide labels to reduce DOM cost & clutter. Esconder
-   também a occlusion layer dentro da <mask>, senão o buraco persiste
-   sem texto cobrindo. */
-.lod-no-labels .node-label,
-.lod-no-labels .edge-label,
-.lod-no-labels .edge-label-occlusion {
+/* Detalhe por tamanho na tela (zoom × escala do subdiagrama; P9, P10): o
+   layout é o mesmo em qualquer aproximação, só o texto ilegível some — por
+   elemento, não pelo zoom global: o título de um container (maior na tela)
+   dura mais que o texto dos filhos. A occlusion layer dentro da <mask> some
+   junto, senão o buraco persiste sem texto cobrindo. */
+.node.lod-far > .node-label,
+.edge.lod-far > .edge-label,
+.edge.lod-far .edge-label-occlusion {
   display: none;
 }
 .lod-simple .node[data-kind="leaf"] > .node-rect {

@@ -155,15 +155,15 @@ describe('corte seco: pin, constraint, attractTo, repelFrom', () => {
   }
 });
 
-describe('avisos de uso que ainda não vale', () => {
+describe('âncora inexistente e container como membro', () => {
   test('âncora que não é nó: aviso, e a região flutua com os membros', () => {
     const g = ir(`regions:\n  r: { shape: point, anchor: fantasma }\na: { region: r }\n`);
     assert.match(msgs(g), /região "r": anchor "fantasma" não é um nó/);
     assert.deepEqual(g.regions.get('r').anchor, { members: true });
   });
-  test('container com região rígida ou order: aviso', () => {
+  test('container com região rígida e order: vale, sem aviso (é um corpo no diagrama de cima)', () => {
     const g = ir(`regions:\n  r: { shape: line, y: 0, k: rigid, order: x, anchor: members }\nbox: { region: r, order: 1 }\nkid: { parent: box }\n`);
-    assert.match(msgs(g), /"box" é container: região rígida "r" ainda não vale/);
-    assert.match(msgs(g), /"box" é container: order ainda não vale/);
+    assert.equal(msgs(g), '');
+    assert.equal(g.nodes.find((n) => n.id === 'box').order, 1);
   });
 });

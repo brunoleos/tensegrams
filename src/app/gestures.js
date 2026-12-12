@@ -22,7 +22,6 @@
 // real drags promote within a few millimeters.
 
 import { pan, zoomAt, screenToWorld } from '../viewport.js';
-import { descendantLeaves } from '../dsl/ancestry.js';
 
 const TAP_MOVE_THRESHOLD = 5;
 const DOUBLE_TAP_MS = 300;
@@ -119,30 +118,14 @@ export function createGestures(deps) {
     const { currentAdapter, currentSession, currentLayout, currentIR } = pipeline.state;
     if (currentAdapter?.caps?.interactive && currentSession && currentLayout) {
       const w = screenToWorld(viewport, sx, sy);
-      const leaves = descendantLeaves(currentIR, containerId);
-      if (leaves.length) {
-        // Expanded container: move every descendant by the same delta.
-        // Anchors snapshotted now so sim drift during drag doesn't
-        // accumulate.
-        const anchors = {};
-        for (const id of leaves) {
-          const p = currentLayout.positions.get(id);
-          if (p) anchors[id] = { x: p.x, y: p.y };
-        }
-        single.dragLeafIds = leaves;
-        single.dragAnchors = anchors;
-        single.startWorldX = w.x;
-        single.startWorldY = w.y;
-      } else {
-        // Collapsed/childless in the projected IR — the sim treats it
-        // as a single body, so drag it like a leaf using its container
-        // rect as the anchor.
-        const rect = currentLayout.containers.get(containerId);
-        if (rect) {
-          single.dragId = containerId;
-          single.grabOffsetX = w.x - rect.x;
-          single.grabOffsetY = w.y - rect.y;
-        }
+      // Escala aninhada (P10): o container é um corpo no diagrama de cima,
+      // com filhos ou recolhido; arrasta-se pelo próprio retângulo e o
+      // conteúdo vai junto.
+      const rect = currentLayout.containers.get(containerId);
+      if (rect) {
+        single.dragId = containerId;
+        single.grabOffsetX = w.x - rect.x;
+        single.grabOffsetY = w.y - rect.y;
       }
     }
     ev.preventDefault();
@@ -207,7 +190,7 @@ export function createGestures(deps) {
     const dx = sx - single.startX, dy = sy - single.startY;
     if (Math.abs(dx) < TAP_MOVE_THRESHOLD && Math.abs(dy) < TAP_MOVE_THRESHOLD) return;
     clearTimeout(single.longPressTimer);
-    if ((single.kind === 'leaf' || single.kind === 'container') && (single.dragLeafIds || single.dragId)) {
+    if ((single.kind === 'leaf' || single.kind === 'container') && single.dragId) {
       single.mode = 'drag';
       svg.classList.add('dragging-node');
     } else {
@@ -222,24 +205,13 @@ export function createGestures(deps) {
     if (!currentSession) return;
     const { x: sx, y: sy } = svgCoords(ev);
     const w = screenToWorld(viewport, sx, sy);
-    if (single.dragLeafIds) {
-      const dx = w.x - single.startWorldX;
-      const dy = w.y - single.startWorldY;
-      const drags = [];
-      for (const id of single.dragLeafIds) {
-        const a = single.dragAnchors[id];
-        if (a) drags.push({ id, x: a.x + dx, y: a.y + dy });
-      }
-      if (drags.length) currentSession.update({ drag: drags });
-    } else {
-      currentSession.update({
-        drag: {
-          id: single.dragId,
-          x: w.x - single.grabOffsetX,
-          y: w.y - single.grabOffsetY,
-        },
-      });
-    }
+    currentSession.update({
+      drag: {
+        id: single.dragId,
+        x: w.x - single.grabOffsetX,
+        y: w.y - single.grabOffsetY,
+      },
+    });
     single.lastX = sx; single.lastY = sy;
   }
 
@@ -296,9 +268,7 @@ export function createGestures(deps) {
 
   function releaseDrag(currentSession) {
     const pin = !!single.pinOnRelease;
-    if (single.dragLeafIds) {
-      currentSession.update({ release: single.dragLeafIds, pin });
-    } else if (single.dragId) {
+    if (single.dragId) {
       currentSession.update({ release: single.dragId, pin });
     }
   }

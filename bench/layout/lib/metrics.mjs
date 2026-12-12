@@ -60,10 +60,9 @@ export function computeMetrics(graph, layout) {
   // compartilham camada de sobreposição.
   const layersOf = new Map(graph.nodes.map((n) => [n.id, new Set(n.overlapLayers || [])]));
   const shareOverlap = (a, b) => { const A = layersOf.get(a), B = layersOf.get(b); for (const l of A) if (B.has(l)) return true; return false; };
-  // Containers que podem se sobrepor liberam o próprio contorno para os
-  // membros do outro (src/layout/container-bodies.js, createUnitOverlap): o
-  // par está dispensado quando as unidades sob o ancestral comum compartilham
-  // camada e um dos dois é a própria unidade.
+  // A sobreposição se decide em cada subdiagrama (S3a, escala aninhada):
+  // vale a camada das unidades sob o ancestral comum. Containers que podem
+  // se sobrepor levam o conteúdo junto.
   const chainOf = (id) => { const c = [id]; let p = byId.get(id)?.parent; while (p) { c.push(p); p = byId.get(p)?.parent; } return c; };
   const unitsUnderLca = (a, b) => {
     const ca = chainOf(a), cb = chainOf(b), sb = new Set(cb);
@@ -73,11 +72,10 @@ export function computeMetrics(graph, layout) {
     const j = lca ? cb.indexOf(lca) : cb.length;
     return [ua, cb[j - 1]];
   };
-  const frameFree = (a, b) => {
+  const mustSeparate = (a, b) => {
     const [ua, ub] = unitsUnderLca(a, b);
-    return !!ua && !!ub && (ua === a || ub === b) && shareOverlap(ua, ub);
+    return !!ua && !!ub && !shareOverlap(ua, ub);
   };
-  const mustSeparate = (a, b) => !shareOverlap(a, b) && !frameFree(a, b);
   const related = (a, b) => anc.get(a)?.has(b) || anc.get(b)?.has(a);
 
   let ovAll = 0, ovAllArea = 0, ovCol = 0, ovColArea = 0;

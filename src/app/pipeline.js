@@ -19,6 +19,7 @@ import { applyCollapseFilter } from '../layout/collapse-filter.js';
 import { projectIR, createBreadcrumb } from '../controls/abstraction.js';
 import { topLevelContainers } from '../controls/drill.js';
 import { applyObstacleRouting } from '../routing/obstacle-route.js';
+import { edgeScaleFn } from '../layout/scale-of.js';
 import { clipAnchorsToContainerFaces } from '../routing/clip-anchors.js';
 import { snapContainerEndpointsExternal } from '../routing/snap-container-anchors.js';
 import { runPhysicsRouter } from '../routing/physics/index.js';
@@ -145,10 +146,14 @@ export function createPipeline(deps) {
     let userPins = null;
     let sceneCenter = null;
     if (currentSession) {
-      seedPositions = new Map();
-      for (const [id, rect] of currentSession.positions) seedPositions.set(id, rect);
-      for (const [id, rect] of currentSession.containers) {
-        if (!seedPositions.has(id)) seedPositions.set(id, rect);
+      // Com escala aninhada, as sementes são os retângulos LOCAIS de cada
+      // nível (`session.seeds`), não os da tela.
+      seedPositions = new Map(currentSession.seeds || []);
+      if (!currentSession.seeds) {
+        for (const [id, rect] of currentSession.positions) seedPositions.set(id, rect);
+        for (const [id, rect] of currentSession.containers) {
+          if (!seedPositions.has(id)) seedPositions.set(id, rect);
+        }
       }
       // Calor do reinício: src/layout/restart-alpha.js.
       seedAlpha = restartAlpha({
@@ -233,6 +238,7 @@ export function createPipeline(deps) {
         routedEdges: route(detourLive),
         bounds: session.bounds,
         regions: session.regions,
+        scales: session.scales || null,
       };
       paint();
     });
@@ -280,6 +286,7 @@ export function createPipeline(deps) {
           detoured = applyObstacleRouting(ir, rawEdges, routingRects, collisionResolver, {
             nodePad: mergedOpts.collision?.nodePad,
             edgePad: mergedOpts.collision?.edgePad,
+            scaleOf: edgeScaleFn(ir, session.scales),
             orthogonal: store.state.routerId === 'orthogonal',
           });
           lastDetourMs = performance.now() - t0;

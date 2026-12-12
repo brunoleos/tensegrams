@@ -30,8 +30,7 @@ Decisões que ela fixou:
   região reta rígida. **No código desde 2026-12-09** (regiões e ordem
   juntas), com sintaxe `regions:` no topo + `region:`/`order:` no nó (região
   anônima inline permitida, para não exigir um nome só para fixar um nó);
-  `pin`, `constraint`, `attractTo`, `repelFrom` saíram em corte seco. Regra
-  rígida e ordem ainda não valem para container com filhos.
+  `pin`, `constraint`, `attractTo`, `repelFrom` saíram em corte seco.
   Bancada antes (508e95a) e depois: exemplos e syn:30/100 iguais dentro do
   ruído (0 sobreposições; syn:100 382→374 cruzamentos, Δ após edição
   9,3→9,9 px). O alcance do atrator central ficou em 2000 px: com 600 px a
@@ -65,8 +64,33 @@ Decisões que ela fixou:
   tamanho de um nó não cita container com filhos nem fecha ciclo. A borda
   padrão passou de 1,5 para 1 (é a unidade); `border` e `thickness` são
   desenhados. Config continua só com números, na mesma unidade.
+- **Escala aninhada (2026-12-12, decisão do autor; corte seco).** Um
+  container com filhos é um subdiagrama: `src/layout/nested.js` roda o motor
+  uma vez por nível, com os filhos diretos como corpos simples, e enquadra
+  cada conteúdo dentro do contorno do container (fator ≤ 1, centrado). O
+  container deixou de ser o envoltório dos filhos: tem o `size` declarado ou
+  um automático que cresce com a raiz do número de filhos diretos. Saíram o
+  corpo composto (`container-bodies.js`), a regra de cobertura, a coesão de
+  container e a semente por hierarquia. Motivo do autor: cada subsistema é
+  um diagrama com seu "100%" local. Consequências aceitas: (a) membros de
+  dois containers sobrepostos podem ficar uns sobre os outros (S3a revista);
+  (b) mudar o número de filhos de um container automático o redimensiona;
+  (c) durante o arrasto de um filho o enquadramento do nível fica congelado
+  e se reajusta ao soltar; (d) uma aresta que sai de um container é
+  desenhada na escala de fora, maior que o nó de dentro. Regra rígida e
+  ordem passaram a valer para containers (são corpos).
+  **Custo medido (bancada, 5 sementes):** cada nível se arruma sem enxergar
+  os outros, e os cruzamentos sobem nos sintéticos, onde as arestas ligam
+  nós ao acaso através dos containers: syn:100, média 432 → 660. Virar a
+  semente do conteúdo para os vizinhos de fora (`orientSeeds`, rotação ou
+  espelho) recupera parte: 557 (+29% sobre antes); syn:30, 28 → 31;
+  syn:300, 4781 → 5935; `ex:containers`, 1 → 0. Em troca: sobreposição
+  segue 0, o deslocamento após edição cai (syn:100: 3,7 → 1,8 px em média)
+  e o tempo cai ~8× (syn:100: 193 → 26 ms; syn:300: 1657 → 147 ms). O
+  critério M2 fica registrado como piorado nos sintéticos; diagramas reais
+  têm a maioria das arestas dentro do container.
 - **Próximas premissas, já decididas** (ESPECIFICACAO 1.1 e 14): o zoom não
-  muda o layout, zoom sem porcentagem, escala aninhada.
+  muda o layout, zoom sem porcentagem.
 - **Estratégia** é configuração do motor único, não motor alternativo.
 - Fixar pelo arrasto não altera a descrição. Laço (aresta de um nó para ele
   mesmo) é permitido.

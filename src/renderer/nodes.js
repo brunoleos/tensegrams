@@ -11,6 +11,11 @@ export function renderNodes(group, ir, positions, containers, view = {}) {
   const selectedId = view.selectedId ?? null;
   const collapsedIds = view.collapsedIds || EMPTY_SET;
   const alive = new Set();
+  // Escala do subdiagrama de cada nó (P10) e zoom da câmera: o grupo do nó é
+  // desenhado nas medidas locais e reduzido por `scale(s)`; o texto some
+  // quando o nó fica pequeno demais NA TELA (zoom × escala).
+  const scaleOf = (id) => (view.scales && view.scales.get(id)) || 1;
+  const zoom = Number.isFinite(view.zoom) ? view.zoom : 1;
 
   // Container-shaped nodes first (z-order behind leaf-shaped ones).
   for (const node of ir.nodes) {
@@ -19,7 +24,8 @@ export function renderNodes(group, ir, positions, containers, view = {}) {
     if (!rect) continue;
     alive.add(node.id);
     const el = ensureNodeEl(group, node);
-    placeContainer(el, node, rect, collapsedIds.has(node.id));
+    placeContainer(el, node, rect, collapsedIds.has(node.id), scaleOf(node.id));
+    el.classList.toggle('lod-far', zoom * scaleOf(node.id) < FAR_CONTAINER);
     el.classList.toggle('selected', node.id === selectedId);
   }
   for (const node of ir.nodes) {
@@ -28,7 +34,8 @@ export function renderNodes(group, ir, positions, containers, view = {}) {
     if (!rect) continue;
     alive.add(node.id);
     const el = ensureNodeEl(group, node);
-    placeLeaf(el, node, rect);
+    placeLeaf(el, node, rect, scaleOf(node.id));
+    el.classList.toggle('lod-far', zoom * scaleOf(node.id) < FAR_LEAF);
     el.classList.toggle('selected', node.id === selectedId);
   }
 
@@ -39,6 +46,18 @@ export function renderNodes(group, ir, positions, containers, view = {}) {
 }
 
 const EMPTY_SET = new Set();
+// Abaixo destes tamanhos na tela (zoom × escala) o texto não é legível e
+// some: o rótulo da folha primeiro, o título do container bem depois.
+const FAR_LEAF = 0.4;
+const FAR_CONTAINER = 0.18;
+
+// Retângulo na escala da raiz → transform do grupo + tamanho local.
+function frame(el, rect, s) {
+  el.setAttribute('transform', s === 1
+    ? `translate(${rect.x} ${rect.y})`
+    : `translate(${rect.x} ${rect.y}) scale(${s})`);
+  return { width: rect.width / s, height: rect.height / s };
+}
 
 function ensureNodeEl(group, node) {
   return ensureEl(group, node.id, (el) => {
@@ -68,8 +87,8 @@ function ensureNodeEl(group, node) {
   });
 }
 
-function placeLeaf(el, node, rect) {
-  el.setAttribute('transform', `translate(${rect.x} ${rect.y})`);
+function placeLeaf(el, node, world, s = 1) {
+  const rect = frame(el, world, s);
   const r = el.querySelector('.node-rect');
   r.setAttribute('width', rect.width);
   r.setAttribute('height', rect.height);
@@ -114,8 +133,8 @@ function setLabelLines(label, text, cx, cy) {
   });
 }
 
-function placeContainer(el, node, rect, isCollapsed) {
-  el.setAttribute('transform', `translate(${rect.x} ${rect.y})`);
+function placeContainer(el, node, world, isCollapsed, s = 1) {
+  const rect = frame(el, world, s);
   const r = el.querySelector('.node-rect');
   r.setAttribute('width', rect.width);
   r.setAttribute('height', rect.height);

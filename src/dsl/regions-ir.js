@@ -217,14 +217,6 @@ export function resolveNodeRegions(ir) {
     }
   }
   for (const n of ir.nodes) {
-    // Container com filhos: a força age no grupo; regra rígida e ordem ainda não.
-    if (n.hasChildren) {
-      for (const name of n.regions) {
-        const r = ir.regions.get(name);
-        if (r && r.k === 'rigid') ir.warnings.push({ line: n._line || 0, msg: `"${n.id}" é container: região rígida "${name}" ainda não vale para containers (use k numérico)` });
-      }
-      if (n.order != null) ir.warnings.push({ line: n._line || 0, msg: `"${n.id}" é container: order ainda não vale para containers` });
-    }
     n.regions = n.regions.filter((name) => {
       if (ir.regions.has(name)) return true;
       ir.warnings.push({ line: n._line || 0, msg: `region desconhecida em "${n.id}": ${name}${didYouMean(name, [...ir.regions.keys()])}` });

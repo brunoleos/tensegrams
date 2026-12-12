@@ -1,6 +1,7 @@
 import { renderNodes } from './nodes.js';
 import { renderEdges } from './edges.js';
 import { renderRegions } from './regions.js';
+import { edgeScaleFn } from '../layout/scale-of.js';
 import { ensureMarkers } from './edge-end-styles.js';
 import { renderCollisionDebugOverlay, clearCollisionDebugOverlay } from './collision-debug.js';
 
@@ -40,23 +41,29 @@ export function createRenderer(svg) {
       svg.classList.toggle('lod-no-labels', lod === 'no-labels' || lod === 'simple');
       svg.classList.toggle('lod-simple', lod === 'simple');
 
+      // Escala aninhada (P10): cada nó é desenhado na escala do subdiagrama
+      // em que vive; o detalhe (texto) aparece conforme o tamanho na TELA
+      // (zoom × escala), não conforme o zoom sozinho (P9).
+      const nodeView = { ...view, scales: layout.scales || null, zoom: vp.zoom };
       renderRegions(regionsGroup, layout.regions, visibleWorld);
       renderNodes(
         containersGroup,
         { nodes: culled.containerNodes, edges: [] },
         new Map(),
         culled.containers,
-        view,
+        nodeView,
       );
       renderNodes(
         nodesGroup,
         { nodes: culled.leafNodes, edges: [] },
         culled.positions,
         new Map(),
-        view,
+        nodeView,
       );
       renderEdges(edgesGroup, { edges: culled.edges }, culled.routedEdges, {
         cornerRadius: view.mergedOpts?.router?.cornerRadius,
+        scaleOf: edgeScaleFn(ir, layout.scales),
+        zoom: vp.zoom,
       });
 
       // Debug overlay: collision BBoxes. Rendered INTO the viewport group so

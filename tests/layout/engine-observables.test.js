@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { parse } from '../../src/dsl/parser.js';
 import { buildIR } from '../../src/dsl/ir.js';
 import { startLayoutV2 } from '../../src/layout/compile-world.js';
+import { startNested } from '../../src/layout/nested.js';
 import { pinnedIR, startPinned } from '../_util/session-pins.js';
 
 const ir = (src) => pinnedIR(src);
@@ -20,7 +21,7 @@ function settle(s, maxTicks = 3000) {
 
 describe('session.bounds', () => {
   test('é a união exata dos rects de nós e containers', () => {
-    const s = startPinned(startLayoutV2, ir(`
+    const s = startPinned(startNested, ir(`
 connections:
   - [a, b]
   - [b, c]

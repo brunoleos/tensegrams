@@ -20,7 +20,7 @@ const KIN_WINDOW = 20;   // ticks consecutivos parados → assentado
 
 function snapshot(session) {
   const cp = (m) => new Map([...m].map(([k, r]) => [k, { x: r.x, y: r.y, width: r.width, height: r.height }]));
-  return { positions: cp(session.positions), containers: cp(session.containers || new Map()), sceneCenter: session.sceneCenter || null };
+  return { positions: cp(session.positions), containers: cp(session.containers || new Map()), sceneCenter: session.sceneCenter || null, seeds: session.seeds ? cp(session.seeds) : null };
 }
 
 function maxStep(prevPos, pos) {
@@ -39,9 +39,13 @@ function maxStep(prevPos, pos) {
 // do app (src/layout/restart-alpha.js).
 function seedOpts(prev, prevAlpha, ir, reflowKick) {
   if (!prev) return {};
-  const seedPositions = new Map();
-  for (const [id, r] of prev.positions) seedPositions.set(id, r);
-  for (const [id, r] of prev.containers || []) if (!seedPositions.has(id)) seedPositions.set(id, r);
+  // Sementes: os retângulos locais de cada nível (escala aninhada), quando
+  // a sessão os dá; senão, as posições finais.
+  const seedPositions = new Map(prev.seeds || []);
+  if (!prev.seeds) {
+    for (const [id, r] of prev.positions) seedPositions.set(id, r);
+    for (const [id, r] of prev.containers || []) if (!seedPositions.has(id)) seedPositions.set(id, r);
+  }
   const seedAlpha = restartAlpha({
     atRest: true, prevAlpha: prevAlpha ?? 0, reflowKick,
     prevIds: seedPositions.keys(), nextIds: new Set(ir.nodes.map((n) => n.id)),

@@ -22,9 +22,12 @@ export function applyObstacleRouting(ir, routedEdges, rects, resolver, opts = {}
   if (!routedEdges || routedEdges.size === 0) return routedEdges;
   if (!resolver || resolver.edgesWithObstacles.size === 0) return routedEdges;
 
-  const nodePad = opts.nodePad ?? 12;
-  const edgePad = opts.edgePad ?? 8;
+  const nodePad0 = opts.nodePad ?? 12;
+  const edgePad0 = opts.edgePad ?? 8;
   const orthogonal = !!opts.orthogonal;
+  // Escala aninhada (P10): as folgas e o toco valem na escala do subdiagrama
+  // em que a aresta vive (`opts.scaleOf(edge)`; 1 sem escala aninhada).
+  const scaleOf = typeof opts.scaleOf === 'function' ? opts.scaleOf : null;
 
   const out = new Map();
   for (const edge of ir.edges) {
@@ -36,12 +39,14 @@ export function applyObstacleRouting(ir, routedEdges, rects, resolver, opts = {}
     // anchor-to-anchor segment. A node that merely shares a collision
     // layer but sits off the path must not force a detour.
     let path = null;
+    const k = scaleOf ? scaleOf(edge) : 1;
+    const nodePad = nodePad0 * k, edgePad = edgePad0 * k;
     const sRect = rects.get(edge.source);
     const tRect = rects.get(edge.target);
     const obstacles = collectEdgeObstacles(edge, ir, rects, resolver, nodePad, edgePad, out);
     if (obstacles.some(o => segmentHitsRect(re.sourceAnchor, re.targetAnchor, o))) {
       path = orthogonal
-        ? routeFromStubs(re.sourceAnchor, re.targetAnchor, sRect, tRect, obstacles)
+        ? routeFromStubs(re.sourceAnchor, re.targetAnchor, sRect, tRect, obstacles, STUB * k)
         : hananRoute(re.sourceAnchor, re.targetAnchor, obstacles);
     }
 
@@ -57,8 +62,8 @@ export function applyObstacleRouting(ir, routedEdges, rects, resolver, opts = {}
 // whole detour (straight line through the obstacle).
 const STUB = 8;
 
-function routeFromStubs(S, T, sRect, tRect, obstacles) {
-  const s1 = stubOf(S, sRect), t1 = stubOf(T, tRect);
+function routeFromStubs(S, T, sRect, tRect, obstacles, stub = STUB) {
+  const s1 = stubOf(S, sRect, stub), t1 = stubOf(T, tRect, stub);
   const blocked = p => obstacles.some(o =>
     p.x > o.x && p.x < o.x + o.width && p.y > o.y && p.y < o.y + o.height);
   if (!s1 || !t1 || blocked(s1) || blocked(t1)) return hananRoute(S, T, obstacles);
@@ -66,10 +71,10 @@ function routeFromStubs(S, T, sRect, tRect, obstacles) {
   return mid ? [S, ...mid, T] : null;
 }
 
-function stubOf(p, rect) {
+function stubOf(p, rect, stub = STUB) {
   if (!rect) return null;
   const n = { west: [-1, 0], east: [1, 0], north: [0, -1], south: [0, 1] }[faceOf(p, rect)];
-  return { x: p.x + n[0] * STUB, y: p.y + n[1] * STUB };
+  return { x: p.x + n[0] * stub, y: p.y + n[1] * stub };
 }
 
 // Node rects this edge must avoid, plus already-routed colliding edges
