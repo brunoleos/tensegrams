@@ -399,7 +399,14 @@ export function startLayoutV2(ir, opts = {}) {
   // forças sem reação (peso desigual na colisão, regra rígida presa a uma
   // âncora) não a fazem deslizar. Um centro que acompanhasse os corpos a
   // cada passo deixaria a cena inteira à deriva.
-  const sceneCenter0 = allSlots.length ? sceneAnchor(world) : [0, 0];
+  // Numa edição (warm restart) o centro vem da sessão anterior
+  // (`live.sceneCenter`, estado de sessão como as sementes): recalculá-lo a
+  // cada edição deslocava a cena — o centróide em repouso não coincide com o
+  // alvo quando há força sem reação, e a diferença virava deriva por edição
+  // (bancada, syn:100, inserir nó: 53 px contra 10 px).
+  const carried = warmRestart && Array.isArray(cfg.sceneCenter) && cfg.sceneCenter.every(Number.isFinite)
+    ? [cfg.sceneCenter[0], cfg.sceneCenter[1]] : null;
+  const sceneCenter0 = carried || (allSlots.length ? sceneAnchor(world) : [0, 0]);
   const slotsOfNodes = (nodes) => {
     const out = [];
     for (const n of nodes) {
@@ -690,6 +697,9 @@ export function startLayoutV2(ir, opts = {}) {
     tick() { stepOnce(); },
     stop() { stopped = true; cancelLoop(); },
     get alpha() { return solver.alpha; },
+    // Centro da cena desta sessão (alvo do atrator central), para o pipeline
+    // repassar à próxima sessão numa edição.
+    get sceneCenter() { return [sceneCenter0[0], sceneCenter0[1]]; },
     // Pins do usuário (id -> {x, y} top-left), para o pipeline repassar à
     // próxima sessão numa edição da DSL.
     get userPins() {

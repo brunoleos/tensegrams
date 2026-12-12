@@ -101,3 +101,46 @@ e: { region: perto }
     assertShifted(run(0, 0), run(T[0], T[1]), T, 0.5, 'regiões');
   });
 });
+
+describe('centro da cena atravessa a edição (estado de sessão)', () => {
+  const src = `
+connections:
+  - [a, b]
+  - [b, c]
+a: { weight: 1 }
+b: { weight: 0 }
+c: {}
+`;
+  test('warm restart usa o centro da sessão anterior, não o centróide atual', () => {
+    const base = settle(startLayoutV2(buildIR(parse(src))));
+    const c0 = base.sceneCenter;
+    assert.equal(c0.length, 2);
+    const seeds = new Map([...base.positions].map(([id, r]) => [id, { ...r }]));
+    const far = [c0[0] + 300, c0[1] - 200];
+    const s = startLayoutV2(buildIR(parse(src)), { live: { seedPositions: seeds, seedAlpha: 0.5, sceneCenter: far } });
+    assert.deepEqual(s.sceneCenter, far);
+    // sem o centro repassado: recalcula pelo que está na cena agora
+    const s2 = startLayoutV2(buildIR(parse(src)), { live: { seedPositions: seeds, seedAlpha: 0.5 } });
+    let cx = 0, cy = 0;
+    for (const r of seeds.values()) { cx += r.x + r.width / 2; cy += r.y + r.height / 2; }
+    assert.ok(Math.abs(s2.sceneCenter[0] - cx / seeds.size) < 1e-3);
+    assert.ok(Math.abs(s2.sceneCenter[1] - cy / seeds.size) < 1e-3);
+  });
+  test('cold start ignora o centro repassado; valor inválido também', () => {
+    const cold = startLayoutV2(buildIR(parse(src)), { live: { sceneCenter: [9999, 9999] } });
+    assert.ok(Math.abs(cold.sceneCenter[0]) < 2000);
+    const base = settle(startLayoutV2(buildIR(parse(src))));
+    const seeds = new Map([...base.positions].map(([id, r]) => [id, { ...r }]));
+    const bad = startLayoutV2(buildIR(parse(src)), { live: { seedPositions: seeds, sceneCenter: [NaN, 0] } });
+    assert.ok(bad.sceneCenter.every(Number.isFinite));
+  });
+  test('deslocar sementes e centro juntos desloca o resultado por igual', () => {
+    const base = settle(startLayoutV2(buildIR(parse(src))));
+    const run = (dx, dy) => {
+      const seeds = new Map([...base.positions].map(([id, r]) => [id, { ...r, x: r.x + dx, y: r.y + dy }]));
+      const c = base.sceneCenter;
+      return settle(startLayoutV2(buildIR(parse(src)), { live: { seedPositions: seeds, seedAlpha: 0.5, sceneCenter: [c[0] + dx, c[1] + dy] } }));
+    };
+    assertShifted(run(0, 0), run(T[0], T[1]), T, 0.5, 'centro repassado');
+  });
+});

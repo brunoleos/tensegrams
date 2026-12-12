@@ -46,7 +46,13 @@ Decisões que ela fixou:
   próxima edição: tentei o centro acompanhando os corpos a cada passo e a
   cena inteira deslizava (forças sem reação: peso desigual na colisão,
   regra rígida presa a uma âncora); corrigir isso recentrando a cena a cada
-  passo quebrava "o nó de peso maior não cede". Conferido por
+  passo quebrava "o nó de peso maior não cede". Numa edição, o centro vem
+  da sessão anterior (`live.sceneCenter`, estado de sessão como as
+  sementes): recalculá-lo a cada edição somava uma deriva por edição
+  (bancada: `ex:containers` 8 → 13,5 px, `ex:intro` 2,5 → 0,6; com o centro
+  repassado voltam a 8,3 e 2,6). Bancada antes/depois (`9eeacd8` × esta
+  mudança, `syn:100` × 5 seeds): 0 sobreposições, cruzamentos e deslocamento
+  após edição iguais dentro do ruído (2,2–5,9 px nos dois). Conferido por
   `tests/layout/translation-invariance.test.js`.
 - **Próximas premissas, já decididas** (ESPECIFICACAO 1.1 e 14): nenhuma
   dimensão em pixels (`1` = borda mais fina, `line` = linha de texto,

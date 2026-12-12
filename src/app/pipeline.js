@@ -143,6 +143,7 @@ export function createPipeline(deps) {
     let seedPositions = null;
     let seedAlpha = 0;
     let userPins = null;
+    let sceneCenter = null;
     if (currentSession) {
       seedPositions = new Map();
       for (const [id, rect] of currentSession.positions) seedPositions.set(id, rect);
@@ -159,6 +160,7 @@ export function createPipeline(deps) {
       });
       // Nós que o usuário fixou ao soltar continuam fixos depois da edição.
       if (currentSession.userPins && currentSession.userPins.size) userPins = currentSession.userPins;
+      sceneCenter = currentSession.sceneCenter || null;
       currentSession.stop();
     }
 
@@ -176,6 +178,7 @@ export function createPipeline(deps) {
     const mergedOpts = { ...configResult.options };
     if (seedPositions && seedPositions.size) {
       mergedOpts.live = { ...(mergedOpts.live || {}), seedPositions, seedAlpha };
+      if (sceneCenter) mergedOpts.live.sceneCenter = sceneCenter;
     }
     if (userPins) mergedOpts.live = { ...(mergedOpts.live || {}), userPins };
     const session = adapter.start(ir, mergedOpts);

@@ -20,7 +20,7 @@ const KIN_WINDOW = 20;   // ticks consecutivos parados → assentado
 
 function snapshot(session) {
   const cp = (m) => new Map([...m].map(([k, r]) => [k, { x: r.x, y: r.y, width: r.width, height: r.height }]));
-  return { positions: cp(session.positions), containers: cp(session.containers || new Map()) };
+  return { positions: cp(session.positions), containers: cp(session.containers || new Map()), sceneCenter: session.sceneCenter || null };
 }
 
 function maxStep(prevPos, pos) {
@@ -46,7 +46,7 @@ function seedOpts(prev, prevAlpha, ir, reflowKick) {
     atRest: true, prevAlpha: prevAlpha ?? 0, reflowKick,
     prevIds: seedPositions.keys(), nextIds: new Set(ir.nodes.map((n) => n.id)),
   });
-  return { seedPositions, seedAlpha };
+  return { seedPositions, seedAlpha, ...(prev.sceneCenter ? { sceneCenter: prev.sceneCenter } : {}) };
 }
 
 export function liveVariant(name, liveOpts = {}, extraOpts = {}) {

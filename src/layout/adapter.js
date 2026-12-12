@@ -17,6 +17,7 @@
 //                                             // vindos do pipeline numa re-renderização:
 //                                             //   seedPositions: Map<id, rect> (warm start),
 //                                             //   seedAlpha: number,
+//                                             //   sceneCenter: [x, y] (centro da cena da sessão anterior),
 //                                             //   userPins: Map<id, {x, y}>
 // @property {{nodePad?: number, edgePad?: number, avoidNodes?: boolean}=} collision
 //
