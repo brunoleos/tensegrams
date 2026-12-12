@@ -70,6 +70,15 @@ describe('escala aninhada — geometria', () => {
     assert.ok(Math.abs((y0 + y1) / 2 - (interior.y + interior.height / 2)) < 1e-3);
   });
 
+  test('padding declarado no container é a folga do interior', () => {
+    const src = SRC.replace('dados: { label: Dados }', 'dados: { label: Dados, padding: 70 }');
+    const s = settle(startNested(ir(src), {}));
+    const c = s.containers.get('dados');
+    const interior = { x: c.x + 70, y: c.y + HEADER + 70, width: c.width - 140, height: c.height - HEADER - 140 };
+    for (const id of ['db', 'cache', 'fila', 'interno']) assert.ok(inside(rectOf(s, id), interior, 1e-3), `${id} fora do interior`);
+    assert.ok(s.scales.get('db') < settle(startNested(ir(SRC), {})).scales.get('db'), 'folga maior, conteúdo menor');
+  });
+
   test('o tamanho desenhado de um filho é o tamanho local vezes a escala do nível', () => {
     const g = ir(SRC);
     const s = settle(startNested(g, {}));
@@ -196,6 +205,18 @@ describe('escala aninhada — arrasto', () => {
     settle(s);
     const c = s.containers.get('dados');
     assert.ok(inside(s.positions.get('db'), c, 1e-3), 'depois de soltar, o conteúdo volta a caber');
+  });
+
+  test('soltar descongela: nó fixado longe faz o conteúdo se reduzir até caber de novo', () => {
+    const s = settle(startNested(ir(SRC), {}));
+    const f0 = s.scales.get('db');
+    const db = { ...s.positions.get('db') };
+    for (let i = 0; i < 5; i++) { s.update({ drag: { id: 'db', x: db.x - 600, y: db.y } }); s.tick(); }
+    s.update({ release: 'db', pin: true });
+    settle(s);
+    assert.ok(s.scales.get('db') < f0 * 0.9, `a escala cai: ${s.scales.get('db')} vs ${f0}`);
+    const c = s.containers.get('dados');
+    for (const id of ['db', 'cache', 'fila', 'interno']) assert.ok(inside(rectOf(s, id), c, 1e-3), `${id} dentro do container`);
   });
 
   test('arrastar o container leva o conteúdo junto', () => {
