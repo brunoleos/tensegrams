@@ -6,8 +6,9 @@ import assert from 'node:assert/strict';
 import { parse } from '../../src/dsl/parser.js';
 import { buildIR } from '../../src/dsl/ir.js';
 import { startLayoutV2 } from '../../src/layout/compile-world.js';
+import { pinnedIR, startPinned } from '../_util/session-pins.js';
 
-const ir = (src) => buildIR(parse(src));
+const ir = (src) => pinnedIR(src);
 const center = (r) => [r.x + r.width / 2, r.y + r.height / 2];
 
 function settle(s, maxTicks = 3000) {
@@ -19,7 +20,7 @@ function settle(s, maxTicks = 3000) {
 
 describe('session.bounds', () => {
   test('é a união exata dos rects de nós e containers', () => {
-    const s = startLayoutV2(ir(`
+    const s = startPinned(startLayoutV2, ir(`
 connections:
   - [a, b]
   - [b, c]
@@ -41,10 +42,10 @@ c: { size: [130, 20] }
 
 describe('energia cinética e repouso', () => {
   test('com nó pinado, a energia cinética é finita e vai a ~0 no end', () => {
-    const s = startLayoutV2(ir(`
+    const s = startPinned(startLayoutV2, ir(`
 connections:
   - [a, b]
-a: { region: { shape: point, x: 20, y: 15, k: rigid }, size: [40, 30] }
+a: { size: [40, 30] }   # @20,15
 b: { size: [40, 30] }
 `), { live: {} });
     assert.ok(settle(s), 'end emitido');
@@ -60,7 +61,7 @@ describe('limite de velocidade (32 px/tick por eixo, sem mola)', () => {
     const N = 12;
     const nodes = Array.from({ length: N }, (_, i) => `n${i}: { size: [200, 100] }`).join('\n');
     const seedPositions = new Map(Array.from({ length: N }, (_, i) => [`n${i}`, { x: i * 0.5, y: i * 0.25, width: 200, height: 100 }]));
-    const s = startLayoutV2(ir(nodes + '\n'), { live: { seedPositions, seedAlpha: 1 } });
+    const s = startPinned(startLayoutV2, ir(nodes + '\n'), { live: { seedPositions, seedAlpha: 1 } });
     let vmax = 0;
     s.on('tick', () => { vmax = Math.max(vmax, s.maxSpeed); });
     for (let t = 0; t < 200; t++) s.tick();
@@ -70,20 +71,22 @@ describe('limite de velocidade (32 px/tick por eixo, sem mola)', () => {
 });
 
 describe('região ancorada numa camada chega ao motor (ESPECIFICACAO 6)', () => {
-  // `x` é puxado para o centro da camada `svc` (o nó pinado t); o atrator
-  // central o puxa para a origem. k maior → x fica mais perto do alvo.
+  // `x` é puxado para o centro da camada `svc` (o nó fixo t); o atrator
+  // central o puxa para o centro da cena, que fica entre t e u (fixo, longe).
+  // k maior → x fica mais perto do alvo.
   const src = (attr) => `
-t: { region: { shape: point, x: 220, y: 15, k: rigid }, viewLayers: [svc], size: [40, 30] }
+t: { viewLayers: [svc], size: [40, 30] }   # @220,15
+u: { size: [40, 30] }   # @-400,15
 x: { size: [40, 30]${attr} }
 `;
   const distToTarget = (attr) => {
-    const s = startLayoutV2(ir(src(attr)), { live: {} });
+    const s = startPinned(startLayoutV2, ir(src(attr)), { live: {} });
     settle(s);
     const [x, y] = center(s.positions.get('x'));
     return Math.hypot(x - 220, y - 15);
   };
   test('sem região < k 2 < k 6 (distância ao alvo)', () => {
-    const reg = (k) => `, region: { shape: point, x: 0, y: 0, k: ${k}, reach: 400, anchor: { layer: svc } }`;
+    const reg = (k) => `, region: { shape: point, k: ${k}, reach: 400, anchor: { layer: svc } }`;
     const none = distToTarget('');
     const one = distToTarget(reg(2));
     const three = distToTarget(reg(6));

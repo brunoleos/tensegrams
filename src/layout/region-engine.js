@@ -12,17 +12,30 @@ import { queryZone, regionForce, rigidTarget, shrinkForNode } from './regions.js
 const ZERO = () => [0, 0];
 
 // Âncora como função do World: centro de um corpo, ou centróide de slots.
+// `fn.vel(world)` dá a velocidade da âncora (a média dos slots): o nó preso
+// por uma regra rígida anda junto com ela.
 export function anchorOfSlot(slot) {
-  return (world) => { const o = slot * STRIDE; return [world.data[o + X], world.data[o + Y]]; };
+  const fn = (world) => { const o = slot * STRIDE; return [world.data[o + X], world.data[o + Y]]; };
+  fn.vel = (world) => { const o = slot * STRIDE; return [world.data[o + VX], world.data[o + VY]]; };
+  return fn;
 }
 export function anchorOfSlots(slots) {
   if (!slots.length) return ZERO;
-  return (world) => {
+  const mean = (A, B) => (world) => {
     const d = world.data;
     let x = 0, y = 0;
-    for (const s of slots) { x += d[s * STRIDE + X]; y += d[s * STRIDE + Y]; }
+    for (const s of slots) { x += d[s * STRIDE + A]; y += d[s * STRIDE + B]; }
     return [x / slots.length, y / slots.length];
   };
+  const fn = mean(X, Y);
+  fn.vel = mean(VX, VY);
+  return fn;
+}
+// Âncora deslocada (região apoiada no ponto de referência de outra).
+export function anchorOffset(base, dx, dy) {
+  const fn = (world) => { const [x, y] = base(world); return [x + dx, y + dy]; };
+  fn.vel = base.vel || ZERO;
+  return fn;
 }
 
 // entries: [{ zone, effect, k, reach, anchor(world) → [ox, oy],
@@ -61,19 +74,29 @@ export function createRegionForces({ entries }) {
 
 // Regra rígida de uma região sobre um corpo: leva o centro ao núcleo (atrair;
 // círculo e retângulo encolhem para o nó caber inteiro) ou para fora do
-// alcance (repelir). Zera a velocidade, como as projeções antigas.
+// alcance (repelir). Na direção da correção o nó passa a andar com a âncora
+// (a velocidade relativa some); ao longo da reta ou da borda ele continua
+// deslizando. Corpo imóvel (arrastado ou fixado na sessão) não é movido:
+// fixar vence a regra rígida (precedência 1 da seção 9).
 export function createRigidRegion({ slot, zone, effect, reach, anchor = ZERO }) {
   return {
     apply(world) {
       if (!world.alive[slot]) return;
       const o = slot * STRIDE, d = world.data;
+      if (d[o + INV_MASS] === 0) return;
       const [ox, oy] = anchor(world);
       const z = effect === 'attract' ? shrinkForNode(zone, d[o + HALF_W], d[o + HALF_H]) : zone;
       const px = d[o + X], py = d[o + Y];
       const t = rigidTarget(effect, reach, queryZone(z, px, py, ox, oy), px, py);
       if (!t) return;
+      const cx = t[0] - px, cy = t[1] - py, c = Math.hypot(cx, cy);
       d[o + X] = t[0]; d[o + Y] = t[1];
-      d[o + VX] = 0; d[o + VY] = 0;
+      if (c > 0) {
+        const nx = cx / c, ny = cy / c;
+        const [ax, ay] = anchor.vel ? anchor.vel(world) : [0, 0];
+        const rel = (d[o + VX] - ax) * nx + (d[o + VY] - ay) * ny;
+        d[o + VX] -= rel * nx; d[o + VY] -= rel * ny;
+      }
     },
   };
 }

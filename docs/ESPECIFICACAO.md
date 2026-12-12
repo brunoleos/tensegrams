@@ -20,9 +20,9 @@ Entre parênteses, o requisito-guia de origem (G1 a G10).
 O Tensegrams é um sistema para **descrever** diagramas 2D em texto e
 **posicionar** seus elementos automaticamente.
 
-- E1. A descrição diz **o que** o diagrama é (elementos, relações, regras);
-  nunca exige coordenadas. Coordenadas são opcionais e entram como regra
-  (fixar um nó). **[existe]**
+- E1. A descrição diz **o que** o diagrama é (elementos, relações, regras).
+  Ela não tem coordenadas nem tamanhos absolutos: tudo é relativo (seção
+  1.1). **[existe]** para posições; **[novo]** para tamanhos
 - E2. O posicionamento é automático, iterativo e visível: o diagrama se
   organiza na tela, para sozinho, e reage a edições e ao arrasto. **[existe]**
 - E3. A mesma descrição, com a mesma configuração, produz sempre o mesmo
@@ -33,6 +33,44 @@ O Tensegrams é um sistema para **descrever** diagramas 2D em texto e
 
 Fora do escopo: edição gráfica livre (desenhar à mão), animação como fim,
 diagramas 3D, e layout por algoritmo não iterativo (ver 11.2).
+
+### 1.1 Premissas de relatividade (2026-12-12)
+
+Premissas fortes do autor: valem para toda a descrição e são conferidas por
+teste, para poderem ser sempre garantidas.
+
+- P7. **Nenhuma posição absoluta.** Nada na descrição é uma coordenada do
+  plano. Toda posição é relativa a outro elemento: uma região tem sempre uma
+  âncora (R6) e seus `x`, `y` são deslocamentos a partir dela. Conferência:
+  deslocar a cena inteira por um vetor qualquer produz o mesmo diagrama,
+  deslocado pelo mesmo vetor (`tests/layout/translation-invariance.test.js`).
+  **[existe]** (2026-12-12; o atrator central puxa para o centro da própria
+  cena, não para a origem do mundo)
+- P8. **Nenhuma dimensão em pixels.** Todo tamanho é automático (o nó se
+  ajusta ao conteúdo; o container, aos filhos), ou um múltiplo da unidade do
+  diagrama, ou uma referência a outro elemento ou a uma variável (seção
+  3.4). O `1` é a espessura da borda mais fina; `line` é a altura de uma
+  linha de texto. O pixel só existe na tela: o zoom decide quantos pixels
+  vale uma unidade. **[novo]**
+- P9. **O zoom não muda o layout.** As proporções entre os elementos são as
+  mesmas em qualquer aproximação; o zoom é uma câmera. Ao afastar, só se
+  omite ou substitui detalhe (o rótulo da folha some, o título do container
+  fica). **[parcial]** (o texto das folhas some abaixo de um limiar)
+- P10. **Escala aninhada.** Um container com filhos é um subdiagrama com
+  escala própria: no diagrama pai ele tem o tamanho que o pai decidir, com o
+  conteúdo reduzido para caber; entrar nele reenquadra na escala dele. Editar
+  dentro não move nada fora. **[novo]**
+- P11. **Zoom sem porcentagem.** Não há "100%" global: a navegação é por
+  enquadramento (ver tudo, este container, esta seleção) e a interface mostra
+  onde se está (`Sistema › Dados`). O enquadramento não amplia além do
+  tamanho confortável de leitura. **[novo]**
+
+Exceções, nenhuma na descrição: (a) **saída** — o SVG/PNG exportado e o
+pacote de debug têm coordenadas, num referencial arbitrário; (b) **sessão** —
+arrasto, fixar pelo arrasto, pan/zoom e as posições reaproveitadas entre
+edições; (c) **direções** — `order: x`, reta horizontal: o texto é
+horizontal, então os eixos são fixos; (d) **tela** — zoom, resolução do PNG,
+área mínima de toque.
 
 ## 2. Vocabulário
 
@@ -178,7 +216,7 @@ Uma região tem seis propriedades:
 | Propriedade | Valores |
 |---|---|
 | **Contornos** | Um contorno interno (o núcleo) e um externo (o alcance, `reach` px além do núcleo). A faixa entre os dois é a rampa da força. O alcance padrão é 120 px; `reach: 0` dá o degrau, que o ADR-0011 mediu tremendo (por isso não é o padrão). |
-| **Âncora** | Onde a zona fica: no mundo; presa a um nó ou container (move-se com ele); ou derivada de um grupo (seu envoltório ou seu centro). |
+| **Âncora** | Obrigatória (P7): a zona fica sempre em relação a algo. Presa a um nó ou container (move-se com ele); ao centro de uma camada de visão; ao ponto de referência de outra região; ao centro dos próprios membros (`members`: a região flutua com eles); ou ao centro da cena (`scene`). `x`, `y`, `from`, `to` são deslocamentos a partir da âncora. |
 | **Alvo** | Em quem age: todos os nós, um grupo, ou os nós que a declaram. |
 | **Efeito** | Atrair para a zona, ou repelir da zona. |
 | **Intensidade** | A força plena `k` (um número), ou **rígida** (sempre cumprida). |
@@ -202,7 +240,11 @@ Uma região tem seis propriedades:
   distância; fora do alcance, puxado com a força plena `k`. **[existe]**
 - R3a. **Rígida**: o nó é levado ao núcleo (ou para fora do alcance) a cada
   passo, sem depender de outras forças; é a precedência 2 da seção 9.
-  **[existe]** (substitui `constraint` e `pin`; ainda não vale para
+  Na direção da correção o nó passa a andar com a âncora; ao longo da reta
+  ou da borda continua deslizando. Nó imóvel (arrastado ou fixado na
+  sessão) não é movido: fixar vence (precedência 1). **[existe]**
+  (substitui `constraint`; `pin` saiu sem substituto absoluto: fixar em
+  relação a outro nó é um ponto rígido ancorado nele; ainda não vale para
   container com filhos, que gera aviso)
 - R4. Zonas com tratamento direto, por serem simples e frequentes: ponto,
   reta ou segmento, círculo e anel, retângulo e moldura. Contorno livre
@@ -221,14 +263,22 @@ Uma região tem seis propriedades:
 
 - R5. Regiões não interagem entre si: cada uma age sobre os nós do seu alvo,
   e as forças se somam. **[existe]**
-- R6. Posição relativa entre regiões se obtém pela âncora: uma região presa
-  a um container move-se com ele; uma região derivada de um grupo acompanha
-  o grupo. **[existe]** (âncora num nó, num container ou no centro de uma
-  camada de visão)
+- R6. Toda posição de região se obtém pela âncora (P7): uma região presa a
+  um nó ou container move-se com ele; uma derivada de um grupo acompanha o
+  grupo; uma presa a outra região (`anchor: { region }`) fica a um
+  deslocamento fixo dela ("o nível 2 fica 160 abaixo do nível 1"). Sem
+  âncora, a região avisa e flutua com os próprios membros. Ciclo de âncoras
+  entre regiões é cortado, com aviso. A âncora conduz: a região não devolve
+  força a ela. **[existe]** (2026-12-12: nó, container, camada de visão,
+  região, `members`, `scene`)
+- R6a. O atrator central (região interna) puxa para o centro da cena como
+  ela estava quando a sessão começou, parado até a próxima edição. Não é um
+  ponto do mundo (desloca-se com a cena), e por ficar parado segura a cena:
+  forças sem reação (peso desigual na colisão, regra rígida presa a uma
+  âncora) não a fazem deslizar inteira. **[existe]**
 - R7. Se duas regiões rígidas do mesmo nó não têm ponto em comum, vale a
-  declarada por último, e o sistema avisa. **[parcial]** (o aviso só existe
-  para dois pontos rígidos; outras regras rígidas aplicam-se na ordem do
-  bloco `regions:`, sem aviso)
+  declarada por último, e o sistema avisa. **[parcial]** (as regras rígidas
+  aplicam-se na ordem do bloco `regions:`; o aviso não existe)
 
 ### 6.5 Ordem dentro de uma região
 
@@ -312,7 +362,7 @@ depois do MVP).
 
 Quando duas regras não podem valer juntas, vence a de cima:
 
-1. Fixar um nó (N5) e arrasto em curso.
+1. Fixar um nó na sessão (N5) e arrasto em curso.
 2. Regiões rígidas (R3a) e ordem (O3).
 3. Membro dentro do container (C3).
 4. Não sobreposição (S1).
@@ -405,6 +455,8 @@ Ver seção 10: sem ordem e alinhamento relativos, três famílias ficam fora.
 
 Fixar um nó pelo arrasto vale só na sessão; a descrição não muda. Decidido
 (13.6): fica assim. A descrição é a fonte; o arrasto é ajuste de sessão.
+Desde 2026-12-12 (P7) é a única forma de fixar num lugar do plano: a
+descrição só fixa em relação a outro elemento.
 
 ## 12. Distância até o código atual
 
@@ -415,7 +467,10 @@ Fixar um nó pelo arrasto vale só na sessão; a descrição não muda. Decidido
 | A4 | desenhar a espessura declarada |
 | A7 | rotear e desenhar o laço |
 | R3a, O3 | regra rígida e ordem em container com filhos |
-| R7 | aviso de conflito entre regras rígidas além de dois pontos |
+| R7 | aviso de conflito entre regras rígidas |
+| P8 | unidade, variáveis, referências e tamanho automático (seção 3.4) |
+| P9, P11 | detalhe por zoom, zoom sem porcentagem, enquadramento |
+| P10 | escala aninhada |
 | R4 | zona de contorno livre (polígono) |
 | T4, seção 9 | aviso de conflito de regras |
 | V4 | desvio ao vivo em diagramas grandes |
@@ -435,3 +490,17 @@ S1 a S5 entraram em 2026-12-07. O resto é posterior ao MVP.
 6. **Posições do usuário (11.9):** fixar pelo arrasto não altera a
    descrição.
 7. **Laço (A7):** permitido.
+
+## 14. Decisões (2026-12-12)
+
+1. **Sem posição absoluta (P7).** Região sem âncora avisa e flutua com os
+   membros. Corte seco: `x`/`y` de região passam a ser deslocamentos.
+2. **Sem pixels (P8).** `1` = espessura da borda mais fina; `line` = altura
+   de uma linha de texto, referência pronta. Referências entre elementos e
+   variáveis entram desde já. O tamanho de um nó não pode referenciar o
+   tamanho do próprio container (ciclo).
+3. **Zoom (P9, P11).** O zoom não muda o layout; sem porcentagem; um nó pode
+   ter conteúdo extra que só aparece de perto.
+4. **Escala aninhada (P10)** agora, em corte seco.
+5. Critério para o que é configuração: o que muda o significado da descrição
+   é fixo; o que muda só a forma de ver é configuração.

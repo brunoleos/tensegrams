@@ -71,7 +71,7 @@ bancada, nunca no importmap nem em `dist/` (ADR-0006).
 import { externalVariant } from './lib/variants.mjs';
 
 export default externalVariant('ext:elk', async (graph, { ir, prev }) => {
-  // graph.nodes: [{ id, width, height, parent, isContainer, overlapLayers, pinned, padding }]
+  // graph.nodes: [{ id, width, height, parent, isContainer, overlapLayers, padding }]
   // graph.edges: [{ id, source, target }]
   // prev: layout anterior {positions, containers} quando a bancada mede warm start
   //       (null no cold start) — use-o se a lib aceita posições iniciais.

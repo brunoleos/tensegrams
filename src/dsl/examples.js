@@ -193,17 +193,19 @@ cache:
 # ARRASTE os nós: as regiões puxam ou empurram o CENTRO de cada nó.
 # k é a força plena; reach é a rampa onde ela cresce (ou cai) em linha reta;
 # k: rigid é regra que sempre vale. draw: true desenha a região.
+# Não há posição absoluta: toda região tem uma âncora (anchor) e x, y são
+# deslocamentos a partir dela.
 
 options:
   title: Demo de regiões
 
 regions:
   # Anel rígido em volta do hub (anchor: a região anda com ele).
-  anel:     { shape: ring, x: 0, y: 0, r: [200, 240], anchor: hub, k: rigid, draw: true }
-  # Trilho: reta rígida, com ordem ao longo de x (order no nó).
-  trilho:   { shape: line, y: 320, k: rigid, order: x, draw: true }
-  # Área proibida: repele todo nó (targets: all).
-  proibida: { shape: rect, x: -320, y: -300, w: 160, h: 140, effect: repel, targets: all, draw: true }
+  anel:     { shape: ring, r: [200, 240], anchor: hub, k: rigid, draw: true }
+  # Trilho: reta rígida 320 abaixo do hub, com ordem ao longo de x (order no nó).
+  trilho:   { shape: line, y: 320, anchor: hub, k: rigid, order: x, draw: true }
+  # Área proibida, acima e à esquerda do hub: repele todo nó (targets: all).
+  proibida: { shape: rect, x: -240, y: -230, w: 160, h: 140, anchor: hub, effect: repel, targets: all, draw: true }
 
 connections:
   - [hub, orbit1]
@@ -214,9 +216,7 @@ connections:
   - [passo2, passo3]
   - [hub, flutuante]
 
-hub:
-  label: Hub
-  region: { shape: point, x: 0, y: 0, k: rigid }
+hub: { label: Hub }
 
 orbit1: { label: Órbita A, region: anel, viewLayers: [orbita] }
 orbit2: { label: Órbita B, region: anel, viewLayers: [orbita] }
@@ -230,6 +230,6 @@ passo3: { label: Passo 3, region: trilho, order: 3 }
 flutuante:
   label: Flutuante
   weight: 0
-  region: { shape: point, x: 0, y: 0, k: 3, reach: 300, anchor: { layer: orbita } }
+  region: { shape: point, k: 3, reach: 300, anchor: { layer: orbita } }
 `,
 };

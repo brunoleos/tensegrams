@@ -37,6 +37,21 @@ Decisões que ela fixou:
   9,3→9,9 px). O alcance do atrator central ficou em 2000 px: com 600 px a
   cena de 100 nós (raio maior que 600) ficava frouxa e inserir um nó a
   deslocava 166 px em vez de 31 px.
+- **Sem posição absoluta (2026-12-12, premissa do autor).** Nada na
+  descrição é coordenada do plano: toda região tem âncora (nó, container,
+  camada, outra região, `members`, `scene`) e `x`/`y` são deslocamentos.
+  Sem âncora, avisa e flutua com os membros. O ponto rígido deixou de fixar
+  o nó no mundo; fixar num lugar é só estado de sessão (arrasto). O atrator
+  central puxa para o centro da cena no início da sessão, parado até a
+  próxima edição: tentei o centro acompanhando os corpos a cada passo e a
+  cena inteira deslizava (forças sem reação: peso desigual na colisão,
+  regra rígida presa a uma âncora); corrigir isso recentrando a cena a cada
+  passo quebrava "o nó de peso maior não cede". Conferido por
+  `tests/layout/translation-invariance.test.js`.
+- **Próximas premissas, já decididas** (ESPECIFICACAO 1.1 e 14): nenhuma
+  dimensão em pixels (`1` = borda mais fina, `line` = linha de texto,
+  variáveis e referências entre elementos), o zoom não muda o layout, zoom
+  sem porcentagem, escala aninhada.
 - **Estratégia** é configuração do motor único, não motor alternativo.
 - Fixar pelo arrasto não altera a descrição. Laço (aresta de um nó para ele
   mesmo) é permitido.

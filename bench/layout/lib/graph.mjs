@@ -2,7 +2,7 @@
 //
 // Graph = {
 //   nodes: [{ id, width, height, parent: string|null, isContainer: bool,
-//             overlapLayers: string[], pinned: {x,y}|null, padding: number }],
+//             overlapLayers: string[], padding: number }],
 //   edges: [{ id, source, target }],
 // }
 //   - `isContainer` = container COM pelo menos um filho sobrevivente (rect
@@ -32,7 +32,6 @@ export function graphFromIR(ir) {
       parent: n.parent || null,
       isContainer,
       overlapLayers: n.overlap ? [...n.overlap] : [],
-      pinned: n.pinned || null,
       padding: n.padding || DEFAULT_PAD,
     };
   });

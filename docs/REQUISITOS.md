@@ -305,7 +305,8 @@ Testes: `e2e/07-mobile.spec.js`.
 
 Testes: `tests/layout/regions.test.js`, `tests/layout/region-engine.test.js`,
 `tests/layout/regions-world.test.js`, `tests/dsl/regions-ir.test.js`,
-`tests/renderer/regions.test.js`, `e2e/23-regions.spec.js`.
+`tests/renderer/regions.test.js`, `tests/layout/translation-invariance.test.js`,
+`e2e/23-regions.spec.js`.
 
 - ✅ A1. Bloco `regions:` com zonas point, line, segment, circle, ring, rect,
   frame; erro de forma ou parâmetro vira aviso e a região é ignorada.
@@ -316,8 +317,12 @@ Testes: `tests/layout/regions.test.js`, `tests/layout/region-engine.test.js`,
   é degrau.
 - ✅ A4. `k: rigid`: atrair leva o centro ao núcleo (num círculo ou
   retângulo, o nó inteiro dentro); repelir leva para fora do alcance.
-- ✅ A5. Âncora num nó (a região anda com ele, inclusive no arrasto) ou no
-  centro de uma camada de visão.
+- ✅ A5. Toda região tem âncora, e `x`, `y`, `from`, `to` são deslocamentos a
+  partir dela: um nó ou container (a região anda com ele, inclusive no
+  arrasto), o centro de uma camada de visão, o ponto de referência de outra
+  região, `members` (centro dos próprios membros) ou `scene` (centro de
+  todos os nós). Sem `anchor`: aviso, e a região flutua com os membros.
+  Âncora inexistente e ciclo de âncoras entre regiões: aviso.
 - ✅ A6. `targets: all` ou camadas: a região age sobre nós que não a declaram.
 - ✅ A7. Ordem: numa região com `order: x|y`, os nós com `order` ficam na
   ordem declarada ao longo do eixo, separados nele, também depois de um
@@ -329,3 +334,10 @@ Testes: `tests/layout/regions.test.js`, `tests/layout/region-engine.test.js`,
   aviso com a migração.
 - ⚠️ A11. Regra rígida e `order` em container com filhos ainda não valem
   (aviso; sem implementação).
+- ✅ A12. Não há posição absoluta (ESPECIFICACAO P7): deslocar a cena inteira
+  desloca o resultado pelo mesmo vetor, nos exemplos, com nó fixado na
+  sessão e com cada tipo de âncora; um nó sozinho, longe da origem, fica
+  onde nasceu.
+- ✅ A13. Nó arrastado ou fixado na sessão não é movido por regra rígida;
+  um ponto rígido ancorado num nó mantém a posição relativa exata sem a
+  cena deslizar.

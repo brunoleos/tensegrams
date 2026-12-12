@@ -10,6 +10,7 @@ import { getRouter } from '../src/routing/registry.js';
 import { projectIR } from '../src/controls/abstraction.js';
 import { buildCollisionResolver } from '../src/layout/collision.js';
 import { applyObstacleRouting } from '../src/routing/obstacle-route.js';
+import { pinnedIR, startPinned } from './_util/session-pins.js';
 
 // Sem requestAnimationFrame no Node, o motor é dirigido por session.tick()
 // até emitir 'end' (repouso).
@@ -21,10 +22,10 @@ function settle(session, maxTicks = 3000) {
 }
 
 async function pipeline(src, { routerId = 'orthogonal', focused = null } = {}) {
-  const ir = projectIR(buildIR(parse(src)), focused);
+  const ir = projectIR(pinnedIR(src), focused);
   const adapter = await getLayoutAdapter();
   const router = await getRouter(routerId);
-  const session = adapter.start(ir, {});
+  const session = startPinned(adapter.start, ir, {});
   assert.ok(settle(session), 'o motor assenta');
   const routed = router.route(ir, session.positions);
   return { ir, positions: session.positions, containers: session.containers, routed };
@@ -94,7 +95,7 @@ describe('pipeline — live + straight', () => {
     const r = await pipeline(`
 a:
   label: A
-  region: { shape: point, x: 80, y: 44, k: rigid }
+   # @80,44
 `, { routerId: 'straight' });
     assert.deepEqual(r.positions.get('a'), { x: 10, y: 20, width: 140, height: 48 });
   });
@@ -130,22 +131,22 @@ connections:
 
 a:
   label: A
-  region: { shape: point, x: 70, y: 24, k: rigid }
+   # @70,24
 b:
   label: B
-  region: { shape: point, x: 470, y: 24, k: rigid }
+   # @470,24
 blk:
   label: Block
-  region: { shape: point, x: 260, y: 24, k: rigid }
+   # @260,24
 `;
   // Pins put the obstacle (blk) between a and b, so this exercises real
   // obstacle routing. (blk ficava em y −30…18, fora da reta y = 24 entre as
   // âncoras: o teste nunca exercitou um desvio de verdade.)
   async function routeCOLL(routerId, src = COLL) {
-    const ir = buildIR(parse(src));
+    const ir = pinnedIR(src);
     const adapter = await getLayoutAdapter();
     const router = await getRouter(routerId);
-    const session = adapter.start(ir, {});
+    const session = startPinned(adapter.start, ir, {});
     assert.ok(settle(session));
     const rects = new Map(session.positions);
     for (const [id, rc] of session.containers) rects.set(id, rc);
@@ -188,20 +189,20 @@ blk:
 
   // S4: aresta e nó na mesma camada de sobreposição → a aresta passa por cima.
   test('live + straight: aresta e blk na mesma camada de sobreposição → sem desvio', async () => {
-    const src = COLL.replace('  region: { shape: point, x: 260, y: 24, k: rigid }\n', '  region: { shape: point, x: 260, y: 24, k: rigid }\n  overlap: [wire]\n')
+    const src = COLL.replace('  label: Block\n', '  label: Block\n  overlap: [wire]\n')
       + '? [a, b]\n: { overlap: [wire] }\n';
     const { re } = await routeCOLL('straight', src);
     assert.equal(re.points.length, 2, `esperava a reta, veio ${JSON.stringify(re.points)}`);
   });
 
   test('overlap da aresta sobrevive junto com viewLayers', () => {
-    const ir = buildIR(parse(`
+    const ir = pinnedIR(`
 connections:
   - [a, b]
 
 ? [a, b]
 : { overlap: [wire], viewLayers: [net] }
-`));
+`);
     assert.deepEqual([...ir.edges[0].overlap], ['wire']);
     assert.deepEqual(ir.edges[0].layers, ['net']);
   });

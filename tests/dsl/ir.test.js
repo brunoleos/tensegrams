@@ -146,12 +146,7 @@ describe('buildIR — parent / containers', () => {
   });
 });
 
-describe('buildIR — ponto rígido, size, padding', () => {
-  test('ponto rígido sem âncora vira pinned (canto = centro − meio tamanho)', () => {
-    const g = ir(`a:\n  region: { shape: point, x: 190, y: 104, k: rigid }\n`);
-    assert.deepEqual(node(g, 'a').pinned, { x: 120, y: 80 });
-  });
-
+describe('buildIR — size, padding', () => {
   test('size as [w, h]', () => {
     const g = ir(`a:\n  size: [200, 60]\n`);
     assert.equal(node(g, 'a').width, 200);

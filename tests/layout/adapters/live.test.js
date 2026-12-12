@@ -4,13 +4,14 @@ import { adapter } from '../../../src/layout/adapters/live/index.js';
 import { buildIR } from '../../../src/dsl/ir.js';
 import { parse } from '../../../src/dsl/parser.js';
 import { applyCollapseFilter } from '../../../src/layout/collapse-filter.js';
+import { pinnedIR, startPinned } from '../../_util/session-pins.js';
 
 // In Node (no requestAnimationFrame), the live adapter does NOT auto-tick.
 // Consumer drives it manually via session.tick() — that's what we exercise here.
 
 function start(src) {
-  const ir = buildIR(parse(src));
-  return adapter.start(ir, {});
+  const ir = pinnedIR(src);
+  return startPinned(adapter.start, ir, {});
 }
 
 function runUntilSettled(session, maxTicks = 600) {
@@ -29,11 +30,11 @@ describe('live adapter — caps & lifecycle', () => {
   });
 
   test('emits initial tick and (eventually) end', async () => {
-    const ir = buildIR(parse(`
-a: { label: A, region: { shape: point, x: 70, y: 24, k: rigid } }
-b: { label: B, region: { shape: point, x: 270, y: 24, k: rigid } }
-`));
-    const session = adapter.start(ir);
+    const ir = pinnedIR(`
+a: { label: A }   # @70,24
+b: { label: B }   # @270,24
+`);
+    const session = startPinned(adapter.start, ir);
     let ticks = 0;
     session.on('tick', () => ticks++);
     await new Promise(r => session.on('end', r));
@@ -64,7 +65,7 @@ connections:
   - [a, b]
   - [a, c]
 
-a: { label: A, region: { shape: point, x: 120, y: 104, k: rigid } }
+a: { label: A }   # @120,104
 b: { label: B }
 c: { label: C }
 `);
@@ -95,63 +96,65 @@ c: { label: C }
   });
 });
 
-describe('live adapter — regiões rígidas (antigas constraints)', () => {
-  test('reta vertical rígida mantém o centro na reta', () => {
+describe('live adapter — regiões rígidas (sempre relativas a uma âncora)', () => {
+  const center = (s, id) => { const p = s.positions.get(id); return [p.x + p.width / 2, p.y + p.height / 2]; };
+
+  test('reta vertical rígida ancorada num nó: o centro fica na reta', () => {
     const session = start(`
 connections:
   - [a, b]
 
-a: { label: A, region: { shape: line, x: 170, k: rigid } }
+a: { label: A, region: { shape: line, x: 170, anchor: b, k: rigid } }
 b: { label: B }
 `);
     runUntilSettled(session);
-    const pa = session.positions.get('a');
-    // Centro em x = 170 → canto em 100 (largura 140).
-    assert.equal(pa.x, 100);
+    assert.ok(Math.abs(center(session, 'a')[0] - center(session, 'b')[0] - 170) < 1e-3);
   });
 
-  test('reta horizontal rígida mantém o centro na reta', () => {
+  test('reta horizontal rígida nos próprios membros: ficam alinhados', () => {
     const session = start(`
+regions:
+  linha: { shape: line, y: 0, anchor: members, k: rigid }
 connections:
   - [a, b]
 
-a: { label: A, region: { shape: line, y: 74, k: rigid } }
-b: { label: B }
+a: { label: A, region: linha }
+b: { label: B, region: linha }
+c: { label: C }
 `);
     runUntilSettled(session);
-    const pa = session.positions.get('a');
-    assert.equal(pa.y, 50);
+    assert.ok(Math.abs(center(session, 'a')[1] - center(session, 'b')[1]) < 1e-3);
   });
 
-  test('círculo rígido mantém o nó dentro do raio', () => {
+  test('círculo rígido mantém o nó dentro do raio em volta da âncora', () => {
     const session = start(`
 connections:
   - [hub, client]
 
-hub: { label: Hub, region: { shape: point, x: 70, y: 24, k: rigid } }
-client: { label: Client, region: { shape: circle, x: 0, y: 0, r: 200, k: rigid } }
+hub: { label: Hub }   # @70,24
+client: { label: Client, region: { shape: circle, r: 200, anchor: hub, k: rigid } }
+far: { label: Far }
 `);
     runUntilSettled(session);
-    const pc = session.positions.get('client');
-    // Use node center for distance check.
-    const cx = pc.x + pc.width / 2;
-    const cy = pc.y + pc.height / 2;
-    const d = Math.sqrt(cx * cx + cy * cy);
-    assert.ok(d <= 200 + 0.01, `expected distance ≤ 200, got ${d}`);
+    const [cx, cy] = center(session, 'client');
+    // O disco encolhe para o nó caber inteiro (meia-largura 70).
+    const d = Math.hypot(cx - 70, cy - 24);
+    assert.ok(d <= 200 - 70 + 0.01, `expected distance ≤ 130, got ${d}`);
   });
 
-  test('retângulo rígido mantém o nó inteiro dentro', () => {
+  test('retângulo rígido mantém o nó inteiro dentro, centrado na âncora', () => {
     const session = start(`
 connections:
   - [a, b]
 
-a: { label: A, region: { shape: rect, x: 0, y: 0, w: 300, h: 200, k: rigid } }
-b: { label: B, region: { shape: point, x: 570, y: 524, k: rigid } }
+a: { label: A, region: { shape: rect, w: 300, h: 200, anchor: b, k: rigid } }
+b: { label: B, overlap: [o] }   # @570,524
+c: { label: C, overlap: [o] }
 `);
     runUntilSettled(session);
     const pa = session.positions.get('a');
-    assert.ok(pa.x >= -1e-6 && pa.x + pa.width <= 300 + 1e-6, `x ${pa.x}..${pa.x + pa.width} fora de [0, 300]`);
-    assert.ok(pa.y >= -1e-6 && pa.y + pa.height <= 200 + 1e-6, `y ${pa.y}..${pa.y + pa.height} fora de [0, 200]`);
+    assert.ok(pa.x >= 420 - 1e-3 && pa.x + pa.width <= 720 + 1e-3, `x ${pa.x}..${pa.x + pa.width} fora de [420, 720]`);
+    assert.ok(pa.y >= 424 - 1e-3 && pa.y + pa.height <= 624 + 1e-3, `y ${pa.y}..${pa.y + pa.height} fora de [424, 624]`);
   });
 });
 
@@ -159,8 +162,8 @@ describe('live adapter — containers from children', () => {
   test('container bbox derived from member positions', () => {
     const session = start(`
 outer: { label: outer }
-a: { parent: outer, label: A, region: { shape: point, x: 70, y: 24, k: rigid } }
-b: { parent: outer, label: B, region: { shape: point, x: 270, y: 124, k: rigid } }
+a: { parent: outer, label: A }   # @70,24
+b: { parent: outer, label: B }   # @270,124
 `);
     runUntilSettled(session);
     const c = session.containers.get('outer');
@@ -188,7 +191,7 @@ b: { label: B }
   });
 
   test('release after drag returns the body to the sim (flow mode)', () => {
-    const ir = buildIR(parse(`
+    const ir = pinnedIR(`
 connections:
   - [a, b]
   - [b, c]
@@ -196,8 +199,8 @@ connections:
 a: { label: A }
 b: { label: B }
 c: { label: C }
-`));
-    const session = adapter.start(ir, { live: { interactionMode: 'flow' } });
+`);
+    const session = startPinned(adapter.start, ir, { live: { interactionMode: 'flow' } });
     session.update({ drag: { id: 'b', x: 500, y: 500 } });
     for (let i = 0; i < 5; i++) session.tick();
     assert.equal(session.positions.get('b').x, 500);
@@ -210,26 +213,26 @@ c: { label: C }
     );
   });
 
-  test('release of a DSL-pinned node snaps back to its pin', () => {
+  test('nó fixado na sessão: soltar sem fixar devolve o nó às forças', () => {
     const session = start(`
 connections:
   - [a, b]
 
-a: { label: A, region: { shape: point, x: 80, y: 44, k: rigid } }
+a: { label: A }   # @80,44
 b: { label: B }
 `);
     session.update({ drag: { id: 'a', x: 999, y: 999 } });
     session.tick();
-    session.update({ release: 'a' });
+    session.update({ release: 'a', pin: true });
     runUntilSettled(session);
     const pa = session.positions.get('a');
-    assert.equal(pa.x, 10);
-    assert.equal(pa.y, 20);
+    assert.equal(pa.x, 999);
+    assert.equal(pa.y, 999);
   });
 });
 
 describe('live adapter — central attractor', () => {
-  test('unpinned nodes converge near the origin', () => {
+  test('nós livres convergem para o centro da própria cena', () => {
     const session = start(`
 connections:
   - [a, b]
@@ -240,14 +243,11 @@ b: { label: B, overlap: [o] }
 c: { label: C, overlap: [o] }
 `);
     runUntilSettled(session);
-    // Same overlap layer → nothing spreads the bodies; the attractor
-    // pulls every node onto the board centre.
-    for (const id of ['a', 'b', 'c']) {
-      const p = session.positions.get(id);
-      const cx = p.x + p.width / 2;
-      const cy = p.y + p.height / 2;
-      assert.ok(Math.hypot(cx, cy) < 40, `${id} did not settle near origin: ${cx},${cy}`);
-    }
+    // Mesma camada de sobreposição → nada afasta os corpos; o atrator puxa
+    // todos para o centro da cena (a média deles ao nascer, não a origem do mundo).
+    const cs = ['a', 'b', 'c'].map((id) => { const p = session.positions.get(id); return [p.x + p.width / 2, p.y + p.height / 2]; });
+    const mx = (cs[0][0] + cs[1][0] + cs[2][0]) / 3, my = (cs[0][1] + cs[1][1] + cs[2][1]) / 3;
+    cs.forEach(([cx, cy], i) => assert.ok(Math.hypot(cx - mx, cy - my) < 40, `nó ${i} longe do centro: ${cx - mx},${cy - my}`));
   });
 });
 
@@ -266,7 +266,7 @@ describe('live adapter — collision layers', () => {
   }
 
   test('nodes sharing a collision layer settle without overlap', () => {
-    const ir = buildIR(parse(`
+    const ir = pinnedIR(`
 connections:
   - [hub, client1]
   - [hub, client2]
@@ -275,15 +275,15 @@ connections:
   - [worker, service]
   - [service, queue]
 
-hub:     { label: Hub,      region: { shape: point, x: 70, y: 24, k: rigid } }
+hub:     { label: Hub }   # @70,24
 client1: { label: Client A }
 client2: { label: Client B }
 client3: { label: Client C }
 worker:  { label: Worker }
 service: { label: Service }
 queue:   { label: Queue }
-`));
-    const session = adapter.start(ir, {});
+`);
+    const session = startPinned(adapter.start, ir, {});
     runUntilSettled(session);
     const hit = anyOverlap(session.positions);
     assert.equal(hit, null, hit ? `still overlapping: ${JSON.stringify(hit)}` : '');
@@ -291,16 +291,16 @@ queue:   { label: Queue }
 
   // S3: nós com uma camada de sobreposição em comum podem se sobrepor.
   test('nodes sharing an overlap layer are free to overlap', () => {
-    const ir = buildIR(parse(`
+    const ir = pinnedIR(`
 connections:
   - [hub, a]
   - [hub, b]
 
-hub: { label: Hub, region: { shape: point, x: 70, y: 24, k: rigid }, overlap: [o] }
+hub: { label: Hub, overlap: [o] }   # @70,24
 a: { label: A, overlap: [o] }
 b: { label: B, overlap: [o] }
-`));
-    const session = adapter.start(ir, {});
+`);
+    const session = startPinned(adapter.start, ir, {});
     runUntilSettled(session);
     // Mesma camada → nada os separa: o atrator central os junta na origem,
     // sobrepostos.
@@ -310,16 +310,16 @@ b: { label: B, overlap: [o] }
 
   // S1: sem declarar nada, ninguém se sobrepõe.
   test('by default (no overlap layer) nodes never overlap', () => {
-    const ir = buildIR(parse(`
+    const ir = pinnedIR(`
 connections:
   - [hub, a]
   - [hub, b]
 
-hub: { label: Hub, region: { shape: point, x: 70, y: 24, k: rigid } }
+hub: { label: Hub }   # @70,24
 a: { label: A }
 b: { label: B }
-`));
-    const session = adapter.start(ir, {});
+`);
+    const session = startPinned(adapter.start, ir, {});
     runUntilSettled(session);
     const P = session.positions;
     for (const [x, y] of [['a', 'b'], ['a', 'hub'], ['b', 'hub']]) {
@@ -330,16 +330,16 @@ b: { label: B }
   // S3: camada em comum libera só entre os membros; quem está fora continua
   // separado deles.
   test('an overlap layer frees only its members, not outsiders', () => {
-    const ir = buildIR(parse(`
+    const ir = pinnedIR(`
 connections:
   - [hub, a]
   - [hub, b]
 
-hub: { label: Hub, region: { shape: point, x: 70, y: 24, k: rigid }, overlap: [o] }
+hub: { label: Hub, overlap: [o] }   # @70,24
 a: { label: A, overlap: [o] }
 b: { label: B }
-`));
-    const session = adapter.start(ir, {});
+`);
+    const session = startPinned(adapter.start, ir, {});
     runUntilSettled(session);
     const P = session.positions;
     assert.equal(overlaps(P.get('a'), P.get('hub')), true, 'a e hub compartilham a camada');
@@ -348,14 +348,14 @@ b: { label: B }
   });
 
   test('kill-switch: opts.live.collision=false disables resolution', () => {
-    const ir = buildIR(parse(`
+    const ir = pinnedIR(`
 connections:
   - [a, b]
 
 a: { label: A }
 b: { label: B }
-`));
-    const session = adapter.start(ir, { live: { collision: false } });
+`);
+    const session = startPinned(adapter.start, ir, { live: { collision: false } });
     runUntilSettled(session);
     const arr = Array.from(session.positions.values());
     const overlap = arr[0].x + arr[0].width > arr[1].x && arr[1].x + arr[1].width > arr[0].x
@@ -364,11 +364,11 @@ b: { label: B }
   });
 
   test('both sides share a layer → split push, no overlap', () => {
-    const ir = buildIR(parse(`
+    const ir = pinnedIR(`
 a: { label: A }
 b: { label: B }
-`));
-    const session = adapter.start(ir, {});
+`);
+    const session = startPinned(adapter.start, ir, {});
     runUntilSettled(session);
     assert.equal(overlaps(session.positions.get('a'), session.positions.get('b')), false);
   });
@@ -378,11 +378,11 @@ b: { label: B }
     // padded BBoxes must never overlap once the sim has settled. Soft impulse
     // alone is elastic and freezes with residual overlap inside the pad zone —
     // this test locks in the hard separation guarantee.
-    const ir = buildIR(parse(`
+    const ir = pinnedIR(`
 a: { label: A }
 b: { label: B }
-`));
-    const session = adapter.start(ir, {});
+`);
+    const session = startPinned(adapter.start, ir, {});
     runUntilSettled(session);
     const a = session.positions.get('a');
     const b = session.positions.get('b');
@@ -398,15 +398,15 @@ b: { label: B }
   });
 
   test('sibling containers sharing a layer separate', () => {
-    const ir = buildIR(parse(`
+    const ir = pinnedIR(`
 box1: { label: box1 }
-a: { parent: box1, label: A, region: { shape: point, x: 70, y: 24, k: rigid } }
-b: { parent: box1, label: B, region: { shape: point, x: 150, y: 24, k: rigid } }
+a: { parent: box1, label: A }   # @70,24
+b: { parent: box1, label: B }   # @150,24
 box2: { label: box2 }
 c: { parent: box2, label: C }
 d: { parent: box2, label: D }
-`));
-    const session = adapter.start(ir, {});
+`);
+    const session = startPinned(adapter.start, ir, {});
     runUntilSettled(session);
     const r1 = session.containers.get('box1');
     const r2 = session.containers.get('box2');
@@ -415,13 +415,13 @@ d: { parent: box2, label: D }
   });
 
   test('foreign leaf is pushed out of a container sharing its layer', () => {
-    const ir = buildIR(parse(`
+    const ir = pinnedIR(`
 box: { label: box }
-inner1: { parent: box, label: I1, region: { shape: point, x: 70, y: 24, k: rigid } }
-inner2: { parent: box, label: I2, region: { shape: point, x: 150, y: 24, k: rigid } }
+inner1: { parent: box, label: I1 }   # @70,24
+inner2: { parent: box, label: I2 }   # @150,24
 loose: { label: L }
-`));
-    const session = adapter.start(ir, {});
+`);
+    const session = startPinned(adapter.start, ir, {});
     runUntilSettled(session);
     const c = session.containers.get('box');
     const loose = session.positions.get('loose');
@@ -433,12 +433,12 @@ loose: { label: L }
     // Filhos LIVRES na mesma layer do container (com o filho pinado, como
     // antes, o teste passava por causa do pin): container e filhos nunca
     // colidem, então o grupo assenta no lugar, sem ser empurrado por si mesmo.
-    const ir = buildIR(parse(`
+    const ir = pinnedIR(`
 box: { label: box }
 c1: { parent: box, label: C1 }
 c2: { parent: box, label: C2 }
-`));
-    const session = adapter.start(ir, {});
+`);
+    const session = startPinned(adapter.start, ir, {});
     let ended = false;
     session.on('end', () => { ended = true; });
     for (let t = 0; !ended && t < 3000; t++) session.tick();
@@ -452,7 +452,7 @@ c2: { parent: box, label: C2 }
 
 describe('live adapter — frozen mode (default)', () => {
   test('during drag, all OTHER bodies stay frozen at their current pos', () => {
-    const ir = buildIR(parse(`
+    const ir = pinnedIR(`
 connections:
   - [a, b]
   - [b, c]
@@ -460,8 +460,8 @@ connections:
 a: { label: A }
 b: { label: B }
 c: { label: C }
-`));
-    const session = adapter.start(ir, {}); // default: frozen
+`);
+    const session = startPinned(adapter.start, ir, {}); // default: frozen
     runUntilSettled(session);
     const aBefore = { ...session.positions.get('a') };
     const cBefore = { ...session.positions.get('c') };
@@ -476,7 +476,7 @@ c: { label: C }
   });
 
   test('on release, the dropped body re-enters the sim (no drop-point pin)', () => {
-    const ir = buildIR(parse(`
+    const ir = pinnedIR(`
 connections:
   - [a, b]
   - [b, c]
@@ -484,8 +484,8 @@ connections:
 a: { label: A }
 b: { label: B }
 c: { label: C }
-`));
-    const session = adapter.start(ir, {});
+`);
+    const session = startPinned(adapter.start, ir, {});
     runUntilSettled(session);
     session.update({ drag: { id: 'b', x: 800, y: 800 } });
     for (let i = 0; i < 5; i++) session.tick();
@@ -501,7 +501,7 @@ c: { label: C }
   });
 
   test('a body dropped earlier still freezes during a later drag, then re-enters the sim', () => {
-    const ir = buildIR(parse(`
+    const ir = pinnedIR(`
 connections:
   - [a, b]
   - [b, c]
@@ -509,8 +509,8 @@ connections:
 a: { label: A }
 b: { label: B }
 c: { label: C }
-`));
-    const session = adapter.start(ir, {});
+`);
+    const session = startPinned(adapter.start, ir, {});
     runUntilSettled(session);
     session.update({ drag: { id: 'b', x: 800, y: 800 } });
     for (let i = 0; i < 3; i++) session.tick();
@@ -537,7 +537,7 @@ c: { label: C }
 
 describe('live adapter — flow mode (opt-in)', () => {
   test('release returns the dragged body to forces', () => {
-    const ir = buildIR(parse(`
+    const ir = pinnedIR(`
 connections:
   - [a, b]
   - [b, c]
@@ -545,8 +545,8 @@ connections:
 a: { label: A }
 b: { label: B }
 c: { label: C }
-`));
-    const session = adapter.start(ir, { live: { interactionMode: 'flow' } });
+`);
+    const session = startPinned(adapter.start, ir, { live: { interactionMode: 'flow' } });
     session.update({ drag: { id: 'b', x: 600, y: 600 } });
     for (let i = 0; i < 5; i++) session.tick();
     session.update({ release: 'b' });
@@ -565,13 +565,13 @@ describe('live adapter — container with all children filtered out still has a 
     // Container de verdade vazio: o filho sai da IR (colapso). Antes o filho
     // continuava na IR e o rect vinha dele (o caminho do container vazio
     // nunca rodava; o tamanho mínimo 120 × 60 nunca foi testado).
-    const full = buildIR(parse(`
+    const full = pinnedIR(`
 empty: { label: empty, size: [80, 30] }
 _e_child: { parent: empty, label: ' ' }
-`));
+`);
     const ir = applyCollapseFilter(full, new Set(['empty']));
     assert.ok(!ir.nodes.some((n) => n.id === '_e_child'));
-    const session = adapter.start(ir, {});
+    const session = startPinned(adapter.start, ir, {});
     runUntilSettled(session);
     const rect = session.containers.get('empty');
     assert.ok(rect, 'empty container must be committed');
@@ -581,12 +581,12 @@ _e_child: { parent: empty, label: ' ' }
   });
 
   test('empty container coexists with sibling leaves', () => {
-    const ir = buildIR(parse(`
+    const ir = pinnedIR(`
 empty: { label: empty }
 _e_child: { parent: empty, label: ' ' }
 sibling: { label: S }
-`));
-    const session = adapter.start(ir, {});
+`);
+    const session = startPinned(adapter.start, ir, {});
     runUntilSettled(session);
     assert.ok(session.containers.get('empty'));
     assert.ok(session.positions.get('sibling'));
@@ -598,15 +598,15 @@ describe('live adapter — warm restart via seedPositions', () => {
   // session and passes them as `live.seedPositions` to the next, so
   // DSL/config edits don't re-explode the diagram.
   test('seeded bodies start exactly at the supplied (centered) coords', () => {
-    const ir = buildIR(parse(`
+    const ir = pinnedIR(`
 a: { label: A }
 b: { label: B }
-`));
+`);
     const seedPositions = new Map([
       ['a', { x: 100, y: 200, width: 140, height: 48 }],
       ['b', { x: 400, y: 200, width: 140, height: 48 }],
     ]);
-    const session = adapter.start(ir, { live: { seedPositions } });
+    const session = startPinned(adapter.start, ir, { live: { seedPositions } });
     // Inspect the very first commit — no ticks driven yet.
     const a = session.positions.get('a');
     const b = session.positions.get('b');
@@ -617,15 +617,15 @@ b: { label: B }
   });
 
   test('bodies missing from the seed fall back to the circle seed', () => {
-    const ir = buildIR(parse(`
+    const ir = pinnedIR(`
 a: { label: A }
 b: { label: B }
-`));
+`);
     const seedPositions = new Map([
       ['a', { x: 500, y: 500, width: 140, height: 48 }],
       // b absent: should not crash, should land on the circle.
     ]);
-    const session = adapter.start(ir, { live: { seedPositions } });
+    const session = startPinned(adapter.start, ir, { live: { seedPositions } });
     const a = session.positions.get('a');
     const b = session.positions.get('b');
     assert.equal(a.x, 500);
@@ -635,11 +635,11 @@ b: { label: B }
   });
 
   test('warm restart starts at <=alphaKick instead of full alpha=1', () => {
-    const ir = buildIR(parse(`a: { label: A }`));
+    const ir = pinnedIR(`a: { label: A }`);
     const seedPositions = new Map([
       ['a', { x: 0, y: 0, width: 140, height: 48 }],
     ]);
-    const session = adapter.start(ir, { live: { seedPositions } });
+    const session = startPinned(adapter.start, ir, { live: { seedPositions } });
     // DEFAULTS.alphaKick is 0.5 — warm restart shouldn't exceed it
     // (no seedAlpha supplied → max(0, 0.5) = 0.5).
     assert.ok(session.alpha <= 0.5 + 1e-9,
@@ -647,8 +647,8 @@ b: { label: B }
   });
 
   test('cold start (no seed) still uses alpha=1', () => {
-    const ir = buildIR(parse(`a: { label: A }`));
-    const session = adapter.start(ir, {});
+    const ir = pinnedIR(`a: { label: A }`);
+    const session = startPinned(adapter.start, ir, {});
     assert.ok(session.alpha >= 0.999,
       `cold start alpha should be ~1, got ${session.alpha}`);
   });
@@ -656,12 +656,12 @@ b: { label: B }
   test('seed for ids that do NOT match any body → cold start', () => {
     // Drill-in / layout-switch case: the seed snapshot belongs to a
     // different view, so the new IR shouldn't inherit the lower alpha.
-    const ir = buildIR(parse(`a: { label: A }`));
+    const ir = pinnedIR(`a: { label: A }`);
     const seedPositions = new Map([
       ['ghost1', { x: 100, y: 100, width: 140, height: 48 }],
       ['ghost2', { x: 200, y: 200, width: 140, height: 48 }],
     ]);
-    const session = adapter.start(ir, { live: { seedPositions } });
+    const session = startPinned(adapter.start, ir, { live: { seedPositions } });
     assert.ok(session.alpha >= 0.999,
       `disjoint-seed restart should be cold, got alpha=${session.alpha}`);
   });
@@ -669,11 +669,11 @@ b: { label: B }
   test('seeded body keeps its position after settling (no drift back to origin past it)', () => {
     // Single isolated body with seed near origin → central attractor
     // already happy → no significant motion expected.
-    const ir = buildIR(parse(`a: { label: A }`));
+    const ir = pinnedIR(`a: { label: A }`);
     const seedPositions = new Map([
       ['a', { x: -70, y: -24, width: 140, height: 48 }], // center exactly at (0,0)
     ]);
-    const session = adapter.start(ir, { live: { seedPositions } });
+    const session = startPinned(adapter.start, ir, { live: { seedPositions } });
     runUntilSettled(session);
     const a = session.positions.get('a');
     // Centered at origin → x = -width/2, y = -height/2.
@@ -688,8 +688,8 @@ describe('live adapter — config knobs', () => {
 a: { label: A }
 b: { label: B }
 `;
-    const tight = adapter.start(buildIR(parse(src)), { collision: { nodePad: 4 } });
-    const wide  = adapter.start(buildIR(parse(src)), { collision: { nodePad: 90 } });
+    const tight = startPinned(adapter.start, pinnedIR(src), { collision: { nodePad: 4 } });
+    const wide  = startPinned(adapter.start, pinnedIR(src), { collision: { nodePad: 90 } });
     runUntilSettled(tight);
     runUntilSettled(wide);
     const gap = (s) => {
@@ -711,31 +711,31 @@ connections:
 a: { size: [40, 30] }
 b: { size: [40, 30] }
 `;
-  const irOf = () => buildIR(parse(SRC));
+  const irOf = () => pinnedIR(SRC);
 
   test('warm restart (edição da DSL) parte de warmKick, não de alphaKick', () => {
-    const s0 = adapter.start(irOf(), {});
+    const s0 = startPinned(adapter.start, irOf(), {});
     const seed = new Map(s0.positions);
     s0.stop();
-    const s1 = adapter.start(irOf(), { live: { seedPositions: seed, seedAlpha: 0 } });
+    const s1 = startPinned(adapter.start, irOf(), { live: { seedPositions: seed, seedAlpha: 0 } });
     assert.equal(s1.alpha, 0.01);
     s1.stop();
   });
 
   test('seedAlpha maior que warmKick é respeitado', () => {
-    const s0 = adapter.start(irOf(), {});
+    const s0 = startPinned(adapter.start, irOf(), {});
     const seed = new Map(s0.positions);
     s0.stop();
-    const s1 = adapter.start(irOf(), { live: { seedPositions: seed, seedAlpha: 0.3 } });
+    const s1 = startPinned(adapter.start, irOf(), { live: { seedPositions: seed, seedAlpha: 0.3 } });
     assert.equal(s1.alpha, 0.3);
     s1.stop();
   });
 
   test('drag continua reaquecendo com alphaKick', () => {
-    const s0 = adapter.start(irOf(), {});
+    const s0 = startPinned(adapter.start, irOf(), {});
     const seed = new Map(s0.positions);
     s0.stop();
-    const s1 = adapter.start(irOf(), { live: { seedPositions: seed, seedAlpha: 0 } });
+    const s1 = startPinned(adapter.start, irOf(), { live: { seedPositions: seed, seedAlpha: 0 } });
     const a = s1.positions.get('a');
     s1.update({ drag: { id: 'a', x: a.x + 10, y: a.y } });
     assert.ok(s1.alpha >= 0.5, `alpha=${s1.alpha}`);

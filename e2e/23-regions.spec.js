@@ -23,8 +23,9 @@ test('as regiões com draw: true aparecem, cada uma com seu efeito', async ({ pa
 
 test('o trilho mantém os passos na reta e na ordem', async ({ page }) => {
   await loadForces(page);
-  const [p1, p2, p3] = await centers(page, ['passo1', 'passo2', 'passo3']);
-  for (const [, y] of [p1, p2, p3]) expect(Math.abs(y - 320)).toBeLessThan(0.5);
+  const [hub, p1, p2, p3] = await centers(page, ['hub', 'passo1', 'passo2', 'passo3']);
+  // O trilho é relativo ao hub (320 abaixo): não há posição absoluta.
+  for (const [, y] of [p1, p2, p3]) expect(Math.abs(y - hub[1] - 320)).toBeLessThan(0.5);
   expect(p1[0]).toBeLessThan(p2[0]);
   expect(p2[0]).toBeLessThan(p3[0]);
 });

@@ -355,24 +355,32 @@ plano que puxam, empurram ou prendem o **centro** dos nós. Declaradas num
 bloco `regions:` no topo; o nó entra com `region:` (nome, lista, ou região
 anônima inline) e, numa região ordenável, `order:`.
 
+**Não há posição absoluta.** Toda região tem uma âncora (`anchor`), e `x`,
+`y`, `from`, `to` são deslocamentos a partir dela (ausentes valem 0). Sem
+`anchor`, a região avisa e flutua com os próprios membros. Deslocar a cena
+inteira não muda o diagrama (teste `tests/layout/translation-invariance.test.js`).
+
 ```yaml
 regions:
-  nivel1:   { shape: line, y: 0, k: rigid, order: x, draw: true }
-  proibida: { shape: rect, x: 0, y: 200, w: 300, h: 100, effect: repel, targets: all }
-  orbita:   { shape: ring, x: 0, y: 0, r: [200, 260], anchor: hub }
+  nivel1:   { shape: line, y: 0, anchor: members, k: rigid, order: x, draw: true }
+  nivel2:   { shape: line, y: 160, anchor: { region: nivel1 }, k: rigid }   # 160 abaixo do nível 1
+  proibida: { shape: rect, y: -300, w: 300, h: 100, anchor: scene, effect: repel, targets: all }
+  orbita:   { shape: ring, r: [200, 260], anchor: hub }
 
 ceo:  { region: nivel1, order: 1 }
 cto:  { region: nivel1, order: 2 }
-fixo: { region: { shape: point, x: 0, y: 0, k: rigid } }   # fixa o nó
+dev:  { region: nivel2 }
+lado: { region: { shape: point, x: 200, anchor: ceo, k: rigid } }   # sempre 200 à direita do ceo
 ```
 
 | Chave | Valores |
 |---|---|
-| `shape` | `point` (x, y) · `line` (y = horizontal, x = vertical, ou from/to) · `segment` (from, to) · `circle` (x, y, r) · `ring` (x, y, r: [interno, externo]) · `rect` (x, y, w, h; canto de cima à esquerda) · `frame` (rect + `band`, a faixa junto à borda) |
+| `shape` | `point` · `line` (`y` = horizontal, `x` = vertical, ou `from`/`to`) · `segment` (`from`, `to`) · `circle` (`r`) · `ring` (`r: [interno, externo]`) · `rect` (`w`, `h`) · `frame` (rect + `band`, a faixa junto à borda) |
+| `x`, `y` | deslocamento a partir da âncora (padrão 0): do ponto, do centro do círculo, anel, retângulo ou moldura |
 | `effect` | `attract` (padrão) ou `repel` |
 | `k` | força plena (padrão 4), ou `rigid` (regra que sempre vale) |
 | `reach` | largura da rampa em px (padrão 120); `0` = degrau |
-| `anchor` | id de nó (a região anda com ele) ou `{ layer: camada }` (centro dos nós da camada de visão) |
+| `anchor` | id de nó ou container, ou `{ node: id }` (a região anda com ele) · `{ layer: camada }` (centro dos nós da camada de visão) · `{ region: nome }` (o ponto de referência de outra região) · `members` (centro dos próprios membros: a região flutua com eles) · `scene` (centro de todos os nós) |
 | `targets` | `all`, ou lista de camadas de visão: age também sobre nós que não declaram a região |
 | `order` | `x` ou `y`: os membros com `order` ficam nessa ordem ao longo do eixo, sem se sobrepor nele |
 | `draw` | `true` desenha a região (tracejada, no fundo) |
@@ -386,7 +394,9 @@ somam às outras: o equilíbrio emerge do balanço, não é garantido; para
 garantir, use `k: rigid`.
 
 O atrator central e a coesão dos containers são regiões internas no mesmo
-perfil (config `live.center`/`centerReach`, `live.regionK`/`regionReach`).
+perfil (config `live.center`/`centerReach`, `live.regionK`/`regionReach`). O
+atrator central puxa para o centro da própria cena (a média dos nós quando a
+sessão começa), não para um ponto do mundo.
 `pin`, `constraint`, `attractTo` e `repelFrom` saíram (corte seco): viram aviso
 com a migração. Regra rígida e `order` ainda não valem para containers com
 filhos (aviso).
@@ -420,7 +430,7 @@ collision:
 
 - Arrastar e soltar: o nó volta às forças.
 - **Shift + arrastar** (desktop) ou **toque longo e arrastar** (celular): o nó fica fixo onde foi solto, inclusive depois de editar a DSL. Arrastar de novo sem o gesto o devolve às forças.
-- Nó num ponto rígido da DSL (`region: { shape: point, x, y, k: rigid }`) sempre volta ao ponto.
+- Fixar é estado de sessão: a descrição não tem posição absoluta. Um nó fixado não é movido por regra rígida; solto sem o gesto, volta a cumpri-la.
 - Por padrão (`interactionMode: frozen`), durante o arrasto os outros nós congelam.
 
 Pra simulação contínua durante o arrasto:

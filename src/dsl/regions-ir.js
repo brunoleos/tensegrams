@@ -3,13 +3,20 @@
 // inline) e `order:` (posição numa região ordenável).
 //
 //   regions:
-//     nivel1:   { shape: line, y: 0, k: rigid, order: x, draw: true }
-//     proibida: { shape: rect, x: 0, y: 200, w: 300, h: 100, effect: repel, targets: all }
-//     orbita:   { shape: ring, x: 0, y: 0, r: [200, 260], anchor: hub }
+//     nivel1:   { shape: line, y: 0, anchor: members, k: rigid, order: x, draw: true }
+//     nivel2:   { shape: line, y: 150, anchor: { region: nivel1 }, k: rigid }
+//     proibida: { shape: rect, y: -300, w: 300, h: 100, anchor: scene, effect: repel, targets: all }
+//     orbita:   { shape: ring, r: [200, 260], anchor: hub }
 //   ceo:  { region: nivel1, order: 1 }
-//   fixo: { region: { shape: point, x: 0, y: 0, k: rigid } }
+//   lado: { region: { shape: point, x: 200, anchor: ceo, k: rigid } }
 //
-// Coordenadas são do CENTRO do nó, no mundo (ou relativas à âncora).
+// NÃO HÁ COORDENADA ABSOLUTA (ESPECIFICACAO P7): toda região tem âncora e
+// `x`, `y`, `from`, `to` são deslocamentos a partir dela (padrão 0), medidos
+// até o CENTRO do nó. Âncoras: um nó ou container (id, ou { node: id }),
+// { layer: camada } (centro dos nós da camada de visão), { region: nome }
+// (o ponto de referência de outra região), `members` (centro dos próprios
+// membros: a região flutua com eles) e `scene` (centro de todos os nós).
+// Sem `anchor`, a região avisa e flutua com os membros.
 
 import { DEFAULT_REACH, DEFAULT_K } from '../layout/regions.js';
 import { didYouMean } from './diagnostics.js';
@@ -25,7 +32,8 @@ const pair = (v) => (Array.isArray(v) && v.length === 2 ? [num(v[0]), num(v[1])]
 
 // Região normalizada:
 // { name, line, label, zone, effect, k (número | 'rigid'), reach,
-//   anchor (null | { node } | { layer }), targets (null | 'all' | { layers }),
+//   anchor ({ node } | { layer } | { region } | { members: true } | { scene: true }),
+//   targets (null | 'all' | { layers }),
 //   order (null | 'x' | 'y'), draw }
 export function parseRegion(name, attrs, line, ir) {
   const warn = (msg) => ir.warnings.push({ line, msg: `região "${name}": ${msg}` });
@@ -57,9 +65,18 @@ export function parseRegion(name, attrs, line, ir) {
   }
 
   let anchor = null;
-  if (typeof attrs.anchor === 'string') anchor = { node: attrs.anchor };
-  else if (attrs.anchor && typeof attrs.anchor === 'object' && typeof attrs.anchor.layer === 'string') anchor = { layer: attrs.anchor.layer };
-  else if (attrs.anchor != null) warn('anchor deve ser um id de nó ou { layer: camada }');
+  const A = attrs.anchor;
+  if (A === 'members') anchor = { members: true };
+  else if (A === 'scene') anchor = { scene: true };
+  else if (typeof A === 'string' || typeof A === 'number') anchor = { node: String(A) };
+  else if (A && typeof A === 'object' && typeof A.layer === 'string') anchor = { layer: A.layer };
+  else if (A && typeof A === 'object' && typeof A.region === 'string') anchor = { region: A.region };
+  else if (A && typeof A === 'object' && A.node != null) anchor = { node: String(A.node) };
+  else if (A != null) warn('anchor deve ser um id de nó, members, scene, { layer: camada } ou { region: nome }');
+  if (!anchor) {
+    if (A == null) warn('sem anchor: não há posição absoluta; a região flutua com os membros (declare anchor: members, scene, um nó, { layer } ou { region })');
+    anchor = { members: true };
+  }
 
   let targets = null;
   if (attrs.targets === 'all') targets = 'all';
@@ -71,6 +88,13 @@ export function parseRegion(name, attrs, line, ir) {
   if (attrs.order != null) {
     order = String(attrs.order);
     if (order !== 'x' && order !== 'y') { warn(`order "${attrs.order}" inválido (x | y)`); order = null; }
+  }
+
+  // Região de atrair apoiada nos próprios membros, fora do centro deles: os
+  // membros correm atrás de um alvo que foge junto. Avisa.
+  if (anchor.members && effect === 'attract') {
+    const [rx, ry] = zoneRef(zone);
+    if (rx !== 0 || ry !== 0) warn('anchor: members com deslocamento: a região se afasta dos próprios membros a cada passo; use deslocamento 0 ou outra âncora');
   }
 
   return {
@@ -85,42 +109,66 @@ function parseZone(a, warn) {
     warn(`shape "${a.shape}" inválido (${SHAPES.join(' | ')})`);
     return null;
   }
-  const x = num(a.x), y = num(a.y);
+  // Deslocamentos a partir da âncora; ausentes valem 0.
+  const off = (v, key) => {
+    if (v == null) return 0;
+    const n = num(v);
+    if (!Number.isFinite(n)) { warn(`${key} "${v}" inválido (número)`); return 0; }
+    return n;
+  };
   const need = (ok, what) => { if (!ok) warn(`${type} precisa de ${what}`); return ok; };
+  if (type === 'line' || type === 'segment') return parseLine(type, a, need);
+  const x = off(a.x, 'x'), y = off(a.y, 'y');
   switch (type) {
     case 'point':
-      return need(Number.isFinite(x) && Number.isFinite(y), 'x e y') ? { type, x, y } : null;
-    case 'line':
-    case 'segment': {
-      const f = pair(a.from), t = pair(a.to);
-      if (f && t && f.every(Number.isFinite) && t.every(Number.isFinite)) {
-        return { type, ax: f[0], ay: f[1], bx: t[0], by: t[1] };
-      }
-      if (type === 'line' && Number.isFinite(y) && !Number.isFinite(x)) return { type, ax: 0, ay: y, bx: 1, by: y };
-      if (type === 'line' && Number.isFinite(x) && !Number.isFinite(y)) return { type, ax: x, ay: 0, bx: x, by: 1 };
-      need(false, type === 'line' ? 'y (horizontal), x (vertical) ou from/to' : 'from e to');
-      return null;
-    }
+      return { type, x, y };
     case 'circle': {
       const r = num(a.r);
-      return need(Number.isFinite(x) && Number.isFinite(y) && r >= 0, 'x, y e r') ? { type, x, y, r } : null;
+      return need(r >= 0, 'r') ? { type, x, y, r } : null;
     }
     case 'ring': {
       const r = pair(a.r);
-      const ok = Number.isFinite(x) && Number.isFinite(y) && r && r[0] >= 0 && r[1] >= r[0];
-      return need(ok, 'x, y e r: [interno, externo]') ? { type, x, y, r0: r[0], r1: r[1] } : null;
+      const ok = r && r[0] >= 0 && r[1] >= r[0];
+      return need(ok, 'r: [interno, externo]') ? { type, x, y, r0: r[0], r1: r[1] } : null;
     }
     case 'rect':
     case 'frame': {
+      // x, y: deslocamento do CENTRO do retângulo a partir da âncora. Por
+      // dentro a zona guarda o canto de cima à esquerda.
       const w = num(a.w), h = num(a.h);
-      const ok = [x, y, w, h].every(Number.isFinite) && w >= 0 && h >= 0;
-      if (!need(ok, 'x, y, w e h (canto de cima à esquerda)')) return null;
-      if (type === 'rect') return { type, x, y, w, h };
+      const ok = Number.isFinite(w) && Number.isFinite(h) && w >= 0 && h >= 0;
+      if (!need(ok, 'w e h')) return null;
+      const z = { type, x: x - w / 2, y: y - h / 2, w, h };
+      if (type === 'rect') return z;
       const band = num(a.band);
-      return need(band > 0, 'band (largura da faixa, px)') ? { type, x, y, w, h, band } : null;
+      return need(band > 0, 'band (largura da faixa)') ? { ...z, band } : null;
     }
   }
   return null;
+}
+
+// Reta: `y: n` (horizontal, a n da âncora), `x: n` (vertical) ou from/to
+// (dois pontos, deslocamentos a partir da âncora). Segmento: from e to.
+function parseLine(type, a, need) {
+  const f = pair(a.from), t = pair(a.to);
+  if (f && t && f.every(Number.isFinite) && t.every(Number.isFinite)) {
+    return { type, ax: f[0], ay: f[1], bx: t[0], by: t[1] };
+  }
+  const x = num(a.x), y = num(a.y);
+  if (type === 'line' && Number.isFinite(y) && !Number.isFinite(x)) return { type, ax: 0, ay: y, bx: 1, by: y };
+  if (type === 'line' && Number.isFinite(x) && !Number.isFinite(y)) return { type, ax: x, ay: 0, bx: x, by: 1 };
+  need(false, type === 'line' ? 'y (horizontal), x (vertical) ou from/to' : 'from e to');
+  return null;
+}
+
+// Ponto de referência de uma zona (relativo à própria âncora): é onde uma
+// região ancorada nesta (`anchor: { region }`) se apoia.
+export function zoneRef(z) {
+  switch (z.type) {
+    case 'line': case 'segment': return [z.ax, z.ay];
+    case 'rect': case 'frame': return [z.x + z.w / 2, z.y + z.h / 2];
+    default: return [z.x, z.y];
+  }
 }
 
 // `region:` do nó: nome, lista de nomes, região anônima (mapa) ou lista
@@ -139,15 +187,33 @@ export function parseNodeRegions(v, line, ir, node) {
   return out;
 }
 
-// Depois de todos os nós e regiões: confere nomes, e deriva o `pinned` (canto
-// de cima à esquerda) dos nós numa região rígida de ATRAIR em forma de ponto,
-// sem âncora — o antigo `pin`. Vale a última declarada (R7), com aviso.
+// Depois de todos os nós e regiões: confere âncoras (nó e região existem;
+// cadeia de âncoras em região sem ciclo) e os nomes citados pelos nós.
 export function resolveNodeRegions(ir) {
   const ids = new Set(ir.nodes.map((n) => n.id));
   for (const r of ir.regions.values()) {
-    if (r.anchor && r.anchor.node && !ids.has(r.anchor.node)) {
-      ir.warnings.push({ line: r.line, msg: `região "${r.name}": anchor "${r.anchor.node}" não é um nó${didYouMean(r.anchor.node, [...ids])}` });
-      r.anchor = null;
+    if (r.anchor.node && !ids.has(r.anchor.node)) {
+      ir.warnings.push({ line: r.line, msg: `região "${r.name}": anchor "${r.anchor.node}" não é um nó${didYouMean(r.anchor.node, [...ids])}; a região flutua com os membros` });
+      r.anchor = { members: true };
+    }
+    if (r.anchor.region && !ir.regions.has(r.anchor.region)) {
+      ir.warnings.push({ line: r.line, msg: `região "${r.name}": anchor { region: ${r.anchor.region} } não existe${didYouMean(r.anchor.region, [...ir.regions.keys()])}; a região flutua com os membros` });
+      r.anchor = { members: true };
+    }
+  }
+  // Ciclo de âncoras (A em B, B em A): quem fecha o ciclo flutua com os membros.
+  for (const r of ir.regions.values()) {
+    const seen = new Set([r.name]);
+    let cur = r;
+    while (cur.anchor.region) {
+      const next = ir.regions.get(cur.anchor.region);
+      if (seen.has(next.name)) {
+        ir.warnings.push({ line: r.line, msg: `região "${r.name}": ciclo de âncoras (${[...seen, next.name].join(' → ')}); "${cur.name}" flutua com os membros` });
+        cur.anchor = { members: true };
+        break;
+      }
+      seen.add(next.name);
+      cur = next;
     }
   }
   for (const n of ir.nodes) {
@@ -164,20 +230,13 @@ export function resolveNodeRegions(ir) {
       ir.warnings.push({ line: n._line || 0, msg: `region desconhecida em "${n.id}": ${name}${didYouMean(name, [...ir.regions.keys()])}` });
       return false;
     });
-    const pins = n.regions.map((name) => ir.regions.get(name))
-      .filter((r) => r.k === 'rigid' && r.effect === 'attract' && r.zone.type === 'point' && !r.anchor);
-    if (pins.length > 1) {
-      ir.warnings.push({ line: n._line || 0, msg: `"${n.id}" está em ${pins.length} pontos rígidos; vale o último (${pins[pins.length - 1].name})` });
-    }
-    const p = pins[pins.length - 1];
-    if (p) n.pinned = { x: p.zone.x - n.width / 2, y: p.zone.y - n.height / 2 };
   }
 }
 
 // Atributos que viraram região (corte seco, 2026-12-09): aviso com a migração.
 export const MIGRATED_NODE_ATTRS = {
-  pin: 'pin saiu: use region: { shape: point, x, y, k: rigid } (x, y do CENTRO do nó)',
-  constraint: 'constraint saiu: use uma região rígida, ex. region: { shape: line, y: 300, k: rigid } (axis-y), { shape: rect, x, y, w, h, k: rigid }, { shape: circle, x, y, r, k: rigid }',
-  attractTo: 'attractTo saiu: use region: { shape: point, x: 0, y: 0, anchor: { layer: camada } } (atrai ao centro da camada)',
-  repelFrom: 'repelFrom saiu: use region: { shape: circle, x: 0, y: 0, r: 0, effect: repel, reach: 200, anchor: { layer: camada } }',
+  pin: 'pin saiu: não há posição absoluta. Fixe em relação a outro nó: region: { shape: point, x, y, anchor: outro, k: rigid }',
+  constraint: 'constraint saiu: use uma região rígida com âncora, ex. region: { shape: line, y: 0, anchor: members, k: rigid } (alinhar), { shape: rect, w, h, anchor: nó, k: rigid }, { shape: circle, r, anchor: nó, k: rigid }',
+  attractTo: 'attractTo saiu: use region: { shape: point, anchor: { layer: camada } } (atrai ao centro da camada)',
+  repelFrom: 'repelFrom saiu: use region: { shape: circle, r: 0, effect: repel, reach: 200, anchor: { layer: camada } }',
 };

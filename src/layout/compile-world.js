@@ -14,10 +14,15 @@
 //     via `pairFilter` (a física é agnóstica).
 //   - peso do nó (`node.weight`, padrão `collision.weight` da config, 0,5):
 //     split POR PAR na colisão (weightSplit, ADR-0021); não vira massa.
-//     Massa = 1, ou infinita (invMass 0) para pin da DSL e nó arrastado.
-//   - forças: atrator central (default) + tag attract/repel (viewLayers) +
-//     colisão P + atrator-região; mola de conectividade opt-in.
-//   - constraints: axis/rect/circle/parent-bounds por nó.
+//     Massa = 1, ou infinita (invMass 0) para nó arrastado ou fixado na
+//     sessão (Shift + arrasto).
+//   - forças: regiões (declaradas + as internas: atrator central e coesão de
+//     container) + colisão P; mola de conectividade opt-in.
+//   - constraints: regiões rígidas e ordem.
+//   - SEM COORDENADA ABSOLUTA (ESPECIFICACAO P7): nada no motor se apoia num
+//     ponto do mundo. O atrator central puxa para o centro da própria cena e
+//     toda região tem âncora. Deslocar a cena inteira desloca o resultado
+//     por igual (tests/layout/translation-invariance.test.js).
 //
 // Calibração (massa/Kp/substeps) é deliberadamente provisória. Paridade é
 // por invariante + equivalência visual, não byte-a-byte.
@@ -37,12 +42,15 @@ import { createConnectivitySpring } from '../physics/contributors/connectivity-s
 import { createCollision } from '../physics/collision.js';
 import {
   createRegionForces, createRigidRegion, createOrderConstraint,
-  anchorOfSlot, anchorOfSlots, zoneInWorld,
+  anchorOfSlot, anchorOfSlots, anchorOffset, zoneInWorld,
 } from './region-engine.js';
+import { zoneRef } from '../dsl/regions-ir.js';
 
 const DEFAULTS = {
-  // Atrator central = região interna: ponto na origem que atrai todo corpo,
-  // no perfil linear limitado (ESPECIFICACAO R1). `center` é a inclinação
+  // Atrator central = região interna: ponto no CENTRO DA CENA (média dos
+  // corpos no início da sessão, não a origem do mundo: P7) que atrai todo
+  // corpo, no perfil
+  // linear limitado (ESPECIFICACAO R1). `center` é a inclinação
   // (força por px) dentro do alcance `centerReach`; além dele, satura em
   // center·centerReach. Até 2000 px é o mesmo atrator de antes (k·d). Com
   // 600 px a cena de 100 nós (raio > 600) ficava frouxa: inserir um nó
@@ -162,6 +170,7 @@ export function startLayoutV2(ir, opts = {}) {
   const userPinned = new Set(); // slots fixados pelo usuário (fixar ao soltar)
   // Massa inversa "em repouso" do slot: 0 se pinado (DSL ou usuário).
   const restInvMass = (slot) => (userPinned.has(slot) ? 0 : originalInvMass.get(slot));
+  const warn = (msg) => { if (Array.isArray(ir.warnings)) ir.warnings.push({ line: 0, msg }); };
 
   // Warm start (R04): o pipeline passa o último frame em seedPositions
   // (rects top-left) a cada edição. Corpos com semente nascem onde estavam;
@@ -169,7 +178,8 @@ export function startLayoutV2(ir, opts = {}) {
   // (arestas da IR); sem vizinho semeado, na semente de cold start (BFS).
   const seeds = cfg.seedPositions instanceof Map ? cfg.seedPositions : null;
   // Pins do usuário (fixar ao soltar): id -> {x, y} top-left. Vêm da sessão
-  // anterior pelo pipeline, para sobreviver a edições da DSL. Pin da DSL vence.
+  // anterior pelo pipeline, para sobreviver a edições da DSL. São estado de
+  // sessão: a descrição não tem como fixar um nó numa posição do mundo.
   const userPinsIn = cfg.userPins instanceof Map ? cfg.userPins : null;
   const seedCenter = (id) => {
     const r = seeds && seeds.get(id);
@@ -185,13 +195,12 @@ export function startLayoutV2(ir, opts = {}) {
   const warmRestart = !!seeds && bodyNodes.some((n) => seeds.has(n.id));
   const sizeOf = (n) => [n.hasChildren ? Math.max(120, n.width) : n.width, n.hasChildren ? Math.max(60, n.height) : n.height];
 
-  // 1ª passada: corpos com posição conhecida (pin ou semente).
+  // 1ª passada: corpos com posição conhecida (fixado na sessão ou semente).
   const center = new Map();
   for (const n of bodyNodes) {
     const [w, h] = sizeOf(n);
     const up = userPinsIn && userPinsIn.get(n.id);
-    if (n.pinned) center.set(n.id, [n.pinned.x + w / 2, n.pinned.y + h / 2]);
-    else if (up) center.set(n.id, [up.x + w / 2, up.y + h / 2]);
+    if (up) center.set(n.id, [up.x + w / 2, up.y + h / 2]);
     else { const c = seedCenter(n.id); if (c) center.set(n.id, c); }
   }
   // Corpo novo num warm restart: primeiro lugar livre (contrato padded) numa
@@ -308,7 +317,7 @@ export function startLayoutV2(ir, opts = {}) {
   // coordenadas do eixo são redistribuídas entre eles, na ordem declarada).
   if (!warmRestart) {
     for (const r of ordered) {
-      const seq = orderGroups(r).flat().filter((n) => !n.pinned);
+      const seq = orderGroups(r).flat().filter((n) => !(userPinsIn && userPinsIn.has(n.id)));
       const ax = r.order === 'x' ? 0 : 1;
       const vals = seq.map((n) => center.get(n.id)[ax]).sort((a, b) => a - b);
       seq.forEach((n, i) => { const c = center.get(n.id); c[ax] = vals[i]; });
@@ -318,17 +327,17 @@ export function startLayoutV2(ir, opts = {}) {
   bodyNodes.forEach((n) => {
     const [w, h] = sizeOf(n);
     const [cx, cy] = center.get(n.id);
-    const invMass = n.pinned ? 0 : 1;
+    const invMass = 1;
     const slot = addBody(world, {
       x: cx, y: cy, invMass,
       halfW: w / 2, halfH: h / 2,
-      kind: SHAPE.RECT, dof: n.pinned ? DOF.FIXED0 : DOF.FREE2,
+      kind: SHAPE.RECT, dof: DOF.FREE2,
       layers: n.overlap && n.overlap.size ? n.overlap : null,
     });
     idToSlot.set(n.id, slot);
     slotToNode.set(slot, n);
     originalInvMass.set(slot, invMass);
-    if (!n.pinned && userPinsIn && userPinsIn.has(n.id)) userPinned.add(slot);
+    if (userPinsIn && userPinsIn.has(n.id)) userPinned.add(slot);
   });
   for (const slot of userPinned) world.data[slot * STRIDE + INV_MASS] = 0;
 
@@ -352,7 +361,7 @@ export function startLayoutV2(ir, opts = {}) {
   }
 
   // Split por par dos pesos dos nós (ADR-0021), memoizado por par de ids
-  // (pesos são estáticos na sessão). Com um lado imóvel (pin ou arrasto),
+  // (pesos são estáticos na sessão). Com um lado imóvel (fixado ou arrasto),
   // força igual e oposta: a massa infinita já decide quem cede.
   const EVEN = [0.5, 0.5];
   const splitMemo = new Map();
@@ -381,26 +390,58 @@ export function startLayoutV2(ir, opts = {}) {
   }
   const compositeSplit = (idA, idB) => (immovable(idA) || immovable(idB) ? EVEN : weightSplit(idA, idB));
 
-  // Âncora de uma região como função do World.
-  const anchorFor = (r) => {
-    if (!r.anchor) return () => [0, 0];
-    if (r.anchor.node) {
-      const id = r.anchor.node;
-      if (idToSlot.has(id)) return anchorOfSlot(idToSlot.get(id));
-      if (containerSet.descSlots.has(id)) return anchorOfSlots(containerSet.descSlots.get(id));
-      return () => [0, 0];
+  // Âncora de uma região como função do World (sempre relativa: P7).
+  const allSlots = bodyNodes.map((n) => idToSlot.get(n.id));
+  const sceneAnchor = anchorOfSlots(allSlots);
+  // Alvo do atrator central: o centro da cena COMO ELA NASCEU nesta sessão
+  // (média dos corpos no início), parado até a próxima edição. Não é um ponto
+  // do mundo (desloca-se com a cena: P7), e por ficar parado segura a cena:
+  // forças sem reação (peso desigual na colisão, regra rígida presa a uma
+  // âncora) não a fazem deslizar. Um centro que acompanhasse os corpos a
+  // cada passo deixaria a cena inteira à deriva.
+  const sceneCenter0 = allSlots.length ? sceneAnchor(world) : [0, 0];
+  const slotsOfNodes = (nodes) => {
+    const out = [];
+    for (const n of nodes) {
+      if (idToSlot.has(n.id)) out.push(idToSlot.get(n.id));
+      else if (containerSet.descSlots.has(n.id)) out.push(...containerSet.descSlots.get(n.id));
     }
-    const slots = bodyNodes.filter((n) => (n.layers || []).includes(r.anchor.layer)).map((n) => idToSlot.get(n.id));
-    return anchorOfSlots(slots);
+    return out;
   };
-  const anchors = new Map(regionList.map((r) => [r.name, anchorFor(r)]));
+  const anchors = new Map();
+  const anchorFor = (r) => {
+    if (anchors.has(r.name)) return anchors.get(r.name);
+    let fn;
+    const a = r.anchor;
+    if (a.scene) fn = sceneAnchor;
+    else if (a.members) {
+      const slots = slotsOfNodes(membersOf.get(r.name));
+      if (!slots.length) warn(`região "${r.name}": anchor members sem membros; usa o centro da cena`);
+      fn = slots.length ? anchorOfSlots(slots) : sceneAnchor;
+    } else if (a.node) {
+      const slots = slotsOfNodes([{ id: a.node }]);
+      fn = slots.length === 1 ? anchorOfSlot(slots[0]) : (slots.length ? anchorOfSlots(slots) : sceneAnchor);
+    } else if (a.region) {
+      // Apoia-se no ponto de referência da outra região (a IR já tirou ciclos).
+      const other = ir.regions.get(a.region);
+      const [rx, ry] = zoneRef(other.zone);
+      fn = anchorOffset(anchorFor(other), rx, ry);
+    } else {
+      const slots = bodyNodes.filter((n) => (n.layers || []).includes(a.layer)).map((n) => idToSlot.get(n.id));
+      if (!slots.length) warn(`região "${r.name}": a camada "${a.layer}" não tem nós; usa o centro da cena`);
+      fn = slots.length ? anchorOfSlots(slots) : sceneAnchor;
+    }
+    anchors.set(r.name, fn);
+    return fn;
+  };
+  for (const r of regionList) anchorFor(r);
 
   // Forças de região: as declaradas (k numérico) + as internas (atrator
   // central e coesão de container), todas no perfil linear limitado.
   const forceEntries = [{
     zone: { type: 'point', x: 0, y: 0 }, effect: 'attract',
-    k: cfg.center * cfg.centerReach, reach: cfg.centerReach, anchor: () => [0, 0],
-    bodies: bodyNodes.map((n) => idToSlot.get(n.id)), groups: [],
+    k: cfg.center * cfg.centerReach, reach: cfg.centerReach, anchor: () => sceneCenter0,
+    bodies: allSlots, groups: [],
   }];
   for (const c of containerSet.conts) {
     const slots = containerSet.descSlots.get(c.id);
@@ -454,14 +495,13 @@ export function startLayoutV2(ir, opts = {}) {
     if (edges.length) contributors.push(createConnectivitySpring({ k: cfg.edgeSpring, edges }));
   }
 
-  // Regras rígidas (k: rigid) por corpo e ordem por região ordenável. O nó
-  // com `pinned` (ponto rígido sem âncora) já está fixo: nenhuma projeção o
-  // move. Container com filhos não recebe regra rígida (a IR avisa).
+  // Regras rígidas (k: rigid) por corpo e ordem por região ordenável.
+  // Container com filhos não recebe regra rígida (a IR avisa).
   const constraints = [];
   for (const r of regionList) {
     if (r.k !== 'rigid') continue;
     for (const n of membersOf.get(r.name)) {
-      if (n.pinned || !idToSlot.has(n.id)) continue;
+      if (!idToSlot.has(n.id)) continue;
       constraints.push(createRigidRegion({
         slot: idToSlot.get(n.id), zone: r.zone, effect: r.effect, reach: r.reach, anchor: anchors.get(r.name),
       }));
@@ -626,19 +666,13 @@ export function startLayoutV2(ir, opts = {}) {
       }
       if (patch.release) {
         // Soltar devolve o nó às forças; com `pin: true` (Shift + arrasto ou
-        // toque longo) ele fica fixo onde caiu. Nó com `pin` na DSL sempre
-        // volta ao pin declarado.
+        // toque longo) ele fica fixo onde caiu, até o fim da sessão.
         const rels = Array.isArray(patch.release) ? patch.release : [patch.release];
         for (const id of rels) {
           const slot = idToSlot.get(id);
           if (slot === undefined) continue;
           const o = slot * STRIDE;
-          const n = slotToNode.get(slot);
-          if (n.pinned) {
-            const [w, h] = sizeOf(n);
-            d[o + X] = n.pinned.x + w / 2; d[o + Y] = n.pinned.y + h / 2;
-            d[o + VX] = 0; d[o + VY] = 0;
-          } else if (patch.pin) {
+          if (patch.pin) {
             userPinned.add(slot);
             d[o + VX] = 0; d[o + VY] = 0;
           } else {

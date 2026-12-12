@@ -5,9 +5,10 @@ import assert from 'node:assert/strict';
 import { parse } from '../../src/dsl/parser.js';
 import { buildIR } from '../../src/dsl/ir.js';
 import { startLayoutV2 } from '../../src/layout/compile-world.js';
+import { pinnedIR, startPinned } from '../_util/session-pins.js';
 
-const ir = (src) => buildIR(parse(src));
-const start = (src, live = {}) => startLayoutV2(ir(src), { live: { interactionMode: 'flow', ...live } });
+const ir = (src) => pinnedIR(src);
+const start = (src, live = {}) => startPinned(startLayoutV2, ir(src), { live: { interactionMode: 'flow', ...live } });
 const run = (s, n) => { for (let i = 0; i < n; i++) s.tick(); };
 const pos = (s, id) => ({ ...s.positions.get(id) });
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -55,22 +56,9 @@ describe('v2 — soltar um nó arrastado', () => {
     assert.ok(dist(pos(s, 'a'), { x: 300, y: 300 }) > 50);
   });
 
-  test('nó com pin na DSL volta ao pin declarado', () => {
-    const s = start(`
-a: { size: [80, 40], region: { shape: point, x: 140, y: 70, k: rigid } }
-b: { size: [80, 40] }
-`);
-    run(s, 50);
-    dragTo(s, 'a', 500, 500);
-    s.update({ release: 'a', pin: true });
-    run(s, 20);
-    const p = pos(s, 'a');
-    assert.ok(dist(p, { x: 100, y: 50 }) < 0.5, `ficou em ${p.x},${p.y}`);
-    assert.equal(s.userPins.has('a'), false, 'pin da DSL não vira pin do usuário');
-  });
 
   test('modo frozen: ao soltar, os demais voltam a se mover, e o fixado continua fixo', () => {
-    const s = startLayoutV2(ir(PAIR), { live: { interactionMode: 'frozen' } });
+    const s = startPinned(startLayoutV2, ir(PAIR), { live: { interactionMode: 'frozen' } });
     run(s, 100);
     dragTo(s, 'a', 400, 400);
     s.update({ release: 'a', pin: true });

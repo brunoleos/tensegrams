@@ -182,7 +182,7 @@ export function buildIR(parsed) {
   for (const e of ir.edges) for (const l of e.layers) layerSet.add(l);
   ir.layers = Array.from(layerSet);
 
-  // Regiões dos nós: nomes conferidos; ponto rígido vira `pinned`.
+  // Regiões: âncoras e nomes conferidos.
   resolveNodeRegions(ir);
 
   return ir;
@@ -203,7 +203,6 @@ function makeNode(id, label, line, ir) {
     weight: null,               // peso na separação, 0..1; null = padrão da config (S5)
     width: DEFAULT_NODE_SIZE.width,
     height: DEFAULT_NODE_SIZE.height,
-    pinned: false,              // derivado de região rígida de ponto (resolveNodeRegions)
     regions: [],                // nomes em ir.regions
     order: null,                // posição numa região ordenável
     padding: undefined,

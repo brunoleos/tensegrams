@@ -50,9 +50,9 @@ test.describe('M3 — editar mexe pouco no resto', () => {
 const ALIGNED = `
 connections:
   - [a, b]
-a: { label: A, region: { shape: point, x: 70, y: 24, k: rigid } }
-m: { label: M, region: { shape: point, x: 270, y: 24, k: rigid } }
-b: { label: B, region: { shape: point, x: 470, y: 24, k: rigid } }
+a: { label: A }
+m: { label: M, region: { shape: point, x: 200, anchor: a, k: rigid } }
+b: { label: B, region: { shape: point, x: 400, anchor: a, k: rigid } }
 `;
 
 test.describe('M4 — arestas desviam de nós, por padrão', () => {
@@ -80,8 +80,8 @@ test.describe('M4 — arestas desviam de nós, por padrão', () => {
     await setDSL(page, `
 connections:
   - [a, b]
-a: { label: A, region: { shape: point, x: 70, y: 24, k: rigid } }
-b: { label: B, region: { shape: point, x: 670, y: 24, k: rigid } }
+a: { label: A }
+b: { label: B, region: { shape: point, x: 600, anchor: a, k: rigid } }
 m: { label: M }
 `);
     await selectRouter(page, 'straight');
