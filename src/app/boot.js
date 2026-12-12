@@ -68,6 +68,8 @@ export async function boot() {
     layerControl, drillControl,
     errorsEl: $('#errors'),
     breadcrumbEl: $('#breadcrumb'),
+    locationEl: $('#view-location'),
+    svg,
     configEditorEl: $('#config-editor'),
   });
   // Context menu and FAB read `pipeline.state.currentIR` via a getter
@@ -100,12 +102,11 @@ export async function boot() {
     debugBBoxCheckbox: $('#debug-bbox-checkbox'),
     zoomIn: $('#zoom-in'),
     zoomOut: $('#zoom-out'),
-    zoomReset: $('#zoom-reset'),
+    zoomRead: $('#zoom-read'),
   };
 
   const gestures = createGestures({
     svg, viewport, store, pipeline,
-    zoomLabelEl: $('#zoom-label'),
     isEditorFocused: () => document.activeElement === $('#editor'),
   });
 
@@ -141,7 +142,6 @@ export async function boot() {
     gestures.fitToView();
     refitOnFirstSettle(viewport, gestures);
   }, 50);
-  gestures.updateZoomLabel();
 }
 
 function refitOnFirstSettle(viewport, gestures) {

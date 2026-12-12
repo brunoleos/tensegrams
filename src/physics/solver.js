@@ -26,6 +26,10 @@ export function createSolver(schedule = {}, opts = {}) {
   const integratorOpts = opts.integrator ?? {};
   const alphaDecay = opts.alphaDecay ?? 0;
   const alphaMin = opts.alphaMin ?? 0;
+  // Passes de projeção das constraints por substep (Gauss-Seidel). Com
+  // constraints encadeadas (uma corrige o que a outra acabou de mexer), um
+  // passe só deixa erro residual enquanto houver força empurrando.
+  const constraintPasses = Math.max(1, opts.constraintPasses ?? 1);
 
   let alpha = opts.alpha0 ?? 1;
 
@@ -37,7 +41,9 @@ export function createSolver(schedule = {}, opts = {}) {
       for (let i = 0; i < contributors.length; i++) contributors[i].apply(world, ctx);
       for (let i = 0; i < topology.length; i++) topology[i].apply(world, ctx);
       integrate(world, { ...integratorOpts, dt });
-      for (let i = 0; i < constraints.length; i++) constraints[i].apply(world, ctx);
+      for (let p = 0; p < constraintPasses; p++) {
+        for (let i = 0; i < constraints.length; i++) constraints[i].apply(world, ctx);
+      }
     }
     alpha = Math.max(alphaMin, alpha * (1 - alphaDecay));
     return alpha;

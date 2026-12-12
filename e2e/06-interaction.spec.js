@@ -8,33 +8,33 @@ test.describe('viewport: wheel zoom, drag pan, fit', () => {
     const box = await canvas.boundingBox();
     const cx = box.x + box.width / 2;
     const cy = box.y + box.height / 2;
-    const z0 = await page.evaluate(() => parseInt(document.getElementById('zoom-label').textContent));
+    const z0 = await page.evaluate(() => Number(document.getElementById('view-location').dataset.zoom));
     await page.mouse.move(cx, cy);
     await page.mouse.wheel(0, -200); // zoom in
     await page.waitForTimeout(80);
-    const z1 = await page.evaluate(() => parseInt(document.getElementById('zoom-label').textContent));
+    const z1 = await page.evaluate(() => Number(document.getElementById('view-location').dataset.zoom));
     expect(z1).toBeGreaterThan(z0);
     await page.mouse.wheel(0, 400); // zoom out past start
     await page.waitForTimeout(80);
-    const z2 = await page.evaluate(() => parseInt(document.getElementById('zoom-label').textContent));
+    const z2 = await page.evaluate(() => Number(document.getElementById('view-location').dataset.zoom));
     expect(z2).toBeLessThan(z1);
   });
 
   test('zoom FAB buttons work', async ({ page }) => {
     await gotoFresh(page);
-    const before = await page.evaluate(() => parseInt(document.getElementById('zoom-label').textContent));
+    const before = await page.evaluate(() => Number(document.getElementById('view-location').dataset.zoom));
     await page.click('#zoom-in');
     await page.click('#zoom-in');
-    const after = await page.evaluate(() => parseInt(document.getElementById('zoom-label').textContent));
+    const after = await page.evaluate(() => Number(document.getElementById('view-location').dataset.zoom));
     expect(after).toBeGreaterThan(before);
     await page.click('#zoom-out');
-    const back = await page.evaluate(() => parseInt(document.getElementById('zoom-label').textContent));
+    const back = await page.evaluate(() => Number(document.getElementById('view-location').dataset.zoom));
     expect(back).toBeLessThan(after);
   });
 
   test('keyboard shortcut F refits the view', async ({ page }) => {
     await gotoFresh(page);
-    const zoom = () => page.evaluate(() => document.getElementById('zoom-label').textContent);
+    const zoom = () => page.evaluate(() => document.getElementById('view-location').dataset.zoom);
     // Body must be focused (not the editor) for the shortcut.
     await page.click('#canvas', { position: { x: 5, y: 5 } });
     await page.keyboard.press('f');

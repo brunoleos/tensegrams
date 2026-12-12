@@ -200,3 +200,97 @@ c: { region: n2 }
     assert.ok(Math.abs(y('c') - y('hub') - 160) < 1e-3, `c a ${y('c') - y('hub')}`);
   });
 });
+
+describe('regra rígida: ação e reação com a âncora', () => {
+  // Um nó grande espremido entre a âncora e um nó preso rigidamente a ela
+  // (não cabe: precisa de 240 e a reta fica a 150). Sem reação na âncora, o
+  // nó preso empurra o grande, o grande empurra a âncora e a regra repõe o
+  // nó preso de graça: o conjunto se autopropulsiona e a cena foge.
+  const SRC = `
+regions:
+  baixo: { shape: line, y: 150, anchor: hub, k: rigid }
+hub: {}
+e: { region: baixo }
+grande: { size: [200, 160] }
+`;
+  const jam = () => new Map([
+    ['hub', { x: -70, y: -24, width: 140, height: 48 }],
+    ['grande', { x: -100, y: -5, width: 200, height: 160 }],
+    ['e', { x: -70, y: 126, width: 140, height: 48 }],
+  ]);
+  const start = () => startLayoutV2(buildIR(parse(SRC)), { live: { seedPositions: jam(), seedAlpha: 1 } });
+
+  test('conjunto espremido não foge: o centro da cena fica onde estava', () => {
+    const s = start();
+    const mid = () => ['hub', 'e', 'grande'].reduce((a, id) => { const c = center(s, id); return [a[0] + c[0] / 3, a[1] + c[1] / 3]; }, [0, 0]);
+    const m0 = mid();
+    for (let t = 0; t < 1500; t++) s.tick();
+    const m1 = mid();
+    assert.ok(Math.hypot(m1[0] - m0[0], m1[1] - m0[1]) < 150, `a cena andou ${Math.hypot(m1[0] - m0[0], m1[1] - m0[1])}`);
+    // e a regra continua valendo
+    assert.ok(Math.abs(center(s, 'e')[1] - center(s, 'hub')[1] - 150) < 1e-3);
+  });
+
+  test('a correção é repartida: nó e âncora andam em sentidos opostos (pesos iguais, metade cada)', () => {
+    const s = startLayoutV2(buildIR(parse(`
+regions:
+  baixo: { shape: line, y: 100, anchor: hub, k: rigid }
+hub: {}
+e: { region: baixo }
+`)), { live: { seedPositions: new Map([
+      ['hub', { x: -70, y: -24, width: 140, height: 48 }],
+      ['e', { x: 200, y: 276, width: 140, height: 48 }],   // 300 abaixo: sobram 200
+    ]), seedAlpha: 0, warmKick: 0, center: 0 } });
+    s.tick();
+    assert.ok(Math.abs(center(s, 'hub')[1] - 100) < 1e-6, `hub em ${center(s, 'hub')[1]}`);
+    assert.ok(Math.abs(center(s, 'e')[1] - 200) < 1e-6, `e em ${center(s, 'e')[1]}`);
+  });
+
+  test('âncora com weight 1 não recua: o nó faz a correção inteira', () => {
+    const s = startLayoutV2(buildIR(parse(`
+regions:
+  baixo: { shape: line, y: 100, anchor: hub, k: rigid }
+hub: { weight: 1 }
+e: { region: baixo, weight: 0 }
+`)), { live: { seedPositions: new Map([
+      ['hub', { x: -70, y: -24, width: 140, height: 48 }],
+      ['e', { x: 200, y: 276, width: 140, height: 48 }],
+    ]), seedAlpha: 0, warmKick: 0, center: 0 } });
+    s.tick();
+    assert.ok(Math.abs(center(s, 'hub')[1]) < 1e-6, `hub em ${center(s, 'hub')[1]}`);
+    assert.ok(Math.abs(center(s, 'e')[1] - 100) < 1e-6, `e em ${center(s, 'e')[1]}`);
+  });
+
+  test('âncora arrastada não recua: o nó preso a acompanha por inteiro', () => {
+    const s = run(`
+regions:
+  baixo: { shape: line, y: 100, anchor: hub, k: rigid }
+hub: {}
+e: { region: baixo }
+`, { live: { interactionMode: 'flow' } }); // no modo padrão (frozen) os outros nós ficam parados durante o arrasto
+    const h = { ...s.positions.get('hub') };
+    s.update({ drag: { id: 'hub', x: h.x + 300, y: h.y + 200 } });
+    s.tick();
+    assert.ok(Math.abs(center(s, 'hub')[1] - (h.y + 200 + 24)) < 1e-6);
+    assert.ok(Math.abs(center(s, 'e')[1] - center(s, 'hub')[1] - 100) < 1e-6);
+    s.update({ release: 'hub' });
+  });
+
+  test('âncora `members`: alinhar não desloca o centro do grupo', () => {
+    const s = startLayoutV2(buildIR(parse(`
+regions:
+  linha: { shape: line, y: 0, anchor: members, k: rigid }
+a: { region: linha }
+b: { region: linha }
+c: { region: linha }
+`)), { live: { seedPositions: new Map([
+      ['a', { x: -300, y: -124, width: 140, height: 48 }],
+      ['b', { x: 0, y: 176, width: 140, height: 48 }],
+      ['c', { x: 300, y: -24, width: 140, height: 48 }],
+    ]), seedAlpha: 0, warmKick: 0, center: 0 } });
+    s.tick();
+    const ys = ['a', 'b', 'c'].map((id) => center(s, id)[1]);
+    assert.ok(Math.abs(ys[0] - ys[1]) < 1e-3 && Math.abs(ys[1] - ys[2]) < 1e-3, `desalinhados: ${ys}`);
+    assert.ok(Math.abs((ys[0] + ys[1] + ys[2]) / 3 - 33.333333) < 1e-2, `centro em ${(ys[0] + ys[1] + ys[2]) / 3}`);
+  });
+});

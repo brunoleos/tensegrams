@@ -20,6 +20,7 @@ import { projectIR, createBreadcrumb } from '../controls/abstraction.js';
 import { topLevelContainers } from '../controls/drill.js';
 import { applyObstacleRouting } from '../routing/obstacle-route.js';
 import { edgeScaleFn } from '../layout/scale-of.js';
+import { locate, locationText } from './view-location.js';
 import { clipAnchorsToContainerFaces } from '../routing/clip-anchors.js';
 import { snapContainerEndpointsExternal } from '../routing/snap-container-anchors.js';
 import { runPhysicsRouter } from '../routing/physics/index.js';
@@ -327,6 +328,21 @@ export function createPipeline(deps) {
       mergedOpts: currentMergedOpts,
       session: currentSession,
     });
+    showLocation();
+  }
+
+  // Onde a câmera está (P9: zoom sem porcentagem): o caminho de containers
+  // que dominam a tela. `data-zoom` fica para testes e ferramentas.
+  let lastLocation = null;
+  function showLocation() {
+    const el = deps.locationEl;
+    if (!el) return;
+    el.dataset.zoom = String(viewport.zoom);
+    const size = deps.svg?.getBoundingClientRect?.();
+    if (!size) return;
+    const { path } = locate(currentIR, currentLayout, viewport, size);
+    const text = locationText(currentIR, path);
+    if (text !== lastLocation) { el.textContent = text; lastLocation = text; }
   }
 
   // Only re-run the (expensive) graph pipeline when graph-affecting

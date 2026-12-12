@@ -71,7 +71,7 @@ export function createWiring(deps) {
     dom.fitBtn.addEventListener('click', gestures.fitToView);
     dom.zoomIn.addEventListener('click', () => gestures.centerZoom(1.25));
     dom.zoomOut.addEventListener('click', () => gestures.centerZoom(1 / 1.25));
-    dom.zoomReset.addEventListener('click', () => { gestures.resetZoom(); gestures.fitToView(); });
+    dom.zoomRead.addEventListener('click', gestures.readingSize);
 
     if (dom.debugBBoxCheckbox) {
       dom.debugBBoxCheckbox.addEventListener('change', () => {

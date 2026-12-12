@@ -246,6 +246,9 @@ function applyNodeAttrs(node, attrs, line, ir) {
     }
     switch (k) {
       case 'label':       node.label = String(v ?? node.id); break;
+      case 'detail':      if (v != null && typeof v !== 'object') node.detail = String(v);
+                          else if (v != null) ir.warnings.push({ line, msg: `detail em "${node.id}" deve ser um texto` });
+                          break;
       case 'parent':      node._parentRaw = v == null ? null : String(v); break;
       case 'viewLayers':  node.layers = parseLayerList(v, line, ir, node.id); break;
       case 'overlap':     node.overlap = new Set(parseLayerList(v, line, ir, node.id, 'overlap')); break;

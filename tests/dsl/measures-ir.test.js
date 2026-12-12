@@ -115,3 +115,24 @@ c: { size: [2 +, 40] }
     assert.ok(msgs(g).some((m) => /size em "c" \(largura\)/.test(m)));
   });
 });
+
+describe('detail — texto extra do nó (N6)', () => {
+  test('texto ou número vira node.detail; não entra no tamanho do nó', () => {
+    const g = ir(`
+a: { label: A, detail: "porta 5432\\nréplica 2" }
+b: { label: A }
+c: { detail: 42 }
+`);
+    assert.equal(node(g, 'a').detail, 'porta 5432\nréplica 2');
+    assert.equal(node(g, 'c').detail, '42');
+    assert.equal(node(g, 'b').detail, undefined);
+    assert.equal(node(g, 'a').width, node(g, 'b').width);
+    assert.equal(node(g, 'a').height, node(g, 'b').height);
+    assert.deepEqual(msgs(g), []);
+  });
+  test('lista ou mapa: aviso, sem detail', () => {
+    const g = ir('a: { detail: [x, y] }\n');
+    assert.equal(node(g, 'a').detail, undefined);
+    assert.ok(msgs(g).some((m) => m.includes('detail em "a" deve ser um texto')), msgs(g).join('|'));
+  });
+});

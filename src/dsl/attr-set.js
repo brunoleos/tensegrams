@@ -45,6 +45,7 @@ export const PHYSICS_SUBKEYS = new Set([
 
 export const NODE_ATTRS = new Set([
   'label',
+  'detail',      // texto extra, visível só de perto (ESPECIFICACAO N6)
   'parent',
   'viewLayers',
   'overlap',     // camadas de sobreposição: nós com camada em comum podem se sobrepor

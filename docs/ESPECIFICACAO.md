@@ -54,8 +54,10 @@ teste, para poderem ser sempre garantidas.
   vale uma unidade. **[existe]** (2026-12-12, seção 3.4)
 - P9. **O zoom não muda o layout.** As proporções entre os elementos são as
   mesmas em qualquer aproximação; o zoom é uma câmera. Ao afastar, só se
-  omite ou substitui detalhe (o rótulo da folha some, o título do container
-  fica). **[parcial]** (o texto das folhas some abaixo de um limiar)
+  omite ou substitui detalhe, **por elemento**, conforme o tamanho dele na
+  tela (zoom × escala do subdiagrama): o rótulo da folha some abaixo de 0,4,
+  o título do container só abaixo de 0,18, e o `detail` do nó (N6) aparece a
+  partir de 2,5. **[existe]** (2026-12-12)
 - P10. **Escala aninhada.** Um container com filhos é um subdiagrama com
   escala própria: no diagrama pai ele tem o tamanho que o pai decidir, com o
   conteúdo reduzido para caber; entrar nele reenquadra na escala dele. Editar
@@ -63,7 +65,17 @@ teste, para poderem ser sempre garantidas.
 - P11. **Zoom sem porcentagem.** Não há "100%" global: a navegação é por
   enquadramento (ver tudo, este container, esta seleção) e a interface mostra
   onde se está (`Sistema › Dados`). O enquadramento não amplia além do
-  tamanho confortável de leitura. **[novo]**
+  tamanho confortável de leitura. **[existe]** (2026-12-12)
+  - O HUD mostra o **lugar**: o caminho de containers que contêm o centro
+    da tela e ocupam ao menos 60% dela (largura ou altura); senão, `Tudo`.
+  - **Ajustar** enquadra os nós e as regiões desenhadas de extensão finita,
+    sem passar do tamanho de leitura (zoom × escala = 1).
+  - **Tamanho de leitura** (`Aa`) põe o texto do lugar no tamanho natural:
+    na cena inteira é o do diagrama de cima; dentro de um container, o
+    "100%" local dele.
+  - Dá para aproximar até 8 vezes o tamanho de leitura do subdiagrama mais
+    fundo.
+  - Falta: enquadrar a seleção.
 
 Exceções, nenhuma na descrição: (a) **saída** — o SVG/PNG exportado e o
 pacote de debug têm coordenadas, num referencial arbitrário; (b) **sessão** —
@@ -103,6 +115,11 @@ sobreposição). Esta especificação usa um termo para cada coisa:
 - N4. Para as regras de espaço (sobreposição, desvio de arestas), o nó ocupa
   a caixa envolvente da sua forma mais uma folga configurável. Contorno exato
   da forma fica para depois. **[existe]**
+- N6. Um nó pode ter um **detalhe** (`detail`): texto extra, sob o rótulo,
+  que só aparece de perto (P9). Não entra no tamanho do nó — o zoom não muda
+  o layout —; o que não cabe é cortado com reticências. **[existe]**
+  (2026-12-12; vale para nó desenhado como folha: o detalhe de um container
+  aberto é o conteúdo dele)
 - N5. Um nó pode ser **fixado** numa posição: na descrição (região rígida
   de ponto, seção 6), ou pelo usuário ao soltar um arrasto. A fixação pelo
   arrasto vale só na sessão e não altera a descrição. **[existe]**
@@ -287,6 +304,13 @@ Uma região tem seis propriedades:
   Na direção da correção o nó passa a andar com a âncora; ao longo da reta
   ou da borda continua deslizando. Nó imóvel (arrastado ou fixado na
   sessão) não é movido: fixar vence (precedência 1). **[existe]**
+- R3b. **Ação e reação.** A correção de uma regra rígida é repartida entre
+  o nó e a âncora, como num par rígido: âncora de um nó só, pelos pesos dos
+  dois (`weight`, metade cada por padrão; âncora de peso 1 não recua);
+  âncora de vários nós, em partes iguais; âncora que inclui o próprio nó
+  (`members`, `scene`), sem deslocar o centro dela. Âncora imóvel não recua.
+  Sem a reação, um nó preso à âncora e espremido contra ela por terceiros
+  fazia a cena inteira fugir. **[existe]** (2026-12-12)
   (substitui `constraint`; `pin` saiu sem substituto absoluto: fixar em
   relação a outro nó é um ponto rígido ancorado nele; vale também para
   container, que é um corpo no diagrama de cima)
@@ -510,7 +534,7 @@ descrição só fixa em relação a outro elemento.
 | N2 | desenhar as formas declaradas |
 | A7 | rotear e desenhar o laço |
 | R7 | aviso de conflito entre regras rígidas |
-| P9, P11 | detalhe por zoom, zoom sem porcentagem, enquadramento |
+| P11 | enquadrar a seleção |
 | R4 | zona de contorno livre (polígono) |
 | T4, seção 9 | aviso de conflito de regras |
 | V4 | desvio ao vivo em diagramas grandes |

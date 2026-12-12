@@ -331,6 +331,10 @@ Testes: `tests/layout/regions.test.js`, `tests/layout/region-engine.test.js`,
   mesmo perfil; dentro do alcance, a mesma força de antes.
 - ✅ A10. `pin`, `constraint`, `attractTo`, `repelFrom` saíram; cada um gera
   aviso com a migração.
+- ✅ A12. Regra rígida com ação e reação: a correção é repartida entre o nó
+  e a âncora (pesos; âncora imóvel ou de peso 1 não recua; âncora `members`
+  não desloca o centro do grupo), e um conjunto espremido não faz a cena
+  fugir (`tests/layout/regions-world.test.js`).
 - ✅ A11. Regra rígida e `order` valem para container com filhos (é um
   corpo no diagrama de cima), sem aviso (`tests/layout/nested.test.js`).
 - ✅ A12. Não há posição absoluta (ESPECIFICACAO P7): deslocar a cena inteira
@@ -397,4 +401,24 @@ Testes: `tests/layout/nested.test.js`, `tests/layout/stress-seed.test.js`,
 - ✅ A8. No app: o nó de dentro é desenhado na escala do nível; o texto
   pequeno demais na tela some e reaparece ao aproximar; o título do
   container fica.
+
+## F-0023 · Zoom sem porcentagem e detalhe de perto
+
+Testes: `tests/app/view-location.test.js`, `tests/viewport.test.js`,
+`tests/renderer/nodes.test.js`, `tests/dsl/measures-ir.test.js`,
+`e2e/26-view.spec.js`, `e2e/06-interaction.spec.js`.
+
+- ✅ A1. O HUD não mostra porcentagem: mostra o lugar — `Tudo`, ou os
+  rótulos dos containers que contêm o centro da tela e ocupam ao menos 60%
+  dela, de fora para dentro. Container recolhido não é lugar.
+- ✅ A2. Ajustar enquadra os nós e as regiões desenhadas finitas, sem
+  passar do tamanho de leitura: uma cena pequena não é ampliada.
+- ✅ A3. Tamanho de leitura (`Aa`): zoom × escala do lugar = 1, mantendo o
+  centro da tela.
+- ✅ A4. Limite de aproximação: 8 vezes o tamanho de leitura do subdiagrama
+  mais fundo (8 sem escala aninhada).
+- ✅ A5. `detail` no nó: texto extra sob o rótulo, visível a partir de 2,5
+  na tela (zoom × escala); não muda o tamanho do nó; o que não cabe é
+  cortado com reticências; lista ou mapa gera aviso.
+- ⚠️ A6. Enquadrar a seleção: sem implementação.
 

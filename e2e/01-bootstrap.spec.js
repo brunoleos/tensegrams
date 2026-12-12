@@ -8,7 +8,7 @@ test.describe('app bootstrap', () => {
     await expect(page.locator('body')).toHaveAttribute('data-editor-state', 'expanded');
     // Default DSL is EXAMPLES.quad — 4 leaf nodes (a/b/c/d).
     await expect(page.locator('svg#canvas g.node')).toHaveCount(4, { timeout: 5000 });
-    await expect(page.locator('#zoom-label')).toBeVisible();
+    await expect(page.locator('#view-location')).toBeVisible();
   });
 
   test('controls populate from the registries', async ({ page }) => {

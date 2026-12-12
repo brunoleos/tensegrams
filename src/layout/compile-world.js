@@ -403,8 +403,13 @@ export function startLayoutV2(ir, opts = {}) {
     if (r.k !== 'rigid') continue;
     for (const n of membersOf.get(r.name)) {
       if (!idToSlot.has(n.id)) continue;
+      // Reação na âncora (region-engine.js): com âncora de um nó só, a
+      // parte dela segue os pesos dos dois (ADR-0021), como na colisão.
+      const anchor = anchors.get(r.name);
+      const one = anchor.slots && anchor.slots.length === 1 ? slotToNode.get(anchor.slots[0]) : null;
       constraints.push(createRigidRegion({
-        slot: idToSlot.get(n.id), zone: r.zone, effect: r.effect, reach: r.reach, anchor: anchors.get(r.name),
+        slot: idToSlot.get(n.id), zone: r.zone, effect: r.effect, reach: r.reach, anchor,
+        share: one ? weightSplit(n.id, one.id)[1] : 0.5,
       }));
     }
   }
@@ -421,6 +426,9 @@ export function startLayoutV2(ir, opts = {}) {
         velocityCap: cfg.velocityCap ?? (cfg.connectivitySpring ? 8 : 32),
       },
       substeps: cfg.substeps,
+      // Regras rígidas repartem a correção com a âncora (ação e reação):
+      // com mais de uma por âncora, ou encadeadas, um passe não fecha.
+      constraintPasses: constraints.length > 1 ? 6 : 1,
       // Warm restart parte do alpha anterior (no mínimo warmKick), não de 1:
       // a cena reajusta em vez de re-explodir.
       alpha0: anyMovable() ? (warmRestart ? Math.max(cfg.seedAlpha || 0, cfg.warmKick) : 1) : 0,

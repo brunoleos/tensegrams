@@ -21,14 +21,18 @@
 // generous enough to forgive small touch jitter, tight enough that
 // real drags promote within a few millimeters.
 
-import { pan, zoomAt, screenToWorld } from '../viewport.js';
+import { pan, zoomAt, zoomLimits, screenToWorld } from '../viewport.js';
+import { locate, minScale, frameBounds } from './view-location.js';
 
 const TAP_MOVE_THRESHOLD = 5;
 const DOUBLE_TAP_MS = 300;
+const FIT_MAX = 1; // teto do "Ajustar": o tamanho de leitura
 const LONG_PRESS_MS = 450;
 
 export function createGestures(deps) {
-  const { svg, viewport, store, pipeline, zoomLabelEl, isEditorFocused } = deps;
+  const { svg, viewport, store, pipeline, isEditorFocused } = deps;
+  // Até onde dá para aproximar depende do subdiagrama mais fundo (P10).
+  const limits = () => zoomLimits(minScale(pipeline.state.currentLayout));
 
   const pointers = new Map();           // pointerId → { x, y }
   let single = null;                    // see TAP_* / DRAG / PAN modes below
@@ -46,9 +50,8 @@ export function createGestures(deps) {
       ev.preventDefault();
       const { x: sx, y: sy } = svgCoords(ev);
       const factor = ev.deltaY < 0 ? 1.1 : 1 / 1.1;
-      zoomAt(viewport, sx, sy, factor);
+      zoomAt(viewport, sx, sy, factor, limits());
       pipeline.paint();
-      updateZoomLabel();
     }, { passive: false });
 
     svg.addEventListener('pointerdown', onPointerDown);
@@ -327,7 +330,7 @@ export function createGestures(deps) {
 
     const desired = pinch.startZoom * (dist / pinch.startDist);
     const factor = desired / viewport.zoom;
-    zoomAt(viewport, midX, midY, factor);
+    zoomAt(viewport, midX, midY, factor, limits());
 
     // Two-finger pan: translate by midpoint delta.
     pan(viewport, midX - pinch.midX, midY - pinch.midY);
@@ -335,7 +338,6 @@ export function createGestures(deps) {
     pinch.midY = midY;
 
     pipeline.paint();
-    updateZoomLabel();
   }
 
   function onKeyDown(ev) {
@@ -371,45 +373,44 @@ export function createGestures(deps) {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
       pipeline.paint();
-      updateZoomLabel();
     }, 100);
   }
 
   function centerZoom(factor) {
     const r = svg.getBoundingClientRect();
-    zoomAt(viewport, r.width / 2, r.height / 2, factor);
+    zoomAt(viewport, r.width / 2, r.height / 2, factor, limits());
     pipeline.paint();
-    updateZoomLabel();
   }
 
-  function resetZoom() {
-    viewport.zoom = 1;
-    viewport.x = 0;
-    viewport.y = 0;
+  // Tamanho de leitura (P9): o texto do lugar onde a câmera está fica no
+  // tamanho natural — zoom × escala do subdiagrama = 1 —, sem tirar do
+  // lugar o que está no centro da tela. Na raiz é o zoom 1; dentro de um
+  // container, o "100%" dele.
+  function readingSize() {
+    const { currentIR, currentLayout } = pipeline.state;
+    const r = svg.getBoundingClientRect();
+    const { scale } = locate(currentIR, currentLayout, viewport, r);
+    zoomAt(viewport, r.width / 2, r.height / 2, (1 / scale) / viewport.zoom, limits());
     pipeline.paint();
-    updateZoomLabel();
-  }
-
-  function updateZoomLabel() {
-    if (zoomLabelEl) zoomLabelEl.textContent = `${Math.round(viewport.zoom * 100)}%`;
   }
 
   function fitToView() {
     const layout = pipeline.state.currentLayout;
     if (!layout) return;
-    const b = layout.bounds;
+    const b = frameBounds(layout);
     if (!b || !b.width || !b.height) return;
     const r = svg.getBoundingClientRect();
     const padding = 40;
     const scaleX = (r.width - padding * 2) / b.width;
     const scaleY = (r.height - padding * 2) / b.height;
-    const zoom = Math.min(2, Math.max(0.1, Math.min(scaleX, scaleY)));
+    // Enquadra a cena inteira, sem passar do tamanho de leitura (zoom 1):
+    // uma cena pequena não é ampliada.
+    const zoom = Math.min(FIT_MAX, Math.max(0.1, Math.min(scaleX, scaleY)));
     viewport.zoom = zoom;
     viewport.x = padding - b.x * zoom + (r.width - padding * 2 - b.width * zoom) / 2;
     viewport.y = padding - b.y * zoom + (r.height - padding * 2 - b.height * zoom) / 2;
     pipeline.paint();
-    updateZoomLabel();
   }
 
-  return { bind, centerZoom, resetZoom, fitToView, updateZoomLabel };
+  return { bind, centerZoom, readingSize, fitToView };
 }

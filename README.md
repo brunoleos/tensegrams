@@ -36,7 +36,11 @@ O workflow [.github/workflows/deploy-tensegrams.yml](.github/workflows/deploy-te
    - **Tap no fundo** → limpa seleção.
    - **Botão direito** (desktop) → menu de contexto.
 5. **Toggle as camadas** clicando nos chips para esconder/mostrar nós e arestas.
-6. **Pan/zoom**: scroll para zoom; arrastar para pan.
+6. **Pan/zoom**: scroll para zoom; arrastar para pan. Não há porcentagem de
+   zoom: o HUD mostra **onde** a câmera está (`Tudo`, ou o caminho de
+   containers que dominam a tela). **Ajustar** (ou `F`) enquadra a cena sem
+   passar do tamanho de leitura; **Aa** põe o texto do lugar onde você está
+   no tamanho natural — dentro de um container, o "100%" dele.
 7. **Importar / Exportar**: ao lado das abas **DSL/Config** há dois botões (`⤒` exportar, `⤓` importar) que agem na **aba ativa**. Exportar baixa a DSL ou a config como arquivo `.yaml`; importar carrega um `.yaml` de volta (substitui o conteúdo da aba e re-renderiza). YAML inválido aparece na barra de erros, sem quebrar a cena.
 
 ## DSL (YAML)
@@ -93,6 +97,7 @@ Presets aceitos: `none`, `filledArrow`, `outlineArrow`, `crowfoot`, `diamond`, `
 | Chave | Significado |
 |---|---|
 | `label` | Texto exibido (default = id) |
+| `detail` | Texto extra sob o rótulo, visível só de perto; não muda o tamanho do nó |
 | `parent` | Id de outro nó — esse nó passa a ser container desse |
 | `viewLayers` | Lista de tags pra filtro de visibilidade (chip por tag) |
 | `overlap` | Lista de camadas de sobreposição: nós com camada em comum podem se sobrepor (por padrão, nenhum se sobrepõe) |
@@ -251,7 +256,7 @@ O motor implementa o contrato de sessão de `src/layout/adapter.js` — eventos 
 
 ## Carregamento seletivo
 
-O renderer faz **culling por viewport** (só desenha elementos dentro do retângulo visível, com margem) e **LOD por zoom** (esconde labels abaixo de zoom 0.4; representa nós como dots abaixo de 0.18).
+O renderer faz **culling por viewport** (só desenha elementos dentro do retângulo visível, com margem) e **detalhe por tamanho na tela** (zoom × escala do subdiagrama, por elemento): o rótulo da folha some abaixo de 0,4, o título do container abaixo de 0,18, e o `detail` do nó aparece a partir de 2,5. O layout é o mesmo em qualquer aproximação.
 
 ## Estrutura
 

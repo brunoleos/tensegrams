@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { installDOM, makeSVG } from '../dom-mock.js';
 
 installDOM();
-const { renderNodes } = await import('../../src/renderer/nodes.js');
+const { renderNodes, wrapLines } = await import('../../src/renderer/nodes.js');
 
 function makeG() {
   const svg = makeSVG();
@@ -91,3 +91,63 @@ describe('renderNodes — borda e rótulo de várias linhas (P8)', () => {
     assert.equal(Number(label.getAttribute('y')), 45);
   });
 });
+
+describe('detail — texto extra do nó, só de perto (N6)', () => {
+  const node = (extra = {}) => ({ id: 'a', kind: 'leaf', hasChildren: false, label: 'A', layers: [], ...extra });
+  const pos = () => new Map([['a', { x: 0, y: 0, width: 140, height: 48 }]]);
+  const draw = (n, view) => { const g = makeG(); renderNodes(g, { nodes: [n], edges: [] }, pos(), new Map(), view); return g.children[0]; };
+
+  test('sem detail: nenhum elemento de detalhe, nunca lod-near', () => {
+    const el = draw(node(), { zoom: 10 });
+    assert.equal(el.querySelector('.node-detail'), null);
+    assert.equal(el.classList.contains('lod-near'), false);
+  });
+
+  test('com detail: o texto existe, e lod-near só a partir de 2,5 na tela (zoom × escala)', () => {
+    const n = node({ detail: 'porta 5432' });
+    const far = draw(n, { zoom: 2.4 });
+    assert.equal(far.querySelector('.node-detail').children[0].textContent, 'porta 5432');
+    assert.equal(far.classList.contains('lod-near'), false);
+    assert.equal(draw(n, { zoom: 2.5 }).classList.contains('lod-near'), true);
+    // dentro de um subdiagrama a 50%: precisa do dobro do zoom
+    assert.equal(draw(n, { zoom: 2.5, scales: new Map([['a', 0.5]]) }).classList.contains('lod-near'), false);
+    assert.equal(draw(n, { zoom: 5, scales: new Map([['a', 0.5]]) }).classList.contains('lod-near'), true);
+  });
+
+  test('o detalhe não muda o tamanho do nó (o zoom não muda o layout)', () => {
+    const el = draw(node({ detail: 'um texto bem comprido '.repeat(20) }), { zoom: 10 });
+    const r = el.querySelector('.node-rect');
+    assert.equal(r.getAttribute('width'), '140');
+    assert.equal(r.getAttribute('height'), '48');
+  });
+
+  test('o que não cabe sob o rótulo é cortado com reticências', () => {
+    const el = draw(node({ detail: 'palavra '.repeat(200) }), { zoom: 10 });
+    const lines = el.querySelector('.node-detail').children;
+    assert.ok(lines.length >= 1 && lines.length <= 3, `linhas: ${lines.length}`);
+    assert.ok(lines[lines.length - 1].textContent.endsWith('…'));
+  });
+
+  test('tirar o detail da DSL tira o elemento', () => {
+    const g = makeG();
+    renderNodes(g, { nodes: [node({ detail: 'x' })], edges: [] }, pos(), new Map(), { zoom: 3 });
+    renderNodes(g, { nodes: [node()], edges: [] }, pos(), new Map(), { zoom: 3 });
+    assert.equal(g.children[0].querySelector('.node-detail'), null);
+    assert.equal(g.children[0].classList.contains('lod-near'), false);
+  });
+});
+
+describe('wrapLines', () => {
+  test('quebra por palavra na largura; \\n força a quebra', () => {
+    const one = wrapLines('aa bb', 1e6, 9);
+    assert.deepEqual(one, ['aa bb']);
+    assert.deepEqual(wrapLines('aa\nbb', 1e6, 9), ['aa', 'bb']);
+    const narrow = wrapLines('aaaa bbbb cccc', 1, 9);
+    assert.deepEqual(narrow, ['aaaa', 'bbbb', 'cccc']);
+  });
+  test('passando do máximo de linhas: corta e põe reticências; zero linhas = nada', () => {
+    assert.deepEqual(wrapLines('aaaa bbbb cccc', 1, 2), ['aaaa', 'bbbb…']);
+    assert.deepEqual(wrapLines('aaaa bbbb', 1, 0), []);
+  });
+});
+

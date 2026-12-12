@@ -1,5 +1,5 @@
 import { ensureEl, createSvgEl, setStrokeWidth } from './ensure-el.js';
-import { LINE } from '../dsl/text-metrics.js';
+import { LINE, textWidth } from '../dsl/text-metrics.js';
 
 // View-state is passed in by the pipeline. The renderer does NOT read
 // it from the IR — keeps the SVG layer agnostic of how selection /
@@ -36,6 +36,7 @@ export function renderNodes(group, ir, positions, containers, view = {}) {
     const el = ensureNodeEl(group, node);
     placeLeaf(el, node, rect, scaleOf(node.id));
     el.classList.toggle('lod-far', zoom * scaleOf(node.id) < FAR_LEAF);
+    el.classList.toggle('lod-near', !!node.detail && zoom * scaleOf(node.id) >= NEAR_DETAIL);
     el.classList.toggle('selected', node.id === selectedId);
   }
 
@@ -50,6 +51,13 @@ const EMPTY_SET = new Set();
 // some: o rótulo da folha primeiro, o título do container bem depois.
 const FAR_LEAF = 0.4;
 const FAR_CONTAINER = 0.18;
+// A partir deste tamanho na tela aparece o `detail` do nó (N6): texto
+// pequeno, que não entra no tamanho do nó — o zoom não muda o layout (P9).
+const NEAR_DETAIL = 2.5;
+const DETAIL_SCALE = 0.4;  // o texto do detalhe é desenhado a 40% do tamanho
+const DETAIL_FONT = 11;    // ... de uma fonte 11 → 4,4 unidades
+const DETAIL_LINE = 15;    // altura da linha, nas unidades do próprio texto
+const DETAIL_PAD = 6;      // margem até a borda do nó (unidades do nó)
 
 // Retângulo na escala da raiz → transform do grupo + tamanho local.
 function frame(el, rect, s) {
@@ -96,7 +104,56 @@ function placeLeaf(el, node, world, s = 1) {
   const label = el.querySelector('.node-label');
   label.setAttribute('x', rect.width / 2);
   setLabelLines(label, node.label, rect.width / 2, rect.height / 2);
+  setDetail(el, node, rect);
   el.setAttribute('data-layers', node.layers.join(' '));
+}
+
+// Quebra `text` em linhas de até `maxWidth` (unidades da fonte `font`), por
+// palavra; `\n` força a quebra. Passando de `maxLines`, corta com reticências.
+export function wrapLines(text, maxWidth, maxLines, font = DETAIL_FONT) {
+  const out = [];
+  for (const para of String(text ?? '').split('\n')) {
+    let cur = '';
+    for (const word of para.split(/\s+/).filter(Boolean)) {
+      const next = cur ? `${cur} ${word}` : word;
+      if (cur && textWidth(next, font) > maxWidth) { out.push(cur); cur = word; } else cur = next;
+    }
+    out.push(cur);
+  }
+  if (out.length <= maxLines) return out;
+  const cut = out.slice(0, Math.max(0, maxLines));
+  if (cut.length) cut[cut.length - 1] = `${cut[cut.length - 1].replace(/[\s.…]+$/, '')}…`;
+  return cut;
+}
+
+// `detail`: texto extra sob o rótulo, visível só de perto (classe lod-near).
+// Cabe no espaço que sobra entre o rótulo e a borda de baixo; o que não cabe
+// é cortado. Só refaz o texto quando o conteúdo ou o tamanho do nó mudam.
+function setDetail(el, node, rect) {
+  let t = el.querySelector('.node-detail');
+  if (!node.detail) { if (t) t.remove(); return; }
+  if (!t) {
+    t = createSvgEl('text');
+    t.classList.add('node-detail');
+    el.appendChild(t);
+  }
+  const key = `${node.detail}\u0000${node.label}\u0000${rect.width}\u0000${rect.height}`;
+  if (t.dataset.key === key) return;
+  t.dataset.key = key;
+  const labelLines = String(node.label ?? '').split('\n').length;
+  const top = rect.height / 2 + 9 + ((labelLines - 1) * LINE) / 2; // base do rótulo
+  const room = rect.height - DETAIL_PAD - top;
+  const step = DETAIL_LINE * DETAIL_SCALE;
+  const lines = wrapLines(node.detail, (rect.width - 2 * DETAIL_PAD) / DETAIL_SCALE, Math.floor(room / step));
+  t.textContent = '';
+  t.setAttribute('transform', `translate(${rect.width / 2} ${top}) scale(${DETAIL_SCALE})`);
+  lines.forEach((l, i) => {
+    const s = createSvgEl('tspan');
+    s.setAttribute('x', 0);
+    s.setAttribute('y', (i + 0.8) * DETAIL_LINE);
+    s.textContent = l;
+    t.appendChild(s);
+  });
 }
 
 // Espessura da borda declarada (`border`, em unidades; 1 = a mais fina). Sem

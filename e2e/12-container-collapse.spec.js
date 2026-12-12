@@ -35,12 +35,13 @@ async function setup(page) {
 async function rectBox(page, id) {
   return await page.locator(`g.node[data-id="${id}"] .node-rect`).boundingBox();
 }
-// Bottom-left of the container body — inside the bottom padding, below
-// the children.
+// Folga esquerda do corpo do container, acima do meio: fora dos filhos
+// (centrados no interior), abaixo do cabeçalho e longe do botão de ações,
+// que no celular ocupa o canto inferior esquerdo da tela.
 async function tapBody(page, id, button) {
   const r = await rectBox(page, id);
   const opts = button ? { button } : undefined;
-  await page.mouse.click(r.x + r.width * 0.05, r.y + r.height - 6, opts);
+  await page.mouse.click(r.x + r.width * 0.05, r.y + r.height * 0.3, opts);
 }
 async function dblTapBody(page, id) {
   const r = await rectBox(page, id);

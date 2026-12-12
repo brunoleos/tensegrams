@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  createViewport, screenToWorld, worldToScreen, zoomAt, pan,
+  createViewport, screenToWorld, worldToScreen, zoomAt, zoomLimits, pan,
 } from '../src/viewport.js';
 
 test('createViewport returns identity', () => {
@@ -40,3 +40,23 @@ test('pan adds to viewport offset', () => {
   pan(vp, 5, -3);
   assert.deepEqual(vp, { x: 15, y: 17, zoom: 1 });
 });
+
+test('zoomLimits: sem escala aninhada, de 0,1 a 8', () => {
+  assert.deepEqual(zoomLimits(), { min: 0.1, max: 8 });
+  assert.deepEqual(zoomLimits(1), { min: 0.1, max: 8 });
+  assert.deepEqual(zoomLimits(0), { min: 0.1, max: 8 });
+});
+
+test('zoomLimits: aproxima até 8× o tamanho de leitura do subdiagrama mais fundo, com teto', () => {
+  assert.equal(zoomLimits(0.25).max, 32);
+  assert.equal(zoomLimits(1e-9).max, 4096);
+});
+
+test('zoomAt respeita os limites passados', () => {
+  const vp = { x: 0, y: 0, zoom: 1 };
+  zoomAt(vp, 0, 0, 1000, zoomLimits(0.25));
+  assert.equal(vp.zoom, 32);
+  zoomAt(vp, 0, 0, 1e-9, zoomLimits(0.25));
+  assert.equal(vp.zoom, 0.1);
+});
+

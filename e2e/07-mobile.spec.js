@@ -58,7 +58,7 @@ test.describe('mobile responsive layout', () => {
 
   test('two-finger pinch zooms the canvas', async ({ page }) => {
     await gotoFresh(page);
-    const z0 = await page.evaluate(() => parseInt(document.getElementById('zoom-label').textContent));
+    const z0 = await page.evaluate(() => Number(document.getElementById('view-location').dataset.zoom));
     const result = await page.evaluate(async () => {
       const svg = document.getElementById('canvas');
       const fire = (type, id, x, y) => {
@@ -80,7 +80,7 @@ test.describe('mobile responsive layout', () => {
       }
       fire('pointerup', 1, 0, 400);
       fire('pointerup', 2, 400, 400);
-      return parseInt(document.getElementById('zoom-label').textContent);
+      return Number(document.getElementById('view-location').dataset.zoom);
     });
     expect(result).toBeGreaterThan(z0);
   });

@@ -89,8 +89,24 @@ Decisões que ela fixou:
   e o tempo cai ~8× (syn:100: 193 → 26 ms; syn:300: 1657 → 147 ms). O
   critério M2 fica registrado como piorado nos sintéticos; diagramas reais
   têm a maioria das arestas dentro do container.
-- **Próximas premissas, já decididas** (ESPECIFICACAO 1.1 e 14): o zoom não
-  muda o layout, zoom sem porcentagem.
+- **Zoom sem porcentagem e detalhe de perto (2026-12-12, decisão do
+  autor).** Sem "100%" global: o HUD mostra o lugar (caminho de containers
+  que dominam a tela), "Ajustar" não passa do tamanho de leitura (antes
+  ampliava até 2×) e inclui as regiões desenhadas; "Aa" leva ao tamanho de
+  leitura do lugar; o limite de aproximação acompanha o subdiagrama mais
+  fundo. O texto some ou aparece por elemento, pelo tamanho na tela. `detail`
+  no nó é o conteúdo extra que só aparece de perto e não entra no tamanho.
+  Ficou de fora: enquadrar a seleção; laço (A7) continua sem desenho.
+- **Regra rígida com ação e reação (2026-12-12).** Achado ao montar um
+  diagrama com todas as configurações: nós presos rigidamente a uma âncora
+  e espremidos contra ela por um nó grande empurravam a âncora pela colisão
+  e eram repostos de graça pela regra — a cena fugiu 6800 unidades em 480
+  passos, e o atrator central (força limitada) não segurava. Agora a
+  correção é repartida entre o nó e a âncora (ESPECIFICACAO R3b) e as
+  constraints rodam em 6 passes por passo quando há mais de uma. Custo: a
+  âncora de peso normal recua metade da correção (antes, nada); âncora com
+  `weight: 1` mantém o comportamento antigo. Força de região (k numérico)
+  segue sem reação: é limitada, e o atrator central a equilibra.
 - **Estratégia** é configuração do motor único, não motor alternativo.
 - Fixar pelo arrasto não altera a descrição. Laço (aresta de um nó para ele
   mesmo) é permitido.

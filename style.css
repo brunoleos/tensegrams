@@ -904,6 +904,16 @@ textarea#config-editor.editor-input::selection {
    elemento, não pelo zoom global: o título de um container (maior na tela)
    dura mais que o texto dos filhos. A occlusion layer dentro da <mask> some
    junto, senão o buraco persiste sem texto cobrindo. */
+/* `detail` do nó: só de perto (lod-near), nunca quando o texto some. */
+.node-detail {
+  display: none;
+  font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 11px;
+  fill: var(--muted);
+  text-anchor: middle;
+  pointer-events: none;
+}
+.node.lod-near > .node-detail { display: inline; }
 .node.lod-far > .node-label,
 .edge.lod-far > .edge-label,
 .edge.lod-far .edge-label-occlusion {
@@ -932,7 +942,7 @@ textarea#config-editor.editor-input::selection {
   opacity: .6;
   letter-spacing: .02em;
 }
-#zoom-label {
+#view-location {
   color: var(--text);
   font-weight: 600;
   font-variant-numeric: tabular-nums;

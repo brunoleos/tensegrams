@@ -14,9 +14,12 @@ const ZERO = () => [0, 0];
 // Âncora como função do World: centro de um corpo, ou centróide de slots.
 // `fn.vel(world)` dá a velocidade da âncora (a média dos slots): o nó preso
 // por uma regra rígida anda junto com ela.
+// `fn.slots` são os corpos que formam a âncora: é neles que cai a reação de
+// uma regra rígida (createRigidRegion).
 export function anchorOfSlot(slot) {
   const fn = (world) => { const o = slot * STRIDE; return [world.data[o + X], world.data[o + Y]]; };
   fn.vel = (world) => { const o = slot * STRIDE; return [world.data[o + VX], world.data[o + VY]]; };
+  fn.slots = [slot];
   return fn;
 }
 export function anchorOfSlots(slots) {
@@ -29,12 +32,14 @@ export function anchorOfSlots(slots) {
   };
   const fn = mean(X, Y);
   fn.vel = mean(VX, VY);
+  fn.slots = slots;
   return fn;
 }
 // Âncora deslocada (região apoiada no ponto de referência de outra).
 export function anchorOffset(base, dx, dy) {
   const fn = (world) => { const [x, y] = base(world); return [x + dx, y + dy]; };
   fn.vel = base.vel || ZERO;
+  fn.slots = base.slots;
   return fn;
 }
 
@@ -78,7 +83,25 @@ export function createRegionForces({ entries }) {
 // (a velocidade relativa some); ao longo da reta ou da borda ele continua
 // deslizando. Corpo imóvel (arrastado ou fixado na sessão) não é movido:
 // fixar vence a regra rígida (precedência 1 da seção 9).
-export function createRigidRegion({ slot, zone, effect, reach, anchor = ZERO }) {
+//
+// AÇÃO E REAÇÃO. A correção `c` que falta ao nó é repartida entre ele e os
+// corpos da âncora, como num par rígido: o nó anda uma parte e a âncora anda
+// o resto no sentido oposto (o que fecha a mesma distância relativa). Sem
+// isso, um nó preso a uma âncora e espremido contra ela por terceiros (a
+// âncora de um lado, a reta rígida do outro, um nó grande no meio) empurra a
+// âncora pela colisão e é reposto de graça pela regra: o conjunto se
+// autopropulsiona e a cena foge (medido: 6800 unidades em 480 passos).
+//   - âncora de N corpos que não inclui o nó: o nó anda c·N/(N+1) e o
+//     centro da âncora anda −c/(N+1) (massas iguais). Com N = 1, `share` (o
+//     peso do nó contra o da âncora, ADR-0021) decide a parte da âncora.
+//   - âncora que inclui o nó (`members`, `scene`): o nó anda c e os outros
+//     dividem −c entre si; o centro da âncora não sai do lugar.
+// Corpo imóvel da âncora (arrastado, fixado) não recebe reação; se nenhum
+// puder andar, o nó faz a correção inteira, como antes.
+export function createRigidRegion({ slot, zone, effect, reach, anchor = ZERO, share = 0.5 }) {
+  const all = anchor.slots || [];
+  const self = all.includes(slot);
+  const others = self ? all.filter((s) => s !== slot) : all;
   return {
     apply(world) {
       if (!world.alive[slot]) return;
@@ -90,12 +113,36 @@ export function createRigidRegion({ slot, zone, effect, reach, anchor = ZERO }) 
       const t = rigidTarget(effect, reach, queryZone(z, px, py, ox, oy), px, py);
       if (!t) return;
       const cx = t[0] - px, cy = t[1] - py, c = Math.hypot(cx, cy);
-      d[o + X] = t[0]; d[o + Y] = t[1];
+      // quem da âncora pode andar
+      let n = 0;
+      for (const s of others) if (world.alive[s] && d[s * STRIDE + INV_MASS] !== 0) n++;
+      // parte do nó (mine) e deslocamento de cada corpo móvel da âncora (each)
+      let mine = 1, each = 0;
+      if (n > 0) {
+        if (self) each = -1 / n;
+        else {
+          const N = others.length;
+          const back = N === 1 ? share : 1 / (N + 1); // quanto o centro da âncora recua
+          mine = 1 - back;
+          each = -back * (N / n);
+        }
+      }
+      d[o + X] = px + cx * mine; d[o + Y] = py + cy * mine;
+      if (each) for (const s of others) {
+        const q = s * STRIDE;
+        if (!world.alive[s] || d[q + INV_MASS] === 0) continue;
+        d[q + X] += cx * each; d[q + Y] += cy * each;
+      }
       if (c > 0) {
         const nx = cx / c, ny = cy / c;
         const [ax, ay] = anchor.vel ? anchor.vel(world) : [0, 0];
         const rel = (d[o + VX] - ax) * nx + (d[o + VY] - ay) * ny;
-        d[o + VX] -= rel * nx; d[o + VY] -= rel * ny;
+        d[o + VX] -= rel * mine * nx; d[o + VY] -= rel * mine * ny;
+        if (each && !self) for (const s of others) {
+          const q = s * STRIDE;
+          if (!world.alive[s] || d[q + INV_MASS] === 0) continue;
+          d[q + VX] -= rel * each * nx; d[q + VY] -= rel * each * ny;
+        }
       }
     },
   };
