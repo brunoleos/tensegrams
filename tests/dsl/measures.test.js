@@ -110,6 +110,11 @@ describe('medidas de região e de nó viram número', () => {
     assert.ok(warnings.some((w) => /região "z"\.r: "nada" não existe/.test(w)));
     assert.ok(warnings.some((w) => /auto não vale aqui/.test(w)));
   });
+  test('par com uma expressão inválida: o atributo inteiro sai', () => {
+    const { parsed, warnings } = run({ regions: { z: { shape: 'ring', r: ['nada', 10] } } });
+    assert.ok(!('r' in parsed.regions.get('z').attrs));
+    assert.equal(warnings.length, 1);
+  });
   test('container citado numa região: aviso (tamanho vivo ainda não)', () => {
     const { warnings } = run({
       nodes: { g: {}, f: { parent: 'g' } },
