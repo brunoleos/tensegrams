@@ -12,9 +12,9 @@ connections:
   - [p, s]
 regions:
   rc: { shape: point, x: 16 * line, anchor: r, k: rigid }
-  rd: { shape: point, x: 32.5 * line, anchor: r, k: rigid }
-  rp: { shape: point, x: 49 * line, anchor: r, k: rigid }
-  rs: { shape: point, x: 65 * line, anchor: r, k: rigid }
+  rd: { shape: point, x: 32 * line, anchor: r, k: rigid }
+  rp: { shape: point, x: 48 * line, anchor: r, k: rigid }
+  rs: { shape: point, x: 64 * line, anchor: r, k: rigid }
 r: { label: Retângulo }
 c: { label: Círculo, shape: circle, region: rc }
 d: { label: Losango, shape: diamond, region: rd }

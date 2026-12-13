@@ -293,7 +293,8 @@ mesmo alvo parado do atrator central (R6a). Saiu no mesmo dia (abaixo).
 ### Corte de `anchor: scene` (2026-12-13)
 
 `anchor: scene` saiu, em corte seco (sem aviso de migração desde o corte
-do P8: `scene` é só um id de nó que não existe, e a região é ignorada). O autor apontou que pontos `x`/`y` a partir da cena violam P7:
+do P8: `scene` é só um id que não é nó, e cai no aviso genérico de âncora
+que não é nó). O autor apontou que pontos `x`/`y` a partir da cena violam P7:
 toda posição é relativa a OUTRO ELEMENTO, e o centro da cena não é um
 elemento — deslocamentos a partir dele são coordenadas disfarçadas. A
 âncora `scene` tinha sido proposta minha, não decisão do autor. "Fixo em
