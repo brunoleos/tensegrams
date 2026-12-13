@@ -218,6 +218,7 @@ export const MUTANTS = [
   M('RG-34', 'src/layout/nested.js', "    case 'polygon': return { ...z, points: z.points.map(([x, y]) => [X(x), Y(y)]) };\n", '', 'polígono de dentro desenhado fora da escala do nível'),
   M('RG-35', 'src/dsl/measures.js', '      if (bad) delete attrs.points; else attrs.points = pts;', '      void pts;', 'vértices do polígono não aceitam medidas'),
   M('RG-36', 'src/app/view-location.js', "      case 'polygon': for (const [x, y] of z.points) add(x, y, x, y); break;\n", '', 'Ajustar ignora o polígono desenhado'),
+  M('OR-30', 'src/routing/obstacle-route.js', "      path = orthogonal || re.kind === 'curve'", '      path = orthogonal', 'desvio curvo chega rente à face (seta de lado)'),
   M('CO-01', 'src/layout/conflicts.js', '    if (r.rule.residual(world) > TOLERANCE) g.broken.push(r.region);', '    if (r.rule.residual(world) > 1e9) g.broken.push(r.region);', 'região rígida fora nunca avisa'),
   M('CO-02', 'src/layout/conflicts.js', '        if (layersIntersect(world.layers[a], world.layers[b])) continue;', '        if (false) continue;', 'sobreposição permitida pela camada avisa'),
   M('CO-03', 'src/layout/conflicts.js', '        if (ox > TOLERANCE && oy > TOLERANCE) out.push', '        if (ox > TOLERANCE || oy > TOLERANCE) out.push', 'nós vizinhos num eixo contam como sobrepostos'),

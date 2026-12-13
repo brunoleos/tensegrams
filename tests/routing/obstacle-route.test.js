@@ -146,6 +146,34 @@ describe('applyObstacleRouting', () => {
     assert.equal(out.get('e1').kind, 'spline');
   });
 
+  test('curved detour arrives perpendicular to the target face (arrowhead not sideways)', () => {
+    // a acima de b, um bloqueio entre os dois: o desvio contorna pelo lado e
+    // volta para a face de cima de b. Sem o toco perpendicular, a última
+    // perna corria rente à face, e a ponta da seta chegava de lado.
+    const ir = mkIr(
+      [node('a'), node('b'), node('blk')],
+      [edge('e1', 'a', 'b')],
+    );
+    const resolver = resolverOf(ir);
+    const rects = new Map([
+      ['a', { x: 0, y: 0, width: 100, height: 40 }],
+      ['b', { x: 0, y: 200, width: 100, height: 40 }],
+      ['blk', { x: 20, y: 100, width: 60, height: 40 }],
+    ]);
+    const re = { kind: 'curve', points: [{ x: 50, y: 40 }, { x: 50, y: 120 }, { x: 50, y: 120 }, { x: 50, y: 200 }],
+                 sourceAnchor: { x: 50, y: 40 }, targetAnchor: { x: 50, y: 200 } };
+    const out = applyObstacleRouting(ir, new Map([['e1', re]]), rects, resolver, { nodePad: 0 }).get('e1');
+    assert.equal(out.kind, 'spline');
+    const pts = out.points, n = pts.length;
+    const [p, q] = [pts[n - 2], pts[n - 1]];
+    assert.deepEqual(q, { x: 50, y: 200 });
+    assert.equal(p.x, q.x, `última perna rente à face: ${JSON.stringify(pts)}`);
+    assert.ok(p.y < q.y, 'chega por cima');
+    const [s0, s1] = [pts[0], pts[1]];
+    assert.equal(s0.x, s1.x, `primeira perna rente à face: ${JSON.stringify(pts)}`);
+    assert.ok(s1.y > s0.y, 'sai por baixo');
+  });
+
   test('orthogonal router keeps every detour segment axis-aligned', () => {
     const ir = mkIr(
       [node('a'), node('b'), node('blocker')],

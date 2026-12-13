@@ -44,7 +44,10 @@ export function applyObstacleRouting(ir, routedEdges, rects, resolver, opts = {}
     const tRect = rects.get(edge.target);
     const obstacles = collectEdgeObstacles(edge, ir, rects, resolver, nodePad);
     if (obstacles.some(o => segmentHitsRect(re.sourceAnchor, re.targetAnchor, o))) {
-      path = orthogonal
+      // Ortogonal e curvo saem e chegam por tocos perpendiculares à face: no
+      // curvo, a spline herda a direção da última perna, e uma perna rente à
+      // face fazia a ponta da seta chegar de lado.
+      path = orthogonal || re.kind === 'curve'
         ? routeFromStubs(re.sourceAnchor, re.targetAnchor, sRect, tRect, obstacles, STUB * k)
         : hananRoute(re.sourceAnchor, re.targetAnchor, obstacles);
     }
