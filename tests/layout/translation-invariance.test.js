@@ -144,3 +144,50 @@ c: {}
     assertShifted(run(0, 0), run(T[0], T[1]), T, 0.5, 'centro repassado');
   });
 });
+
+describe('âncoras sem ponto do mundo (P7)', () => {
+  // Reaquece a mesma IR em P e em P + T e compara.
+  const shiftedIR = (src, patch) => {
+    const mk = () => { const g = buildIR(parse(src)); patch?.(g); return g; };
+    const base = settle(startLayoutV2(mk()));
+    const P = new Map([...base.positions].map(([id, r]) => [id, { ...r }]));
+    const at = (dx, dy) => settle(startLayoutV2(mk(), { live: {
+      seedPositions: new Map([...P].map(([id, r]) => [id, { ...r, x: r.x + dx, y: r.y + dy }])), seedAlpha: 0.5,
+    } }));
+    return [at(0, 0), at(T[0], T[1])];
+  };
+
+  test('âncora no próprio container (a que o motor aninhado usa dentro dele) anda com a cena', () => {
+    const [a, b] = shiftedIR(`
+regions:
+  p: { shape: point, x: -150, anchor: members, k: rigid }
+  q: { shape: point, x: 50, anchor: members, k: rigid }
+connections:
+  - [a, b]
+a: { region: p }
+b: { region: q }
+`, (g) => { for (const r of g.regions.values()) r.anchor = { container: true }; });
+    assertShifted(a, b, T, 0.5, 'âncora no container');
+    const ca = a.positions.get('a'), cb = a.positions.get('b');
+    assert.ok(Math.abs(cb.x + cb.width / 2 - ca.x - ca.width / 2 - 200) < 1, 'b 200 à direita de a, sem se ampliar');
+  });
+
+  test('região sem elemento onde se apoiar não vale (não cai num ponto do mundo)', () => {
+    const src = `
+regions:
+  vazia: { shape: rect, w: 2000, h: 2000, anchor: { layer: ninguem }, effect: repel, targets: all, k: rigid, reach: 0 }
+connections:
+  - [a, b]
+a: {}
+b: {}
+`;
+    const g = buildIR(parse(src));
+    const s = settle(startLayoutV2(g));
+    assert.ok(g.warnings.some((w) => /a camada "ninguem" não tem nós; a região não vale/.test(w.msg)), JSON.stringify(g.warnings));
+    const [x, y] = shiftedIR(src);
+    assertShifted(x, y, T, 0.5, 'região sem apoio');
+    // sem a região, a cena é a mesma de uma descrição sem ela
+    const plain = settle(startLayoutV2(buildIR(parse('connections:\n  - [a, b]\na: {}\nb: {}\n'))));
+    assertShifted(s, plain, [0, 0], 0.5, 'região sem apoio ignorada');
+  });
+});
