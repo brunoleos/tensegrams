@@ -314,3 +314,52 @@ c: { region: linha }
     assert.ok(Math.abs((ys[0] + ys[1] + ys[2]) / 3 - 33.333333) < 1e-2, `centro em ${(ys[0] + ys[1] + ys[2]) / 3}`);
   });
 });
+
+describe('polígono no motor (R4)', () => {
+  const inPoly = (pts, x, y) => {
+    let inside = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const [ax, ay] = pts[j], [bx, by] = pts[i];
+      if ((ay > y) !== (by > y) && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside;
+    }
+    return inside;
+  };
+  test('rígido de atrair ancorado num nó: o membro fica dentro do L', () => {
+    const L = [[200, -100], [500, -100], [500, 0], [300, 0], [300, 300], [200, 300]];
+    const s = run(`
+regions:
+  ele: { shape: polygon, points: ${JSON.stringify(L)}, anchor: hub, k: rigid }
+connections:
+  - [hub, a]
+  - [hub, b]
+hub: {}
+a: { region: ele }
+b: {}
+`);
+    const [hx, hy] = center(s, 'hub'), [ax, ay] = center(s, 'a');
+    // na borda conta (com folga de float32)
+    const near = [[0, 0], [0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]].some(([dx, dy]) => inPoly(L, ax - hx + dx, ay - hy + dy));
+    assert.ok(near, `a em (${ax - hx}, ${ay - hy}) do hub, fora do L`);
+  });
+  test('rígido de repelir com targets: all: nenhum centro de nó dentro do triângulo', () => {
+    const T = [[-200, -150], [200, -150], [0, 150]];
+    const s = run(`
+regions:
+  proibida: { shape: polygon, points: ${JSON.stringify(T)}, anchor: scene, effect: repel, targets: all, k: rigid, reach: 0 }
+connections:
+  - [a, b]
+  - [b, c]
+  - [c, d]
+a: {}
+b: {}
+c: {}
+d: {}
+`);
+    const [sx, sy] = s.sceneCenter;
+    for (const id of ['a', 'b', 'c', 'd']) {
+      const [x, y] = center(s, id);
+      assert.ok(!inPoly(T.map(([px, py]) => [px * 0.999, py * 0.999]), x - sx, y - sy), `${id} em (${x - sx}, ${y - sy}) dentro`);
+    }
+  });
+});
+

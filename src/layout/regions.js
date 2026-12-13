@@ -1,7 +1,7 @@
 // Regiões de atração-repulsão (docs/ESPECIFICACAO.md, seção 6).
 //
 // Uma região é uma ZONA (o núcleo: ponto, reta, segmento, círculo, anel,
-// retângulo ou moldura) com um ALCANCE (`reach`, a largura da rampa em volta
+// retângulo, moldura ou polígono) com um ALCANCE (`reach`, a largura da rampa em volta
 // do núcleo), um EFEITO (atrair ou repelir) e uma INTENSIDADE (`k`, ou
 // rígida). Age sobre o CENTRO dos nós.
 //
@@ -34,6 +34,7 @@ export function queryZone(z, px, py, ox = 0, oy = 0) {
     case 'ring': r = nearestAnnulus(z.x, z.y, z.r0, z.r1, x, y); break;
     case 'rect': r = nearestRect(z.x, z.y, z.w, z.h, x, y); break;
     case 'frame': r = nearestFrame(z, x, y); break;
+    case 'polygon': r = nearestPolygon(z.points, x, y); break;
     default: throw new Error(`zona desconhecida: ${z.type}`);
   }
   r.nx += ox; r.ny += oy;
@@ -103,6 +104,23 @@ function nearestFrame(z, x, y) {
   const r = nearestRect(ix, iy, iw, ih, x, y);
   const d = Math.hypot(x - r.nx, y - r.ny);
   return { inside: false, nx: r.nx, ny: r.ny, d };
+}
+
+// Polígono: dentro pela regra par-ímpar; o ponto mais próximo é o da borda
+// (de dentro, é a saída mais curta).
+function nearestPolygon(pts, x, y) {
+  let inside = false, best = Infinity, nx = pts[0][0], ny = pts[0][1];
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [ax, ay] = pts[j], [bx, by] = pts[i];
+    if ((ay > y) !== (by > y) && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside;
+    const vx = bx - ax, vy = by - ay;
+    const L2 = vx * vx + vy * vy;
+    const t = L2 < EPS ? 0 : Math.max(0, Math.min(1, ((x - ax) * vx + (y - ay) * vy) / L2));
+    const px = ax + vx * t, py = ay + vy * t;
+    const d = Math.hypot(x - px, y - py);
+    if (d < best) { best = d; nx = px; ny = py; }
+  }
+  return inside ? { inside: true, nx, ny, d: 0 } : { inside: false, nx, ny, d: best };
 }
 
 // Força do perfil linear limitado sobre um ponto p, dada a consulta q.

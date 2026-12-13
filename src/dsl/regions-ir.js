@@ -22,10 +22,10 @@ import { DEFAULT_REACH, DEFAULT_K } from '../layout/regions.js';
 import { didYouMean } from './diagnostics.js';
 
 export const REGION_KEYS = new Set([
-  'shape', 'x', 'y', 'r', 'w', 'h', 'from', 'to', 'band',
+  'shape', 'x', 'y', 'r', 'w', 'h', 'from', 'to', 'band', 'points',
   'effect', 'k', 'reach', 'anchor', 'targets', 'order', 'draw', 'label',
 ]);
-const SHAPES = ['point', 'line', 'segment', 'circle', 'ring', 'rect', 'frame'];
+const SHAPES = ['point', 'line', 'segment', 'circle', 'ring', 'rect', 'frame', 'polygon'];
 
 const num = (v) => (v === null || v === undefined || v === '' || typeof v === 'boolean' ? NaN : Number(v));
 const pair = (v) => (Array.isArray(v) && v.length === 2 ? [num(v[0]), num(v[1])] : null);
@@ -118,6 +118,7 @@ function parseZone(a, warn) {
   };
   const need = (ok, what) => { if (!ok) warn(`${type} precisa de ${what}`); return ok; };
   if (type === 'line' || type === 'segment') return parseLine(type, a, need);
+  if (type === 'polygon') return parsePolygon(a, need);
   const x = off(a.x, 'x'), y = off(a.y, 'y');
   switch (type) {
     case 'point':
@@ -161,12 +162,27 @@ function parseLine(type, a, need) {
   return null;
 }
 
+// Polígono (R4, contorno livre): `points: [[x, y], …]`, ao menos 3
+// vértices, deslocamentos a partir da âncora. Simples ou não: dentro é o
+// que a regra par-ímpar diz (um contorno que se cruza tem buracos).
+function parsePolygon(a, need) {
+  const pts = Array.isArray(a.points) ? a.points.map(pair) : null;
+  const ok = pts && pts.length >= 3 && pts.every((p) => p && p.every(Number.isFinite));
+  return need(ok, 'points: [[x, y], …] com ao menos 3 vértices') ? { type: 'polygon', points: pts } : null;
+}
+
 // Ponto de referência de uma zona (relativo à própria âncora): é onde uma
 // região ancorada nesta (`anchor: { region }`) se apoia.
 export function zoneRef(z) {
   switch (z.type) {
     case 'line': case 'segment': return [z.ax, z.ay];
     case 'rect': case 'frame': return [z.x + z.w / 2, z.y + z.h / 2];
+    case 'polygon': {
+      // média dos vértices
+      let sx = 0, sy = 0;
+      for (const [x, y] of z.points) { sx += x; sy += y; }
+      return [sx / z.points.length, sy / z.points.length];
+    }
     default: return [z.x, z.y];
   }
 }

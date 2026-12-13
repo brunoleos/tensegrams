@@ -319,7 +319,8 @@ Testes: `tests/layout/regions.test.js`, `tests/layout/region-engine.test.js`,
 `e2e/28-rule-conflicts.spec.js`.
 
 - ✅ A1. Bloco `regions:` com zonas point, line, segment, circle, ring, rect,
-  frame; erro de forma ou parâmetro vira aviso e a região é ignorada.
+  frame e polygon (côncavo vale); erro de forma ou parâmetro vira aviso e a
+  região é ignorada.
 - ✅ A2. O nó entra com `region:` (nome, lista ou região anônima inline);
   região desconhecida gera aviso.
 - ✅ A3. Perfil linear limitado: atrair é zero no núcleo, cresce na rampa e

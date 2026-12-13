@@ -442,7 +442,7 @@ lado: { region: { shape: point, x: 200, anchor: ceo, k: rigid } }   # sempre 200
 
 | Chave | Valores |
 |---|---|
-| `shape` | `point` · `line` (`y` = horizontal, `x` = vertical, ou `from`/`to`) · `segment` (`from`, `to`) · `circle` (`r`) · `ring` (`r: [interno, externo]`) · `rect` (`w`, `h`) · `frame` (rect + `band`, a faixa junto à borda) |
+| `shape` | `point` · `line` (`y` = horizontal, `x` = vertical, ou `from`/`to`) · `segment` (`from`, `to`) · `circle` (`r`) · `ring` (`r: [interno, externo]`) · `rect` (`w`, `h`) · `frame` (rect + `band`, a faixa junto à borda) · `polygon` (`points: [[x, y], …]`, ao menos 3 vértices, deslocamentos a partir da âncora; côncavo vale) |
 | `x`, `y` | deslocamento a partir da âncora (padrão 0): do ponto, do centro do círculo, anel, retângulo ou moldura |
 | `effect` | `attract` (padrão) ou `repel` |
 | `k` | força plena (padrão 4), ou `rigid` (regra que sempre vale) |

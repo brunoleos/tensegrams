@@ -230,6 +230,17 @@ Por quê: o MVP fixou o roteamento algébrico com desvio A*, e o motor antigo
 custava manutenção sem ser usado. A hipótese C (arestas como corpos) pode
 partir do histórico: o último commit com ele é `933567f`.
 
+### Zona polígono (2026-12-13)
+
+`shape: polygon, points: [[x, y], …]`: os vértices são deslocamentos a partir
+da âncora (P7) e aceitam medidas e variáveis. Dentro é o que a regra
+par-ímpar diz (côncavo vale; um contorno que se cruza tem buracos). A regra
+rígida de atrair leva o centro do nó para dentro, sem encolher a zona para o
+nó inteiro caber: no círculo e no retângulo o encolhimento é exato e barato;
+num polígono côncavo seria uma soma de Minkowski, que fica para quando um
+diagrama pedir. O ponto de referência (para `anchor: { region }`) é a média
+dos vértices.
+
 ### Aviso de regras em conflito; âncora `scene` parada (2026-12-13)
 
 O aviso de conflito (ESPECIFICACAO R7, T4, seção 9) é lido depois que o

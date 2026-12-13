@@ -317,8 +317,11 @@ Uma região tem seis propriedades:
   relação a outro nó é um ponto rígido ancorado nele; vale também para
   container, que é um corpo no diagrama de cima)
 - R4. Zonas com tratamento direto, por serem simples e frequentes: ponto,
-  reta ou segmento, círculo e anel, retângulo e moldura. Contorno livre
-  (polígono) fica para depois. **[existe]** (as sete; polígono não)
+  reta ou segmento, círculo e anel, retângulo e moldura; e o contorno livre,
+  polígono (vértices como deslocamentos a partir da âncora; dentro pela regra
+  par-ímpar, então côncavo vale). **[existe]** (polígono em 2026-12-13; a
+  regra rígida de atrair leva o centro do nó para dentro, sem encolher o
+  polígono para o nó inteiro caber, como faz no círculo e no retângulo)
 
 ### 6.2 O que as zonas simples resolvem
 
@@ -326,7 +329,7 @@ Uma região tem seis propriedades:
 |---|---|---|
 | Ponto | reunir em torno de um lugar (o centro, um nó) | afastar de um lugar |
 | Reta | alinhar numa linha (nível, raia, eixo do tempo) | separar dois lados |
-| Círculo cheio / retângulo | manter numa área | área proibida |
+| Círculo cheio / retângulo / polígono | manter numa área | área proibida |
 | Anel / moldura | distribuir ao redor (radial, borda) | — |
 
 ### 6.3 Como as regiões se relacionam (G8)
@@ -535,7 +538,6 @@ descrição só fixa em relação a outro elemento.
 |---|---|
 | S6 | ordem de desenho |
 | N2 | desenhar as formas declaradas |
-| R4 | zona de contorno livre (polígono) |
 | V4 | desvio ao vivo em diagramas grandes |
 | V5 | texto de aresta como obstáculo |
 

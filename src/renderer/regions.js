@@ -40,6 +40,8 @@ function shapesOf(z, visible) {
       ];
     case 'rect':
       return [el('rect', { class: 'region-shape region-area', x: z.x, y: z.y, width: z.w, height: z.h })];
+    case 'polygon':
+      return [el('polygon', { class: 'region-shape region-area', points: z.points.map((p) => p.join(',')).join(' ') })];
     case 'frame': {
       const b = Math.min(z.band, z.w / 2, z.h / 2);
       return [
@@ -58,6 +60,11 @@ function labelAnchor(z, visible) {
     case 'line': { const s = clipLine(z, visible); return s ? [Math.min(s[0], s[2]) + 8, Math.min(s[1], s[3]) - 6] : null; }
     case 'circle': return [z.x - z.r, z.y - z.r - 6];
     case 'ring': return [z.x - z.r1, z.y - z.r1 - 6];
+    case 'polygon': {
+      // canto de cima à esquerda da caixa dos vértices
+      const xs = z.points.map((p) => p[0]), ys = z.points.map((p) => p[1]);
+      return [Math.min(...xs), Math.min(...ys) - 6];
+    }
     default: return [z.x, z.y - 6];
   }
 }

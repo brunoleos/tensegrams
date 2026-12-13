@@ -74,6 +74,10 @@ describe('locationText e minScale', () => {
 
 describe('frameBounds — o que "Ajustar" enquadra', () => {
   const bounds = { x: 0, y: 0, width: 100, height: 100 };
+  test('polígono desenhado entra pela caixa dos vértices', () => {
+    const regions = [{ zone: { type: 'polygon', points: [[-50, 10], [80, 300], [20, 40]] } }];
+    assert.deepEqual(frameBounds({ bounds, regions }), { x: -50, y: 0, width: 150, height: 300 });
+  });
   test('sem regiões desenhadas: os nós', () => {
     assert.deepEqual(frameBounds({ bounds }), bounds);
     assert.deepEqual(frameBounds({ bounds, regions: [] }), bounds);

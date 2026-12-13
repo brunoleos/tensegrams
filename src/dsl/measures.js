@@ -181,6 +181,17 @@ export function resolveMeasures(parsed, ir) {
   const regionMeasures = (attrs, line, where) => {
     if (!attrs || typeof attrs !== 'object' || Array.isArray(attrs)) return;
     for (const k of REGION_MEASURES) measure(attrs, k, line, where);
+    // polygon: lista de pares; cada coordenada é uma medida
+    if (Array.isArray(attrs.points)) {
+      let bad = false;
+      const pts = attrs.points.map((p, i) => {
+        if (!Array.isArray(p)) return p;
+        const q = p.map((c) => scalar(c, line, `${where}.points[${i}]`));
+        if (q.some((v) => v === undefined)) bad = true;
+        return q;
+      });
+      if (bad) delete attrs.points; else attrs.points = pts;
+    }
   };
 
   for (const [name, def] of parsed.regions || []) regionMeasures(def.attrs, def.line, `região "${name}"`);

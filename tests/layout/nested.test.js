@@ -312,6 +312,28 @@ fora: {}
     assert.ok(Math.abs(drawn.zone.ay - (a.y + a.height / 2)) < 1e-3, 'zona na escala da raiz');
   });
 
+  test('polígono desenhado dentro de um container fica na escala de lá, preso à âncora', () => {
+    const s = settle(startNested(ir(`
+regions:
+  tri: { shape: polygon, points: [[0, 0], [200, 0], [100, 150]], anchor: a, draw: true }
+g: {}
+a: { parent: g }
+b: { parent: g, region: tri }
+fora: {}
+`), {}));
+    const drawn = s.regions.find((r) => r.name === 'tri');
+    assert.ok(drawn, 'desenhado');
+    const k = s.scales.get('a');
+    assert.ok(k < 1, `escala de dentro: ${k}`);
+    const a = s.positions.get('a');
+    const [p0, p1, p2] = drawn.zone.points;
+    // o 1º vértice é a própria âncora (o centro de a), e os lados encolhem
+    // na escala do nível
+    assert.ok(Math.abs(p0[0] - (a.x + a.width / 2)) < 1e-3 && Math.abs(p0[1] - (a.y + a.height / 2)) < 1e-3, JSON.stringify([p0, a]));
+    assert.ok(Math.abs((p1[0] - p0[0]) - 200 * k) < 1e-3, `lado ${p1[0] - p0[0]} para escala ${k}`);
+    assert.ok(Math.abs((p2[1] - p0[1]) - 150 * k) < 1e-3);
+  });
+
   test('container é um corpo: região rígida e ordem valem para ele', () => {
     const g = ir(`
 regions:

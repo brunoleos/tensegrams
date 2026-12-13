@@ -39,3 +39,20 @@ describe('renderRegions', () => {
     assert.equal(g.children.length, 0, 'região que some sai do desenho');
   });
 });
+
+describe('renderRegions — polígono', () => {
+  test('um <polygon> com os vértices, e o nome no canto de cima à esquerda', () => {
+    const svg = makeSVG();
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    svg.appendChild(g);
+    renderRegions(g, [
+      { name: 't', label: 'tri', effect: 'attract', zone: { type: 'polygon', points: [[10, 20], [50, 20], [30, 60]] } },
+    ], view);
+    const poly = g.children[0].querySelector('polygon');
+    assert.equal(poly.getAttribute('points'), '10,20 50,20 30,60');
+    const text = g.children[0].querySelector('text');
+    assert.equal(text.textContent, 'tri');
+    assert.equal(text.getAttribute('x'), '10');
+    assert.equal(text.getAttribute('y'), '14');
+  });
+});

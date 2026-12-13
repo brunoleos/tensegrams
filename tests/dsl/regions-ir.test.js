@@ -167,3 +167,35 @@ describe('âncora inexistente e container como membro', () => {
     assert.equal(g.nodes.find((n) => n.id === 'box').order, 1);
   });
 });
+
+describe('polígono (R4)', () => {
+  test('points vira a zona; deslocamentos a partir da âncora, medidas valem', () => {
+    const g = ir(`
+vars:
+  lado: 10
+regions:
+  t: { shape: polygon, points: [[0, 0], [lado * 2, 0], [lado, lado]], anchor: scene }
+`);
+    assert.deepEqual(g.regions.get('t').zone, { type: 'polygon', points: [[0, 0], [20, 0], [10, 10]] });
+    assert.equal(msgs(g), '');
+  });
+  test('menos de 3 vértices, ou vértice que não é par de números: aviso, região ignorada', () => {
+    for (const pts of ['[[0, 0], [1, 1]]', '[[0, 0], [1], [2, 2]]', '[[0, 0], [a, 1], [2, 2]]', '3']) {
+      const g = ir(`
+regions:
+  t: { shape: polygon, points: ${pts}, anchor: scene }
+`);
+      assert.equal(g.regions.has('t'), false, pts);
+      assert.match(msgs(g), /polygon precisa de points|points/, pts);
+    }
+  });
+  test('âncora em polígono se apoia na média dos vértices', () => {
+    const g = ir(`
+regions:
+  t: { shape: polygon, points: [[0, 0], [30, 0], [30, 30], [0, 30]], anchor: scene }
+  p: { shape: point, anchor: { region: t } }
+`);
+    assert.ok(g.regions.has('p'));
+    assert.equal(msgs(g), '');
+  });
+});

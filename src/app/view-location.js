@@ -92,6 +92,7 @@ export function frameBounds(layout) {
       case 'segment': add(Math.min(z.ax, z.bx), Math.min(z.ay, z.by), Math.max(z.ax, z.bx), Math.max(z.ay, z.by)); break;
       case 'circle': add(z.x - z.r, z.y - z.r, z.x + z.r, z.y + z.r); break;
       case 'ring': add(z.x - z.r1, z.y - z.r1, z.x + z.r1, z.y + z.r1); break;
+      case 'polygon': for (const [x, y] of z.points) add(x, y, x, y); break;
       default: add(z.x, z.y, z.x + z.w, z.y + z.h);
     }
   }

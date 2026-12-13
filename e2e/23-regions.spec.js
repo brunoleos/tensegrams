@@ -39,3 +39,40 @@ test('as órbitas ficam no anel em volta do hub', async ({ page }) => {
     expect(d).toBeLessThanOrEqual(240 + 0.5);
   }
 });
+
+test('polígono (R4): desenhado com os vértices e o membro rígido fica dentro', async ({ page }) => {
+  await gotoFresh(page);
+  await setDSL(page, `
+regions:
+  ele: { shape: polygon, points: [[150, -100], [450, -100], [450, 0], [250, 0], [250, 300], [150, 300]], anchor: hub, k: rigid, draw: true, label: L }
+connections:
+  - [hub, a]
+hub: { label: Hub }
+a: { label: A, region: ele }
+`);
+  await waitSettled(page);
+  const poly = page.locator('g.regions g.region[data-region="ele"] polygon');
+  await expect(poly).toHaveCount(1);
+  // o membro está dentro do contorno desenhado (no espaço do SVG)
+  const inside = await page.evaluate(() => {
+    const p = document.querySelector('g.regions g.region[data-region="ele"] polygon');
+    const pts = p.getAttribute('points').split(' ').map((s) => s.split(',').map(Number));
+    const r = window.__currentLayout__.positions.get('a');
+    const x = r.x + r.width / 2, y = r.y + r.height / 2;
+    let ins = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const [ax, ay] = pts[j], [bx, by] = pts[i];
+      if ((ay > y) !== (by > y) && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) ins = !ins;
+    }
+    // na borda também vale
+    const onEdge = pts.some((q, i) => {
+      const [ax, ay] = pts[(i + pts.length - 1) % pts.length], [bx, by] = q;
+      const vx = bx - ax, vy = by - ay, L2 = vx * vx + vy * vy;
+      const t = Math.max(0, Math.min(1, ((x - ax) * vx + (y - ay) * vy) / L2));
+      return Math.hypot(x - ax - vx * t, y - ay - vy * t) < 1;
+    });
+    return ins || onEdge;
+  });
+  expect(inside).toBe(true);
+  await expect(page.locator('g.regions g.region[data-region="ele"] text')).toHaveText('L');
+});

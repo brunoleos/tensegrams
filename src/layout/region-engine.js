@@ -202,6 +202,8 @@ export function zoneInWorld(zone, ox, oy) {
   switch (zone.type) {
     case 'line': case 'segment':
       return { ...zone, ax: zone.ax + ox, ay: zone.ay + oy, bx: zone.bx + ox, by: zone.by + oy };
+    case 'polygon':
+      return { ...zone, points: zone.points.map(([x, y]) => [x + ox, y + oy]) };
     default:
       return { ...zone, x: zone.x + ox, y: zone.y + oy };
   }

@@ -95,3 +95,38 @@ describe('rigidTarget e shrinkForNode — regra rígida', () => {
     assert.equal(shrinkForNode({ type: 'circle', x: 0, y: 0, r: 50 }, 20, 10).r, 30);
   });
 });
+
+describe('polígono (R4, contorno livre)', () => {
+  // L (côncavo): o quadrado 0..200 sem o quarto de cima à direita
+  const L = { type: 'polygon', points: [[0, 0], [100, 0], [100, 100], [200, 100], [200, 200], [0, 200]] };
+  test('dentro: d 0, e a saída é a borda mais próxima', () => {
+    const q = queryZone(L, 50, 20);
+    assert.equal(q.inside, true);
+    assert.equal(q.d, 0);
+    assert.deepEqual([q.nx, q.ny], [50, 0]);
+  });
+  test('no recorte côncavo é fora; o mais próximo é a borda do recorte', () => {
+    // (a 70 da borda vertical do recorte, a 60 da horizontal)
+    const q = queryZone(L, 170, 40);
+    assert.equal(q.inside, false);
+    assert.deepEqual([q.nx, q.ny], [170, 100]);
+    assert.ok(Math.abs(q.d - 60) < 1e-9);
+  });
+  test('fora: o ponto mais próximo pode ser um vértice', () => {
+    const q = queryZone(L, -30, -40);
+    assert.equal(q.inside, false);
+    assert.deepEqual([q.nx, q.ny], [0, 0]);
+    assert.ok(Math.abs(q.d - 50) < 1e-9);
+  });
+  test('relativo à âncora', () => {
+    const q = queryZone(L, 1050, 1020, 1000, 1000);
+    assert.equal(q.inside, true);
+    assert.deepEqual([q.nx, q.ny], [1050, 1000]);
+  });
+  test('regra rígida: atrair leva ao contorno; repelir leva para fora do alcance', () => {
+    assert.deepEqual(rigidTarget('attract', 0, queryZone(L, 170, 40), 170, 40), [170, 100]);
+    assert.equal(rigidTarget('attract', 0, queryZone(L, 50, 20), 50, 20), null);
+    const t = rigidTarget('repel', 10, queryZone(L, 50, 20), 50, 20);
+    assert.deepEqual(t, [50, -10]);
+  });
+});

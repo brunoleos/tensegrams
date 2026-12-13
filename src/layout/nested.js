@@ -39,6 +39,7 @@ function zoneToRoot(z, t) {
     case 'line': case 'segment': return { ...z, ax: X(z.ax), ay: Y(z.ay), bx: X(z.bx), by: Y(z.by) };
     case 'circle': return { ...z, x: X(z.x), y: Y(z.y), r: S(z.r) };
     case 'ring': return { ...z, x: X(z.x), y: Y(z.y), r0: S(z.r0), r1: S(z.r1) };
+    case 'polygon': return { ...z, points: z.points.map(([x, y]) => [X(x), Y(y)]) };
     default: return { ...z, x: X(z.x), y: Y(z.y), w: S(z.w), h: S(z.h), ...(z.band != null ? { band: S(z.band) } : {}) };
   }
 }
