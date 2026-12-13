@@ -110,8 +110,10 @@ sobreposição). Esta especificação usa um termo para cada coisa:
 - N1. Todo nó tem identidade única, uma **forma** e, opcionalmente, um
   **texto**. **[existe]**
 - N2. Formas: retângulo (padrão), círculo, losango, polígono regular,
-  estrela. A forma desenhada é a forma declarada. **[parcial]** (a DSL aceita
-  `shape`; o desenho é sempre retângulo)
+  estrela. A forma desenhada é a forma declarada. **[existe]** (2026-12-13:
+  `shape` e `sides`; a forma fica inscrita na caixa do nó, o tamanho
+  automático cabe o texto dentro dela e as arestas tocam o contorno;
+  container é sempre retângulo)
 - N3. O tamanho vem do texto (automático), ou é declarado (seção 3.4). A
   borda tem espessura configurável (`border`). **[existe]**
 - N4. Para as regras de espaço (sobreposição, desvio de arestas), o nó ocupa
@@ -537,7 +539,6 @@ descrição só fixa em relação a outro elemento.
 | Regra | O que falta |
 |---|---|
 | S6 | ordem de desenho |
-| N2 | desenhar as formas declaradas |
 | V4 | desvio ao vivo em diagramas grandes |
 | V5 | texto de aresta como obstáculo |
 

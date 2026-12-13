@@ -21,6 +21,7 @@ import { topLevelContainers } from '../controls/drill.js';
 import { applyObstacleRouting } from '../routing/obstacle-route.js';
 import { conflictMessage } from '../layout/conflicts.js';
 import { isLoop, routeLoops } from '../routing/loops.js';
+import { touchNodeShapes } from '../routing/shape-anchors.js';
 import { edgeScaleFn } from '../layout/scale-of.js';
 import { locate, locationText } from './view-location.js';
 import { clipAnchorsToContainerFaces } from '../routing/clip-anchors.js';
@@ -288,7 +289,8 @@ export function createPipeline(deps) {
         const loops = routeLoops(ir, routingRects, { orthogonal: store.state.routerId === 'orthogonal' });
         for (const [id, re] of loops) routed.set(id, re);
       }
-      return routed;
+      // Por último, as pontas vão da caixa ao contorno da forma do nó (N2).
+      return touchNodeShapes(ir, routed, routingRects);
     }
   }
 

@@ -136,3 +136,47 @@ c: { detail: 42 }
     assert.ok(msgs(g).some((m) => m.includes('detail em "a" deve ser um texto')), msgs(g).join('|'));
   });
 });
+
+describe('forma do nó (N2)', () => {
+  test('shape e sides vão para a IR; valores ruins avisam e ficam de fora', () => {
+    const g = ir(`
+a: { shape: circle }
+b: { shape: polygon, sides: 8 }
+c: { shape: hexagono }
+d: { shape: star, sides: 2 }
+e: { sides: 5.5 }
+`);
+    assert.equal(node(g, 'a').shape, 'circle');
+    assert.equal(node(g, 'b').sides, 8);
+    assert.equal(node(g, 'c').shape ?? null, null);
+    assert.equal(node(g, 'd').sides, undefined);
+    const m = msgs(g).join('\n');
+    assert.match(m, /shape em "c" deve ser rect \| circle \| diamond \| polygon \| star/);
+    assert.match(m, /sides em "d" deve ser um inteiro de 3 a 24/);
+    assert.match(m, /sides em "e" deve ser um inteiro de 3 a 24/);
+  });
+  test('container é sempre retângulo: shape avisa e sai', () => {
+    const g = ir(`
+box: { shape: circle }
+x: { parent: box }
+`);
+    assert.equal(node(g, 'box').shape, null);
+    assert.match(msgs(g).join('\n'), /shape em "box": container é sempre retângulo/);
+  });
+  test('tamanho automático cabe o texto dentro da forma: círculo quadrado, losango maior', () => {
+    const label = 'Serviço de dados';
+    const g = ir(`
+r: { label: ${label} }
+c: { label: ${label}, shape: circle }
+d: { label: ${label}, shape: diamond }
+`);
+    const r = node(g, 'r'), c = node(g, 'c'), d = node(g, 'd');
+    assert.equal(c.width, c.height, 'círculo é quadrado');
+    assert.deepEqual({ width: c.width, height: c.height }, autoNodeSize(label, 'circle'));
+    assert.ok(d.width > r.width && d.height > r.height, `${d.width}×${d.height} contra ${r.width}×${r.height}`);
+  });
+  test('tamanho declarado vale como está, com qualquer forma', () => {
+    const g = ir('a: { shape: star, size: [10 * line, 4 * line] }\n');
+    assert.deepEqual([node(g, 'a').width, node(g, 'a').height], [10 * LINE, 4 * LINE]);
+  });
+});

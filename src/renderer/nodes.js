@@ -1,5 +1,6 @@
 import { ensureEl, createSvgEl, setStrokeWidth } from './ensure-el.js';
 import { LINE, textWidth } from '../dsl/text-metrics.js';
+import { outline } from '../shapes/outline.js';
 
 // View-state is passed in by the pipeline. The renderer does NOT read
 // it from the IR — keeps the SVG layer agnostic of how selection /
@@ -95,11 +96,37 @@ function ensureNodeEl(group, node) {
   });
 }
 
+// Contorno da folha (N2): <rect> no retângulo, <ellipse> no círculo,
+// <polygon> no losango, polígono e estrela. Sempre com a classe node-rect
+// (o estilo e a seleção são os mesmos). Trocar a forma troca o elemento.
+function shapeOf(node) {
+  return node.hasChildren ? 'rect' : (node.shape || 'rect');
+}
+function ensureShapeEl(el, node) {
+  const kind = outline(shapeOf(node), 1, 1, node.sides).kind;
+  let r = el.querySelector('.node-rect');
+  if (r && r.tagName.toLowerCase() === kind) return r;
+  const next = createSvgEl(kind);
+  next.classList.add('node-rect');
+  if (kind === 'rect') next.setAttribute('rx', '6');
+  if (r) el.replaceChild(next, r); else el.insertBefore(next, el.firstChild);
+  return next;
+}
+
 function placeLeaf(el, node, world, s = 1) {
   const rect = frame(el, world, s);
-  const r = el.querySelector('.node-rect');
-  r.setAttribute('width', rect.width);
-  r.setAttribute('height', rect.height);
+  const r = ensureShapeEl(el, node);
+  const o = outline(shapeOf(node), rect.width, rect.height, node.sides);
+  if (o.kind === 'ellipse') {
+    r.setAttribute('cx', o.cx); r.setAttribute('cy', o.cy);
+    r.setAttribute('rx', o.rx); r.setAttribute('ry', o.ry);
+  } else if (o.kind === 'polygon') {
+    r.setAttribute('points', o.points.map((p) => `${+p[0].toFixed(3)},${+p[1].toFixed(3)}`).join(' '));
+  } else {
+    r.setAttribute('width', rect.width);
+    r.setAttribute('height', rect.height);
+  }
+  el.dataset.shape = shapeOf(node);
   setBorder(r, node);
   const label = el.querySelector('.node-label');
   label.setAttribute('x', rect.width / 2);

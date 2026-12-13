@@ -27,6 +27,7 @@ import {
 import { didYouMean } from './diagnostics.js';
 import { parseRegion, parseNodeRegions, resolveNodeRegions, MIGRATED_NODE_ATTRS } from './regions-ir.js';
 import { resolveMeasures } from './measures.js';
+import { SHAPES, SIDES_RANGE } from '../shapes/outline.js';
 
 const DEFAULT_NODE_SIZE = { width: 140, height: 48 };
 const DEFAULT_CONTAINER_PADDING = 24;
@@ -177,7 +178,7 @@ export function buildIR(parsed) {
   }
 
   resolveParents(ir.nodes, ir);
-  finalizeContainerFlags(ir.nodes);
+  finalizeContainerFlags(ir.nodes, ir);
 
   // --- layer set ---
   const layerSet = new Set();
@@ -270,8 +271,15 @@ function applyNodeAttrs(node, attrs, line, ir) {
                               ir.warnings.push({ line, msg: `order em "${node.id}" deve ser um número` });
                             } else node.order = o;
                           } break;
-      // Declarado, ainda não desenhado: o renderer desenha retângulos.
-      case 'shape':       node.shape = v == null ? null : String(v); break;
+      // Forma desenhada (N2; src/shapes/outline.js).
+      case 'shape':       if (v != null && SHAPES.includes(String(v))) node.shape = String(v);
+                          else ir.warnings.push({ line, msg: `shape em "${node.id}" deve ser ${SHAPES.join(' | ')}` });
+                          break;
+      case 'sides':       { const n = Number(v);
+                            if (v == null || typeof v === 'boolean' || !Number.isInteger(n) || n < SIDES_RANGE[0] || n > SIDES_RANGE[1]) {
+                              ir.warnings.push({ line, msg: `sides em "${node.id}" deve ser um inteiro de ${SIDES_RANGE[0]} a ${SIDES_RANGE[1]}` });
+                            } else node.sides = n;
+                          } break;
     }
   }
 }
@@ -306,9 +314,14 @@ function resolveParents(nodes, ir) {
   }
 }
 
-function finalizeContainerFlags(nodes) {
+function finalizeContainerFlags(nodes, ir) {
   for (const n of nodes) {
     n.hasChildren = n._isContainerSyntax === true || n._hasChildIntent === true;
+    // Container é sempre retângulo: a forma vale para nó sem filhos.
+    if (n.hasChildren && n.shape && n.shape !== 'rect') {
+      ir.warnings.push({ line: n._line || 0, msg: `shape em "${n.id}": container é sempre retângulo; a forma vale para nó sem filhos` });
+      n.shape = null;
+    }
     delete n._isContainerSyntax;
     delete n._hasChildIntent;
     delete n._line;

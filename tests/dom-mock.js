@@ -74,6 +74,22 @@ class StubElement {
     return child;
   }
   remove() { if (this.parentNode) this.parentNode.removeChild(this); }
+  replaceChild(next, old) {
+    const i = this.children.indexOf(old);
+    if (i < 0) return old;
+    if (next.parentNode) next.parentNode.removeChild(next);
+    this.children[this.children.indexOf(old)] = next;
+    next.parentNode = this;
+    old.parentNode = null;
+    return old;
+  }
+  insertBefore(child, ref) {
+    if (child.parentNode) child.parentNode.removeChild(child);
+    const i = ref ? this.children.indexOf(ref) : -1;
+    if (i < 0) this.children.push(child); else this.children.splice(i, 0, child);
+    child.parentNode = this;
+    return child;
+  }
 
   get firstChild() { return this.children[0] || null; }
   get childNodes() { return this.children.slice(); }

@@ -77,6 +77,8 @@ export function resolveMeasures(parsed, ir) {
     const n = see(id, def.line);
     const a = def.attrs || {};
     if (a.label != null) n.label = String(a.label);
+    if (a.shape != null) n.shape = String(a.shape);
+    if (a.sides != null) n.sides = Number(a.sides);
     if (a.parent != null && String(a.parent) !== id) {
       const p = String(a.parent);
       parentOf.set(id, p);
@@ -101,7 +103,7 @@ export function resolveMeasures(parsed, ir) {
   const autoOf = (id) => {
     if (!autos.has(id)) {
       const n = info.get(id);
-      autos.set(id, childCount.has(id) ? autoContainerSize(childCount.get(id), n.label) : autoNodeSize(n.label));
+      autos.set(id, childCount.has(id) ? autoContainerSize(childCount.get(id), n.label) : autoNodeSize(n.label, n.shape, n.sides));
     }
     return autos.get(id);
   };

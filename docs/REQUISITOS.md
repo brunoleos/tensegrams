@@ -441,5 +441,24 @@ Testes: `tests/app/view-location.test.js`, `tests/viewport.test.js`,
 - ✅ A5. `detail` no nó: texto extra sob o rótulo, visível a partir de 2,5
   na tela (zoom × escala); não muda o tamanho do nó; o que não cabe é
   cortado com reticências; lista ou mapa gera aviso.
-- ⚠️ A6. Enquadrar a seleção: sem implementação.
+- ✅ A6. Enquadrar a seleção: com um nó ou container selecionado, Ajustar
+  enquadra só ele (A2; `e2e/26-view.spec.js`).
+
+## F-0024 · Forma do nó
+
+Testes: `tests/shapes/outline.test.js`, `tests/renderer/nodes.test.js`,
+`tests/routing/shape-anchors.test.js`, `tests/dsl/measures-ir.test.js`,
+`e2e/29-node-shapes.spec.js`.
+
+- ✅ A1. `shape: rect | circle | diamond | polygon | star` desenha a forma
+  declarada, inscrita na caixa do nó e encostando nos quatro lados dela;
+  `sides` dá os lados do polígono (6) ou as pontas da estrela (5), de 3 a 24.
+  Valor inválido avisa e fica o padrão.
+- ✅ A2. Tamanho automático: a caixa cresce até o texto caber dentro da
+  forma; o círculo é quadrado. Tamanho declarado vale como está.
+- ✅ A3. As pontas das arestas tocam o contorno da forma, não a caixa, nos
+  três roteadores e no laço; a direção de chegada não muda.
+- ✅ A4. Para as regras de espaço (sobreposição, desvio), o nó continua
+  ocupando a caixa (ESPECIFICACAO N4).
+- ✅ A5. Container é sempre retângulo: `shape` num container avisa e sai.
 

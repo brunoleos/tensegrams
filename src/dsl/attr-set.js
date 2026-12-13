@@ -20,7 +20,8 @@ export const NODE_ATTRS = new Set([
   'border',      // espessura da borda, em unidades (1 = a mais fina)
   'region',      // nome, lista de nomes ou região anônima (ESPECIFICACAO 6)
   'order',       // posição numa região ordenável
-  'shape',       // 'rect' (default) | 'circle' | 'diamond' | 'polygon' | 'star' — declarado, ainda não desenhado
+  'shape',       // 'rect' (default) | 'circle' | 'diamond' | 'polygon' | 'star' (ESPECIFICACAO N2)
+  'sides',       // lados do polygon (6) ou pontas da star (5)
 ]);
 
 export const EDGE_ATTRS = new Set([

@@ -230,6 +230,18 @@ Por quê: o MVP fixou o roteamento algébrico com desvio A*, e o motor antigo
 custava manutenção sem ser usado. A hipótese C (arestas como corpos) pode
 partir do histórico: o último commit com ele é `933567f`.
 
+### Forma do nó (2026-12-13)
+
+A forma (`shape`, ESPECIFICACAO N2) fica inscrita na caixa do nó e encosta
+nos quatro lados dela: a caixa continua sendo o que o nó ocupa para
+sobreposição e desvio (N4), então nada no motor nem no roteamento muda. Os
+roteadores levam a ponta à caixa; um passo final (`routing/shape-anchors.js`)
+a leva pela direção da última perna até o contorno, o que mantém a chegada
+perpendicular no ortogonal e no curvo. O tamanho automático cresce a caixa
+até o retângulo do texto caber dentro da forma (fator calculado por forma;
+o círculo é quadrado). Polígono e estrela são regulares, com `sides`. Os
+stubs antigos de `src/shapes/` (do routing físico, sem leitor) saíram.
+
 ### Zona polígono (2026-12-13)
 
 `shape: polygon, points: [[x, y], …]`: os vértices são deslocamentos a partir

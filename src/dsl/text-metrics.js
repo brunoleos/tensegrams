@@ -10,6 +10,8 @@
 // fonte). A tabela é determinística: a mesma descrição dá o mesmo tamanho em
 // qualquer máquina que não instale outro medidor.
 
+import { SHAPES, SIDES_RANGE, fitScale } from '../shapes/outline.js';
+
 export const LINE = 16;        // altura de uma linha de texto (unidades)
 export const FONT = 13;        // tamanho da fonte do rótulo (unidades)
 export const NODE_PAD = LINE;  // margem do texto à borda do nó, de cada lado
@@ -52,10 +54,21 @@ export function textWidth(text, font = FONT) {
 // Tamanho automático de um nó pelo rótulo: texto + margem, nunca menor que
 // o mínimo. Largura arredondada para cima, par (o centro cai em meia unidade
 // no máximo).
-export function autoNodeSize(label) {
+export function autoNodeSize(label, shape = 'rect', sides) {
   const lines = String(label ?? '').split('\n');
   let tw = 0;
   for (const l of lines) tw = Math.max(tw, textWidth(l));
+  // Forma (N2): a caixa cresce até o texto, com meia linha de margem, caber
+  // dentro do contorno. Círculo é quadrado: o diâmetro é a diagonal do texto.
+  if (shape && shape !== 'rect' && SHAPES.includes(shape)) {
+    const w0 = tw + LINE, h0 = lines.length * LINE + LINE;
+    const even = (v) => Math.ceil(v / 2) * 2;
+    const min = NODE_MIN.height;
+    if (shape === 'circle') { const d = Math.max(min, even(Math.hypot(w0, h0))); return { width: d, height: d }; }
+    const n = Number.isInteger(sides) && sides >= SIDES_RANGE[0] && sides <= SIDES_RANGE[1] ? sides : undefined;
+    const s = fitScale(shape, n);
+    return { width: Math.max(min, even(w0 * s)), height: Math.max(min, even(h0 * s)) };
+  }
   const w = Math.ceil((tw + 2 * NODE_PAD) / 2) * 2;
   const h = lines.length * LINE + 2 * NODE_PAD;
   return { width: Math.max(NODE_MIN.width, w), height: Math.max(NODE_MIN.height, h) };

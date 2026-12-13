@@ -151,3 +151,39 @@ describe('wrapLines', () => {
   });
 });
 
+
+describe('renderNodes — forma declarada (N2)', () => {
+  const leaf = (shape, extra = {}) => ({ id: 'a', hasChildren: false, label: 'A', layers: [], shape, ...extra });
+  const pos = new Map([['a', { x: 0, y: 0, width: 200, height: 100 }]]);
+  const shapeEl = (g) => g.children[0].querySelector('.node-rect');
+  test('círculo é <ellipse> inscrita; losango, polígono e estrela são <polygon>; todos com node-rect', () => {
+    const g = makeG();
+    renderNodes(g, { nodes: [leaf('circle')], edges: [] }, pos, new Map());
+    let el = shapeEl(g);
+    assert.equal(el.tagName, 'ELLIPSE');
+    assert.deepEqual(['cx', 'cy', 'rx', 'ry'].map((k) => el.getAttribute(k)), ['100', '50', '100', '50']);
+    assert.equal(g.children[0].dataset.shape, 'circle');
+    renderNodes(g, { nodes: [leaf('diamond')], edges: [] }, pos, new Map());
+    el = shapeEl(g);
+    assert.equal(el.tagName, 'POLYGON');
+    assert.equal(el.getAttribute('points'), '100,0 200,50 100,100 0,50');
+    renderNodes(g, { nodes: [leaf('star', { sides: 6 })], edges: [] }, pos, new Map());
+    assert.equal(shapeEl(g).getAttribute('points').split(' ').length, 12);
+    assert.equal(g.children[0].querySelectorAll('.node-rect').length, 1, 'trocar a forma troca o elemento, não acrescenta');
+  });
+  test('sem forma, ou rect: <rect> como antes; voltar ao rect troca de volta', () => {
+    const g = makeG();
+    renderNodes(g, { nodes: [leaf('polygon')], edges: [] }, pos, new Map());
+    renderNodes(g, { nodes: [leaf(null)], edges: [] }, pos, new Map());
+    const el = shapeEl(g);
+    assert.equal(el.tagName, 'RECT');
+    assert.equal(el.getAttribute('width'), '200');
+    assert.equal(el.getAttribute('rx'), '6');
+  });
+  test('o contorno vem antes do rótulo (o texto fica por cima)', () => {
+    const g = makeG();
+    renderNodes(g, { nodes: [leaf('circle')], edges: [] }, pos, new Map());
+    const kids = g.children[0].children;
+    assert.ok(kids.indexOf(shapeEl(g)) < kids.indexOf(g.children[0].querySelector('.node-label')));
+  });
+});

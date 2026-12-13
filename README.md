@@ -106,6 +106,8 @@ Presets aceitos: `none`, `filledArrow`, `outlineArrow`, `crowfoot`, `diamond`, `
 | `size` | `[largura, altura]` ou `auto` — cada dimensão um número, uma expressão ou `auto`. Sem `size`, o nó se ajusta ao texto (ver Medidas) |
 | `padding` | Folga interna do container (medida) |
 | `border` | Espessura da borda (medida; `1` = a mais fina, o padrão) |
+| `shape` | `rect` (padrão) · `circle` · `diamond` · `polygon` · `star`. A forma fica inscrita na caixa do nó; sem `size`, a caixa cresce até o texto caber dentro da forma (o círculo é quadrado). As arestas tocam o contorno. Container é sempre retângulo |
+| `sides` | Lados do `polygon` (6) ou pontas da `star` (5), de 3 a 24 |
 | `region` | Nome de uma região do bloco `regions:`, lista de nomes, ou região anônima inline (ver Regiões) |
 | `order` | Número — posição do nó numa região ordenável |
 
@@ -312,7 +314,7 @@ O renderer faz **culling por viewport** (só desenha elementos dentro do retâng
 │   │   ├── routers/{straight,orthogonal,curved}.js
 │   │   └── physics/{index,solver,bodies,constraints,topology,warm-start,forces,forces-edge-central,forces-endpoint-bbox}.js
 │   ├── renderer/{index,nodes,edges,edge-end-styles,collision-debug,ensure-el}.js
-│   ├── shapes/{index,rect,circle,diamond,polygon,star}.js
+│   ├── shapes/outline.js   # contorno do nó (forma declarada)
 │   ├── ui/{action-fab,context-menu,menu-button}.js
 │   └── controls/{layers,abstraction,drill,config-editor,config-schema,yaml-highlight}.js
 ├── scripts/build-dist.js   # monta dist/ (cópia do conjunto deployável, sem bundler)
