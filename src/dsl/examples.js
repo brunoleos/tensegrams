@@ -35,16 +35,16 @@ d:
   label: D
 
 ? [a, b]
-: { label: AB, edgeLayers: [edges] }
+: { label: AB }
 
 ? [b, c]
-: { label: BC, edgeLayers: [edges] }
+: { label: BC }
 
 ? [c, a]
-: { label: CA, edgeLayers: [edges] }
+: { label: CA }
 
 ? [c, d]
-: { label: CD, edgeLayers: [edges] }
+: { label: CD }
 `,
 
   intro: `# Esqueleto de diagrama. "connections" declara a topologia;
@@ -151,8 +151,8 @@ cache:
   label: Redis
   viewLayers: [data, infra]
 
-# Decorações de arestas. edgeLayers (arestas que se afastam entre si)
-# aceita pesos via mapa {tag: peso}; lista [tag] equivale a peso 0.
+# Decorações de arestas: rótulo, snap: off (ponta livre no container) e
+# onHidden: promote (a aresta sobe para o container visível).
 
 ? [web, api]
 : { label: HTTPS }
@@ -170,10 +170,10 @@ cache:
 : { label: callback }
 
 ? [auth, db]
-: { label: sessão, edgeLayers: { feixe: 0.5 } }
+: { label: sessão }
 
 ? [queue, cache]
-: { label: drena, edgeLayers: { feixe: 0.5 } }
+: { label: drena }
 
 ? [worker, store]
 : { label: grava }

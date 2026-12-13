@@ -8,7 +8,7 @@ test.describe('debug export button', () => {
   test('emits a JSON pack with the captured inputs and a PNG screenshot', async ({ page }) => {
     await gotoFresh(page);
     await setDSL(page, 'connections:\n  - [a, b]\n');
-    await setConfig(page, 'routing:\n  engine: physics\n');
+    await setConfig(page, 'live:\n  damping: 0.8\n');
     // Sanity-check: button is visible.
     await expect(page.locator('#debug-export-btn')).toBeVisible();
 
@@ -24,7 +24,7 @@ test.describe('debug export button', () => {
 
     expect(pack.schema).toBe('tensegrams-debug-pack/1');
     expect(pack.inputs.dsl).toContain('[a, b]');
-    expect(pack.inputs.config).toContain('engine: physics');
+    expect(pack.inputs.config).toContain('damping: 0.8');
     expect(pack.selection.layoutId).toBeTruthy();
     expect(pack.ir).toBeTruthy();
     expect(pack.layout).toBeTruthy();

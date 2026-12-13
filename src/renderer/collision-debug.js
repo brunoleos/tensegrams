@@ -1,10 +1,14 @@
 // Overlay de debug visual: renderiza a GEOMETRIA DE COLISÃO do engine — só os
-// BBoxes (nó = rect+nodePad; segmento de aresta = seg+edgePad) e, por cima,
+// BBoxes (nó = rect+nodePad; segmento de aresta = seg+EDGE_BOX) e, por cima,
 // uma linha fina por camada de colisão em SLOT FIXO GLOBAL (mesma camada → mesmo offset em todo BBox, nó ou aresta).
 // Endpoints (1ª/última perna da aresta) NÃO têm BBox próprio.
 
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
+
+// Meia-largura (unidades) da caixa de cada segmento de aresta: só desenho;
+// arestas não têm folga entre si.
+const EDGE_BOX = 8;
 
 // Nó sem camada de sobreposição (colide com todos): caixa neutra.
 const NO_LAYER_COLOR = '#94a3b8';
@@ -87,33 +91,21 @@ export function renderCollisionDebugOverlay(parent, ir, currentLayout, mergedOpt
   const debugGroup = ensureGroup(parent, 'collision-debug');
 
   const nodePad = mergedOpts.collision?.nodePad ?? 12;
-  const edgePad = mergedOpts.collision?.edgePad ?? 8;
+  const edgePad = EDGE_BOX; // meia-largura da caixa desenhada em volta de cada segmento
 
-  // Slot spaces are SEPARATE by collision type so changes to one space don't
-  // shift the other:
-  //  - "/" marks (overlap layers, ESPECIFICACAO S3/S4) live in a node-layer
-  //    space, built from every node.overlap AND every edge.overlap layer.
-  //  - "\" (edge-collision) marks live in an edge-layer space, built from
-  //    every edge.edgeCollision key.
-  // Nodes never carry edgeLayers, so adding/removing an edgeLayer MUST NOT
-  // shift the slot of node-layer "/" marks (and vice-versa).
+  // "/" marks: one per overlap layer (ESPECIFICACAO S3/S4), slots built
+  // from every node.overlap and every edge.overlap layer.
   const nodeLayerOrder = [];
-  const edgeLayerOrder = [];
   const nodeSeen = new Set();
-  const edgeSeen = new Set();
   const addNodeLayer = (L) => { if (!nodeSeen.has(L)) { nodeSeen.add(L); nodeLayerOrder.push(L); } };
-  const addEdgeLayer = (L) => { if (!edgeSeen.has(L)) { edgeSeen.add(L); edgeLayerOrder.push(L); } };
   for (const n of ir.nodes || []) {
     if (n.overlap) for (const L of n.overlap) addNodeLayer(L);
   }
   for (const e of ir.edges || []) {
     if (e.overlap) for (const L of e.overlap) addNodeLayer(L);
-    if (e.edgeCollision) for (const L of e.edgeCollision.keys()) addEdgeLayer(L);
   }
   const Nnode = Math.max(nodeLayerOrder.length, 1);
-  const Nedge = Math.max(edgeLayerOrder.length, 1);
   const slotNode = (L) => { const i = nodeLayerOrder.indexOf(L); return i < 0 ? 0 : i; };
-  const slotEdge = (L) => { const i = edgeLayerOrder.indexOf(L); return i < 0 ? 0 : i; };
 
   // Distinct colour per layer name: known names keep their fixed colour; the
   // rest get a golden-angle hue indexed by first appearance, so adjacent
@@ -126,7 +118,6 @@ export function renderCollisionDebugOverlay(parent, ir, currentLayout, mergedOpt
     colorByLayer.set(L, DEFAULT_LAYER_COLORS[L] || `hsl(${(colorIdx++ * 137.508) % 360}, 65%, 60%)`);
   };
   for (const L of nodeLayerOrder) ensureColor(L);
-  for (const L of edgeLayerOrder) ensureColor(L);
   const colorOf = (L) => colorByLayer.get(L) || colorForLayer(L);
 
   // ---- Node BBoxes + one "/" per overlap layer ----
@@ -149,9 +140,8 @@ export function renderCollisionDebugOverlay(parent, ir, currentLayout, mergedOpt
       box.setAttribute('data-node', node.id);
       debugGroup.appendChild(box);
 
-      // One ASCENDING-diagonal "/" per overlap layer, at its fixed slot,
-      // spanning the BBox height. The diagonal direction distinguishes
-      // overlap layers (/) from EDGE layers (\).
+      // One ascending-diagonal "/" per overlap layer, at its fixed slot,
+      // spanning the BBox height.
       for (const layer of cl) {
         const sx = bx + (slotNode(layer) + 0.5) * (bw / Nnode);
         const r = Math.min((bw / Nnode) * 0.35, 14); // horizontal half-run
@@ -171,16 +161,12 @@ export function renderCollisionDebugOverlay(parent, ir, currentLayout, mergedOpt
       if (!edge || !routed.points || routed.points.length < 2) continue;
       const pts = routed.points;
       const straight = routed.kind !== 'curve' && routed.kind !== 'spline';
-      const ecl = edge.edgeCollision;
       const ncl = edge.overlap; // overlap layers: nodes this edge may cross
-      const hasCol = !!((ecl && ecl.size) || (ncl && ncl.size));
+      const hasCol = !!(ncl && ncl.size);
 
       if (straight && hasCol) {
-        // The segment box is an EDGE thing — its colour reflects the edge's
-        // EDGE-layer (its primary aspect), and only falls back to its overlap
-        // layer when no edgeLayers are declared. Keeps the box colour stable
-        // when an edge gains/loses overlap layers.
-        const firstLayer = ecl && ecl.size ? ecl.keys().next().value : ncl.values().next().value;
+        // The segment box takes the colour of the edge's first overlap layer.
+        const firstLayer = ncl.values().next().value;
         const color = colorOf(firstLayer);
         const lastSeg = pts.length - 2; // index of the last segment
 
@@ -213,27 +199,22 @@ export function renderCollisionDebugOverlay(parent, ir, currentLayout, mergedOpt
           debugGroup.appendChild(seg);
         }
 
-        // Layer marks at the edge centre, spread along the segment within the
-        // edge's BBox space. Direction encodes the TYPE: overlap layers
-        // (edge-vs-NODE) as ASCENDING "/", edgeLayers (edge-vs-EDGE) as
-        // DESCENDING "\" — so an edge can show BOTH.
+        // One ascending "/" per overlap layer at the edge centre, spread
+        // along the segment within the edge's BBox space.
         const midSeg = Math.floor((pts.length - 1) / 2);
         const a = pts[midSeg];
         const b = pts[Math.min(midSeg + 1, pts.length - 1)];
         const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
         const horizontal = Math.abs(b.y - a.y) < Math.abs(b.x - a.x);
         const marks = [];
-        if (ncl) for (const L of ncl) marks.push({ L, type: 'node' });
-        if (ecl) for (const L of ecl.keys()) marks.push({ L, type: 'edge' });
+        for (const L of ncl) marks.push({ L, type: 'node' });
         const k = marks.length;
         const d = edgePad, step = 2 * edgePad + 3;
         marks.forEach((m, li) => {
           const t = (li - (k - 1) / 2) * step; // spread from the centre
           const px = horizontal ? cx + t : cx;
           const py = horizontal ? cy : cy + t;
-          const line = (m.type === 'node')
-            ? createLayerLine(px - d, py + d, px + d, py - d, colorOf(m.L))  // "/"
-            : createLayerLine(px - d, py - d, px + d, py + d, colorOf(m.L)); // "\"
+          const line = createLayerLine(px - d, py + d, px + d, py - d, colorOf(m.L)); // "/"
           line.setAttribute('data-layer', m.L);
           line.setAttribute('data-owner', edgeId);
           line.setAttribute('data-coltype', m.type);

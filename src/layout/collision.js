@@ -14,34 +14,10 @@
 // node. `avoidAllNodes: false` (config `collision.avoidNodes`) turns node
 // avoidance off.
 //
-// Edges × edges: unchanged — `edgeLayers` (weighted map) declare which
-// edges keep apart; two edges sharing an endpoint never collide.
+// Edges × edges: no rule — edges may cross each other.
 
 import { buildAncestors, endpointAllowedSet } from '../dsl/ancestry.js';
 
-
-// Average weight of `spec` (Map<label,weight>) over the given labels.
-function avgWeight(spec, labels) {
-  if (!labels.length) return 0;
-  let sum = 0;
-  for (const l of labels) sum += spec.get(l) || 0;
-  return sum / labels.length;
-}
-
-// Split a colliding pair into displacement fractions {a, b} summing 1.
-// Linear-difference model: equal weights → 50/50 regardless of magnitude;
-// the gap between weights skews the split so the heavier side cedes less.
-// Since each weight is clamped to [0,1] by the DSL, the diff is in [-1,1]
-// and the resulting fractions land in [0,1] without further clamping.
-// Partial weights let both sides yield, which prevents the multi-body
-// trap where a low-weight node gets squeezed between two heavy anchors
-// whose equal opposite impulses cancel.
-export function computeSplit(specA, specB, shared) {
-  const wa = avgWeight(specA, shared);
-  const wb = avgWeight(specB, shared);
-  const diff = wa - wb;
-  return { a: 0.5 - diff / 2, b: 0.5 + diff / 2 };
-}
 
 // Split of a node pair from the two weights (ADR-0021): {a, b}, a + b = 1.
 export function weightSplit(wa, wb) {
@@ -58,15 +34,6 @@ export function shareOverlap(a, b) {
 }
 
 export const DEFAULT_WEIGHT = 0.5;
-
-// Labels present in BOTH specs (iterating the smaller one).
-function sharedLabels(specA, specB) {
-  if (!specA || !specB || specA.size === 0 || specB.size === 0) return [];
-  const [small, big] = specA.size <= specB.size ? [specA, specB] : [specB, specA];
-  const out = [];
-  for (const l of small.keys()) if (big.has(l)) out.push(l);
-  return out;
-}
 
 // `avoidAllNodes` (config `collision.avoidNodes`, on by default in the app).
 // `defaultWeight`: weight of nodes that declare none (config
@@ -88,9 +55,7 @@ export function buildCollisionResolver(ir, { avoidAllNodes = false, defaultWeigh
   // the whole pathfinding step.
   const edgesWithObstacles = new Set();
   for (const e of ir.edges) {
-    if (avoidAllNodes || (e.edgeCollision && e.edgeCollision.size)) {
-      edgesWithObstacles.add(e.id);
-    }
+    if (avoidAllNodes) edgesWithObstacles.add(e.id);
   }
 
   function nodeNodePair(idA, idB) {
@@ -114,45 +79,11 @@ export function buildCollisionResolver(ir, { avoidAllNodes = false, defaultWeigh
     return { shared: [], frac: { edge: 1, node: 0 } };
   }
 
-  function edgeEdgePair(edgeA, edgeB) {
-    const a = typeof edgeA === 'string' ? edgeById.get(edgeA) : edgeA;
-    const b = typeof edgeB === 'string' ? edgeById.get(edgeB) : edgeB;
-    if (!a || !b || a.id === b.id) return null;
-    // Edges sharing an endpoint are excluded — the common point jitters.
-    if (a.source === b.source || a.source === b.target ||
-        a.target === b.source || a.target === b.target) return null;
-    const shared = sharedLabels(a.edgeCollision, b.edgeCollision);
-    if (!shared.length) return null;
-    return { shared, frac: computeSplit(a.edgeCollision, b.edgeCollision, shared) };
-  }
-
-  // Like edgeEdgePair, but WITHOUT the shared-endpoint exclusion. Used by
-  // the physics perpendicular-repulsion (Fase 3c): two edges leaving a
-  // common node still shouldn't cross each other ELSEWHERE. Gating is
-  // purely the user's rule: intersecting edgeLayers ⇒ avoid crossing.
-  // `sharedNodes` lists the endpoint nodes the two edges have in common;
-  // callers use it to spare crossings NEAR the shared node (where the
-  // edges legitimately converge on a pinned anchor and pushing jitters).
-  function edgeLayerPair(edgeA, edgeB) {
-    const a = typeof edgeA === 'string' ? edgeById.get(edgeA) : edgeA;
-    const b = typeof edgeB === 'string' ? edgeById.get(edgeB) : edgeB;
-    if (!a || !b || a.id === b.id) return null;
-    const shared = sharedLabels(a.edgeCollision, b.edgeCollision);
-    if (!shared.length) return null;
-    const sharedNodes = [];
-    for (const n of [a.source, a.target]) {
-      if (n === b.source || n === b.target) sharedNodes.push(n);
-    }
-    return { shared, frac: computeSplit(a.edgeCollision, b.edgeCollision, shared), sharedNodes };
-  }
-
   return {
     ancestors,
     edgeAllowed,
     edgesWithObstacles,
     nodeNodePair,
     edgeNodePair,
-    edgeEdgePair,
-    edgeLayerPair,
   };
 }

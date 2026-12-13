@@ -23,7 +23,6 @@ export function applyObstacleRouting(ir, routedEdges, rects, resolver, opts = {}
   if (!resolver || resolver.edgesWithObstacles.size === 0) return routedEdges;
 
   const nodePad0 = opts.nodePad ?? 12;
-  const edgePad0 = opts.edgePad ?? 8;
   const orthogonal = !!opts.orthogonal;
   // Escala aninhada (P10): as folgas e o toco valem na escala do subdiagrama
   // em que a aresta vive (`opts.scaleOf(edge)`; 1 sem escala aninhada).
@@ -40,10 +39,10 @@ export function applyObstacleRouting(ir, routedEdges, rects, resolver, opts = {}
     // layer but sits off the path must not force a detour.
     let path = null;
     const k = scaleOf ? scaleOf(edge) : 1;
-    const nodePad = nodePad0 * k, edgePad = edgePad0 * k;
+    const nodePad = nodePad0 * k;
     const sRect = rects.get(edge.source);
     const tRect = rects.get(edge.target);
-    const obstacles = collectEdgeObstacles(edge, ir, rects, resolver, nodePad, edgePad, out);
+    const obstacles = collectEdgeObstacles(edge, ir, rects, resolver, nodePad);
     if (obstacles.some(o => segmentHitsRect(re.sourceAnchor, re.targetAnchor, o))) {
       path = orthogonal
         ? routeFromStubs(re.sourceAnchor, re.targetAnchor, sRect, tRect, obstacles, STUB * k)
@@ -77,26 +76,14 @@ function stubOf(p, rect, stub = STUB) {
   return { x: p.x + n[0] * stub, y: p.y + n[1] * stub };
 }
 
-// Node rects this edge must avoid, plus already-routed colliding edges
-// (their segments become thin obstacle rects). `routedSoFar` is the
-// output map being built — edges earlier in declaration order win.
-function collectEdgeObstacles(edge, ir, rects, resolver, nodePad, edgePad, routedSoFar) {
+// Node rects this edge must avoid (padded by `nodePad`). Edges have no rule
+// among themselves: they may cross.
+function collectEdgeObstacles(edge, ir, rects, resolver, nodePad) {
   const obs = [];
   for (const n of ir.nodes) {
     if (!resolver.edgeNodePair(edge, n.id)) continue;
     const r = rects.get(n.id);
     if (r) obs.push(expandRect(r, nodePad));
-  }
-  if (routedSoFar) {
-    for (const other of ir.edges) {
-      if (other.id === edge.id) continue;
-      if (!resolver.edgeEdgePair(edge, other)) continue;
-      const ore = routedSoFar.get(other.id);
-      if (!ore || !ore.points) continue;
-      for (let i = 0; i + 1 < ore.points.length; i++) {
-        obs.push(segmentRect(ore.points[i], ore.points[i + 1], edgePad));
-      }
-    }
   }
   return obs;
 }
@@ -265,16 +252,6 @@ function hananRouteOver(S, T, obstacles) {
 
 function expandRect(r, pad) {
   return { x: r.x - pad, y: r.y - pad, width: r.width + pad * 2, height: r.height + pad * 2 };
-}
-
-function segmentRect(a, b, pad) {
-  const x = Math.min(a.x, b.x) - pad;
-  const y = Math.min(a.y, b.y) - pad;
-  return {
-    x, y,
-    width: Math.abs(a.x - b.x) + pad * 2,
-    height: Math.abs(a.y - b.y) + pad * 2,
-  };
 }
 
 function uniqSorted(arr) {

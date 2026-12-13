@@ -100,18 +100,13 @@ export const MUTANTS = [
   M('SS-07', SS, 'if (p) return [p[0], p[1]];', 'if (false) return [p[0], p[1]];', 'ignora a semente inicial'),
 
   // ---------------- layout/collision ----------------
-  M('LC-01', LC, '  const wb = avgWeight(specB, shared);\n  const diff = wa - wb;', '  const wb = avgWeight(specB, shared);\n  const diff = wb - wa;', 'computeSplit invertido'),
   M('LC-20', LC, 'export function weightSplit(wa, wb) {\n  const diff = wa - wb;', 'export function weightSplit(wa, wb) {\n  const diff = wb - wa;', 'weightSplit invertido'),
-  M('LC-02', LC, 'return sum / labels.length;', 'return sum;', 'peso somado em vez de média'),
-  M('LC-03', LC, 'for (const l of labels) sum += spec.get(l) || 0;', 'for (const l of labels) sum += spec.get(l) || 1;', 'peso 0 explícito lido como 1'),
   M('LC-04', LC, '    if (shareOverlap(na.overlap, nb.overlap)) return null;\n', '', 'nó×nó ignora camada de sobreposição (roteamento)'),
-  M('LC-05', LC, 'for (const l of small.keys()) if (big.has(l)) out.push(l);', 'for (const l of small.keys()) out.push(l);', 'sharedLabels sem interseção'),
-  M('LC-06', LC, 'if (avoidAllNodes || (e.edgeCollision && e.edgeCollision.size)) {', 'if ((e.edgeCollision && e.edgeCollision.size)) {', 'avoidAllNodes não marca a aresta para roteamento'),
+  M('LC-06', LC, '    if (avoidAllNodes) edgesWithObstacles.add(e.id);', '    if (false) edgesWithObstacles.add(e.id);', 'avoidAllNodes não marca a aresta para roteamento'),
   M('LC-07', LC, '    if (edgeAllowed.get(e.id)?.has(nodeId)) return null;\n', '', 'aresta desvia das próprias pontas'),
   M('LC-08', LC, '    if (shareOverlap(e.overlap, n.overlap)) return null;\n', '', 'overlap da aresta ignorado'),
   M('LC-11', LC, '  const weightOf = (id) => nodeById.get(id)?.weight ?? defaultWeight;', '  const weightOf = (id) => nodeById.get(id)?.weight ?? DEFAULT_WEIGHT;', 'resolver ignora o peso padrão da config'),
   M('LC-09', LC, '    if (ancestors.get(idA)?.has(idB)) return null;\n', '', 'nodeNodePair: nó×ancestral'),
-  M('LC-10', LC, "    if (a.source === b.source || a.source === b.target ||\n        a.target === b.source || a.target === b.target) return null;\n", '', 'edgeEdgePair sem exclusão de ponta comum'),
 
   // ---------------- physics/collision (contato P e split) ----------------
   M('PC-01', PC, 'const sx = data[oa + HALF_W] + data[ob + HALF_W] + 2 * pad;', 'const sx = data[oa + HALF_W] + data[ob + HALF_W] + pad;', 'padding de um lado só (x)'),
@@ -170,8 +165,6 @@ export const MUTANTS = [
   M('OR-16', OR, 'if (Math.abs(cross) > 1e-6) out.push(q);', 'out.push(q);', 'sem simplificação colinear'),
   M('OR-17', OR, '        if (r < v.length && k[r] < k[m]) m = r;\n', '', 'heap quebrado (filho direito)'),
   M('OR-18', OR, 'if (r) obs.push(expandRect(r, nodePad));', 'if (r) obs.push(expandRect(r, 0));', 'nodePad ignorado nos obstáculos'),
-  M('OR-19', OR, '      if (other.id === edge.id) continue;\n', '', 'aresta como obstáculo de si mesma',
-    { equivalent: 'edgeEdgePair devolve null para a.id === b.id, então a linha seguinte já pula' }),
   M('OR-21', OR, 'const nodePad0 = opts.nodePad ?? 12;', 'const nodePad0 = opts.nodePad ?? 0;', 'nodePad padrão 0'),
 
   // ---------------- routers ----------------
@@ -203,14 +196,14 @@ export const MUTANTS = [
   M('ED-08', ED, 'const outX = b.x + ((c.x - b.x) / l2) * k', 'const outX = b.x + ((c.x - b.x) / l1) * k', 'saída do arco normalizada pelo trecho errado'),
 
   // ---------------- dsl/ir ----------------
-  M('IR-01', IR, 'out.set(tag, Math.min(max, Math.max(0, num)));', 'out.set(tag, num);', 'peso não grampeado'),
-  M('IR-02', IR, 'if (num !== null && (num < 0 || num > max) && ir)', 'if (num !== null && (num < 0) && ir)', 'sem aviso de peso > max'),
-  M('IR-04', IR, '          out.set(entry, 0);', '          out.set(entry, 1);', 'tag sem peso vale 1'),
-  M('IR-05', IR, 'const m = /^([^:\\s]+):(-?\\d+(?:\\.\\d+)?)$/.exec(entry);', 'const m = null;', 'sem correção de "tag:peso"'),
+  M('IR-20', IR, "    if (k === 'edgeLayers' || k === 'style' || k === 'endpoints') {", "    if (k === 'style' || k === 'endpoints') {", 'edgeLayers vira atributo desconhecido, sem o aviso de migração'),
+  M('IR-21', IR, "    if (k === 'snap' || k === 'snapGroups') {", "    if (k === 'snapGroups') {", 'snap no nó vira atributo desconhecido, sem o aviso de migração'),
+  M('IR-22', IR, "    if (k === 'routing') {", "    if (k === 'routingX') {", 'options.routing vira opção desconhecida, sem o aviso de migração'),
+  M('CF-01', 'src/dsl/config.js', "  if ('routing' in parsed) {", "  if (false) {", 'routing da config segue nas opções, sem aviso'),
+  M('CF-02', 'src/dsl/config.js', "&& 'edgePad' in col) {", "&& false) {", 'collision.edgePad segue nas opções, sem aviso'),
   M('IR-06', IR, '      case \'overlap\':     node.overlap = new Set(parseLayerList(v, line, ir, node.id, \'overlap\')); break;\n', '', 'overlap do nó ignorado'),
   M('IR-10', IR, '      case \'weight\':      node.weight = parseWeight(v, line, ir, node.id); break;\n', '', 'weight do nó ignorado'),
   M('IR-11', IR, '  const w = Math.min(1, Math.max(0, num));', '  const w = num;', 'weight fora de [0,1] não grampeado'),
-  M('IR-07', IR, '  if (!Number.isFinite(num)) return null;\n', '', 'peso não numérico vira NaN'),
   M('IR-08', IR, '      case \'overlap\':     edge.overlap = new Set(parseLayerList(v, line, ir, edgeName(edge), \'overlap\')); break;\n', '', 'overlap da aresta ignorado'),
   M('CW-40', CW, '  function weightOf(id) { return bodyById.get(id)?.weight ?? defaultWeight; }', '  function weightOf(id) { return bodyById.get(id)?.weight ?? DEFAULT_WEIGHT; }', 'motor ignora o peso padrão da config'),
 

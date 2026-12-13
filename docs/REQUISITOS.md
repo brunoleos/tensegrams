@@ -131,8 +131,8 @@ Testes: `tests/dsl/collision-attrs.test.js`,
 - ✏️ A3. A aresta desvia de todo nó que não é ponta, por rota calculada
   (A*), recalculada com o diagrama em movimento, salvo os nós numa camada de
   sobreposição da aresta (`obstacle-route.test.js`: rota ótima, sem
-  atravessar obstáculo, folga `nodePad`; `integration.test.js`). O `e2e/18`
-  exercita o routing físico antigo (`routing.engine: physics`), não o A*.
+  atravessar obstáculo, folga `nodePad`; `integration.test.js`;
+  `e2e/18-foreign-node-detour.spec.js`, no app, com o diagrama assentado).
 - ✏️ A4. A sobreposição se decide em cada subdiagrama, entre os nós dele:
   irmãos não se sobrepõem em nenhum nível (`nested.test.js`). Containers na
   mesma camada de sobreposição levam o conteúdo junto (ESPECIFICACAO S3a,
@@ -221,8 +221,8 @@ Testes: `tests/controls/config-schema.test.js`, `tests/dsl/config.test.js`,
 - ✅ A3. O chip `+ chave` adiciona a chave com o default do schema.
 - ✅ A4. O botão × remove a chave.
 - ✏️ A5. Campos numéricos impõem min/max. O schema expõe só o que o motor lê
-  (`live.*`, `collision.nodePad`/`edgePad`); `router.padding` e os knobs de
-  rótulo do motor antigo saíram; o default de `collisionK` é 0,9.
+  (`live.*`, `collision.*`); `router.padding`, `collision.edgePad` e os knobs
+  de rótulo do motor antigo saíram; o default de `collisionK` é 0,9.
 
 ## F-0012 · Temas
 
@@ -266,19 +266,23 @@ Testes: `tests/app/dsl-io.test.js`, `tests/app/download.test.js`,
 
 ## F-0016 · Estilos de ponta
 
-Testes: `tests/renderer/edge-end-styles.test.js`, `tests/dsl/endpoints-attr.test.js`.
+Testes: `tests/renderer/edge-end-styles.test.js`, `tests/dsl/ir.test.js`.
 
 - ✅ A1. `[a, b]` e `[b, a]` são a mesma aresta; a ordem só posiciona as
   pontas (`startStyle` em `a`, `endStyle` em `b`).
 - ✅ A2. Sem estilos declarados: `startStyle: none`, `endStyle: filledArrow`.
 - ✅ A3. Presets: none, filledArrow, outlineArrow, crowfoot, diamond, circle.
 
-## F-0017 · Routing físico antigo ❌
+## F-0017 · Routing físico antigo — removido
 
-Opt-in por `routing.engine: physics`, deprecated. Sai no MVP (passo 4); fica
-até a hipótese C do bake-off ser julgada, como única referência versionada de
-arestas como corpos. Testes: `tests/routing/physics/`, `e2e/14`, `e2e/18`,
-`e2e/19`. Os critérios antigos (A1–A4) não valem como requisito.
+Saiu em 2026-12-13 (corte seco, passo 4 do MVP). A última versão com ele é o
+commit `933567f`, referência da hipótese C.
+Testes: `tests/dsl/ir.test.js`, `tests/dsl/config.test.js`.
+
+- ✅ A1. `options.routing` na DSL e `routing` na config são ignorados, com
+  aviso de migração.
+- ✅ A2. `snap` e `snapGroups` no nó e `edgeLayers`, `style` e `endpoints` na
+  aresta são ignorados, com aviso; `snap: off` na aresta continua valendo.
 
 ## F-0018 · Overlay de debug e pacote
 
@@ -286,8 +290,8 @@ Testes: `tests/app/debug-export.test.js`, `e2e/15-debug-overlay.spec.js`,
 `e2e/17-debug-export.spec.js`.
 
 - ✅ A1. O overlay fica dentro do grupo de pan/zoom e acompanha o conteúdo.
-- ✅ A2. Marcas por node layer são diagonais ascendentes, por edge layer
-  descendentes, com cor por layer.
+- ✅ A2. Uma marca diagonal ascendente por camada de sobreposição (no nó e na
+  aresta), com cor por camada.
 - ✅ A3. Exportar o pacote gera JSON com os inputs mais um PNG.
 - ✅ A4. Avisos da IR entram no pacote (e também na tela: F-0001 A6).
 

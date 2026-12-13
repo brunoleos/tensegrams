@@ -21,7 +21,7 @@ const { buildDebugPack } = await import('../../src/app/debug-export.js');
 const fakeStore = {
   state: {
     dsl: 'a:\n  label: A\n',
-    config: 'routing:\n  engine: physics\n',
+    config: 'live:\n  damping: 0.8\n',
     routerId: 'orthogonal',
   },
 };

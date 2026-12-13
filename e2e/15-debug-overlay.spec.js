@@ -120,80 +120,30 @@ test.describe('debug overlay — BBox/layer rendering contract', () => {
     expect(c.aTop).toBe(c.bTop);     // same layer → same colour
   });
 
-  test('edge layer marks: one descending-diagonal per edge layer', async ({ page }) => {
+  test('edge marks: one ascending "/" per overlap layer; segment box in its colour', async ({ page }) => {
     await gotoFresh(page);
-    await setDSL(page, 'connections:\n  - [a, b]\n? [a, b]\n: { label: AB, edgeLayers: [edges, e1] }\n');
-    await enableDebug(page);
-    await expect(page.locator('line.dbg-layer-line[data-owner="e:a|b"]')).toHaveCount(2);
-    await expect(page.locator('line.dbg-layer-line[data-owner="e:a|b"][data-layer="e1"]')).toHaveCount(1);
-    const desc = await page.evaluate(() => {
-      const el = document.querySelector('line.dbg-layer-line[data-owner="e:a|b"][data-layer="e1"]');
-      const n = (a) => Number(el.getAttribute(a));
-      const rightY = n('x1') > n('x2') ? n('y1') : n('y2');
-      const leftY = n('x1') > n('x2') ? n('y2') : n('y1');
-      return { slant: Math.abs(n('x1') - n('x2')), rightY, leftY };
-    });
-    expect(desc.slant).toBeGreaterThan(0.5);
-    expect(desc.rightY).toBeGreaterThan(desc.leftY); // descending "\" (larger x → larger y)
-  });
-
-  test('edge marks: ascending "/" for its node layers, descending "\\" for its edge layers', async ({ page }) => {
-    await gotoFresh(page);
-    await setDSL(page, 'connections:\n  - [a, b]\n? [a, b]\n: { label: AB, overlap: [top], edgeLayers: [edges, e1] }\n');
+    await setDSL(page, 'connections:\n  - [a, b]\n? [a, b]\n: { label: AB, overlap: [edges, e1] }\n');
     await enableDebug(page);
     const marks = await page.evaluate(() => {
       return [...document.querySelectorAll('line.dbg-layer-line[data-owner="e:a|b"]')].map(el => {
         const n = (a) => Number(el.getAttribute(a));
         return {
           layer: el.getAttribute('data-layer'),
-          type: el.getAttribute('data-coltype'),
-          asc: (n('x2') - n('x1')) * (n('y2') - n('y1')) < 0, // "/" ⇒ true, "\" ⇒ false
+          asc: (n('x2') - n('x1')) * (n('y2') - n('y1')) < 0, // "/" ⇒ true
         };
       });
     });
-    const nodeMarks = marks.filter(m => m.type === 'node').map(m => m.layer).sort();
-    const edgeMarks = marks.filter(m => m.type === 'edge').map(m => m.layer).sort();
-    expect(nodeMarks).toEqual(['top']);              // edge's overlap layers → "/" marks
-    expect(edgeMarks).toEqual(['e1', 'edges']);      // edge's edgeLayers → edge-collision marks
-    // direction encodes the collision TYPE, not the owner kind
-    expect(marks.filter(m => m.type === 'node').every(m => m.asc)).toBe(true);   // "/"
-    expect(marks.filter(m => m.type === 'edge').every(m => !m.asc)).toBe(true);  // "\"
-  });
-
-  test('node-layer slots are INDEPENDENT of edge-layer count', async ({ page }) => {
-    // Slots for "/" marks live in a node-only space; adding/removing edgeLayers
-    // (which nodes never carry) must NOT shift node-layer slot positions.
-    await gotoFresh(page);
-    await setDSL(page, 'connections:\n  - [a, b]\na: { overlap: [top] }\nb: { overlap: [top, nb] }\n? [a, b]\n: { edgeLayers: [edges, e1, e2] }\n');
-    await enableDebug(page);
-    const ratio = await page.evaluate(() => {
-      const n = (el, a) => Number(el.getAttribute(a));
-      const line = document.querySelector('line.dbg-layer-line[data-owner="a"][data-layer="top"]');
-      const box = document.querySelector('rect.dbg-bbox[data-node="a"]');
-      const cx = (n(line, 'x1') + n(line, 'x2')) / 2;
-      return (cx - n(box, 'x')) / n(box, 'width');
-    });
-    // 2 node-layers (top, nb) → slot(top)=0 → centre at (0+0.5)/2 = 0.25 of bbox width.
-    // If edgeLayers leaked into the slot space, N would be 5 and ratio ≈ 0.1.
-    expect(ratio).toBeCloseTo(0.25, 1);
-  });
-
-  test('edge segment BBox stroke reflects the edge-layer, not the node-layer', async ({ page }) => {
-    // The edge box is an EDGE thing; its colour should track its edgeLayer
-    // ('edges' → amber/red), independent of whether the edge also carries
-    // overlap layers (which would shift it to the overlap-layer colour).
-    await gotoFresh(page);
-    await setDSL(page, 'connections:\n  - [a, b]\n? [a, b]\n: { overlap: [top], edgeLayers: [edges] }\n');
-    await enableDebug(page);
+    expect(marks.map(m => m.layer).sort()).toEqual(['e1', 'edges']);
+    expect(marks.every(m => m.asc)).toBe(true);
     const stroke = await page.locator('rect.dbg-bbox[data-kind="edge-seg"]').first().getAttribute('stroke');
-    expect(stroke).toBe('#ff6b6b'); // 'edges' default colour
+    expect(stroke).toBe('#ff6b6b'); // 'edges' default colour (first overlap layer)
   });
 
   test('edge segments keep BBoxes (incl. first/last) but clipped at the connection point', async ({ page }) => {
     await gotoFresh(page);
     // a e b sem camada de sobreposição: se separam (com camada em comum
     // poderiam se sobrepor, e a caixa encostaria na ponta por proximidade).
-    await setDSL(page, 'connections:\n  - [a, b]\na: { label: A }\nb: { label: B }\n? [a, b]\n: { label: AB, edgeLayers: [edges] }\n');
+    await setDSL(page, 'connections:\n  - [a, b]\na: { label: A }\nb: { label: B }\n? [a, b]\n: { label: AB, overlap: [edges] }\n');
     await waitSettled(page);
     await enableDebug(page);
     // The endpoint POINT has no BBox, but the first/last SEGMENT still does.

@@ -3,9 +3,7 @@ import assert from 'node:assert/strict';
 import { applyObstacleRouting, hananRoute } from '../../src/routing/obstacle-route.js';
 import { buildCollisionResolver } from '../../src/layout/collision.js';
 
-function spec(o) { return new Map(Object.entries(o || {})); }
-// Nó e aresta da IR; `overlap` (camadas de sobreposição) e edgeLayers
-// opcionais. Arestas desviam de todo nó que não é ponta (resolver com
+// Nó e aresta da IR; `overlap` (camadas de sobreposição) opcional. Arestas desviam de todo nó que não é ponta (resolver com
 // avoidAllNodes, como no app; docs/ESPECIFICACAO.md S4).
 function node(id, { overlap = [], ...extra } = {}) {
   return { id, hasChildren: false, overlap: new Set(overlap), ...extra };
@@ -14,7 +12,6 @@ function edge(id, source, target, opts = {}) {
   return {
     id, source, target,
     overlap: new Set(opts.overlap || []),
-    edgeCollision: spec(opts.edgeCollision),
   };
 }
 const resolverOf = (ir) => buildCollisionResolver(ir, { avoidAllNodes: true });
@@ -94,6 +91,31 @@ describe('applyObstacleRouting', () => {
       assert.equal(segHitsRect(result.points[i], result.points[i + 1], rects.get('blocker')),
         false, `segment ${i} crosses the blocker`);
     }
+  });
+
+  // Arestas não têm regra entre si (o corte do routing físico antigo tirou
+  // os pares aresta × aresta): com o resolver real e várias arestas, a
+  // segunda pode cruzar a primeira, e só os nós são obstáculo.
+  test('várias arestas com o resolver real: só nós são obstáculo, arestas podem se cruzar', () => {
+    const ir = mkIr(
+      [node('a'), node('b'), node('c'), node('d')],
+      [edge('h', 'a', 'b'), edge('v', 'c', 'd')],
+    );
+    const resolver = resolverOf(ir);
+    const rects = new Map([
+      ['a', { x: -20, y: -10, width: 20, height: 20 }],
+      ['b', { x: 200, y: -10, width: 20, height: 20 }],
+      ['c', { x: 90, y: -120, width: 20, height: 20 }],
+      ['d', { x: 90, y: 100, width: 20, height: 20 }],
+    ]);
+    const seg = (p, q) => ({ points: [p, q], sourceAnchor: p, targetAnchor: q });
+    const routed = new Map([
+      ['h', seg({ x: 0, y: 0 }, { x: 200, y: 0 })],
+      ['v', seg({ x: 100, y: -100 }, { x: 100, y: 100 })],
+    ]);
+    const out = applyObstacleRouting(ir, routed, rects, resolver, { nodePad: 0 });
+    assert.deepEqual(out.get('h').points, routed.get('h').points);
+    assert.deepEqual(out.get('v').points, routed.get('v').points, 'a vertical cruza a horizontal sem desviar');
   });
 
   test('keeps the original route when no path is found', () => {

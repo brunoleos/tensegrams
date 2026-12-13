@@ -115,7 +115,6 @@ Presets aceitos: `none`, `filledArrow`, `outlineArrow`, `crowfoot`, `diamond`, `
 | `label` | Texto exibido sobre a aresta |
 | `viewLayers` | Lista de tags pra filtro de visibilidade |
 | `overlap` | Lista de camadas: a aresta pode passar sobre os nós dessas camadas (por padrão, desvia de todo nó que não é ponta) |
-| `edgeLayers` | Lista ou mapa — outras arestas das quais esta desvia (bundling) |
 | `snap` | `on\|off\|inherit` — override por aresta de `snapContainerAnchor` |
 | `onHidden` | `omit\|promote` — comportamento quando um endpoint é filtrado |
 | `startStyle`, `endStyle` | Preset de ponta (ver lista acima) |
@@ -357,7 +356,7 @@ Os dois modos compartilham o mesmo estado: editar num atualiza o outro.
 ### Separação de responsabilidade — DSL vs config
 
 - **DSL — configs de alto nível.** Estrutura do diagrama (nós, arestas, containers, hierarquia) e regras de comportamento que mudam o *significado* da cena: quais elementos colidem entre si, se uma aresta atravessa a parede de um container, em qual face um anchor pousa, camadas, regiões.
-- **Config — configs de baixo nível.** Knobs algorítmicos do motor que não afetam topologia nem regra visível: feel da animação (`center`, `damping`, `collisionK`, resfriamento), `collision.nodePad`/`edgePad`.
+- **Config — configs de baixo nível.** Knobs algorítmicos do motor que não afetam topologia nem regra visível: feel da animação (`center`, `damping`, `collisionK`, resfriamento), `collision.nodePad`.
 
 ### Sobreposição
 
@@ -370,8 +369,6 @@ dentro do seu container.
   separado deles. Dois containers que se sobrepõem levam o conteúdo junto.
 - `overlap: [camada]` em **aresta** — a aresta pode passar sobre os nós dessa
   camada.
-- `edgeLayers` em **aresta** — outras arestas no(s) grupo(s) das quais esta
-  desvia (bundling).
 
 ```yaml
 mapa:   { overlap: [fundo] }   # pode ficar sob a nota
@@ -400,14 +397,13 @@ Os knobs globais ficam no config:
 ```yaml
 collision:
   nodePad: 12
-  edgePad: 8
   weight: 0.5        # peso de quem não declara
   avoidNodes: true   # arestas desviam de nós
 ```
 
 **Roteamento obstacle-aware.** Por padrão, toda aresta desvia dos nós que não são suas pontas (nem ancestrais delas), por pathfinding A*, salvo os que estão numa camada de sobreposição da aresta (`overlap`); `collision.avoidNodes: false` desliga o desvio. O desvio é recalculado a cada quadro enquanto couber em 12 ms; em diagramas maiores, durante o movimento as arestas seguem a rota simples e o desvio é refeito quando o motor assenta.
 
-Há ainda um **solver físico de routing** (`src/routing/physics/`) opt-in via `routing.engine: physics` na config: substitui o caminho algébrico por um relaxamento força-dirigido das arestas (snap discreto de portas, seleção de face anti-cruzamento, fissão/fusão de feixes). Default permanece o roteador algébrico.
+O routing físico antigo (`src/routing/physics/`, com `options.routing`, `snap`/`snapGroups` no nó e `edgeLayers`/`style`/`endpoints` na aresta) saiu em 2026-12-13: essas chaves viram aviso de migração. Arestas não têm regra entre si — podem se cruzar.
 
 ### Regiões
 
@@ -482,10 +478,9 @@ live:
   interactionMode: frozen
 collision:
   nodePad: 12
-  edgePad: 8
 ```
 
-`center` (atrator central: força por px até `centerReach`, depois constante) e `damping` controlam o *feel* da animação; `collision: false` desliga a separação. `collision.nodePad`/`edgePad` são globais. Chaves desconhecidas são preservadas (forward-compat).
+`center` (atrator central: força por px até `centerReach`, depois constante) e `damping` controlam o *feel* da animação; `collision: false` desliga a separação. `collision.nodePad` é global. Chaves desconhecidas são preservadas (forward-compat).
 
 ### Arrasto
 

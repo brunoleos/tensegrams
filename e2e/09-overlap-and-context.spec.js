@@ -11,7 +11,7 @@ test.describe('config placeholder', () => {
     expect(ph).toContain('damping');
     expect(ph).toContain('collision:');
     expect(ph).toContain('nodePad');
-    expect(ph).toContain('edgePad');
+    expect(ph).not.toContain('edgePad');
   });
 });
 

@@ -75,7 +75,7 @@ test.describe('structured config editor', () => {
     await setConfig(page, `collision: {}\n`);
     await page.click('#cfg-mode-form');
     const labels = await page.locator('.cfg-add-inline').allTextContents();
-    for (const p of ['nodePad', 'edgePad']) {
+    for (const p of ['nodePad', 'avoidNodes', 'weight']) {
       expect(labels, `missing "+ ${p}" chip`).toContain(`+ ${p}`);
     }
   });
@@ -84,10 +84,10 @@ test.describe('structured config editor', () => {
     await gotoFresh(page);
     await setConfig(page, `collision: {}\n`);
     await page.click('#cfg-mode-form');
-    await page.locator('.cfg-add-inline', { hasText: '+ edgePad' }).click();
+    await page.locator('.cfg-add-inline', { hasText: '+ nodePad' }).click();
     await page.click('#cfg-mode-text');
     const txt = await page.locator('#config-editor').inputValue();
-    expect(parseYaml(txt).collision.edgePad).toBe(8);
+    expect(parseYaml(txt).collision.nodePad).toBe(12);
   });
 
   test('+ chip for intermediate object creates {} ready for further drilling', async ({ page }) => {

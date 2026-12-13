@@ -55,8 +55,21 @@ describe('parseConfig', () => {
   });
 
   test('keeps the collision pad block verbatim', () => {
-    const r = parseConfig(`collision:\n  nodePad: 20\n  edgePad: 6\n`);
+    const r = parseConfig(`collision:\n  nodePad: 20\n  weight: 0.3\n`);
     assert.deepEqual(r.errors, []);
-    assert.deepEqual(r.options.collision, { nodePad: 20, edgePad: 6 });
+    assert.deepEqual(r.options.collision, { nodePad: 20, weight: 0.3 });
+  });
+
+  test('collision.edgePad saiu: some das opções, com aviso; o resto fica', () => {
+    const r = parseConfig(`collision:\n  nodePad: 20\n  edgePad: 6\n`);
+    assert.deepEqual(r.options.collision, { nodePad: 20 });
+    assert.ok(r.errors.some((e) => /edgePad saiu/.test(e.msg)));
+  });
+
+  test('routing (routing físico antigo) saiu: some das opções, com aviso', () => {
+    const r = parseConfig(`routing:\n  engine: physics\nlive:\n  damping: 0.8\n`);
+    assert.equal(r.options.routing, undefined);
+    assert.deepEqual(r.options.live, { damping: 0.8 });
+    assert.ok(r.errors.some((e) => /routing saiu/.test(e.msg)));
   });
 });

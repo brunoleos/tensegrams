@@ -6,12 +6,15 @@
 // adapters can read them without a parser change):
 //
 //   live:      { ...knobs do motor físico }
-//   collision: { nodePad: <unidades>, edgePad: <unidades>, avoidNodes: <bool>, weight: <0..1> }
+//   collision: { nodePad: <unidades>, avoidNodes: <bool>, weight: <0..1> }
 //   router:    { ...router knobs }
-//   routing:   { engine: physics, ... } (routing físico antigo, F-0017)
 //
-// Overlap layers, node weights and edgeLayers are declared inline in the
-// DSL (`overlap`, `weight`, `edgeLayers`); only the global knobs live here.
+// `routing` (o routing físico antigo, F-0017) e `collision.edgePad` (folga
+// entre arestas, que só ele usava) saíram em 2026-12-13: são ignorados, com
+// aviso.
+//
+// Overlap layers and node weights are declared inline in the DSL
+// (`overlap`, `weight`); only the global knobs live here.
 
 import { parse as parseYaml, LineCounter } from 'yaml';
 
@@ -31,6 +34,17 @@ export function parseConfig(text) {
     out.errors.push({ msg: 'config precisa ser um mapa YAML' });
     return out;
   }
+  if ('routing' in parsed) {
+    out.errors.push({ msg: 'routing saiu com o routing físico antigo: as arestas são sempre roteadas pelo roteador escolhido, com desvio de nós (A*)' });
+    const { routing, ...rest } = parsed;
+    parsed = rest;
+  }
+  const col = parsed.collision;
+  if (col && typeof col === 'object' && !Array.isArray(col) && 'edgePad' in col) {
+    out.errors.push({ msg: 'collision.edgePad saiu: arestas não se afastam entre si (a folga em volta dos nós é collision.nodePad)' });
+    const { edgePad, ...restCol } = col;
+    parsed = { ...parsed, collision: restCol };
+  }
   out.options = parsed;
   return out;
 }
@@ -43,6 +57,5 @@ export const CONFIG_PLACEHOLDER = `live:
   collision: true
 collision:
   nodePad: 12
-  edgePad: 8
 router:
   cornerRadius: 8`;

@@ -23,15 +23,9 @@ import { edgeScaleFn } from '../layout/scale-of.js';
 import { locate, locationText } from './view-location.js';
 import { clipAnchorsToContainerFaces } from '../routing/clip-anchors.js';
 import { snapContainerEndpointsExternal } from '../routing/snap-container-anchors.js';
-import { runPhysicsRouter } from '../routing/physics/index.js';
 
-// DEPRECATED: o engine de routing físico ANTERIOR (src/routing/physics, F-0017)
-// está deprecated (ADR-0009, atualização 2026-06). Será substituído pelo routing
-// do motor físico unificado (src/physics, ADR-0012, Fase 4). Guard para avisar
-// uma única vez por sessão (o branch roda a cada tick).
 // Teto do desvio de arestas por quadro (ms); ver route() em rerender.
 const ROUTE_BUDGET_MS = 12;
-let _physicsRoutingDeprecationWarned = false;
 
 export function createPipeline(deps) {
   const {
@@ -202,10 +196,6 @@ export function createPipeline(deps) {
     });
     const ancestors = collisionResolver.ancestors;
 
-    // Estado persistente do solver físico entre ticks (warm-start
-    // incremental no LIVE). null quando engine='algebraic'.
-    let physicsState = null;
-
     // Sinal de convergência para testes e ferramentas: `running` enquanto o
     // motor anda, `settled` quando ele emite 'end' (repouso).
     const root = typeof document !== 'undefined' ? document.documentElement : null;
@@ -253,68 +243,26 @@ export function createPipeline(deps) {
         for (const [id, rect] of session.containers) routingRects.set(id, rect);
       }
       const rawEdges = router.route(ir, routingRects, mergedOpts.router || {});
-      // Branch de engine de routing. Sem default privilegiado por design
-      // (ADR-0009): algébrico e físico são plugins co-iguais. Enquanto o
-      // algébrico é o único engine maduro, ele é o fallback PRAGMÁTICO
-      // TRANSITÓRIO quando `routing.engine` vem vazio — não "o default"
-      // conceitual. O routing físico definitivo virá do motor unificado
-      // (src/physics, ADR-0012, Fase 4).
-      const engine = mergedOpts.routing?.engine || 'algebraic';
-      let detoured;
-      if (engine === 'physics') {
-        // DEPRECATED (ADR-0009/F-0017): src/routing/physics é a impl. anterior,
-        // substituída pelo routing do motor unificado na Fase 4. Funciona como
-        // opt-in legado; avisa uma vez.
-        if (!_physicsRoutingDeprecationWarned) {
-          _physicsRoutingDeprecationWarned = true;
-          console.warn(
-            "[tensegrams] routing.engine: 'physics' (src/routing/physics) está "
-            + 'DEPRECATED e será removido na Fase 4 (substituído pelo routing do '
-            + 'motor físico unificado, ADR-0012). Use o algébrico até lá.',
-          );
-        }
-        const result = runPhysicsRouter(ir, routingRects, collisionResolver, {
-          ...mergedOpts,
-          _inputRoutedEdges: rawEdges,
-        }, physicsState);
-        detoured = result.routedEdges;
-        physicsState = result.state;
-      } else {
-        // Obstacle-aware detour. Runs before clipping so anchors pushed
-        // into foreign containers get corrected downstream.
-        if (withDetour) {
-          const t0 = performance.now();
-          detoured = applyObstacleRouting(ir, rawEdges, routingRects, collisionResolver, {
-            nodePad: mergedOpts.collision?.nodePad,
-            edgePad: mergedOpts.collision?.edgePad,
-            scaleOf: edgeScaleFn(ir, session.scales),
-            orthogonal: store.state.routerId === 'orthogonal',
-          });
-          lastDetourMs = performance.now() - t0;
-          detourLive = lastDetourMs <= ROUTE_BUDGET_MS;
-        } else {
-          detoured = rawEdges;
-        }
+      // Desvio de obstáculos (A*). Roda antes do recorte, para que pontas
+      // empurradas para dentro de containers alheios sejam corrigidas depois.
+      let detoured = rawEdges;
+      if (withDetour) {
+        const t0 = performance.now();
+        detoured = applyObstacleRouting(ir, rawEdges, routingRects, collisionResolver, {
+          nodePad: mergedOpts.collision?.nodePad,
+          scaleOf: edgeScaleFn(ir, session.scales),
+          orthogonal: store.state.routerId === 'orthogonal',
+        });
+        lastDetourMs = performance.now() - t0;
+        detourLive = lastDetourMs <= ROUTE_BUDGET_MS;
       }
-      // P8 gates: cada opt-in algébrico vira opcional. Default TRUE pra
-      // preservar baselines existentes; `options.routing.algebraic.legacy`
-      // = false desliga todos de uma vez (modo "engine puro físico");
-      // flags individuais sobrescrevem o legacy default.
-      const alg = mergedOpts.routing?.algebraic ?? {};
-      const legacy = alg.legacy ?? true;
-      const useClip = alg.clipAnchors ?? legacy;
-      const useSnapContainer = alg.snapContainerExternal ?? legacy;
       // Single invariant: anchors never end inside a foreign container.
-      const clipped = useClip
-        ? clipAnchorsToContainerFaces(ir, detoured, routingRects, ancestors)
-        : detoured;
+      const clipped = clipAnchorsToContainerFaces(ir, detoured, routingRects, ancestors);
       // For edges that end on a container, force the anchor onto the
       // external face facing the other endpoint. High-level behavior
       // configured in the DSL (ir.meta.snapContainerAnchor + per-edge
       // `snap=` attr); see src/routing/snap-container-anchors.js.
-      return useSnapContainer
-        ? snapContainerEndpointsExternal(ir, clipped, routingRects, ancestors)
-        : clipped;
+      return snapContainerEndpointsExternal(ir, clipped, routingRects, ancestors);
     }
   }
 

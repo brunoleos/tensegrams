@@ -17,20 +17,12 @@
 import { canonicalEdgeKey } from './parser.js';
 import {
   OPTION_KEYS,
-  ROUTING_SUBKEYS,
-  ENDPOINT_BBOX_SUBKEYS,
-  CENTRAL_SUBKEYS,
-  ALGEBRAIC_SUBKEYS,
-  PHYSICS_SUBKEYS,
   NODE_ATTRS,
   EDGE_ATTRS,
-  EDGE_STYLE_SUBKEYS,
   EDGE_STYLE_PRESETS,
   DEFAULT_EDGE_STYLE,
   SNAP_VALUES,
   ON_HIDDEN_VALUES,
-  ENDPOINTS_SIDES,
-  ENDPOINT_SUBKEYS,
 } from './attr-set.js';
 import { didYouMean } from './diagnostics.js';
 import { parseRegion, parseNodeRegions, resolveNodeRegions, MIGRATED_NODE_ATTRS } from './regions-ir.js';
@@ -48,11 +40,6 @@ export function buildIR(parsed) {
       title: '',
       direction: 'LR',
       snapContainerAnchor: true,
-      // routing: config do solver físico (fase 5.x). Sub-chaves
-      // populadas conforme `options.routing.*` aparecer no DSL; ausência
-      // significa "usar defaults do solver". Sem efeito funcional na
-      // 5.1 — apenas aceita e propaga.
-      routing: {},
     },
     errors: [...(parsed.errors || [])],
     warnings: [...(parsed.warnings || [])],
@@ -72,13 +59,16 @@ export function buildIR(parsed) {
 
   // --- options ---
   for (const [k, v] of Object.entries(parsed.options || {})) {
+    if (k === 'routing') {
+      ir.warnings.push({ line: 0, msg: ROUTING_GONE.routing });
+      continue;
+    }
     if (!OPTION_KEYS.has(k)) {
       ir.warnings.push({ line: 0, msg: `options.${k} desconhecido${didYouMean(k, [...OPTION_KEYS])}` });
       continue;
     }
     if (k === 'title') ir.meta.title = String(v ?? '');
     else if (k === 'snapContainerAnchor') ir.meta.snapContainerAnchor = parseBool(v, true);
-    else if (k === 'routing') ir.meta.routing = parseRouting(v, ir);
   }
 
   // --- node materialization ---
@@ -225,12 +215,26 @@ function makeNode(id, label, line, ir) {
 // `nodeLayers` saiu em 2026-12-07 (ESPECIFICACAO S1–S5, corte seco): o
 // padrão virou "nada se sobrepõe". Aviso específico, para migrar.
 const NODE_LAYERS_GONE = 'nodeLayers saiu: nós não se sobrepõem por padrão. Use overlap: [camada] para liberar sobreposição entre nós da mesma camada, e weight: 0..1 para quem cede mais (0 cede tudo, 1 não cede)';
+// O routing físico antigo (src/routing/physics, F-0017) saiu em 2026-12-13
+// (corte seco): as chaves que só ele lia viram aviso.
+const ROUTING_GONE = {
+  routing: 'options.routing saiu com o routing físico antigo: as arestas são sempre roteadas pelo roteador escolhido, com desvio de nós (A*)',
+  snap: 'snap no nó saiu com o routing físico antigo: o roteador escolhe onde a aresta toca o nó (na aresta, snap: off continua valendo)',
+  snapGroups: 'snapGroups saiu com o routing físico antigo: o roteador escolhe onde a aresta toca o nó',
+  edgeLayers: 'edgeLayers saiu com o routing físico antigo: arestas não se repelem entre si',
+  style: 'style saiu com o routing físico antigo: use thickness para a espessura da aresta',
+  endpoints: 'endpoints saiu com o routing físico antigo: o roteador escolhe onde a aresta toca o nó',
+};
 const EDGE_NODE_LAYERS_GONE = 'nodeLayers saiu: a aresta desvia de todo nó que não é sua ponta. Use overlap: [camada] para deixá-la passar sobre os nós dessa camada';
 
 function applyNodeAttrs(node, attrs, line, ir) {
   for (const [k, v] of Object.entries(attrs)) {
     if (k === 'nodeLayers') {
       ir.warnings.push({ line, msg: `"${node.id}": ${NODE_LAYERS_GONE}` });
+      continue;
+    }
+    if (k === 'snap' || k === 'snapGroups') {
+      ir.warnings.push({ line, msg: `"${node.id}": ${ROUTING_GONE[k]}` });
       continue;
     }
     if (MIGRATED_NODE_ATTRS[k]) {
@@ -266,11 +270,8 @@ function applyNodeAttrs(node, attrs, line, ir) {
                               ir.warnings.push({ line, msg: `order em "${node.id}" deve ser um número` });
                             } else node.order = o;
                           } break;
-      // Lidos só pelo routing físico antigo (snap-resolver/snap-endpoints):
-      // `shape` dá a geometria dos snap points; o renderer desenha retângulos.
+      // Declarado, ainda não desenhado: o renderer desenha retângulos.
       case 'shape':       node.shape = v == null ? null : String(v); break;
-      case 'snap':        node.snap = v; break;
-      case 'snapGroups':  node.snapGroups = v; break;
     }
   }
 }
@@ -330,7 +331,6 @@ function makeEdge(a, b, key, canonical, line) {
     label: '',
     layers: [],
     overlap: new Set(),         // nós sobre os quais a aresta pode passar (S4)
-    edgeCollision: new Map(),
     snap: 'inherit',
     onHidden: 'omit',
     startStyle: DEFAULT_EDGE_STYLE.startStyle,
@@ -345,6 +345,10 @@ function applyEdgeAttrs(edge, attrs, line, ir) {
       ir.warnings.push({ line, msg: `aresta [${edge.source}, ${edge.target}]: ${EDGE_NODE_LAYERS_GONE}` });
       continue;
     }
+    if (k === 'edgeLayers' || k === 'style' || k === 'endpoints') {
+      ir.warnings.push({ line, msg: `aresta ${edgeName(edge)}: ${ROUTING_GONE[k]}` });
+      continue;
+    }
     if (!EDGE_ATTRS.has(k)) {
       ir.warnings.push({
         line,
@@ -356,101 +360,15 @@ function applyEdgeAttrs(edge, attrs, line, ir) {
       case 'label':       edge.label = String(v ?? ''); break;
       case 'viewLayers':  edge.layers = parseLayerList(v, line, ir, edgeName(edge)); break;
       case 'overlap':     edge.overlap = new Set(parseLayerList(v, line, ir, edgeName(edge), 'overlap')); break;
-      case 'edgeLayers':  edge.edgeCollision = parseWeightedMap(v, line, ir, edgeName(edge), 'edgeLayers'); break;
       case 'snap':        edge.snap = SNAP_VALUES.has(String(v)) ? String(v) : 'inherit'; break;
       case 'onHidden':    edge.onHidden = ON_HIDDEN_VALUES.has(String(v)) ? String(v) : 'omit'; break;
       case 'startStyle':  edge.startStyle = validateStyle(v, line, ir, edgeName(edge), 'startStyle'); break;
       case 'endStyle':    edge.endStyle   = validateStyle(v, line, ir, edgeName(edge), 'endStyle'); break;
-      // Fase 5.1: edge.style = { strokeWidth?, edgePad? }. Lido pelo
-      // warm-start do solver físico pra calcular `seg.pad`. Sub-chaves
-      // desconhecidas viram warning com sugestão.
       case 'thickness':   if (v != null && typeof v !== 'boolean' && Number(v) > 0) edge.thickness = Number(v);
                           else ir.warnings.push({ line, msg: `thickness em ${edgeName(edge)} deve ser um número > 0` });
                           break;
-      case 'style':       edge.style = parseEdgeStyle(v, line, ir, edgeName(edge)); break;
-      case 'endpoints': {
-        const eps = parseEdgeEndpoints(v, line, ir, edgeName(edge));
-        if (eps) edge.endpoints = eps;
-        break;
-      }
     }
   }
-}
-
-function parseEdgeEndpoints(v, line, ir, owner) {
-  if (v == null) return undefined;
-  if (typeof v !== 'object' || Array.isArray(v)) {
-    ir.warnings.push({ line, msg: `endpoints em ${owner} deve ser um mapa { source?, target? }` });
-    return undefined;
-  }
-  const out = {};
-  for (const [side, sub] of Object.entries(v)) {
-    if (!ENDPOINTS_SIDES.includes(side)) {
-      ir.warnings.push({
-        line,
-        msg: `endpoints.${side} desconhecido em ${owner}${didYouMean(side, ENDPOINTS_SIDES)}`,
-      });
-      continue;
-    }
-    if (sub == null) continue;
-    if (typeof sub !== 'object' || Array.isArray(sub)) {
-      ir.warnings.push({ line, msg: `endpoints.${side} em ${owner} deve ser um mapa` });
-      continue;
-    }
-    const entry = {};
-    for (const [k, val] of Object.entries(sub)) {
-      if (!ENDPOINT_SUBKEYS.has(k)) {
-        ir.warnings.push({
-          line,
-          msg: `endpoints.${side}.${k} desconhecido em ${owner}${didYouMean(k, [...ENDPOINT_SUBKEYS])}`,
-        });
-        continue;
-      }
-      if (k === 'side') {
-        const num = Number(val);
-        if (!Number.isFinite(num) || num <= 0) {
-          ir.warnings.push({
-            line,
-            msg: `endpoints.${side}.side em ${owner} deve ser número > 0 (recebido ${JSON.stringify(val)})`,
-          });
-          continue;
-        }
-        entry.side = num;
-      } else if (k === 'edgeLayers') {
-        entry.edgeLayers = parseWeightedMap(val, line, ir, `${owner}.endpoints.${side}`, 'edgeLayers');
-      }
-    }
-    if (Object.keys(entry).length) out[side] = entry;
-  }
-  return Object.keys(out).length ? out : undefined;
-}
-
-function parseEdgeStyle(v, line, ir, owner) {
-  if (v == null) return undefined;
-  if (typeof v !== 'object' || Array.isArray(v)) {
-    ir.warnings.push({ line, msg: `style em ${owner} deve ser um mapa` });
-    return undefined;
-  }
-  const out = {};
-  for (const [k, val] of Object.entries(v)) {
-    if (!EDGE_STYLE_SUBKEYS.has(k)) {
-      ir.warnings.push({
-        line,
-        msg: `style.${k} desconhecido em ${owner}${didYouMean(k, [...EDGE_STYLE_SUBKEYS])}`,
-      });
-      continue;
-    }
-    const num = Number(val);
-    if (!Number.isFinite(num) || num < 0) {
-      ir.warnings.push({
-        line,
-        msg: `style.${k} em ${owner} deve ser número ≥ 0 (recebido: ${JSON.stringify(val)})`,
-      });
-      continue;
-    }
-    out[k] = num;
-  }
-  return Object.keys(out).length ? out : undefined;
 }
 
 function edgeName(edge) {
@@ -469,75 +387,6 @@ function validateStyle(v, line, ir, owner, attrName) {
     return DEFAULT_EDGE_STYLE[attrName];
   }
   return s;
-}
-
-// ---------- routing meta parser ----------
-
-// Aceita o sub-bloco `options.routing` do DSL. Sub-chaves desconhecidas
-// viram warning amigável com sugestão. Sem efeito funcional na 5.1 —
-// apenas valida e propaga em `ir.meta.routing` pra consumo posterior
-// pelas sub-fases (5.5+ leem `fission`, `fusion`, `snap`; warm-start
-// lê `edgePad`).
-function parseRouting(v, ir) {
-  if (v == null) return {};
-  if (typeof v !== 'object' || Array.isArray(v)) {
-    ir.warnings.push({ line: 0, msg: 'options.routing deve ser um mapa' });
-    return {};
-  }
-  const out = {};
-  for (const [k, val] of Object.entries(v)) {
-    if (!ROUTING_SUBKEYS.has(k)) {
-      ir.warnings.push({
-        line: 0,
-        msg: `options.routing.${k} desconhecido${didYouMean(k, [...ROUTING_SUBKEYS])}`,
-      });
-      continue;
-    }
-    if (k === 'endpointBBox') {
-      out.endpointBBox = parseRoutingSubMap(val, 'endpointBBox', ENDPOINT_BBOX_SUBKEYS, ir, {
-        side: (n) => Number.isFinite(Number(n)) && Number(n) > 0 ? Number(n) : undefined,
-      });
-    } else if (k === 'central') {
-      out.central = parseRoutingSubMap(val, 'central', CENTRAL_SUBKEYS, ir, {
-        k: (n) => Number.isFinite(Number(n)) && Number(n) >= 0 ? Number(n) : undefined,
-      });
-    } else if (k === 'algebraic') {
-      out.algebraic = parseRoutingSubMap(val, 'algebraic', ALGEBRAIC_SUBKEYS, ir, {
-        clipAnchors: parseBool,
-        snapContainerExternal: parseBool,
-        legacy: parseBool,
-      });
-    } else if (k === 'physics') {
-      out.physics = parseRoutingSubMap(val, 'physics', PHYSICS_SUBKEYS, ir, {
-        hardObstacleEscalation: parseBool,
-      });
-    } else {
-      out[k] = val;
-    }
-  }
-  return out;
-}
-
-function parseRoutingSubMap(v, name, allowed, ir, coercions) {
-  if (v == null) return undefined;
-  if (typeof v !== 'object' || Array.isArray(v)) {
-    ir.warnings.push({ line: 0, msg: `options.routing.${name} deve ser um mapa` });
-    return undefined;
-  }
-  const out = {};
-  for (const [k, val] of Object.entries(v)) {
-    if (!allowed.has(k)) {
-      ir.warnings.push({
-        line: 0,
-        msg: `options.routing.${name}.${k} desconhecido${didYouMean(k, [...allowed])}`,
-      });
-      continue;
-    }
-    const coerce = coercions[k];
-    const coerced = coerce ? coerce(val, undefined) : val;
-    if (coerced !== undefined) out[k] = coerced;
-  }
-  return Object.keys(out).length ? out : undefined;
 }
 
 // ---------- value parsers ----------
@@ -585,74 +434,3 @@ function parseWeight(v, line, ir, owner) {
   if (w !== num) ir.warnings.push({ line, msg: `weight em ${owner}: ${num} fora de [0, 1]; usado ${w}` });
   return w;
 }
-
-// Accepts three shapes, all converging on Map<tag, weight ∈ [0, 1]>:
-//   1. ["tag", "tag2"]              — bare list, every tag defaults to
-//                                     weight 0 ("I'm in this layer, I
-//                                     yield fully under collision").
-//   2. { tag: 0.5, tag2: 1 }        — explicit per-tag weights. 1 means
-//                                     "immovable", 0 means "fully yielding".
-//   3. ["L1", "L2", {L3: 0.5}, …]  — mixed list: bare entries take
-//                                     weight 0; single-key map entries
-//                                     carry their own weight. Multi-key
-//                                     maps inside a list are accepted and
-//                                     contribute every pair.
-//
-// Inline (flow) form works the same way: `[L1, L2, {L3: 0.5}, {L4: 1}]`.
-// `max`: teto do peso (pesos de colisão ficam em [0, 1], ADR-0021).
-export function parseWeightedMap(v, line, ir, owner, attrName, max = 1) {
-  const out = new Map();
-  if (v == null) return out;
-  // Peso fora de [0, max] é grampeado, com aviso (ADR-0021).
-  const add = (tag, w) => {
-    const num = addWeight(out, tag, w, max);
-    if (num !== null && (num < 0 || num > max) && ir) ir.warnings.push({
-      line,
-      msg: `${attrName} em ${owner}: peso ${num} de "${tag}" fora de [0, ${max === Infinity ? '∞' : max}]; usado ${out.get(tag)}`,
-    });
-  };
-  if (Array.isArray(v)) {
-    for (const entry of v) {
-      if (typeof entry === 'string' && entry) {
-        // YAML flow gotcha: `[tag:weight]` (no space) is parsed as the
-        // single string "tag:weight", not as `[{tag: weight}]`. Detect
-        // the pattern, coerce to the intended weighted entry, and warn
-        // so the author learns to add the space (or use `{tag: weight}`).
-        const m = /^([^:\s]+):(-?\d+(?:\.\d+)?)$/.exec(entry);
-        if (m) {
-          add(m[1], m[2]);
-          if (ir) ir.warnings.push({
-            line,
-            msg: `${attrName} em ${owner}: "${entry}" virou string única; escreva "${m[1]}: ${m[2]}" (com espaço) ou {${m[1]}: ${m[2]}}`,
-          });
-        } else {
-          out.set(entry, 0);
-        }
-      } else if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
-        for (const [tag, w] of Object.entries(entry)) add(tag, w);
-      } else if (entry != null && ir) {
-        ir.warnings.push({
-          line,
-          msg: `${attrName} em ${owner}: item inválido (use "tag" ou "tag: peso")`,
-        });
-      }
-    }
-    return out;
-  }
-  if (typeof v === 'object') {
-    for (const [tag, w] of Object.entries(v)) add(tag, w);
-    return out;
-  }
-  if (ir) ir.warnings.push({ line, msg: `${attrName} em ${owner} deve ser lista ou mapa de tags` });
-  return out;
-}
-
-// Grava o peso grampeado em [0, max]; devolve o número lido (null se inválido).
-function addWeight(out, tag, w, max = 1) {
-  if (!tag) return null;
-  const num = Number(w);
-  if (!Number.isFinite(num)) return null;
-  out.set(tag, Math.min(max, Math.max(0, num)));
-  return num;
-}
-

@@ -150,6 +150,7 @@ prazo de uma semana de trabalho: se não assentar com o diagrama em movimento,
 2. Proteger a edição: avisos da DSL na tela; erro de YAML não apaga a cena.
 3. Bake-off A/B/C.
 4. MVP: integrar a vencedora; cortar o routing físico antigo e o que sobrar.
+   Corte feito em 2026-12-13 (ver "Corte do routing físico antigo").
 
 ### Bake-off das arestas: A e B (2026-12-05)
 
@@ -214,6 +215,21 @@ contributors de `src/physics/`; campos do contrato do adapter sem leitor
 store. O routing físico antigo e o que só ele usa ficam (referência da
 hipótese C).
 
+### Corte do routing físico antigo (2026-12-13)
+
+Saiu `src/routing/physics/` e o que só ele usava: `snap-endpoints`,
+`snap-resolver`, `face-select` e `crossings` (cruzamentos entre arestas de
+mesma `edgeLayer`); na colisão, os pares aresta × aresta. Na DSL,
+`options.routing`, `snap`/`snapGroups` no nó e `edgeLayers`/`style`/
+`endpoints` na aresta viram aviso de migração; na config, `routing` também.
+Sem o motor antigo, as bandeiras `options.routing.algebraic` (que desligavam
+o recorte de pontas em containers e o encaixe na face externa) não tinham
+mais motivo: os dois passos valem sempre. Arestas não têm regra entre si.
+
+Por quê: o MVP fixou o roteamento algébrico com desvio A*, e o motor antigo
+custava manutenção sem ser usado. A hipótese C (arestas como corpos) pode
+partir do histórico: o último commit com ele é `933567f`.
+
 ### Auditoria de testes por mutação (2026-12-05)
 
 `scripts/mutate.mjs` (174 mutantes, sem dependência; uso no cabeçalho) achou
@@ -258,7 +274,7 @@ Mutação não é gate (custa ~15 min); rodar ao mexer no motor ou no routing.
 | Id antigo | Antes | Agora |
 |---|---|---|
 | ADR-0005 | Atrator central, arestas passivas, plugins | Já superseded pelo 0010/0013. |
-| ADR-0009 | Routing físico opt-in, algébrico default | O routing físico antigo (`src/routing/physics/`) sai no MVP; continua de referência até a hipótese C ser julgada. |
+| ADR-0009 | Routing físico opt-in, algébrico default | O routing físico antigo saiu em 2026-12-13; a referência para a hipótese C é o histórico (commit `933567f`). |
 | ADR-0010 | Repulsão só entre corpos; atração só por atratores | Revisto: o v2 tem atrator central, atrator-região, forças por tag e a força das arestas (reação nos nós). |
 | ADR-0011 | Zona de força por elemento, perfil linear, sem projeção | Pad global com perfil linear P (Kp 0,9, 2 sub-passos); "não sobrepor" é medido como critério 1. O termo integral (PI) saiu do código em 2026-12-05: o motor já o usava em 0 (mantinha ciclo-limite); `live.collisionKi` deixou de ter efeito. |
 | ADR-0012 | Arestas como corpos é a identidade do projeto | Rebaixado a hipótese C do bake-off. |
@@ -285,5 +301,5 @@ collision layers e pesos · F-0006 filtro de camadas · F-0007 seleção e menu 
 F-0008 pan, zoom, culling e LOD · F-0009 arrasto (semântica nova acima) ·
 F-0010 abas e destaque · F-0011 config estruturada · F-0012 temas · F-0013
 persistência · F-0014 splitter · F-0015 importar/exportar YAML · F-0016 estilos
-de ponta · F-0017 routing físico (deprecated; sai no MVP) · F-0018 overlay de
+de ponta · F-0017 routing físico (removido em 2026-12-13) · F-0018 overlay de
 debug e pacote · F-0019 layout mobile.

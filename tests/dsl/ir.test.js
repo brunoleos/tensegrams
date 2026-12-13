@@ -111,11 +111,6 @@ describe('buildIR — viewLayers / overlap / edgeLayers', () => {
     assert.deepEqual([...node(g, 'a').overlap], ['svc']);
   });
 
-  test('edgeLayers on an edge maps to edge.edgeCollision', () => {
-    const g = ir(`connections:\n  - [a, b]\n? [a, b]\n: { edgeLayers: { feixe: 0.5 } }\n`);
-    assert.equal(g.edges[0].edgeCollision.get('feixe'), 0.5);
-  });
-
   test('global layer set unions node + edge viewLayers', () => {
     const g = ir(`connections:\n  - [a, b]\na:\n  viewLayers: [public]\n? [a, b]\n: { viewLayers: [bus] }\n`);
     assert.ok(g.layers.includes('public'));
@@ -202,63 +197,41 @@ describe('buildIR — unknown attribute warnings', () => {
   });
 });
 
-describe('buildIR — fase 5.1: options.routing meta', () => {
-  test('routing default é objeto vazio', () => {
-    const g = ir(`connections:\n  - [a, b]\n`);
-    assert.deepEqual(g.meta.routing, {});
+// O routing físico antigo saiu (2026-12-13, corte seco): as chaves que só
+// ele lia não chegam à IR e avisam como migrar.
+describe('buildIR — chaves do routing físico antigo', () => {
+  const gone = (g, re) => g.warnings.some(w => /routing físico antigo/.test(w.msg) && re.test(w.msg));
+
+  test('options.routing: ignorado, com aviso; meta não tem mais routing', () => {
+    const g = ir(`options:\n  routing:\n    engine: physics\nconnections:\n  - [a, b]\n`);
+    assert.equal(g.meta.routing, undefined);
+    assert.ok(gone(g, /options\.routing saiu/));
   });
 
-  test('routing.engine + edgePad numérico aceitos', () => {
-    const g = ir(`options:\n  routing:\n    engine: physics\n    edgePad: 6\nconnections:\n  - [a, b]\n`);
-    assert.equal(g.meta.routing.engine, 'physics');
-    assert.equal(g.meta.routing.edgePad, 6);
+  test('snap e snapGroups no nó: ignorados, com aviso', () => {
+    const g = ir(`a:\n  snap: [top]\n  snapGroups: [cardinals]\n`);
+    const n = node(g, 'a');
+    assert.equal(n.snap, undefined);
+    assert.equal(n.snapGroups, undefined);
+    assert.ok(gone(g, /"a": snap no nó saiu/));
+    assert.ok(gone(g, /"a": snapGroups saiu/));
+  });
+
+  test('edgeLayers, style e endpoints na aresta: ignorados, com aviso', () => {
+    const g = ir(`connections:\n  - [a, b]\n? [a, b]\n: { edgeLayers: [x], style: { strokeWidth: 3 }, endpoints: { source: { side: 4 } } }\n`);
+    const e = g.edges[0];
+    assert.equal(e.edgeCollision, undefined);
+    assert.equal(e.style, undefined);
+    assert.equal(e.endpoints, undefined);
+    assert.ok(gone(g, /\[a, b\]: edgeLayers saiu/));
+    assert.ok(gone(g, /\[a, b\]: style saiu.*thickness/));
+    assert.ok(gone(g, /\[a, b\]: endpoints saiu/));
+  });
+
+  test('snap: off na aresta continua valendo, sem aviso', () => {
+    const g = ir(`connections:\n  - [a, b]\n? [a, b]\n: { snap: off }\n`);
+    assert.equal(g.edges[0].snap, 'off');
     assert.equal(g.warnings.length, 0);
-  });
-
-  test('routing.edgePad string "stroke" aceita (resolução fica em runtime)', () => {
-    const g = ir(`options:\n  routing:\n    edgePad: stroke\nconnections:\n  - [a, b]\n`);
-    assert.equal(g.meta.routing.edgePad, 'stroke');
-  });
-
-  test('routing.fission/fusion/snap propagados verbatim', () => {
-    const src = `options:
-  routing:
-    fission:
-      trigger: residual
-      threshold: 4
-      ticks: 5
-    fusion:
-      manhattanK: 4
-      ticks: 10
-    snap:
-      criterion: nearest
-      groups:
-        cardinals: on
-        vertices: off
-connections:
-  - [a, b]
-`;
-    const g = ir(src);
-    assert.equal(g.meta.routing.fission.trigger, 'residual');
-    assert.equal(g.meta.routing.fission.threshold, 4);
-    assert.equal(g.meta.routing.fusion.manhattanK, 4);
-    assert.equal(g.meta.routing.snap.criterion, 'nearest');
-    // 'on'/'off' são propagados verbatim — coerção pra bool fica nas
-    // sub-fases que consomem (5.3+).
-    assert.equal(g.meta.routing.snap.groups.cardinals, 'on');
-    assert.equal(g.meta.routing.snap.groups.vertices, 'off');
-    assert.equal(g.warnings.length, 0);
-  });
-
-  test('routing.<chave-desconhecida> → warning com sugestão', () => {
-    const g = ir(`options:\n  routing:\n    edgePadd: 6\nconnections:\n  - [a, b]\n`);
-    assert.ok(g.warnings.some(w => /edgePadd/.test(w.msg) && /edgePad/.test(w.msg)),
-      'warning deveria mencionar a chave errada E sugerir a correta');
-  });
-
-  test('routing escalar (não-mapa) → warning', () => {
-    const g = ir(`options:\n  routing: 42\nconnections:\n  - [a, b]\n`);
-    assert.ok(g.warnings.some(w => /options\.routing/.test(w.msg) && /mapa/.test(w.msg)));
   });
 });
 
@@ -274,30 +247,6 @@ describe('buildIR — fase 5.1: node attrs novos', () => {
     assert.equal(node(g, 'a').shape, 'star');
   });
 
-  test('snap como lista heterogênea propagada verbatim', () => {
-    const src = `a:
-  snap:
-    - top
-    - corner0
-    - {angle: 45}
-    - [0.25, 0]
-    - {path: 0.75}
-`;
-    const g = ir(src);
-    const n = node(g, 'a');
-    assert.ok(Array.isArray(n.snap));
-    assert.equal(n.snap.length, 5);
-    assert.equal(n.snap[0], 'top');
-    assert.deepEqual(n.snap[2], { angle: 45 });
-    assert.deepEqual(n.snap[3], [0.25, 0]);
-  });
-
-  test('snapGroups propagado verbatim', () => {
-    const g = ir(`a:\n  snapGroups: [cardinals, vertices]\n`);
-    assert.deepEqual(node(g, 'a').snapGroups, ['cardinals', 'vertices']);
-    assert.equal(g.warnings.length, 0);
-  });
-
   test('snapAngles e anchors saíram (sem consumidor): viram atributo desconhecido', () => {
     const g = ir(`a:\n  snapAngles: [30, 60]\n  anchors:\n    main: top\n`);
     const n = node(g, 'a');
@@ -310,32 +259,5 @@ describe('buildIR — fase 5.1: node attrs novos', () => {
   test('atributo desconhecido em node ainda gera warning (não vazou nos novos)', () => {
     const g = ir(`a:\n  shapee: rect\n`);
     assert.ok(g.warnings.some(w => /shapee/.test(w.msg) && /shape/.test(w.msg)));
-  });
-});
-
-describe('buildIR — fase 5.1: edge.style', () => {
-  test('style.strokeWidth + edgePad aceitos', () => {
-    const g = ir(`connections:\n  - [a, b]\n? [a, b]\n: { style: { strokeWidth: 3, edgePad: 6 } }\n`);
-    const e = g.edges[0];
-    assert.deepEqual(e.style, { strokeWidth: 3, edgePad: 6 });
-    assert.equal(g.warnings.length, 0);
-  });
-
-  test('style.<chave-desconhecida> → warning com sugestão', () => {
-    const g = ir(`connections:\n  - [a, b]\n? [a, b]\n: { style: { strokWidth: 3 } }\n`);
-    assert.ok(g.warnings.some(w => /strokWidth/.test(w.msg) && /strokeWidth/.test(w.msg)));
-  });
-
-  test('style.strokeWidth não-numérico → warning + ignora a chave', () => {
-    const g = ir(`connections:\n  - [a, b]\n? [a, b]\n: { style: { strokeWidth: "abc" } }\n`);
-    assert.ok(g.warnings.some(w => /strokeWidth/.test(w.msg) && /número/.test(w.msg)));
-    // Outras chaves do mesmo style ainda passam — strokeWidth foi pulado.
-    const e = g.edges[0];
-    assert.equal(e.style, undefined, 'style sem chaves válidas vira undefined');
-  });
-
-  test('style.edgePad negativo → warning', () => {
-    const g = ir(`connections:\n  - [a, b]\n? [a, b]\n: { style: { edgePad: -1 } }\n`);
-    assert.ok(g.warnings.some(w => /edgePad/.test(w.msg)));
   });
 });

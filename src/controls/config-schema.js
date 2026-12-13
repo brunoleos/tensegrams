@@ -12,7 +12,7 @@
 // default:    the value used when the user "resets" a field
 // help:       short string shown in the popover
 //
-// Overlap layers, node weights and edgeLayers are declared inline in the DSL;
+// Overlap layers and node weights are declared inline in the DSL;
 // the config carries the global knobs (pads, avoidNodes, default weight).
 
 export const SCHEMA = [
@@ -48,8 +48,6 @@ export const SCHEMA = [
   // ----- collision -----
   { path: ['collision', 'nodePad'], type: 'number', min: 0, max: 60, step: 1, default: 12,
     help: 'Folga entre nós na resolução de colisão, em unidades (1 = a borda mais fina; uma linha de texto = 16).' },
-  { path: ['collision', 'edgePad'], type: 'number', min: 0, max: 60, step: 1, default: 8,
-    help: 'Folga de arestas no roteamento que evita obstáculos, em unidades.' },
   { path: ['collision', 'avoidNodes'], type: 'boolean', default: true,
     help: 'Arestas desviam de todo nó que não é sua ponta, salvo os de uma camada de sobreposição da aresta (overlap).' },
   { path: ['collision', 'weight'], type: 'number', min: 0, max: 1, step: 0.05, default: 0.5,

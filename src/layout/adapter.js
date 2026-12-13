@@ -19,7 +19,7 @@
 //                                             //   seedAlpha: number,
 //                                             //   sceneCenter: [x, y] (centro da cena da sessão anterior),
 //                                             //   userPins: Map<id, {x, y}>
-// @property {{nodePad?: number, edgePad?: number, avoidNodes?: boolean}=} collision
+// @property {{nodePad?: number, avoidNodes?: boolean, weight?: number}=} collision
 //
 // @typedef {{x:number,y:number,width:number,height:number}} Rect
 //
