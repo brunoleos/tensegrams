@@ -51,7 +51,7 @@ teste, para poderem ser sempre garantidas.
   diagrama, ou uma referência a outro elemento ou a uma variável (seção
   3.4). O `1` é a espessura da borda mais fina; `line` é a altura de uma
   linha de texto. O pixel só existe na tela: o zoom decide quantos pixels
-  vale uma unidade. **[existe]** (2026-12-12, seção 3.4)
+  vale uma unidade. **[em revisão]** (2026-12-13: implementado só no nome — o número solto ainda é px; seção 3.4)
 - P9. **O zoom não muda o layout.** As proporções entre os elementos são as
   mesmas em qualquer aproximação; o zoom é uma câmera. Ao afastar, só se
   omite ou substitui detalhe, **por elemento**, conforme o tamanho dele na

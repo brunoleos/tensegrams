@@ -43,6 +43,42 @@ importar/apontar para este.
 bundler; única dep de runtime é `yaml`). Visão geral de arquitetura, DSL, como
 rodar e como testar em [README.md](README.md).
 
+## Fase de POC — regras do autor (valem acima de qualquer outra)
+
+1. **Tudo é corte seco.** Não há diagrama de usuário a manter. Nada de
+   compatibilidade com o passado: sem alias, sem período de transição, sem
+   aviso de migração para chave que saiu (chave desconhecida cai no aviso
+   genérico de chave desconhecida).
+2. **Antes de implementar qualquer alteração, dizer ao autor o que vai
+   quebrar e esperar a aprovação.** A lista cobre DSL, config, exemplos,
+   bancada (números de referência), testes e comportamento visível. Sem
+   aprovação explícita do corte, não começar.
+3. **Testes acompanham o corte.** Teste afetado é reescrito para a regra
+   nova; teste de comportamento que saiu é apagado. Nunca manter teste
+   velho, nem escrever teste de compatibilidade.
+4. **Premissas inegociáveis da descrição** (ESPECIFICACAO P7 e P8):
+   - *P7 — nenhuma posição absoluta.* Toda posição é relativa a OUTRO
+     ELEMENTO (nó, container, camada, região, membros). O centro da cena,
+     a origem do mundo e "a tela" não são elementos.
+   - *P8 — nenhuma dimensão em pixels, nem disfarçada.* Um número solto
+     numa medida de comprimento é um pixel com outro nome. Comprimento se
+     escreve citando uma referência de tamanho; o número só entra como
+     coeficiente dela. Vale para a descrição E para a config.
+5. **Toda DSL que sai da sessão é conferida contra P7 e P8** antes de ir
+   ao autor, ao README, a exemplo ou a teste — pelo checador automático
+   quando houver, e lida à mão. "Não deu aviso nem conflito" não basta:
+   a ferramenta só pega o que já foi programada para pegar.
+6. **Decisão é do autor; proposta é minha.** Nos registros (DECISOES,
+   ESPECIFICACAO, REQUISITOS), escrever como decisão só o que o autor
+   decidiu; o que eu propus e ele não confirmou fica marcado como proposta.
+   Ao retomar a sessão, a intenção do autor vale mais que o meu próprio
+   registro: se os dois divergem, perguntar, não seguir o registro.
+7. **Cumprir o requisito na substância, não na letra.** Renomear uma coisa
+   proibida (px → "unidade", coordenada → "deslocamento da cena") não a
+   torna permitida. Antes de marcar um requisito como **[existe]**,
+   perguntar: o autor, olhando o resultado, reconheceria o requisito
+   atendido?
+
 ## Gate obrigatório antes de qualquer push
 
 **Nunca dê `git push` sem, nesta ordem:**
@@ -109,6 +145,19 @@ comandos de verificação ou de fechar uma tarefa.
      `git rev-parse --short HEAD`.
    - Falha persistente do poll (>10 min sem mudança) = algum job
      quebrou. Investigar antes de fechar a tarefa.
+
+6. **Requisito cumprido só no nome (P8, 2026-12-13).** Implementei "sem
+   pixels" declarando que a unidade valia numericamente o px; nenhum
+   diagrama mudou, e continuei mandando regiões com `x: -300`. O autor
+   apontou. Ver a regra 7 da fase de POC.
+
+7. **Proposta minha registrada como decisão (`anchor: scene`,
+   2026-12-13).** Propus a âncora na cena, registrei e depois a tratei como
+   estabelecida, contra P7. Ver a regra 6 da fase de POC.
+
+8. **Exemplo copiado da era anterior sem conferir as premissas novas.**
+   Mandei ao autor uma DSL com números da época dos px porque ela "não
+   dava aviso". Ver a regra 5 da fase de POC.
 
 ## Objetivo e decisões
 

@@ -57,8 +57,11 @@ Decisões que ela fixou:
 - **Sem pixels (2026-12-12, premissa do autor).** Toda medida é um número
   na unidade do diagrama (`1` = a borda mais fina; `line` = uma linha de
   texto = 16) ou uma expressão com `vars:` e com o tamanho de outro nó
-  (`a.width`). A unidade vale numericamente o que o "px" valia, então nenhum
-  diagrama precisou de conversão. O nó sem `size` se ajusta ao texto, com
+  (`a.width`). **Erro meu (2026-12-13):** implementei com a unidade valendo
+  numericamente o que o "px" valia, "sem conversão" — o número solto
+  continuou sendo pixel com outro nome, e não atende a premissa. A versão
+  que vale, com o número só como coeficiente de uma referência, está em
+  revisão (ver "P8 de verdade"). O nó sem `size` se ajusta ao texto, com
   mínimo de 140 × 48 (rótulos curtos dão nós iguais, como antes). No
   navegador o texto é medido com a fonte real; fora dele (testes, bancada),
   por uma tabela fixa, para o resultado ser o mesmo em qualquer máquina. O
@@ -326,6 +329,11 @@ Mutação não é gate (custa ~15 min); rodar ao mexer no motor ou no routing.
 
 - Direto na `main`, sem PR. Cada push publica o site: o gate do `AGENTS.md`
   (unit, E2E, revisão do diff, conferir o deploy) vale a cada push.
+- Fase de POC: tudo é corte seco, e cada alteração começa por dizer ao
+  autor o que vai quebrar, para ele aprovar (regras completas no
+  `AGENTS.md`, "Fase de POC").
+- A âncora `scene` (2026-12-12) e a equivalência unidade = px foram
+  propostas minhas registradas como decisão; ambas contrariavam P7/P8.
 
 ## Decisões que continuam valendo
 
