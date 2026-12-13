@@ -25,12 +25,13 @@ import {
   ON_HIDDEN_VALUES,
 } from './attr-set.js';
 import { didYouMean } from './diagnostics.js';
-import { parseRegion, parseNodeRegions, resolveNodeRegions, MIGRATED_NODE_ATTRS } from './regions-ir.js';
+import { parseRegion, parseNodeRegions, resolveNodeRegions } from './regions-ir.js';
 import { resolveMeasures } from './measures.js';
+import { CONTAINER_PADDING } from './text-metrics.js';
 import { SHAPES, SIDES_RANGE } from '../shapes/outline.js';
 
 const DEFAULT_NODE_SIZE = { width: 140, height: 48 };
-const DEFAULT_CONTAINER_PADDING = 24;
+const DEFAULT_CONTAINER_PADDING = CONTAINER_PADDING;
 
 export function buildIR(parsed) {
   const ir = {
@@ -60,10 +61,6 @@ export function buildIR(parsed) {
 
   // --- options ---
   for (const [k, v] of Object.entries(parsed.options || {})) {
-    if (k === 'routing') {
-      ir.warnings.push({ line: 0, msg: ROUTING_GONE.routing });
-      continue;
-    }
     if (!OPTION_KEYS.has(k)) {
       ir.warnings.push({ line: 0, msg: `options.${k} desconhecido${didYouMean(k, [...OPTION_KEYS])}` });
       continue;
@@ -213,35 +210,8 @@ function makeNode(id, label, line, ir) {
   };
 }
 
-// `nodeLayers` saiu em 2026-12-07 (ESPECIFICACAO S1–S5, corte seco): o
-// padrão virou "nada se sobrepõe". Aviso específico, para migrar.
-const NODE_LAYERS_GONE = 'nodeLayers saiu: nós não se sobrepõem por padrão. Use overlap: [camada] para liberar sobreposição entre nós da mesma camada, e weight: 0..1 para quem cede mais (0 cede tudo, 1 não cede)';
-// O routing físico antigo (src/routing/physics, F-0017) saiu em 2026-12-13
-// (corte seco): as chaves que só ele lia viram aviso.
-const ROUTING_GONE = {
-  routing: 'options.routing saiu com o routing físico antigo: as arestas são sempre roteadas pelo roteador escolhido, com desvio de nós (A*)',
-  snap: 'snap no nó saiu com o routing físico antigo: o roteador escolhe onde a aresta toca o nó (na aresta, snap: off continua valendo)',
-  snapGroups: 'snapGroups saiu com o routing físico antigo: o roteador escolhe onde a aresta toca o nó',
-  edgeLayers: 'edgeLayers saiu com o routing físico antigo: arestas não se repelem entre si',
-  style: 'style saiu com o routing físico antigo: use thickness para a espessura da aresta',
-  endpoints: 'endpoints saiu com o routing físico antigo: o roteador escolhe onde a aresta toca o nó',
-};
-const EDGE_NODE_LAYERS_GONE = 'nodeLayers saiu: a aresta desvia de todo nó que não é sua ponta. Use overlap: [camada] para deixá-la passar sobre os nós dessa camada';
-
 function applyNodeAttrs(node, attrs, line, ir) {
   for (const [k, v] of Object.entries(attrs)) {
-    if (k === 'nodeLayers') {
-      ir.warnings.push({ line, msg: `"${node.id}": ${NODE_LAYERS_GONE}` });
-      continue;
-    }
-    if (k === 'snap' || k === 'snapGroups') {
-      ir.warnings.push({ line, msg: `"${node.id}": ${ROUTING_GONE[k]}` });
-      continue;
-    }
-    if (MIGRATED_NODE_ATTRS[k]) {
-      ir.warnings.push({ line, msg: `"${node.id}": ${MIGRATED_NODE_ATTRS[k]}` });
-      continue;
-    }
     if (!NODE_ATTRS.has(k)) {
       ir.warnings.push({
         line,
@@ -354,14 +324,6 @@ function makeEdge(a, b, key, canonical, line) {
 
 function applyEdgeAttrs(edge, attrs, line, ir) {
   for (const [k, v] of Object.entries(attrs)) {
-    if (k === 'nodeLayers') {
-      ir.warnings.push({ line, msg: `aresta [${edge.source}, ${edge.target}]: ${EDGE_NODE_LAYERS_GONE}` });
-      continue;
-    }
-    if (k === 'edgeLayers' || k === 'style' || k === 'endpoints') {
-      ir.warnings.push({ line, msg: `aresta ${edgeName(edge)}: ${ROUTING_GONE[k]}` });
-      continue;
-    }
     if (!EDGE_ATTRS.has(k)) {
       ir.warnings.push({
         line,

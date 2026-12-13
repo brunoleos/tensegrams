@@ -16,8 +16,8 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const PAIR = `
 connections:
   - [a, b]
-a: { size: [80, 40] }
-b: { size: [80, 40] }
+a: { size: [5 * line, 2.5 * line] }
+b: { size: [5 * line, 2.5 * line] }
 `;
 
 function dragTo(s, id, x, y, ticks = 30) {
@@ -84,8 +84,8 @@ describe('v2 — soltar um nó arrastado', () => {
 
 describe('v2 — live.collision: false', () => {
   const STACK = `
-a: { size: [80, 40] }
-b: { size: [80, 40] }
+a: { size: [5 * line, 2.5 * line] }
+b: { size: [5 * line, 2.5 * line] }
 `;
   const seedPositions = new Map([
     ['a', { x: 0, y: 0, width: 80, height: 40 }],

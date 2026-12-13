@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { parse } from '../../src/dsl/parser.js';
 import { buildIR } from '../../src/dsl/ir.js';
 import { startLayoutV2 } from '../../src/layout/compile-world.js';
+import { LINE, NODE_MIN } from '../../src/dsl/text-metrics.js';
 
 const run = (src, opts = {}) => {
   const s = startLayoutV2(buildIR(parse(src)), opts);
@@ -13,6 +14,8 @@ const run = (src, opts = {}) => {
   return s;
 };
 const center = (s, id) => { const r = s.positions.get(id); return [r.x + r.width / 2, r.y + r.height / 2]; };
+// Vértices em linhas de texto → texto da DSL (P8).
+const inLines = (pts) => `[${pts.map(([x, y]) => `[${x} * line, ${y} * line]`).join(', ')}]`;
 
 describe('ordem (6.5)', () => {
   // Declarados fora de ordem no YAML e ligados em estrela: o motor os
@@ -57,7 +60,7 @@ b: { region: nivel, order: 2 }
 describe('anel rígido ancorado num nó (R3a, R6)', () => {
   const SRC = `
 regions:
-  anel: { shape: ring, r: [200, 240], anchor: hub, k: rigid }
+  anel: { shape: ring, r: [12.5 * line, 15 * line], anchor: hub, k: rigid }
 connections:
   - [hub, a]
   - [hub, b]
@@ -80,11 +83,11 @@ b: { region: anel }
 describe('deslocamento a partir de um nó (R6, P7)', () => {
   test('pontos presos ao mesmo nó valem como declarados, sem se ampliar', () => {
     // Com a âncora no centro de todos os nós (que inclui os próprios nós
-    // posicionados), x 0 e x 300 saíam a 600 um do outro.
+    // posicionados), x 0 e x 19 linhas saíam a 38 linhas um do outro.
     const s = run(`
 regions:
-  p: { shape: point, x: 0, y: 200, anchor: o, k: rigid }
-  q: { shape: point, x: 300, y: 300, anchor: o, k: rigid }
+  p: { shape: point, x: 0, y: 12.5 * line, anchor: o, k: rigid }
+  q: { shape: point, x: 19 * line, y: 19 * line, anchor: o, k: rigid }
 connections:
   - [a, b]
 a: { region: p }
@@ -92,8 +95,8 @@ b: { region: q }
 o: {}
 `);
     const [ax, ay] = center(s, 'a'), [bx, by] = center(s, 'b'), [ox, oy] = center(s, 'o');
-    assert.ok(Math.abs(ax - ox) < 1 && Math.abs(ay - oy - 200) < 1, `a em (${ax - ox}, ${ay - oy}) de o`);
-    assert.ok(Math.abs(bx - ox - 300) < 1 && Math.abs(by - oy - 300) < 1, `b em (${bx - ox}, ${by - oy}) de o`);
+    assert.ok(Math.abs(ax - ox) < 1 && Math.abs(ay - oy - 12.5 * LINE) < 1, `a em (${ax - ox}, ${ay - oy}) de o`);
+    assert.ok(Math.abs(bx - ox - 19 * LINE) < 1 && Math.abs(by - oy - 19 * LINE) < 1, `b em (${bx - ox}, ${by - oy}) de o`);
   });
 });
 
@@ -101,7 +104,7 @@ describe('repelir com targets: all (R2)', () => {
   test('área proibida rígida presa a um nó: nenhum centro de nó fica dentro dela', () => {
     const s = run(`
 regions:
-  proibida: { shape: rect, w: 300, h: 300, y: -400, anchor: o, effect: repel, targets: all, k: rigid, reach: 0 }
+  proibida: { shape: rect, w: 19 * line, h: 19 * line, y: -25 * line, anchor: o, effect: repel, targets: all, k: rigid, reach: 0 }
 connections:
   - [a, b]
   - [b, c]
@@ -111,18 +114,18 @@ b: {}
 c: {}
 o: {}
 `);
-    // A área fica 400 acima de o, que não está nela.
+    // A área (19 × 19 linhas) fica 25 linhas acima de o, que não está nela.
     const cs = ['a', 'b', 'c'].map((id) => center(s, id));
-    const [ox, oy] = center(s, 'o'), mx = ox, my = oy - 400;
+    const [ox, oy] = center(s, 'o'), mx = ox, my = oy - 25 * LINE, half = 9.5 * LINE;
     for (const [x, y] of cs) {
-      assert.ok(!(Math.abs(x - mx) < 150 - 0.5 && Math.abs(y - my) < 150 - 0.5), `nó em (${x - mx}, ${y - my}) do centro`);
+      assert.ok(!(Math.abs(x - mx) < half - 0.5 && Math.abs(y - my) < half - 0.5), `nó em (${x - mx}, ${y - my}) do centro`);
     }
   });
   test('com força: empurra para longe da âncora contra o atrator central', () => {
     const near = (k) => {
       const s = run(`
 regions:
-  r: { shape: point, effect: repel, k: ${k}, reach: 400, anchor: hub, targets: all }
+  r: { shape: point, effect: repel, k: ${k}, reach: 25 * line, anchor: hub, targets: all }
 hub: {}
 a: {}
 `);
@@ -143,11 +146,11 @@ describe('atrator central no perfil linear limitado (R1)', () => {
 });
 
 describe('regiões, âncoras e nós fixados na sessão', () => {
-  const pinAt = (id, cx, cy) => ({ live: { userPins: new Map([[id, { x: cx - 70, y: cy - 24 }]]) } });
+  const pinAt = (id, cx, cy) => ({ live: { userPins: new Map([[id, { x: cx - NODE_MIN.width / 2, y: cy - NODE_MIN.height / 2 }]]) } });
   test('a região não age sobre o próprio nó que a ancora (senão ele foge dela)', () => {
     const s = run(`
 regions:
-  r: { shape: point, effect: repel, k: 8, reach: 300, anchor: hub, targets: all }
+  r: { shape: point, effect: repel, k: 8, reach: 19 * line, anchor: hub, targets: all }
 connections:
   - [hub, a]
 hub: {}
@@ -161,7 +164,7 @@ a: {}
   test('fixar vence a regra rígida: o nó fixado na sessão não é movido', () => {
     const s = run(`
 regions:
-  linha: { shape: line, y: 300, anchor: b, k: rigid }
+  linha: { shape: line, y: 19 * line, anchor: b, k: rigid }
 connections:
   - [a, b]
 a: { region: linha }
@@ -170,15 +173,15 @@ c: { region: linha }
 `, pinAt('a', 0, 0));
     const [x, y] = center(s, 'a');
     assert.ok(Math.abs(x) < 1e-6 && Math.abs(y) < 1e-6, `a foi para ${x}, ${y}`);
-    // c (livre) cumpre a regra: fica 300 abaixo de b.
-    assert.ok(Math.abs(center(s, 'c')[1] - center(s, 'b')[1] - 300) < 1e-3);
+    // c (livre) cumpre a regra: fica 19 linhas abaixo de b.
+    assert.ok(Math.abs(center(s, 'c')[1] - center(s, 'b')[1] - 19 * LINE) < 1e-3);
   });
   test('ponto rígido ancorado num nó: posição relativa exata, e a cena não desliza', () => {
     const s = run(`
 connections:
   - [hub, m]
 hub: {}
-m: { region: { shape: point, x: 200, anchor: hub, k: rigid } }
+m: { region: { shape: point, x: 12.5 * line, anchor: hub, k: rigid } }
 n: {}
 `);
     const [hx, hy] = center(s, 'hub'), [mx, my] = center(s, 'm');
@@ -196,7 +199,7 @@ n: {}
     const s = run(`
 regions:
   n1: { shape: line, y: 0, anchor: members, k: rigid }
-  n2: { shape: line, y: 160, anchor: { region: n1 }, k: rigid }
+  n2: { shape: line, y: 10 * line, anchor: { region: n1 }, k: rigid }
 connections:
   - [a, c]
   - [b, d]
@@ -212,29 +215,29 @@ d: { region: n2 }
   test('âncora em outra região: apoia-se no ponto de referência dela', () => {
     const s = run(`
 regions:
-  n1: { shape: line, y: 100, anchor: hub, k: rigid }
-  n2: { shape: line, y: 60, anchor: { region: n1 }, k: rigid }
+  n1: { shape: line, y: 6 * line, anchor: hub, k: rigid }
+  n2: { shape: line, y: 4 * line, anchor: { region: n1 }, k: rigid }
 hub: {}
 a: { region: n1 }
 c: { region: n2 }
 `);
     const y = (id) => center(s, id)[1];
-    assert.ok(Math.abs(y('a') - y('hub') - 100) < 1e-3, `a a ${y('a') - y('hub')}`);
-    assert.ok(Math.abs(y('c') - y('hub') - 160) < 1e-3, `c a ${y('c') - y('hub')}`);
+    assert.ok(Math.abs(y('a') - y('hub') - 6 * LINE) < 1e-3, `a a ${y('a') - y('hub')}`);
+    assert.ok(Math.abs(y('c') - y('hub') - 10 * LINE) < 1e-3, `c a ${y('c') - y('hub')}`);
   });
 });
 
 describe('regra rígida: ação e reação com a âncora', () => {
   // Um nó grande espremido entre a âncora e um nó preso rigidamente a ela
-  // (não cabe: precisa de 240 e a reta fica a 150). Sem reação na âncora, o
+  // (não cabe: precisa de 15 linhas e a reta fica a 9,5). Sem reação na âncora, o
   // nó preso empurra o grande, o grande empurra a âncora e a regra repõe o
   // nó preso de graça: o conjunto se autopropulsiona e a cena foge.
   const SRC = `
 regions:
-  baixo: { shape: line, y: 150, anchor: hub, k: rigid }
+  baixo: { shape: line, y: 9.5 * line, anchor: hub, k: rigid }
 hub: {}
 e: { region: baixo }
-grande: { size: [200, 160] }
+grande: { size: [12.5 * line, 10 * line] }
 `;
   const jam = () => new Map([
     ['hub', { x: -70, y: -24, width: 140, height: 48 }],
@@ -251,28 +254,29 @@ grande: { size: [200, 160] }
     const m1 = mid();
     assert.ok(Math.hypot(m1[0] - m0[0], m1[1] - m0[1]) < 150, `a cena andou ${Math.hypot(m1[0] - m0[0], m1[1] - m0[1])}`);
     // e a regra continua valendo
-    assert.ok(Math.abs(center(s, 'e')[1] - center(s, 'hub')[1] - 150) < 1e-3);
+    assert.ok(Math.abs(center(s, 'e')[1] - center(s, 'hub')[1] - 9.5 * LINE) < 1e-3);
   });
 
   test('a correção é repartida: nó e âncora andam em sentidos opostos (pesos iguais, metade cada)', () => {
     const s = startLayoutV2(buildIR(parse(`
 regions:
-  baixo: { shape: line, y: 100, anchor: hub, k: rigid }
+  baixo: { shape: line, y: 6 * line, anchor: hub, k: rigid }
 hub: {}
 e: { region: baixo }
 `)), { live: { seedPositions: new Map([
       ['hub', { x: -70, y: -24, width: 140, height: 48 }],
-      ['e', { x: 200, y: 276, width: 140, height: 48 }],   // 300 abaixo: sobram 200
+      ['e', { x: 200, y: 276, width: 140, height: 48 }],   // centro 300 abaixo: sobram 300 − 6 linhas
     ]), seedAlpha: 0, warmKick: 0, center: 0 } });
     s.tick();
-    assert.ok(Math.abs(center(s, 'hub')[1] - 100) < 1e-6, `hub em ${center(s, 'hub')[1]}`);
-    assert.ok(Math.abs(center(s, 'e')[1] - 200) < 1e-6, `e em ${center(s, 'e')[1]}`);
+    const half = (300 - 6 * LINE) / 2;
+    assert.ok(Math.abs(center(s, 'hub')[1] - half) < 1e-6, `hub em ${center(s, 'hub')[1]}`);
+    assert.ok(Math.abs(center(s, 'e')[1] - (300 - half)) < 1e-6, `e em ${center(s, 'e')[1]}`);
   });
 
   test('âncora com weight 1 não recua: o nó faz a correção inteira', () => {
     const s = startLayoutV2(buildIR(parse(`
 regions:
-  baixo: { shape: line, y: 100, anchor: hub, k: rigid }
+  baixo: { shape: line, y: 6 * line, anchor: hub, k: rigid }
 hub: { weight: 1 }
 e: { region: baixo, weight: 0 }
 `)), { live: { seedPositions: new Map([
@@ -281,21 +285,21 @@ e: { region: baixo, weight: 0 }
     ]), seedAlpha: 0, warmKick: 0, center: 0 } });
     s.tick();
     assert.ok(Math.abs(center(s, 'hub')[1]) < 1e-6, `hub em ${center(s, 'hub')[1]}`);
-    assert.ok(Math.abs(center(s, 'e')[1] - 100) < 1e-6, `e em ${center(s, 'e')[1]}`);
+    assert.ok(Math.abs(center(s, 'e')[1] - 6 * LINE) < 1e-6, `e em ${center(s, 'e')[1]}`);
   });
 
   test('âncora arrastada não recua: o nó preso a acompanha por inteiro', () => {
     const s = run(`
 regions:
-  baixo: { shape: line, y: 100, anchor: hub, k: rigid }
+  baixo: { shape: line, y: 6 * line, anchor: hub, k: rigid }
 hub: {}
 e: { region: baixo }
 `, { live: { interactionMode: 'flow' } }); // no modo padrão (frozen) os outros nós ficam parados durante o arrasto
     const h = { ...s.positions.get('hub') };
     s.update({ drag: { id: 'hub', x: h.x + 300, y: h.y + 200 } });
     s.tick();
-    assert.ok(Math.abs(center(s, 'hub')[1] - (h.y + 200 + 24)) < 1e-6);
-    assert.ok(Math.abs(center(s, 'e')[1] - center(s, 'hub')[1] - 100) < 1e-6);
+    assert.ok(Math.abs(center(s, 'hub')[1] - (h.y + 200 + h.height / 2)) < 1e-6);
+    assert.ok(Math.abs(center(s, 'e')[1] - center(s, 'hub')[1] - 6 * LINE) < 1e-6);
     s.update({ release: 'hub' });
   });
 
@@ -328,10 +332,12 @@ describe('polígono no motor (R4)', () => {
     return inside;
   };
   test('rígido de atrair ancorado num nó: o membro fica dentro do L', () => {
-    const L = [[200, -100], [500, -100], [500, 0], [300, 0], [300, 300], [200, 300]];
+    // L em linhas de texto (P8); para conferir, em unidades
+    const Lc = [[12, -6], [31, -6], [31, 0], [19, 0], [19, 19], [12, 19]];
+    const L = Lc.map(([x, y]) => [x * LINE, y * LINE]);
     const s = run(`
 regions:
-  ele: { shape: polygon, points: ${JSON.stringify(L)}, anchor: hub, k: rigid }
+  ele: { shape: polygon, points: ${inLines(Lc)}, anchor: hub, k: rigid }
 connections:
   - [hub, a]
   - [hub, b]
@@ -345,10 +351,11 @@ b: {}
     assert.ok(near, `a em (${ax - hx}, ${ay - hy}) do hub, fora do L`);
   });
   test('rígido de repelir com targets: all: nenhum centro de nó dentro do triângulo', () => {
-    const T = [[-200, -150], [200, -150], [0, 150]];
+    const Tc = [[-12, -9], [12, -9], [0, 9]]; // em linhas
+    const T = Tc.map(([x, y]) => [x * LINE, y * LINE]);
     const s = run(`
 regions:
-  proibida: { shape: polygon, points: ${JSON.stringify(T.map(([x, y]) => [x, y - 400]))}, anchor: o, effect: repel, targets: all, k: rigid, reach: 0 }
+  proibida: { shape: polygon, points: ${inLines(Tc.map(([x, y]) => [x, y - 25]))}, anchor: o, effect: repel, targets: all, k: rigid, reach: 0 }
 connections:
   - [a, b]
   - [b, c]
@@ -360,7 +367,7 @@ c: {}
 d: {}
 o: {}
 `);
-    const [ox, oy] = center(s, 'o'), sx = ox, sy = oy - 400;
+    const [ox, oy] = center(s, 'o'), sx = ox, sy = oy - 25 * LINE;
     for (const id of ['a', 'b', 'c', 'd']) {
       const [x, y] = center(s, id);
       assert.ok(!inPoly(T.map(([px, py]) => [px * 0.999, py * 0.999]), x - sx, y - sy), `${id} em (${x - sx}, ${y - sy}) dentro`);

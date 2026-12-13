@@ -1,7 +1,7 @@
 // Expressões de medida (src/dsl/expr.js; ESPECIFICACAO 3.4).
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseExpr, evaluate, toTree, refsOf, AUTO } from '../../src/dsl/expr.js';
+import { parseExpr, evaluate, toTree, refsOf, AUTO, dimensionOf } from '../../src/dsl/expr.js';
 
 const env = { line: 16, col: 9, 'a.width': 140, 'a.height': 48, 'my-node.width': 200 };
 const resolve = (name, prop) => {
@@ -55,5 +55,38 @@ describe('expressões de medida', () => {
   test('refsOf lista as referências usadas', () => {
     assert.deepEqual(refsOf(parseExpr('a.width + max(col, line) * 2')),
       [{ name: 'a', prop: 'width' }, { name: 'col', prop: null }, { name: 'line', prop: null }]);
+  });
+});
+
+// Análise dimensional (P8): 1 = comprimento, 0 = coeficiente, null = zero.
+describe('dimensionOf', () => {
+  const dims = { line: 1, col: 1, n: 0, 'a.width': 1 };
+  const dimOf = (name, prop) => dims[prop ? `${name}.${prop}` : name];
+  const dimOfSrc = (src) => dimensionOf(toTree(src), dimOf);
+  test('número é coeficiente; line, variável de comprimento e tamanho de nó são comprimento', () => {
+    assert.equal(dimOfSrc('3'), 0);
+    assert.equal(dimOfSrc('line'), 1);
+    assert.equal(dimOfSrc('col'), 1);
+    assert.equal(dimOfSrc('a.width'), 1);
+    assert.equal(dimOfSrc('n'), 0);
+  });
+  test('* soma e / subtrai dimensões; - unário mantém', () => {
+    assert.equal(dimOfSrc('3 * line'), 1);
+    assert.equal(dimOfSrc('n * col'), 1);
+    assert.equal(dimOfSrc('line * line'), 2);
+    assert.equal(dimOfSrc('a.width / line'), 0);
+    assert.equal(dimOfSrc('-(2 * line)'), 1);
+  });
+  test('+, -, min e max só juntam a mesma dimensão', () => {
+    assert.equal(dimOfSrc('col + 2 * line'), 1);
+    assert.equal(dimOfSrc('max(a.width, 4 * line)'), 1);
+    assert.throws(() => dimOfSrc('2 * line + 4'), /número solto/);
+    assert.throws(() => dimOfSrc('line - 1'), /número solto/);
+    assert.throws(() => dimOfSrc('min(line, 3)'), /número solto/);
+  });
+  test('o zero literal vale em qualquer dimensão', () => {
+    assert.equal(dimOfSrc('0'), null);
+    assert.equal(dimOfSrc('line + 0'), 1);
+    assert.equal(dimOfSrc('0 * line'), null);
   });
 });

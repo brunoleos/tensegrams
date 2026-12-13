@@ -43,8 +43,8 @@ describe('warm restart — nó novo sem vizinho posicionado', () => {
   const BASE = `
 connections:
   - [a, b]
-a: { size: [40, 30] }
-b: { size: [40, 30] }
+a: { size: [2.5 * line, 2 * line] }
+b: { size: [2.5 * line, 2 * line] }
 `;
   const PLUS = BASE + 'z: { size: [40, 30] }\n';
   const rect = (cx, cy) => ({ x: cx - 20, y: cy - 15, width: 40, height: 30 });

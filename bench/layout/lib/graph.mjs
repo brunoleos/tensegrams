@@ -16,8 +16,10 @@
 //                                              // se ausente, deriveContainers() calcula)
 // }
 
-export const HEADER = 22;        // src/layout/adapters/live/container-geometry.js:17
-export const DEFAULT_PAD = 24;   // padding default de container (motor live)
+import { CONTAINER_HEADER, CONTAINER_PADDING } from '../../../src/dsl/text-metrics.js';
+
+export const HEADER = CONTAINER_HEADER;       // o mesmo do motor
+export const DEFAULT_PAD = CONTAINER_PADDING; // padding default de container (motor)
 
 export function graphFromIR(ir) {
   const childIdSet = new Set(ir.nodes.filter((n) => n.parent).map((n) => n.parent));

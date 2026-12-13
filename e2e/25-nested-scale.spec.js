@@ -10,12 +10,12 @@ connections:
   - [b, c]
   - [c, d]
 
-fora: { label: Fora, size: [140, 48] }
-caixa: { label: Caixa, size: [260, 200] }
-a: { parent: caixa, label: A, size: [140, 48] }
-b: { parent: caixa, label: B, size: [140, 48] }
-c: { parent: caixa, label: C, size: [140, 48] }
-d: { parent: caixa, label: D, size: [140, 48] }
+fora: { label: Fora, size: [9 * line, 3 * line] }
+caixa: { label: Caixa, size: [16 * line, 12.5 * line] }
+a: { parent: caixa, label: A, size: [9 * line, 3 * line] }
+b: { parent: caixa, label: B, size: [9 * line, 3 * line] }
+c: { parent: caixa, label: C, size: [9 * line, 3 * line] }
+d: { parent: caixa, label: D, size: [9 * line, 3 * line] }
 `;
 
 const box = (page, id) => page.locator(`g.node[data-id="${id}"] > .node-rect`).boundingBox();
@@ -43,7 +43,7 @@ test.describe('escala aninhada', () => {
       expect(r.y + r.height).toBeLessThanOrEqual(caixa.y + caixa.height + 0.5);
     }
     // o container tem o tamanho declarado, na mesma escala do nó de fora
-    expect(caixa.width / fora.width).toBeCloseTo(260 / 140, 1);
+    expect(caixa.width / fora.width).toBeCloseTo(16 / 9, 1);
   });
 
   test('arrastar um filho não move o container nem o nó de fora', async ({ page, viewport }) => {

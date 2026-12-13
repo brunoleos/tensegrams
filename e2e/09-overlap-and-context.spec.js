@@ -10,18 +10,17 @@ test.describe('config placeholder', () => {
     expect(ph).toContain('live:');
     expect(ph).toContain('damping');
     expect(ph).toContain('collision:');
-    expect(ph).toContain('nodePad');
-    expect(ph).not.toContain('edgePad');
+    expect(ph).toContain('nodePad: 0.75 * line');
   });
 });
 
-test.describe('chaves que saíram da config', () => {
-  test('routing e collision.edgePad avisam (⚠), sem virar erro', async ({ page }) => {
+test.describe('comprimento da config sem referência (P8)', () => {
+  test('nodePad em número solto avisa (⚠) e vale o padrão, sem virar erro', async ({ page }) => {
     await gotoFresh(page);
-    await setConfig(page, 'routing:\n  engine: physics\ncollision:\n  edgePad: 6\n');
+    await setConfig(page, 'collision:\n  nodePad: 12  # p8: de propósito\n');
     const bar = page.locator('#errors');
-    await expect(bar).toContainText('routing saiu');
-    await expect(bar).toContainText('edgePad saiu');
+    await expect(bar).toContainText('collision.nodePad');
+    await expect(bar).toContainText('número solto');
     await expect(bar).toHaveClass(/has-warnings/);
     await expect(bar).not.toHaveClass(/has-errors/);
   });

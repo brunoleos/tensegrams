@@ -60,14 +60,30 @@ Decisões que ela fixou:
   (`a.width`). **Erro meu (2026-12-13):** implementei com a unidade valendo
   numericamente o que o "px" valia, "sem conversão" — o número solto
   continuou sendo pixel com outro nome, e não atende a premissa. A versão
-  que vale, com o número só como coeficiente de uma referência, está em
-  revisão (ver "P8 de verdade"). O nó sem `size` se ajusta ao texto, com
-  mínimo de 140 × 48 (rótulos curtos dão nós iguais, como antes). No
+  que vale está em "P8 de verdade" (abaixo). O nó sem `size` se ajusta ao
+  texto, com mínimo de 9 × 3 linhas (rótulos curtos dão nós iguais). No
   navegador o texto é medido com a fonte real; fora dele (testes, bancada),
   por uma tabela fixa, para o resultado ser o mesmo em qualquer máquina. O
   tamanho de um nó não cita container com filhos nem fecha ciclo. A borda
   padrão passou de 1,5 para 1 (é a unidade); `border` e `thickness` são
-  desenhados. Config continua só com números, na mesma unidade.
+  desenhados.
+- **P8 de verdade (2026-12-13, decisão do autor; corte seco).** Um número
+  solto num comprimento é pixel disfarçado. Todo comprimento cita `line`,
+  `id.width`/`id.height` ou uma variável que cite um deles; o número só
+  entra como coeficiente. A conta é conferida por dimensão (`2 * line + 4`
+  avisa); espessura é número puro, em bordas; `0` vale em qualquer lugar.
+  Vale também para a config (`nodePad: 0.75 * line`, `cornerRadius: 0.5 *
+  line`, `centerReach: 125 * line`; o painel edita o coeficiente) e para as
+  constantes do motor (mínimo do nó 9 × 3 linhas = 144 × 48, era 140 × 48;
+  cabeçalho e folga de container 1,5 linha = 24, era 22 e 24). Saíram todos
+  os avisos de migração (`nodeLayers`, `pin`, `constraint`, `attractTo`,
+  `repelFrom`, `anchor: scene`, `snap`/`snapGroups`, `edgeLayers`, `style`,
+  `endpoints`, `options.routing`, `collision.edgePad`): caem no aviso de
+  chave desconhecida, ou em nada. O checador `tests/docs/p8-guard.test.js`
+  varre toda DSL do repositório. Bancada antes/depois (`fe87bd7` × esta
+  mudança, live): 0 sobreposições nos dois; cruzamentos `syn:30` 30 → 31,
+  `syn:100` 442 → 427, `syn:300` 5935 → 6127; deslocamento após edição
+  igual dentro do ruído (`syn:100` 2,5 → 1,5; `ex:containers` 4,5 → 4,6).
 - **Escala aninhada (2026-12-12, decisão do autor; corte seco).** Um
   container com filhos é um subdiagrama: `src/layout/nested.js` roda o motor
   uma vez por nível, com os filhos diretos como corpos simples, e enquadra
@@ -276,12 +292,12 @@ mesmo alvo parado do atrator central (R6a). Saiu no mesmo dia (abaixo).
 
 ### Corte de `anchor: scene` (2026-12-13)
 
-`anchor: scene` saiu, em corte seco: avisa com a migração e a região é
-ignorada. O autor apontou que pontos `x`/`y` a partir da cena violam P7:
+`anchor: scene` saiu, em corte seco (sem aviso de migração desde o corte
+do P8: `scene` é só um id de nó que não existe, e a região é ignorada). O autor apontou que pontos `x`/`y` a partir da cena violam P7:
 toda posição é relativa a OUTRO ELEMENTO, e o centro da cena não é um
 elemento — deslocamentos a partir dele são coordenadas disfarçadas. A
 âncora `scene` tinha sido proposta minha, não decisão do autor. "Fixo em
-relação a outro nó" continua: `{ shape: point, x: 300, anchor: a, k: rigid }`.
+relação a outro nó" continua: `{ shape: point, x: 1.5 * a.width, anchor: a, k: rigid }`.
 
 Duas consequências:
 - Região sem elemento onde se apoiar neste desenho (members sem membros,

@@ -12,11 +12,13 @@
 
 import { SHAPES, SIDES_RANGE, fitScale } from '../shapes/outline.js';
 
-export const LINE = 16;        // altura de uma linha de texto (unidades)
-export const FONT = 13;        // tamanho da fonte do rótulo (unidades)
+// A única razão fixa do tema: uma linha de texto vale 16 bordas finas.
+// Todo outro comprimento interno é escrito a partir dela (P8).
+export const LINE = 16;        // altura de uma linha de texto, em bordas
+export const FONT = (13 / 16) * LINE; // tamanho da fonte do rótulo
 export const NODE_PAD = LINE;  // margem do texto à borda do nó, de cada lado
 // Tamanho mínimo do nó automático: rótulos curtos dão nós iguais.
-export const NODE_MIN = { width: 140, height: 3 * LINE };
+export const NODE_MIN = { width: 9 * LINE, height: 3 * LINE };
 
 const NARROW = new Set("iljI.,:;'|!".split(''));
 const SEMI = new Set('ftr()[]{}- "/\\*'.split(''));
@@ -79,11 +81,13 @@ export function autoNodeSize(label, shape = 'rect', sides) {
 // de onde eles estão — o conteúdo é reduzido para caber. Cresce com a raiz
 // do número de filhos, proporção 5:3 mais o cabeçalho, e nunca é mais
 // estreito que o título.
-export const CONTAINER_HEADER = 22;
+export const CONTAINER_HEADER = 1.5 * LINE;
+export const CONTAINER_PADDING = 1.5 * LINE; // folga interna padrão do container
+export const TITLE_FONT = (11 / 16) * LINE; // fonte do título do container
 export function autoContainerSize(childCount, label = '') {
   const n = Math.max(1, childCount | 0);
   const byCount = NODE_MIN.width * (1 + Math.sqrt(n));
-  const byTitle = textWidth(String(label).toUpperCase(), 11) + 2 * NODE_PAD;
+  const byTitle = textWidth(String(label).toUpperCase(), TITLE_FONT) + 2 * NODE_PAD;
   const width = Math.ceil(Math.max(byCount, byTitle) / 2) * 2;
   const height = Math.ceil((byCount * 0.6 + CONTAINER_HEADER) / 2) * 2;
   return { width, height };

@@ -51,8 +51,8 @@ const ALIGNED = `
 connections:
   - [a, b]
 a: { label: A }
-m: { label: M, region: { shape: point, x: 200, anchor: a, k: rigid } }
-b: { label: B, region: { shape: point, x: 400, anchor: a, k: rigid } }
+m: { label: M, region: { shape: point, x: 12.5 * line, anchor: a, k: rigid } }
+b: { label: B, region: { shape: point, x: 25 * line, anchor: a, k: rigid } }
 `;
 
 test.describe('M4 — arestas desviam de nós, por padrão', () => {
@@ -81,7 +81,7 @@ test.describe('M4 — arestas desviam de nós, por padrão', () => {
 connections:
   - [a, b]
 a: { label: A }
-b: { label: B, region: { shape: point, x: 600, anchor: a, k: rigid } }
+b: { label: B, region: { shape: point, x: 37.5 * line, anchor: a, k: rigid } }
 m: { label: M }
 `);
     await selectRouter(page, 'straight');

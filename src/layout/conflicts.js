@@ -16,10 +16,11 @@
 
 import { STRIDE, X, Y, INV_MASS, HALF_W, HALF_H } from '../physics/world.js';
 import { layersIntersect } from '../physics/collision.js';
+import { LINE } from '../dsl/text-metrics.js';
 
 // Folga do que conta como "não vale": o motor assenta perto, não exatamente,
 // do alvo. Na unidade do mundo (1 = borda mais fina).
-export const TOLERANCE = 2;
+export const TOLERANCE = LINE / 8;
 
 export function findConflicts(world, { rigidRules = [], orderRules = [], slotToNode, collision = true }) {
   const d = world.data, alive = world.alive;

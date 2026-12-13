@@ -15,7 +15,9 @@
 // Este módulo é puro (geometria e perfil); o motor monta os contribuintes em
 // compile-world.js.
 
-export const DEFAULT_REACH = 120;
+import { LINE } from '../dsl/text-metrics.js';
+
+export const DEFAULT_REACH = 7.5 * LINE;
 export const DEFAULT_K = 4;
 const EPS = 1e-9;
 

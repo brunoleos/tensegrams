@@ -20,7 +20,7 @@ c: { label: C }
   });
 
   // Não há posição absoluta: fixar é em relação a outro nó (ponto rígido
-  // ancorado). b fica exatamente a (380, 170) de a.
+  // ancorado). b fica exatamente a (24, 10,5) linhas de a (linha = 16).
   test('ponto rígido ancorado num nó mantém a posição relativa', async ({ page }) => {
     await gotoFresh(page);
     await setDSL(page, `
@@ -28,7 +28,7 @@ a:
   label: A
 b:
   label: B
-  region: { shape: point, x: 380, y: 170, anchor: a, k: rigid }
+  region: { shape: point, x: 24 * line, y: 10.5 * line, anchor: a, k: rigid }
 `);
     await waitSettled(page);
     // Refit so both far-apart pins are inside the viewport (off-screen
@@ -37,8 +37,8 @@ b:
     await page.waitForTimeout(120);
     const a = await nodeBox(page, 'a');
     const b = await nodeBox(page, 'b');
-    expect(b.x - a.x).toBeCloseTo(380, 1);
-    expect(b.y - a.y).toBeCloseTo(170, 1);
+    expect(b.x - a.x).toBeCloseTo(24 * 16, 1);
+    expect(b.y - a.y).toBeCloseTo(10.5 * 16, 1);
   });
 
   test('live layout settles without rectangle overlap when nodes share a collision layer', async ({ page }) => {
@@ -121,13 +121,13 @@ c: { label: C }
 connections:
   - [a, b]
 a: { label: A }
-b: { label: B, region: { shape: point, x: 300, y: 160, anchor: a, k: rigid } }
+b: { label: B, region: { shape: point, x: 19 * line, y: 10 * line, anchor: a, k: rigid } }
 `);
     await selectRouter(page, 'orthogonal');
     await waitSettled(page);
     const d0 = await page.locator('g.edges .edge-path').first().getAttribute('d');
     expect(d0).not.toContain('Q');
-    await setConfig(page, 'router:\n  cornerRadius: 8\n');
+    await setConfig(page, 'router:\n  cornerRadius: 0.5 * line\n');
     await waitSettled(page);
     const d1 = await page.locator('g.edges .edge-path').first().getAttribute('d');
     expect(d1).toContain('Q');
@@ -139,7 +139,7 @@ b: { label: B, region: { shape: point, x: 300, y: 160, anchor: a, k: rigid } }
 connections:
   - [a, b]
 a: { label: A }
-b: { label: B, region: { shape: point, x: 300, y: 160, anchor: a, k: rigid } }
+b: { label: B, region: { shape: point, x: 19 * line, y: 10 * line, anchor: a, k: rigid } }
 `);
     await selectRouter(page, 'curved');
     await waitSettled(page);

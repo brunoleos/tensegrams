@@ -46,12 +46,15 @@ teste, para poderem ser sempre garantidas.
   deslocado pelo mesmo vetor (`tests/layout/translation-invariance.test.js`).
   **[existe]** (2026-12-12; o atrator central puxa para o centro da própria
   cena, não para a origem do mundo)
-- P8. **Nenhuma dimensão em pixels.** Todo tamanho é automático (o nó se
-  ajusta ao conteúdo; o container, aos filhos), ou um múltiplo da unidade do
-  diagrama, ou uma referência a outro elemento ou a uma variável (seção
-  3.4). O `1` é a espessura da borda mais fina; `line` é a altura de uma
-  linha de texto. O pixel só existe na tela: o zoom decide quantos pixels
-  vale uma unidade. **[em revisão]** (2026-12-13: implementado só no nome — o número solto ainda é px; seção 3.4)
+- P8. **Nenhuma dimensão em pixels, nem disfarçada.** Um número solto num
+  comprimento é um pixel com outro nome. Todo comprimento é automático (o nó
+  se ajusta ao conteúdo) ou cita uma **referência de tamanho** — `line`, o
+  tamanho de outro elemento (`a.width`) ou uma variável que cite um dos
+  dois —, e o número só entra como coeficiente dela (seção 3.4). Vale para a
+  descrição e para a config. A espessura é contada em bordas (`1` = a mais
+  fina). O pixel só existe na tela: o zoom decide quantos pixels vale uma
+  borda. **[existe]** (2026-12-13; conferido por
+  `tests/docs/p8-guard.test.js` em toda DSL do repositório)
 - P9. **O zoom não muda o layout.** As proporções entre os elementos são as
   mesmas em qualquer aproximação; o zoom é uma câmera. Ao afastar, só se
   omite ou substitui detalhe, **por elemento**, conforme o tamanho dele na
@@ -189,15 +192,20 @@ sobreposição). Esta especificação usa um termo para cada coisa:
 
 ### 3.4 Medidas (P8)
 
-- M1. Toda medida da descrição (tamanho, folga, raio, deslocamento, alcance,
-  espessura) é um número na **unidade do diagrama** ou uma expressão. Não há
-  pixels. **[existe]** (2026-12-12)
-- M2. A unidade `1` é a espessura da **borda mais fina**. `line` é a altura
-  de uma linha de texto nessa unidade (o tema decide a razão; hoje 16).
-  **[existe]**
-- M3. **Variáveis**: o bloco `vars:` no topo dá nome a números ou
-  expressões; uma variável pode citar outras e `line`, em qualquer ordem.
-  **[existe]**
+- M1. Todo **comprimento** da descrição (tamanho, folga, raio, deslocamento,
+  alcance, vértice) cita uma referência de tamanho: `line`, `id.width` /
+  `id.height` ou uma variável que cite uma delas. O número só entra como
+  coeficiente (`3 * line`, `1.5 * a.width`). A conta é conferida por
+  dimensão: `+`, `-`, `min`, `max` só juntam comprimento com comprimento;
+  `*` e `/` somam e subtraem dimensões; o resultado tem de ser comprimento.
+  Número solto (`200`, `2 * line + 4`) dá aviso e vale o padrão. O `0`
+  literal vale em qualquer dimensão. **[existe]** (2026-12-13)
+- M2. A **espessura** (`border`, `thickness`) é contada em bordas: `1` é a
+  borda mais fina, um número puro, sem `line`. A única proporção fixa do
+  tema é `line` = 16 bordas. **[existe]**
+- M3. **Variáveis**: o bloco `vars:` no topo dá nome a comprimentos ou a
+  coeficientes (número puro); uma variável pode citar outras e `line`, em
+  qualquer ordem, e tem a dimensão da sua definição. **[existe]**
 - M4. **Expressões**: `+ − × ÷`, parênteses, `min(...)`, `max(...)`,
   variáveis, `line`, e o tamanho de outro nó (`id.width`, `id.height`; id
   entre aspas se tiver hífen). **[existe]**
@@ -211,8 +219,12 @@ sobreposição). Esta especificação usa um termo para cada coisa:
   dois casos sai aviso e a dimensão fica automática. **[existe]**
 - M7. Erro numa medida nunca derruba o diagrama: aviso, e vale o padrão.
   **[existe]**
-- M8. As medidas da configuração (`collision.nodePad`, `router.cornerRadius`,
-  …) estão na mesma unidade. **[existe]** (só números, sem expressões)
+- M8. Os comprimentos da configuração (`collision.nodePad`,
+  `router.cornerRadius`, `live.centerReach`) seguem a mesma regra, citando
+  `line` (`0.75 * line`); o painel estruturado os edita como coeficiente de
+  `line`. As constantes internas do motor também são escritas em `line`
+  (mínimo do nó 9 × 3 linhas, cabeçalho e folga de container 1,5 linha).
+  **[existe]** (2026-12-13)
 
 ## 4. Posicionamento (G4)
 
@@ -280,7 +292,7 @@ Uma região tem seis propriedades:
 
 | Propriedade | Valores |
 |---|---|
-| **Contornos** | Um contorno interno (o núcleo) e um externo (o alcance, `reach` px além do núcleo). A faixa entre os dois é a rampa da força. O alcance padrão é 120 px; `reach: 0` dá o degrau, que o ADR-0011 mediu tremendo (por isso não é o padrão). |
+| **Contornos** | Um contorno interno (o núcleo) e um externo (o alcance, `reach` além do núcleo). A faixa entre os dois é a rampa da força. O alcance padrão é 120 px; `reach: 0` dá o degrau, que o ADR-0011 mediu tremendo (por isso não é o padrão). |
 | **Âncora** | Obrigatória (P7): a zona fica sempre em relação a algo. Presa a um nó ou container (move-se com ele); ao centro de uma camada de visão; ao ponto de referência de outra região; ao centro dos próprios membros (`members`: a região flutua com eles); ou, dentro de um container, ao próprio container (o centro dele). Não há âncora na cena nem no mundo: o centro da cena não é um elemento (`anchor: scene` saiu, 2026-12-13). `x`, `y`, `from`, `to` são deslocamentos a partir da âncora. |
 | **Alvo** | Em quem age: todos os nós, um grupo, ou os nós que a declaram. |
 | **Efeito** | Atrair para a zona, ou repelir da zona. |
@@ -565,7 +577,9 @@ S1 a S5 entraram em 2026-12-07. O resto é posterior ao MVP.
    membros. Corte seco: `x`/`y` de região passam a ser deslocamentos.
 2. **Sem pixels (P8).** `1` = espessura da borda mais fina; `line` = altura
    de uma linha de texto, referência pronta. Referências entre elementos e
-   variáveis entram desde já. O tamanho de um nó não pode referenciar o
+   variáveis entram desde já. Revista em 2026-12-13 (autor): número solto
+   num comprimento é pixel disfarçado; o número só entra como coeficiente de
+   uma referência, na descrição e na config. O tamanho de um nó não pode referenciar o
    tamanho do próprio container (ciclo).
 3. **Zoom (P9, P11).** O zoom não muda o layout; sem porcentagem; um nó pode
    ter conteúdo extra que só aparece de perto.

@@ -52,9 +52,9 @@ describe('pesos dos nós — lado imóvel', () => {
   // sai da frente.
   const SRC = `
 C: { weight: 1 }
-c1: { parent: C, size: [60, 40] }
-heavy: { size: [60, 40], weight: 1 }
-d: { size: [60, 40], weight: 0 }
+c1: { parent: C, size: [4 * line, 2.5 * line] }
+heavy: { size: [4 * line, 2.5 * line], weight: 1 }
+d: { size: [4 * line, 2.5 * line], weight: 0 }
 `;
   for (const target of ['C', 'heavy']) {
     test(`arrastar sobre ${target === 'C' ? 'container' : 'folha'} de peso 1 o empurra`, () => {

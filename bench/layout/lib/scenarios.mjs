@@ -33,7 +33,8 @@ export function synthYaml(N, { seed = 1, containerFrac = 0.15, maxDepth = 3, edg
     let parent = null;
     if (i < nC) parent = conts[nC - 1 - i].id;
     else if (rnd() >= 0.2) parent = pick(conts).id;
-    leaves.push({ id: `n${i}`, parent, w: 100 + Math.round(rnd() * 80), h: 40 + Math.round(rnd() * 20) });
+    // tamanhos em linhas de texto (P8), em oitavos de linha
+    leaves.push({ id: `n${i}`, parent, w: Math.round((100 + rnd() * 80) / 2) / 8, h: Math.round((40 + rnd() * 20) / 2) / 8 });
   }
   const byParent = new Map();
   for (const l of leaves) { const k = l.parent || ''; if (!byParent.has(k)) byParent.set(k, []); byParent.get(k).push(l); }
@@ -60,7 +61,7 @@ export function synthYaml(N, { seed = 1, containerFrac = 0.15, maxDepth = 3, edg
   for (const l of leaves) {
     lines.push(`${l.id}:`);
     if (l.parent) lines.push(`  parent: ${l.parent}`);
-    lines.push(`  size: [${l.w}, ${l.h}]`);
+    lines.push(`  size: [${l.w} * line, ${l.h} * line]`);
     if (!collide) lines.push('  overlap: [livre]');
   }
   return lines.join('\n') + '\n';

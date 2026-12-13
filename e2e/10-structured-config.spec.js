@@ -70,6 +70,21 @@ test.describe('structured config editor', () => {
     expect(parseYaml(txt)).toMatchObject({ live: { damping: 0.5 } });
   });
 
+  test('comprimento (P8): o editor é o coeficiente de line e grava "n * line"', async ({ page }) => {
+    await gotoFresh(page);
+    await setConfig(page, `collision:\n  nodePad: 0.75 * line\n`);
+    await page.click('#cfg-mode-form');
+    await page.locator('.cfg-chip-length', { hasText: '0.75 * line' }).first().click();
+    const inp = page.locator('.cfg-popover .cfg-length input[type="number"]');
+    await expect(inp).toHaveValue('0.75');
+    await expect(page.locator('.cfg-popover .cfg-length')).toContainText('× line');
+    await inp.fill('2');
+    await page.locator('.cfg-popover button.primary').click();
+    await page.click('#cfg-mode-text');
+    const txt = await page.locator('#config-editor').inputValue();
+    expect(parseYaml(txt).collision.nodePad).toBe('2 * line');
+  });
+
   test('empty section shows "+ keyName" chips for every known child', async ({ page }) => {
     await gotoFresh(page);
     await setConfig(page, `collision: {}\n`);
@@ -87,7 +102,7 @@ test.describe('structured config editor', () => {
     await page.locator('.cfg-add-inline', { hasText: '+ nodePad' }).click();
     await page.click('#cfg-mode-text');
     const txt = await page.locator('#config-editor').inputValue();
-    expect(parseYaml(txt).collision.nodePad).toBe(12);
+    expect(parseYaml(txt).collision.nodePad).toBe('0.75 * line');
   });
 
   test('+ chip for intermediate object creates {} ready for further drilling', async ({ page }) => {

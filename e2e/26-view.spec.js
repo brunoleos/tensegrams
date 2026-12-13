@@ -7,12 +7,12 @@ connections:
   - [fora, a]
   - [a, b]
 
-fora: { label: Fora, size: [140, 48], detail: "só de perto" }
-caixa: { label: Caixa de dentro, size: [260, 200] }
-a: { parent: caixa, label: A, size: [140, 48] }
-b: { parent: caixa, label: B, size: [140, 48] }
-c: { parent: caixa, label: C, size: [140, 48] }
-d: { parent: caixa, label: D, size: [140, 48] }
+fora: { label: Fora, size: [9 * line, 3 * line], detail: "só de perto" }
+caixa: { label: Caixa de dentro, size: [16 * line, 12.5 * line] }
+a: { parent: caixa, label: A, size: [9 * line, 3 * line] }
+b: { parent: caixa, label: B, size: [9 * line, 3 * line] }
+c: { parent: caixa, label: C, size: [9 * line, 3 * line] }
+d: { parent: caixa, label: D, size: [9 * line, 3 * line] }
 `;
 
 const box = (page, id) => page.locator(`g.node[data-id="${id}"] > .node-rect`).boundingBox();
@@ -50,11 +50,11 @@ test.describe('zoom sem porcentagem', () => {
   });
 
   test('Ajustar não amplia uma cena pequena além do tamanho de leitura', async ({ page, viewport }) => {
-    await open(page, viewport, 'so: { label: Só, size: [140, 48] }\n', 'so');
+    await open(page, viewport, 'so: { label: Só, size: [9 * line, 3 * line] }\n', 'so');
     expect(await zoom(page)).toBe(1);
     const r = await box(page, 'so');
     // a caixa medida inclui a borda (1 unidade)
-    expect(Math.abs(r.width - 141)).toBeLessThan(0.5);
+    expect(Math.abs(r.width - 145)).toBeLessThan(0.5);
     expect(Math.abs(r.height - 49)).toBeLessThan(0.5);
   });
 
@@ -68,7 +68,7 @@ test.describe('zoom sem porcentagem', () => {
     await frame(page);
     const a1 = await box(page, 'a');
     // a caixa medida inclui a borda (1 unidade)
-    expect(Math.abs(a1.width - 141)).toBeLessThan(0.5);
+    expect(Math.abs(a1.width - 145)).toBeLessThan(0.5);
     expect(Math.abs(a1.height - 49)).toBeLessThan(0.5);
     // na cena inteira, o tamanho de leitura é o do diagrama de cima
     await fitAndWait(page, 'caixa');
@@ -92,7 +92,7 @@ test.describe('zoom sem porcentagem', () => {
     await frame(page);
     const a1 = await box(page, 'a');
     // no tamanho natural (a caixa medida inclui a borda) e no centro da tela
-    expect(Math.abs(a1.width - 141)).toBeLessThan(0.5);
+    expect(Math.abs(a1.width - 145)).toBeLessThan(0.5);
     expect(Math.abs(a1.height - 49)).toBeLessThan(0.5);
     expect(Math.abs(a1.x + a1.width / 2 - (svg.x + svg.width / 2))).toBeLessThan(2);
     expect(Math.abs(a1.y + a1.height / 2 - (svg.y + svg.height / 2))).toBeLessThan(2);

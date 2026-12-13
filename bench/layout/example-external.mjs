@@ -6,8 +6,9 @@
 // Uso:  node bench/layout/run.mjs --external bench/layout/example-external.mjs [--only-external]
 import { externalVariant } from './lib/variants.mjs';
 import { HEADER } from './lib/graph.mjs';
+import { LINE } from '../../src/dsl/text-metrics.js';
 
-const GAP = 36; // >= 2*nodePad(12) para não violar o contrato de colisão padded
+const GAP = 2.25 * LINE; // >= 2 × nodePad (0,75 linha) para não violar o contrato de colisão padded
 
 function gridPack(graph) {
   const kids = new Map();

@@ -15,9 +15,8 @@
 // até o CENTRO do nó. Âncoras: um nó ou container (id, ou { node: id }),
 // { layer: camada } (centro dos nós da camada de visão), { region: nome }
 // (o ponto de referência de outra região), `members` (centro dos próprios
-// membros: a região flutua com eles). Não há âncora na cena nem no mundo:
-// `anchor: scene` saiu (corte seco), porque o centro da cena não é um
-// elemento e deslocamentos a partir dele são coordenadas disfarçadas.
+// membros: a região flutua com eles). Não há âncora na cena nem no mundo
+// (P7): o centro da cena não é um elemento.
 // Sem `anchor`, a região avisa e flutua com os membros.
 
 import { DEFAULT_REACH, DEFAULT_K } from '../layout/regions.js';
@@ -69,10 +68,6 @@ export function parseRegion(name, attrs, line, ir) {
   let anchor = null;
   const A = attrs.anchor;
   if (A === 'members') anchor = { members: true };
-  else if (A === 'scene') {
-    warn('anchor: scene saiu: toda posição é relativa a outro elemento (P7), e o centro da cena não é um elemento; ancore num nó ou container, em { layer: camada }, em { region: nome } ou nos membros (members). A região é ignorada. Um nó chamado scene: { node: scene }');
-    return null;
-  }
   else if (typeof A === 'string' || typeof A === 'number') anchor = { node: String(A) };
   else if (A && typeof A === 'object' && typeof A.layer === 'string') anchor = { layer: A.layer };
   else if (A && typeof A === 'object' && typeof A.region === 'string') anchor = { region: A.region };
@@ -246,10 +241,3 @@ export function resolveNodeRegions(ir) {
   }
 }
 
-// Atributos que viraram região (corte seco, 2026-12-09): aviso com a migração.
-export const MIGRATED_NODE_ATTRS = {
-  pin: 'pin saiu: não há posição absoluta. Fixe em relação a outro nó: region: { shape: point, x, y, anchor: outro, k: rigid }',
-  constraint: 'constraint saiu: use uma região rígida com âncora, ex. region: { shape: line, y: 0, anchor: members, k: rigid } (alinhar), { shape: rect, w, h, anchor: nó, k: rigid }, { shape: circle, r, anchor: nó, k: rigid }',
-  attractTo: 'attractTo saiu: use region: { shape: point, anchor: { layer: camada } } (atrai ao centro da camada)',
-  repelFrom: 'repelFrom saiu: use region: { shape: circle, r: 0, effect: repel, reach: 200, anchor: { layer: camada } }',
-};

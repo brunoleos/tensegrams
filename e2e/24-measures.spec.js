@@ -32,7 +32,7 @@ test('nó sem size se ajusta ao texto; rótulo curto fica no mínimo', async ({ 
   await load(page);
   const curto = await rectOf(page, 'curto');
   const longo = await rectOf(page, 'longo');
-  expect(curto).toEqual({ width: 140, height: 48 });
+  expect(curto).toEqual({ width: 144, height: 48 }); // 9 × 3 linhas
   expect(longo.width).toBeGreaterThan(300);
   expect(longo.height).toBe(48);
   // O texto desenhado cabe dentro do nó, com margem dos dois lados.

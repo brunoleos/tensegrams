@@ -4,6 +4,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { parse } from '../../src/dsl/parser.js';
 import { buildIR } from '../../src/dsl/ir.js';
+import { LINE } from '../../src/dsl/text-metrics.js';
 import { startNested, HEADER, DEFAULT_PADDING } from '../../src/layout/nested.js';
 import { edgeScaleFn } from '../../src/layout/scale-of.js';
 import { applyCollapseFilter } from '../../src/layout/collapse-filter.js';
@@ -71,10 +72,11 @@ describe('escala aninhada — geometria', () => {
   });
 
   test('padding declarado no container é a folga do interior', () => {
-    const src = SRC.replace('dados: { label: Dados }', 'dados: { label: Dados, padding: 70 }');
+    const src = SRC.replace('dados: { label: Dados }', 'dados: { label: Dados, padding: 4 * line }');
     const s = settle(startNested(ir(src), {}));
     const c = s.containers.get('dados');
-    const interior = { x: c.x + 70, y: c.y + HEADER + 70, width: c.width - 140, height: c.height - HEADER - 140 };
+    const P = 4 * LINE;
+    const interior = { x: c.x + P, y: c.y + HEADER + P, width: c.width - 2 * P, height: c.height - HEADER - 2 * P };
     for (const id of ['db', 'cache', 'fila', 'interno']) assert.ok(inside(rectOf(s, id), interior, 1e-3), `${id} fora do interior`);
     assert.ok(s.scales.get('db') < settle(startNested(ir(SRC), {})).scales.get('db'), 'folga maior, conteúdo menor');
   });
@@ -102,7 +104,7 @@ describe('escala aninhada — geometria', () => {
 
   test('conteúdo menor que o interior não é ampliado (fator no máximo 1)', () => {
     const s = settle(startNested(ir(`
-g: { size: [2000, 1500] }
+g: { size: [125 * line, 94 * line] }
 a: { parent: g }
 b: { parent: g }
 `), {}));
@@ -132,7 +134,7 @@ describe('escala aninhada — dentro não move fora', () => {
   test('acrescentar um filho a um container não desloca nada no diagrama de cima', () => {
     // `interno` com tamanho declarado: o automático cresce com o número de
     // filhos diretos, e aí os irmãos dele abririam espaço.
-    const src = SRC.replace('interno: { parent: dados }', 'interno: { parent: dados, size: [300, 200] }');
+    const src = SRC.replace('interno: { parent: dados }', 'interno: { parent: dados, size: [18 * line, 12 * line] }');
     const base = settle(startNested(ir(src), {}));
     const more = src + 'novo: { parent: interno }\n';
     const next = settle(startNested(ir(more), {
@@ -315,7 +317,7 @@ fora: {}
   test('polígono desenhado dentro de um container fica na escala de lá, preso à âncora', () => {
     const s = settle(startNested(ir(`
 regions:
-  tri: { shape: polygon, points: [[0, 0], [200, 0], [100, 150]], anchor: a, draw: true }
+  tri: { shape: polygon, points: [[0, 0], [12.5 * line, 0], [6 * line, 9.5 * line]], anchor: a, draw: true }
 g: {}
 a: { parent: g }
 b: { parent: g, region: tri }
@@ -330,8 +332,8 @@ fora: {}
     // o 1º vértice é a própria âncora (o centro de a), e os lados encolhem
     // na escala do nível
     assert.ok(Math.abs(p0[0] - (a.x + a.width / 2)) < 1e-3 && Math.abs(p0[1] - (a.y + a.height / 2)) < 1e-3, JSON.stringify([p0, a]));
-    assert.ok(Math.abs((p1[0] - p0[0]) - 200 * k) < 1e-3, `lado ${p1[0] - p0[0]} para escala ${k}`);
-    assert.ok(Math.abs((p2[1] - p0[1]) - 150 * k) < 1e-3);
+    assert.ok(Math.abs((p1[0] - p0[0]) - 12.5 * LINE * k) < 1e-3, `lado ${p1[0] - p0[0]} para escala ${k}`);
+    assert.ok(Math.abs((p2[1] - p0[1]) - 9.5 * LINE * k) < 1e-3);
   });
 
   test('container é um corpo: região rígida e ordem valem para ele', () => {
@@ -365,7 +367,7 @@ fora: {}
   test('âncora no container de cima a partir de dentro: vale o próprio subdiagrama (sem aviso)', () => {
     const g = ir(`
 regions:
-  borda: { shape: frame, w: 300, h: 200, band: 20, anchor: g, k: 1 }
+  borda: { shape: frame, w: 19 * line, h: 12.5 * line, band: 1 * line, anchor: g, k: 1 }
 g: {}
 a: { parent: g, region: borda }
 `);
@@ -376,8 +378,8 @@ a: { parent: g, region: borda }
   test('pontos presos ao container, dentro dele: valem a partir do centro do container', () => {
     const g = ir(`
 regions:
-  esq: { shape: point, x: -150, anchor: g, k: rigid }
-  dir: { shape: point, x: 150, anchor: g, k: rigid }
+  esq: { shape: point, x: -9.5 * line, anchor: g, k: rigid }
+  dir: { shape: point, x: 9.5 * line, anchor: g, k: rigid }
 connections:
   - [a, b]
 g: {}
@@ -390,7 +392,7 @@ b: { parent: g, region: dir }
     const [ax, ay] = mid(s.positions.get('a')), [bx, by] = mid(s.positions.get('b'));
     const [gx] = mid(s.containers.get('g'));
     const k = s.scales.get('a'); // medidas de dentro, na escala do subdiagrama
-    assert.ok(Math.abs(bx - ax - 300 * k) < 1 && Math.abs(by - ay) < 1, `b a (${bx - ax}, ${by - ay}) de a, escala ${k}`);
+    assert.ok(Math.abs(bx - ax - 19 * LINE * k) < 1 && Math.abs(by - ay) < 1, `b a (${bx - ax}, ${by - ay}) de a, escala ${k}`);
     assert.ok(Math.abs((ax + bx) / 2 - gx) < 1, `meio de a e b a ${(ax + bx) / 2 - gx} do centro de g`);
   });
 });
@@ -406,7 +408,7 @@ connections:
   - [${swap ? 'esq' : 'dir'}, b]
   - [a, b]
 esq:   { region: trilho, order: 1 }
-caixa: { region: trilho, order: 2, size: [400, 240] }
+caixa: { region: trilho, order: 2, size: [25 * line, 15 * line] }
 dir:   { region: trilho, order: 3 }
 a: { parent: caixa }
 b: { parent: caixa }

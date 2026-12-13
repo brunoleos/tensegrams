@@ -4,11 +4,13 @@
 // Endpoints (1ª/última perna da aresta) NÃO têm BBox próprio.
 
 
+import { LINE } from '../dsl/text-metrics.js';
+
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 // Meia-largura (unidades) da caixa de cada segmento de aresta: só desenho;
 // arestas não têm folga entre si.
-const EDGE_BOX = 8;
+const EDGE_BOX = LINE / 2;
 
 // Nó sem camada de sobreposição (colide com todos): caixa neutra.
 const NO_LAYER_COLOR = '#94a3b8';
@@ -90,7 +92,7 @@ export function renderCollisionDebugOverlay(parent, ir, currentLayout, mergedOpt
   clearCollisionDebugOverlay(parent);
   const debugGroup = ensureGroup(parent, 'collision-debug');
 
-  const nodePad = mergedOpts.collision?.nodePad ?? 12;
+  const nodePad = mergedOpts.collision?.nodePad ?? 0.75 * LINE;
   const edgePad = EDGE_BOX; // meia-largura da caixa desenhada em volta de cada segmento
 
   // "/" marks: one per overlap layer (ESPECIFICACAO S3/S4), slots built

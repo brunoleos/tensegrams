@@ -10,7 +10,7 @@
 //
 // Split por par (ADR-0021, opcional): `split(a, b)` devolve [fa, fb] com
 // fa + fb = 1, a fração da separação que cada corpo absorve (os pesos de
-// nodeLayers, calculados pelo compilador). O corpo a recebe 2·fa·f e o b
+// `weight`, calculados pelo compilador). O corpo a recebe 2·fa·f e o b
 // 2·fb·f: a taxa de separação do par é a mesma do 50/50, só a divisão muda.
 //
 // Gate por camada de sobreposição (docs/ESPECIFICACAO.md, S1–S3): todo par

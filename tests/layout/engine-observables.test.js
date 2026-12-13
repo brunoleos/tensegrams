@@ -26,9 +26,9 @@ connections:
   - [a, b]
   - [b, c]
 box: {}
-a: { parent: box, size: [90, 30] }
-b: { parent: box, size: [40, 70] }
-c: { size: [130, 20] }
+a: { parent: box, size: [5.5 * line, 2 * line] }
+b: { parent: box, size: [2.5 * line, 4.5 * line] }
+c: { size: [8 * line, 1 * line] }
 `), { live: {} });
     settle(s);
     const rects = [...s.positions.values(), ...s.containers.values()];
@@ -46,8 +46,8 @@ describe('energia cinética e repouso', () => {
     const s = startPinned(startLayoutV2, ir(`
 connections:
   - [a, b]
-a: { size: [40, 30] }   # @20,15
-b: { size: [40, 30] }
+a: { size: [2.5 * line, 2 * line] }   # @20,15
+b: { size: [2.5 * line, 2 * line] }
 `), { live: {} });
     assert.ok(settle(s), 'end emitido');
     assert.ok(Number.isFinite(s.kineticEnergy), `KE=${s.kineticEnergy}`);
@@ -76,9 +76,9 @@ describe('região ancorada numa camada chega ao motor (ESPECIFICACAO 6)', () => 
   // central o puxa para o centro da cena, que fica entre t e u (fixo, longe).
   // k maior → x fica mais perto do alvo.
   const src = (attr) => `
-t: { viewLayers: [svc], size: [40, 30] }   # @220,15
-u: { size: [40, 30] }   # @-400,15
-x: { size: [40, 30]${attr} }
+t: { viewLayers: [svc], size: [2.5 * line, 2 * line] }   # @220,15
+u: { size: [2.5 * line, 2 * line] }   # @-400,15
+x: { size: [2.5 * line, 2 * line]${attr} }
 `;
   const distToTarget = (attr) => {
     const s = startPinned(startLayoutV2, ir(src(attr)), { live: {} });

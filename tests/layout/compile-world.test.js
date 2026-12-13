@@ -1,3 +1,4 @@
+import { LINE } from '../../src/dsl/text-metrics.js';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { parse } from '../../src/dsl/parser.js';
@@ -29,9 +30,9 @@ describe('layout/compile-world (motor v2) — invariantes', () => {
 connections:
   - [a, b]
   - [b, c]
-a: { size: [40, 30] }
-b: { size: [40, 30] }
-c: { size: [40, 30] }
+a: { size: [2.5 * line, 2 * line] }
+b: { size: [2.5 * line, 2 * line] }
+c: { size: [2.5 * line, 2 * line] }
 `);
     const s = startPinned(startLayoutV2, g, { live: {}, collision: { nodePad: 12 } });
     runUntilSettled(s);
@@ -46,21 +47,21 @@ c: { size: [40, 30] }
     const g = ir(`
 connections:
   - [a, b]
-a: { size: [40, 30] }   # @120,65
-b: { size: [40, 30] }
+a: { size: [2.5 * line, 2 * line] }   # @120,65
+b: { size: [2.5 * line, 2 * line] }
 `);
     const s = startPinned(startLayoutV2, g, { live: {} });
     runUntilSettled(s);
     const A = s.positions.get('a');
-    assert.ok(Math.abs(A.x - 100) < 1e-6 && Math.abs(A.y - 50) < 1e-6, 'pin respeitado');
+    assert.ok(Math.abs(A.x - (120 - 1.25 * LINE)) < 1e-6 && Math.abs(A.y - (65 - LINE)) < 1e-6, 'pin respeitado');
   });
 
   test('sem collision layer, overlap é tolerado (sem erro)', () => {
     const g = ir(`
 connections:
   - [a, b]
-a: { size: [40, 30] }
-b: { size: [40, 30] }
+a: { size: [2.5 * line, 2 * line] }
+b: { size: [2.5 * line, 2 * line] }
 `);
     const s = startPinned(startLayoutV2, g, { live: {} });
     assert.doesNotThrow(() => runUntilSettled(s, 300));
@@ -70,8 +71,8 @@ b: { size: [40, 30] }
   test('emite tick e end via on()', async () => {
     const g = ir(`
 connections: [[a, b]]
-a: { size: [20, 20] }   # @10,10
-b: { size: [20, 20] }   # @90,10
+a: { size: [1 * line, 1 * line] }   # @10,10
+b: { size: [1 * line, 1 * line] }   # @90,10
 `);
     const s = startPinned(startLayoutV2, g, { live: {} });
     // tudo pinado → alpha inicial 0 → end assíncrono
@@ -109,9 +110,9 @@ describe('layout/compile-world — término do loop (R03)', () => {
 connections:
   - [a, b]
   - [b, c]
-a: { size: [40, 30] }
-b: { size: [40, 30] }
-c: { size: [40, 30] }
+a: { size: [2.5 * line, 2 * line] }
+b: { size: [2.5 * line, 2 * line] }
+c: { size: [2.5 * line, 2 * line] }
 `;
   // alpha decai geometricamente até o piso alphaMin (src/physics/solver.js):
   // o número de ticks até o piso é ln(alphaMin) / ln(1 − alphaDecay).
@@ -174,8 +175,8 @@ describe('layout/compile-world — mola de conectividade (Fase 3, opt-in)', () =
   const SRC = `
 connections:
   - [a, b]
-a: { size: [20, 20] }   # @10,10
-b: { size: [20, 20] }
+a: { size: [1 * line, 1 * line] }   # @10,10
+b: { size: [1 * line, 1 * line] }
 `;
 
   test('ligada: aresta puxa o nó livre para perto do pinado', () => {
@@ -193,8 +194,8 @@ b: { size: [20, 20] }
     // sanity: cena com colisão segue sem overlap (invariante intacto)
     const g = irOf(`
 connections: [[a, b]]
-a: { size: [40, 30] }
-b: { size: [40, 30] }
+a: { size: [2.5 * line, 2 * line] }
+b: { size: [2.5 * line, 2 * line] }
 `);
     const s = startPinned(startLayoutV2, g, { live: {}, collision: { nodePad: 12 } });
     settle(s);
@@ -208,9 +209,9 @@ describe('layout/compile-world — repouso cinético e limite de velocidade (R04
 connections:
   - [a, b]
   - [b, c]
-a: { size: [40, 30] }
-b: { size: [40, 30] }
-c: { size: [40, 30] }
+a: { size: [2.5 * line, 2 * line] }
+b: { size: [2.5 * line, 2 * line] }
+c: { size: [2.5 * line, 2 * line] }
 `;
   function runRecording(s, maxTicks = 2000) {
     const speeds = [];
@@ -261,10 +262,10 @@ connections:
   - [a, b]
   - [b, c]
   - [c, d]
-a: { size: [40, 30] }
-b: { size: [40, 30] }
-c: { size: [40, 30] }
-d: { size: [40, 30] }
+a: { size: [2.5 * line, 2 * line] }
+b: { size: [2.5 * line, 2 * line] }
+c: { size: [2.5 * line, 2 * line] }
+d: { size: [2.5 * line, 2 * line] }
 `;
   const settle = (s) => { runUntilSettled(s, 2000); return s; };
   const seedOf = (s) => {
@@ -317,8 +318,8 @@ describe('layout/compile-world — nó novo sem vizinho no warm restart (R04)', 
     const BASE = `
 connections:
   - [a, b]
-a: { size: [40, 30] }
-b: { size: [40, 30] }
+a: { size: [2.5 * line, 2 * line] }
+b: { size: [2.5 * line, 2 * line] }
 `;
     const s0 = startPinned(startLayoutV2, ir(BASE), { live: {} });
     runUntilSettled(s0, 2000);

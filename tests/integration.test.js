@@ -1,6 +1,7 @@
 // End-to-end: DSL text → parser → IR → layout adapter → router → final positions.
 // No DOM; tests the pipeline as wired in main.js.
 
+import { NODE_MIN } from '../src/dsl/text-metrics.js';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { parse } from '../src/dsl/parser.js';
@@ -97,7 +98,7 @@ a:
   label: A
    # @80,44
 `, { routerId: 'straight' });
-    assert.deepEqual(r.positions.get('a'), { x: 10, y: 20, width: 140, height: 48 });
+    assert.deepEqual(r.positions.get('a'), { x: 80 - NODE_MIN.width / 2, y: 44 - NODE_MIN.height / 2, width: NODE_MIN.width, height: NODE_MIN.height });
   });
 });
 

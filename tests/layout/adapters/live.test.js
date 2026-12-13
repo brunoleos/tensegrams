@@ -1,3 +1,4 @@
+import { LINE, NODE_MIN } from '../../../src/dsl/text-metrics.js';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { adapter } from '../../../src/layout/adapters/live/index.js';
@@ -71,8 +72,8 @@ c: { label: C }
 `);
     runUntilSettled(session);
     const pa = session.positions.get('a');
-    assert.equal(pa.x, 50);
-    assert.equal(pa.y, 80);
+    assert.equal(pa.x, 120 - NODE_MIN.width / 2);
+    assert.equal(pa.y, 104 - NODE_MIN.height / 2);
   });
 
   test('non-pinned nodes do move from their seed', () => {
@@ -104,11 +105,11 @@ describe('live adapter — regiões rígidas (sempre relativas a uma âncora)', 
 connections:
   - [a, b]
 
-a: { label: A, region: { shape: line, x: 170, anchor: b, k: rigid } }
+a: { label: A, region: { shape: line, x: 10 * line, anchor: b, k: rigid } }
 b: { label: B }
 `);
     runUntilSettled(session);
-    assert.ok(Math.abs(center(session, 'a')[0] - center(session, 'b')[0] - 170) < 1e-3);
+    assert.ok(Math.abs(center(session, 'a')[0] - center(session, 'b')[0] - 10 * LINE) < 1e-3);
   });
 
   test('reta horizontal rígida nos próprios membros: ficam alinhados', () => {
@@ -132,14 +133,15 @@ connections:
   - [hub, client]
 
 hub: { label: Hub }   # @70,24
-client: { label: Client, region: { shape: circle, r: 200, anchor: hub, k: rigid } }
+client: { label: Client, region: { shape: circle, r: 12 * line, anchor: hub, k: rigid } }
 far: { label: Far }
 `);
     runUntilSettled(session);
     const [cx, cy] = center(session, 'client');
-    // O disco encolhe para o nó caber inteiro (meia-largura 70).
+    // O disco encolhe para o nó caber inteiro (meia-largura do nó).
     const d = Math.hypot(cx - 70, cy - 24);
-    assert.ok(d <= 200 - 70 + 0.01, `expected distance ≤ 130, got ${d}`);
+    const max = 12 * LINE - NODE_MIN.width / 2;
+    assert.ok(d <= max + 0.01, `expected distance ≤ ${max}, got ${d}`);
   });
 
   test('retângulo rígido mantém o nó inteiro dentro, centrado na âncora', () => {
@@ -147,14 +149,16 @@ far: { label: Far }
 connections:
   - [a, b]
 
-a: { label: A, region: { shape: rect, w: 300, h: 200, anchor: b, k: rigid } }
+a: { label: A, region: { shape: rect, w: 19 * line, h: 12 * line, anchor: b, k: rigid } }
 b: { label: B, overlap: [o] }   # @570,524
 c: { label: C, overlap: [o] }
 `);
     runUntilSettled(session);
     const pa = session.positions.get('a');
-    assert.ok(pa.x >= 420 - 1e-3 && pa.x + pa.width <= 720 + 1e-3, `x ${pa.x}..${pa.x + pa.width} fora de [420, 720]`);
-    assert.ok(pa.y >= 424 - 1e-3 && pa.y + pa.height <= 624 + 1e-3, `y ${pa.y}..${pa.y + pa.height} fora de [424, 624]`);
+    // retângulo de 19 × 12 linhas centrado em b (570, 524)
+    const [x0, x1, y0, y1] = [570 - 9.5 * LINE, 570 + 9.5 * LINE, 524 - 6 * LINE, 524 + 6 * LINE];
+    assert.ok(pa.x >= x0 - 1e-3 && pa.x + pa.width <= x1 + 1e-3, `x ${pa.x}..${pa.x + pa.width} fora de [${x0}, ${x1}]`);
+    assert.ok(pa.y >= y0 - 1e-3 && pa.y + pa.height <= y1 + 1e-3, `y ${pa.y}..${pa.y + pa.height} fora de [${y0}, ${y1}]`);
   });
 });
 
@@ -568,7 +572,7 @@ describe('live adapter — container with all children filtered out still has a 
     // Container recolhido: o filho sai da IR e o container continua com o
     // tamanho que tinha no diagrama de cima (recolher não mexe em nada fora).
     const full = pinnedIR(`
-empty: { label: empty, size: [80, 30] }
+empty: { label: empty, size: [5 * line, 2 * line] }
 _e_child: { parent: empty, label: ' ' }
 `);
     const ir = applyCollapseFilter(full, new Set(['empty']));
@@ -578,8 +582,8 @@ _e_child: { parent: empty, label: ' ' }
     const rect = session.containers.get('empty');
     assert.ok(rect, 'empty container must be committed');
     assert.equal(session.positions.has('empty'), false);
-    assert.equal(rect.width, 80);
-    assert.equal(rect.height, 30);
+    assert.equal(rect.width, 5 * LINE);
+    assert.equal(rect.height, 2 * LINE);
   });
 
   test('empty container coexists with sibling leaves', () => {
@@ -605,8 +609,8 @@ a: { label: A }
 b: { label: B }
 `);
     const seedPositions = new Map([
-      ['a', { x: 100, y: 200, width: 140, height: 48 }],
-      ['b', { x: 400, y: 200, width: 140, height: 48 }],
+      ['a', { x: 100, y: 200, width: NODE_MIN.width, height: NODE_MIN.height }],
+      ['b', { x: 400, y: 200, width: NODE_MIN.width, height: NODE_MIN.height }],
     ]);
     const session = startPinned(adapter.start, ir, { live: { seedPositions } });
     // Inspect the very first commit — no ticks driven yet.
@@ -624,7 +628,7 @@ a: { label: A }
 b: { label: B }
 `);
     const seedPositions = new Map([
-      ['a', { x: 500, y: 500, width: 140, height: 48 }],
+      ['a', { x: 500, y: 500, width: NODE_MIN.width, height: NODE_MIN.height }],
       // b absent: should not crash, should land on the circle.
     ]);
     const session = startPinned(adapter.start, ir, { live: { seedPositions } });
@@ -639,7 +643,7 @@ b: { label: B }
   test('warm restart starts at <=alphaKick instead of full alpha=1', () => {
     const ir = pinnedIR(`a: { label: A }`);
     const seedPositions = new Map([
-      ['a', { x: 0, y: 0, width: 140, height: 48 }],
+      ['a', { x: 0, y: 0, width: NODE_MIN.width, height: NODE_MIN.height }],
     ]);
     const session = startPinned(adapter.start, ir, { live: { seedPositions } });
     // DEFAULTS.alphaKick is 0.5 — warm restart shouldn't exceed it
@@ -660,8 +664,8 @@ b: { label: B }
     // different view, so the new IR shouldn't inherit the lower alpha.
     const ir = pinnedIR(`a: { label: A }`);
     const seedPositions = new Map([
-      ['ghost1', { x: 100, y: 100, width: 140, height: 48 }],
-      ['ghost2', { x: 200, y: 200, width: 140, height: 48 }],
+      ['ghost1', { x: 100, y: 100, width: NODE_MIN.width, height: NODE_MIN.height }],
+      ['ghost2', { x: 200, y: 200, width: NODE_MIN.width, height: NODE_MIN.height }],
     ]);
     const session = startPinned(adapter.start, ir, { live: { seedPositions } });
     assert.ok(session.alpha >= 0.999,
@@ -673,13 +677,13 @@ b: { label: B }
     // already happy → no significant motion expected.
     const ir = pinnedIR(`a: { label: A }`);
     const seedPositions = new Map([
-      ['a', { x: -70, y: -24, width: 140, height: 48 }], // center exactly at (0,0)
+      ['a', { x: -NODE_MIN.width / 2, y: -NODE_MIN.height / 2, width: NODE_MIN.width, height: NODE_MIN.height }], // center exactly at (0,0)
     ]);
     const session = startPinned(adapter.start, ir, { live: { seedPositions } });
     runUntilSettled(session);
     const a = session.positions.get('a');
     // Centered at origin → x = -width/2, y = -height/2.
-    assert.equal(a.x, -70);
+    assert.equal(a.x, -NODE_MIN.width / 2);
     assert.equal(a.y, -24);
   });
 });
@@ -710,8 +714,8 @@ describe('live adapter — warmKick separado do alphaKick (R04)', () => {
   const SRC = `
 connections:
   - [a, b]
-a: { size: [40, 30] }
-b: { size: [40, 30] }
+a: { size: [2.5 * line, 2 * line] }
+b: { size: [2.5 * line, 2 * line] }
 `;
   const irOf = () => pinnedIR(SRC);
 

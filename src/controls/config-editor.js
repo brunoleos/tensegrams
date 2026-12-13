@@ -139,6 +139,7 @@ export function createStructuredConfigEditor(root, { onChange }) {
     let getValue;
     switch (schema.type) {
       case 'number':    getValue = numberEditor(pop, schema, value); break;
+      case 'length':    getValue = lengthEditor(pop, schema, value); break;
       case 'boolean':   getValue = boolEditor(pop, value, false);    break;
       case 'enum':      getValue = enumEditor(pop, schema, value);   break;
       case 'text':      getValue = textEditor(pop, value);           break;
@@ -193,6 +194,35 @@ function numberEditor(pop, schema, value) {
   return () => {
     const n = Number(inp.value);
     return Number.isFinite(n) ? n : schema.default;
+  };
+}
+
+// Comprimento (P8): edita o coeficiente de line e devolve `<c> * line`.
+// Um valor que não está nessa forma (uma conta escrita à mão) abre como
+// texto, para não ser reescrito sem querer.
+const LINE_RE = /^\s*(-?\d+(?:\.\d+)?|-?\.\d+)\s*\*\s*line\s*$/;
+export function lineCoefficient(value) {
+  if (value === 0 || value === '0') return 0;
+  const m = LINE_RE.exec(String(value ?? ''));
+  return m ? Number(m[1]) : null;
+}
+function lengthEditor(pop, schema, value) {
+  const c = lineCoefficient(value ?? schema.default);
+  if (c === null) return textEditor(pop, value);
+  const row = document.createElement('div');
+  row.className = 'cfg-length';
+  const inp = document.createElement('input');
+  inp.type = 'number';
+  if (schema.min  != null) inp.min  = schema.min;
+  if (schema.max  != null) inp.max  = schema.max;
+  if (schema.step != null) inp.step = schema.step;
+  inp.value = c;
+  row.append(inp, document.createTextNode(' × line'));
+  pop.appendChild(row);
+  setTimeout(() => inp.focus(), 0);
+  return () => {
+    const n = Number(inp.value);
+    return Number.isFinite(n) ? `${n} * line` : schema.default;
   };
 }
 

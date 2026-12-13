@@ -14,8 +14,8 @@ const scene = (edgeAttrs = '', mAttrs = '') => [
   'connections:',
   '  - [a, b]',
   'a: { label: A }',
-  `m: { label: M, region: { shape: point, x: 200, y: 0, anchor: a, k: rigid }${mAttrs} }`,
-  'b: { label: B, region: { shape: point, x: 400, y: 0, anchor: a, k: rigid } }',
+  `m: { label: M, region: { shape: point, x: 12.5 * line, y: 0, anchor: a, k: rigid }${mAttrs} }`,
+  'b: { label: B, region: { shape: point, x: 25 * line, y: 0, anchor: a, k: rigid } }',
   ...(edgeAttrs ? ['? [a, b]', `: { ${edgeAttrs} }`] : []),
 ].join('\n');
 

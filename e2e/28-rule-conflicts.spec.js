@@ -6,7 +6,8 @@ import { test, expect } from '@playwright/test';
 import { gotoFresh, setDSL, waitSettled } from './helpers.js';
 
 // Toda regra se apoia num elemento (P7): os pontos ficam presos ao nó O.
-const point = (x, y) => `{ shape: point, x: ${x}, y: ${y - 400}, anchor: o, k: rigid }`;
+// x e y em linhas de texto (P8).
+const point = (x, y) => `{ shape: point, x: ${x} * line, y: ${y - 25} * line, anchor: o, k: rigid }`;
 
 test.describe('conflito de regras', () => {
   test('duas regiões rígidas sem ponto em comum avisam (R7)', async ({ page }) => {
@@ -14,8 +15,8 @@ test.describe('conflito de regras', () => {
     await setDSL(page, `
 regions:
   p: ${point(0, 0)}
-  q: ${point(400, 0)}
-  r: ${point(0, 300)}
+  q: ${point(25, 0)}
+  r: ${point(0, 18)}
 connections:
   - [a, b]
 a: { label: A, region: [p, q] }
@@ -61,7 +62,7 @@ o: { label: O }
     await waitSettled(page);
     const bar = page.locator('#errors');
     await expect(bar).toContainText('ficaram sobrepostos');
-    await setDSL(page, src(400));
+    await setDSL(page, src(25));
     await waitSettled(page);
     await expect(bar).not.toContainText('ficaram sobrepostos');
     await expect(bar).not.toHaveClass(/has-warnings/);

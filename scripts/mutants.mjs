@@ -69,7 +69,7 @@ export const MUTANTS = [
   M('CW-28', CW, 'if (userPinsIn && userPinsIn.has(n.id)) userPinned.add(slot);', ';', 'pin do usuário não sobrevive à edição'),
   M('CW-29', CW, "velocityCap: cfg.velocityCap ?? (cfg.connectivitySpring ? 8 : 32),", "velocityCap: cfg.velocityCap ?? (cfg.connectivitySpring ? 8 : 3200),", 'cap de velocidade 32 → 3200'),
   M('CW-30', CW, 'if (x + w > maxX) maxX = x + w;', 'if (x + w > maxX) maxX = x;', 'bounds ignora largura'),
-  M('CW-31', CW, 'if (n.hasChildren) containers.set(n.id, { ...r, padding: n.padding || 24 });\n      else positions.set', 'if (!n.hasChildren) containers.set(n.id, { ...r, padding: n.padding || 24 });\n      else positions.set', 'leaves viram containers no commit'),
+  M('CW-31', CW, 'if (n.hasChildren) containers.set(n.id, { ...r, padding: n.padding || CONTAINER_PADDING });\n      else positions.set', 'if (!n.hasChildren) containers.set(n.id, { ...r, padding: n.padding || CONTAINER_PADDING });\n      else positions.set', 'leaves viram containers no commit'),
   M('CW-32', CW, '  if (opts.collision?.nodePad != null) cfg.collisionPadding = opts.collision.nodePad;\n', '', 'collision.nodePad ignorado'),
   M('CW-34', CW, '      if (im === 0) continue; // pinado ou congelado no drag\n', '', 'energia cinética conta corpos pinados'),
   M('CW-35', CW, 'const r = 180 + 35 * (i % 4);', 'const r = 180;', 'círculo da semente sem alternância de raio',
@@ -170,11 +170,11 @@ export const MUTANTS = [
   M('OR-13', OR, 'let t0 = 0, t1 = 1;', 'let t0 = 0, t1 = Infinity;', 'segmento vira raio'),
   M('OR-14', OR, '    if (!pts || pts.length < 3) return re;\n', '', 'curva sem desvio vira spline de 2 pontos'),
   M('OR-15', OR, '  if (!s1 || !t1 || blocked(s1) || blocked(t1)) return hananRoute(S, T, obstacles);', '  if (!s1 || !t1 || blocked(s1) || blocked(t1)) return null;', 'stub bloqueado: desiste do desvio'),
-  M('OR-22', OR, '      path = orthogonal\n        ? routeFromStubs(', '      path = false\n        ? routeFromStubs(', 'ortogonal roteia de âncora a âncora (sem stubs): o desvio colapsa'),
+  M('OR-22', OR, '      path = orthogonal || re.kind === \'curve\'\n        ? routeFromStubs(', '      path = false\n        ? routeFromStubs(', 'ortogonal roteia de âncora a âncora (sem stubs): o desvio colapsa'),
   M('OR-16', OR, 'if (Math.abs(cross) > 1e-6) out.push(q);', 'out.push(q);', 'sem simplificação colinear'),
   M('OR-17', OR, '        if (r < v.length && k[r] < k[m]) m = r;\n', '', 'heap quebrado (filho direito)'),
   M('OR-18', OR, 'if (r) obs.push(expandRect(r, nodePad));', 'if (r) obs.push(expandRect(r, 0));', 'nodePad ignorado nos obstáculos'),
-  M('OR-21', OR, 'const nodePad0 = opts.nodePad ?? 12;', 'const nodePad0 = opts.nodePad ?? 0;', 'nodePad padrão 0'),
+  M('OR-21', OR, 'const nodePad0 = opts.nodePad ?? 0.75 * LINE;', 'const nodePad0 = opts.nodePad ?? 0;', 'nodePad padrão 0'),
 
   // ---------------- routers ----------------
   M('RO-01', RO, 'const horizontalFirst = Math.abs(dx) >= Math.abs(dy);', 'const horizontalFirst = Math.abs(dx) < Math.abs(dy);', 'eixo dominante invertido'),
@@ -205,12 +205,6 @@ export const MUTANTS = [
   M('ED-08', ED, 'const outX = b.x + ((c.x - b.x) / l2) * k', 'const outX = b.x + ((c.x - b.x) / l1) * k', 'saída do arco normalizada pelo trecho errado'),
 
   // ---------------- dsl/ir ----------------
-  M('IR-20', IR, "    if (k === 'edgeLayers' || k === 'style' || k === 'endpoints') {", "    if (k === 'style' || k === 'endpoints') {", 'edgeLayers vira atributo desconhecido, sem o aviso de migração'),
-  M('IR-21', IR, "    if (k === 'snap' || k === 'snapGroups') {", "    if (k === 'snapGroups') {", 'snap no nó vira atributo desconhecido, sem o aviso de migração'),
-  M('IR-22', IR, "    if (k === 'routing') {", "    if (k === 'routingX') {", 'options.routing vira opção desconhecida, sem o aviso de migração'),
-  M('CF-01', 'src/dsl/config.js', "  if ('routing' in parsed) {", "  if (false) {", 'routing da config segue nas opções, sem aviso'),
-  M('CF-02', 'src/dsl/config.js', "&& 'edgePad' in col) {", "&& false) {", 'collision.edgePad segue nas opções, sem aviso'),
-  M('CF-03', 'src/dsl/config.js', "    out.warnings.push({ msg: 'routing saiu", "    out.errors.push({ msg: 'routing saiu", 'chave que saiu da config vira erro, não aviso'),
   M('RG-30', 'src/layout/regions.js', '    if ((ay > y) !== (by > y) && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside;', '    if ((ay > y) !== (by > y)) inside = !inside;', 'polígono: dentro ignora de que lado da aresta o ponto está'),
   M('RG-31', 'src/layout/regions.js', '    if (d < best) { best = d; nx = px; ny = py; }', '    if (d < best) { best = d; }', 'polígono: o mais próximo é sempre o 1º vértice'),
   M('RG-32', 'src/dsl/regions-ir.js', "  const ok = pts && pts.length >= 3 && pts.every((p) => p && p.every(Number.isFinite));", "  const ok = pts && pts.length >= 2 && pts.every((p) => p && p.every(Number.isFinite));", 'polígono de 2 vértices aceito'),
@@ -285,7 +279,6 @@ export const MUTANTS = [
   M('CW-45', 'src/layout/compile-world.js', '      if (base) { const [rx, ry] = zoneRef(other.zone); fn = anchorOffset(base, rx, ry); }', '      if (base) fn = base;', 'âncora em região ignora o ponto de referência dela'),
   M('P7-01', 'src/layout/compile-world.js', 'reach: cfg.centerReach, anchor: () => sceneCenter0,', 'reach: cfg.centerReach, anchor: () => [0, 0],', 'atrator central puxa para a origem do mundo (posição absoluta)'),
   M('P7-02', 'src/layout/compile-world.js', '      fn = () => sceneCenter0;\n    } else if (a.members) {', '      fn = () => [0, 0];\n    } else if (a.members) {', 'âncora no próprio container vira a origem do mundo'),
-  M('P7-04', 'src/dsl/regions-ir.js', "    return null;\n  }\n  else if (typeof A === 'string'", "  }\n  else if (typeof A === 'string'", 'anchor: scene volta a valer (como um nó chamado scene)'),
   M('RI-01', 'src/dsl/regions-ir.js', '      const z = { type, x: x - w / 2, y: y - h / 2, w, h };', '      const z = { type, x, y, w, h };', 'retângulo não fica centrado na âncora'),
   M('RI-02', 'src/dsl/regions-ir.js', "    if (A == null) warn('sem anchor: não há posição absoluta; a região flutua com os membros (declare anchor: members, um nó, { layer } ou { region })');\n", '', 'região sem âncora não avisa'),
   M('P7-03', 'src/layout/compile-world.js', '  const sceneCenter0 = carried || (allSlots.length ? sceneAnchor(world) : [0, 0]);', '  const sceneCenter0 = (allSlots.length ? sceneAnchor(world) : [0, 0]);', 'centro da cena não atravessa a edição'),
@@ -343,4 +336,13 @@ export const MUTANTS = [
   M('GE-01', GE, 'if (ev.shiftKey) { single.pinOnRelease = true; return; }', 'if (false) { single.pinOnRelease = true; return; }', 'Shift+arrasto não fixa', { e2e: ['e2e/21-drag-pin.spec.js'] }),
   M('GE-02', GE, 'currentSession.update({ release: single.dragId, pin });', 'currentSession.update({ release: single.dragId, pin: false });', 'pin perdido ao soltar leaf', { e2e: ['e2e/21-drag-pin.spec.js'] }),
   M('GE-03', GE, 'const LONG_PRESS_MS = 450;', 'const LONG_PRESS_MS = 45000;', 'toque longo nunca arma o pin', { e2e: ['e2e/21-drag-pin.spec.js'] }),
+  // P8 de verdade: número solto em comprimento é pixel
+  M('P8-20', 'src/dsl/measures.js', "    if (d === null || d === want) return;", "    if (d === null || d === want || d === 0) return;", 'comprimento em número solto passa sem aviso'),
+  M('P8-21', 'src/dsl/measures.js', "    if (want === COUNT) throw new Error(", "    if (false) throw new Error(", 'espessura aceita line (vira comprimento)'),
+  M('P8-22', 'src/dsl/expr.js', "    if (t.op === '+' || t.op === '-') return same([a, b], `\"${t.op}\"`);", "    if (t.op === '+' || t.op === '-') return a === ZERO ? b : a;", 'line + 4 passa: soma mistura comprimento e número'),
+  M('P8-23', 'src/dsl/expr.js', "    return t.op === '*' ? a + b : a - b;", "    return a + b;", 'divisão soma dimensões (a.width / line vira área)'),
+  M('P8-24', 'src/dsl/expr.js', "    if (t.num != null) return t.num === 0 ? ZERO : 0;", "    if (t.num != null) return 0;", 'zero literal deixa de valer como comprimento'),
+  M('P8-25', 'src/dsl/config.js', "  if (d !== null && d !== 1) {", "  if (d !== null && d !== 1 && d !== 0) {", 'config aceita comprimento em número solto'),
+  M('P8-26', 'src/dsl/config.js', "    if (name === 'line' && !prop) return 1;", "    if (!prop) return 1;", 'config aceita referência que não é line'),
+  M('P8-27', 'src/controls/config-editor.js', "    return Number.isFinite(n) ? `${n} * line` : schema.default;", "    return Number.isFinite(n) ? n : schema.default;", 'editor de comprimento grava número solto', { e2e: ['e2e/10-structured-config.spec.js'] }),
 ];

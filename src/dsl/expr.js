@@ -175,3 +175,34 @@ export function toTree(raw) {
   if (typeof raw === 'string') return parseExpr(raw);
   throw new Error('esperava um número ou uma expressão');
 }
+
+// Dimensão de uma expressão (P8: número solto num comprimento é pixel com
+// outro nome). 0 = número puro (coeficiente, contagem de bordas); 1 =
+// comprimento; 2 = área, e assim por diante. `dimOf(nome, prop)` dá a
+// dimensão de cada referência: `line` e `id.width` são 1; uma variável tem
+// a dimensão da sua definição. O literal 0 vale em qualquer dimensão (zero
+// é zero em qualquer unidade). Soma, subtração, min e max exigem a mesma
+// dimensão dos dois lados: `2 * line + 4` é erro (o 4 seria um pixel).
+// Devolve a dimensão, ou lança com a explicação.
+export function dimensionOf(tree, dimOf) {
+  const ZERO = Symbol('zero');
+  const same = (ds, what) => {
+    const real = ds.filter((d) => d !== ZERO);
+    if (!real.length) return ZERO;
+    if (real.some((d) => d !== real[0])) throw new Error(`${what} mistura comprimento com número solto (o número solto seria um pixel); escreva-o em line ou no tamanho de um elemento`);
+    return real[0];
+  };
+  const dim = (t) => {
+    if (t.auto) return ZERO;
+    if (t.num != null) return t.num === 0 ? ZERO : 0;
+    if (t.ref != null) return dimOf(t.ref, t.prop || null);
+    if (t.neg) return dim(t.neg);
+    if (t.call) return same(t.args.map(dim), `${t.call}(...)`);
+    const a = dim(t.a), b = dim(t.b);
+    if (t.op === '+' || t.op === '-') return same([a, b], `"${t.op}"`);
+    if (a === ZERO || b === ZERO) return ZERO;
+    return t.op === '*' ? a + b : a - b;
+  };
+  const d = dim(tree);
+  return d === ZERO ? null : d; // null = vale em qualquer dimensão (é zero)
+}

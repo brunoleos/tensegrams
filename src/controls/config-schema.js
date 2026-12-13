@@ -6,7 +6,9 @@
 // paths render as read-only text (so unknown future keys stay visible).
 //
 // path:       array of keys from the root, e.g. ['live', 'damping']
-// type:       'number' | 'boolean' | 'enum' | 'text'
+// type:       'number' | 'length' | 'boolean' | 'enum' | 'text'
+//             'length' é um comprimento (P8): o valor é `<c> * line`, e o
+//             editor mexe no coeficiente c (min/max/step valem para ele)
 // values:     for 'enum'
 // min/max/step: for 'number'
 // default:    the value used when the user "resets" a field
@@ -19,8 +21,8 @@ export const SCHEMA = [
   // ----- live adapter -----
   { path: ['live', 'center'],           type: 'number', min: 0, max: 1,    step: 0.001, default: 0.012,
     help: 'Atrator central: força por unidade de distância ao centro da cena (dentro do alcance; além dele, satura).' },
-  { path: ['live', 'centerReach'],      type: 'number', min: 0, max: 5000, step: 10,    default: 2000,
-    help: 'Alcance do atrator central (em unidades; 1 = a borda mais fina): a força cresce até aqui e depois fica constante.' },
+  { path: ['live', 'centerReach'],      type: 'length', min: 0, max: 300, step: 5,    default: '125 * line',
+    help: 'Alcance do atrator central, em linhas de texto: a força cresce até aqui e depois fica constante.' },
   { path: ['live', 'damping'],          type: 'number', min: 0, max: 1,    step: 0.01, default: 0.82,
     help: 'Amortecimento (fração de velocidade que sobrevive a cada tick).' },
   { path: ['live', 'collision'],        type: 'boolean', default: true,
@@ -42,12 +44,12 @@ export const SCHEMA = [
     help: 'frozen (default): durante o arraste os outros nós ficam suspensos. flow: simulação contínua, nada é suspenso.' },
 
   // ----- router -----
-  { path: ['router', 'cornerRadius'], type: 'number', min: 0, max: 40, step: 1, default: 8,
-    help: 'Raio dos cantos das arestas com dobras, em unidades (0 = canto vivo).' },
+  { path: ['router', 'cornerRadius'], type: 'length', min: 0, max: 3, step: 0.125, default: '0.5 * line',
+    help: 'Raio dos cantos das arestas com dobras, em linhas de texto (0 = canto vivo).' },
 
   // ----- collision -----
-  { path: ['collision', 'nodePad'], type: 'number', min: 0, max: 60, step: 1, default: 12,
-    help: 'Folga entre nós na resolução de colisão, em unidades (1 = a borda mais fina; uma linha de texto = 16).' },
+  { path: ['collision', 'nodePad'], type: 'length', min: 0, max: 4, step: 0.125, default: '0.75 * line',
+    help: 'Folga entre nós na resolução de colisão, em linhas de texto.' },
   { path: ['collision', 'avoidNodes'], type: 'boolean', default: true,
     help: 'Arestas desviam de todo nó que não é sua ponta, salvo os de uma camada de sobreposição da aresta (overlap).' },
   { path: ['collision', 'weight'], type: 'number', min: 0, max: 1, step: 0.05, default: 0.5,

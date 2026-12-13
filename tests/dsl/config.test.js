@@ -1,5 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
+import { LINE } from '../../src/dsl/text-metrics.js';
 import { parseConfig, CONFIG_PLACEHOLDER } from '../../src/dsl/config.js';
 
 describe('parseConfig', () => {
@@ -54,24 +55,22 @@ describe('parseConfig', () => {
     assert.equal(typeof r.options.live.damping, 'number');
   });
 
-  test('keeps the collision pad block verbatim', () => {
-    const r = parseConfig(`collision:\n  nodePad: 20\n  weight: 0.3\n`);
+  test('comprimentos em line viram número; o resto fica como veio', () => {
+    const r = parseConfig(`collision:\n  nodePad: 1.25 * line\n  weight: 0.3\nrouter:\n  cornerRadius: 0\nlive:\n  centerReach: 100 * line\n`);
     assert.deepEqual(r.errors, []);
-    assert.deepEqual(r.options.collision, { nodePad: 20, weight: 0.3 });
+    assert.deepEqual(r.warnings, []);
+    assert.deepEqual(r.options.collision, { nodePad: 1.25 * LINE, weight: 0.3 });
+    assert.equal(r.options.router.cornerRadius, 0);
+    assert.equal(r.options.live.centerReach, 100 * LINE);
   });
 
-  test('collision.edgePad saiu: some das opções, com aviso; o resto fica', () => {
-    const r = parseConfig(`collision:\n  nodePad: 20\n  edgePad: 6\n`);
-    assert.deepEqual(r.options.collision, { nodePad: 20 });
-    assert.deepEqual(r.errors, []);
-    assert.ok(r.warnings.some((e) => /edgePad saiu/.test(e.msg)));
-  });
-
-  test('routing (routing físico antigo) saiu: some das opções, com aviso', () => {
-    const r = parseConfig(`routing:\n  engine: physics\nlive:\n  damping: 0.8\n`);
-    assert.equal(r.options.routing, undefined);
-    assert.deepEqual(r.options.live, { damping: 0.8 });
-    assert.deepEqual(r.errors, []);
-    assert.ok(r.warnings.some((e) => /routing saiu/.test(e.msg)));
+  test('comprimento com número solto é pixel (P8): aviso, e vale o padrão', () => {
+    const r = parseConfig(`collision:\n  nodePad: 20\n  weight: 0.3\nrouter:\n  cornerRadius: 2 * line + 3\nlive:\n  centerReach: a.width\n`);
+    assert.deepEqual(r.options.collision, { weight: 0.3 });
+    assert.ok(!('cornerRadius' in r.options.router));
+    assert.ok(!('centerReach' in r.options.live));
+    assert.ok(r.warnings.some((e) => /collision\.nodePad: comprimento sem referência/.test(e.msg)));
+    assert.ok(r.warnings.some((e) => /router\.cornerRadius: .*mistura comprimento com número solto/.test(e.msg)));
+    assert.ok(r.warnings.some((e) => /live\.centerReach: "a\.width" não existe na config/.test(e.msg)));
   });
 });

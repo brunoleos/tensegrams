@@ -41,18 +41,19 @@ import {
 } from './region-engine.js';
 import { zoneRef } from '../dsl/regions-ir.js';
 import { findConflicts } from './conflicts.js';
+import { LINE, CONTAINER_PADDING } from '../dsl/text-metrics.js';
 
 const DEFAULTS = {
   // Atrator central = região interna: ponto no CENTRO DA CENA (média dos
   // corpos no início da sessão, não a origem do mundo: P7) que atrai todo
   // corpo, no perfil
   // linear limitado (ESPECIFICACAO R1). `center` é a inclinação
-  // (força por px) dentro do alcance `centerReach`; além dele, satura em
-  // center·centerReach. Até 2000 px é o mesmo atrator de antes (k·d). Com
-  // 600 px a cena de 100 nós (raio > 600) ficava frouxa: inserir um nó
-  // deslocava a cena 166 px em vez de 31 px (bancada, syn:100, addNode).
+  // (força por unidade de distância) dentro do alcance `centerReach`; além
+  // dele, satura em center·centerReach. Com 37,5 linhas a cena de 100 nós
+  // ficava frouxa: inserir um nó deslocava a cena 10 linhas em vez de 2
+  // (bancada, syn:100, addNode); com 125 linhas, não.
   center: 0.012,
-  centerReach: 2000,
+  centerReach: 125 * LINE,
   damping: 0.82,
   // Contato P puro (ADR-0011): f = Kp·pen. O termo integral (Ki 0,04) mantinha
   // ciclo-limite e dobrava o tempo de assentamento; saiu do motor. Kp 0,9 com
@@ -60,7 +61,7 @@ const DEFAULTS = {
   // máxima média de 0,7 px, contra 0,16 com Ki) e assenta limpo; Kp 0,9 com 1
   // sub-passo vibra. Medição: bench/layout, ex:+syn:30+syn:100 × 5 seeds (R04).
   collisionK: 0.9,        // Kp do contato de colisão
-  collisionPadding: 12,
+  collisionPadding: 0.75 * LINE,
   alphaDecay: 0.012,
   alphaMin: 0.003,
   alphaKick: 0.5,   // reaquecimento de drag/release
@@ -474,7 +475,7 @@ export function startLayoutV2(ir, opts = {}) {
       const o = idToSlot.get(n.id) * STRIDE;
       const hw = d[o + HALF_W], hh = d[o + HALF_H];
       const r = { x: d[o + X] - hw, y: d[o + Y] - hh, width: 2 * hw, height: 2 * hh };
-      if (n.hasChildren) containers.set(n.id, { ...r, padding: n.padding || 24 });
+      if (n.hasChildren) containers.set(n.id, { ...r, padding: n.padding || CONTAINER_PADDING });
       else positions.set(n.id, r);
     }
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;

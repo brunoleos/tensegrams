@@ -125,21 +125,34 @@ Presets aceitos: `none`, `filledArrow`, `outlineArrow`, `crowfoot`, `diamond`, `
 
 ### Medidas: sem pixels
 
-Nenhuma dimensão da descrição é em pixels. Toda medida é um número na
-**unidade do diagrama** — `1` é a espessura da borda mais fina — ou uma
-expressão. O pixel só existe na tela: o zoom decide quantos pixels vale uma
-unidade.
+Nenhuma dimensão da descrição é em pixels — nem disfarçada. Um número solto
+num comprimento seria um pixel com outro nome, então **todo comprimento cita
+uma referência de tamanho**, e o número só entra como coeficiente dela:
+
+- `line` — a altura de uma linha de texto;
+- `id.width`, `id.height` — o tamanho de outro nó;
+- uma variável do bloco `vars:` que cite uma das duas.
 
 ```yaml
 vars:
-  col: 9 * line          # line = altura de uma linha de texto (16 unidades)
-  folga: 2
+  col: 9 * line          # comprimento: cita line
+  n: 2                   # coeficiente: número puro
 
 a: { label: Serviço de pagamentos }        # sem size: ajusta-se ao texto
-b: { size: [col, 3 * line] }               # números e expressões
+b: { size: [col, 3 * line] }
 c: { size: [a.width, auto] }               # mesma largura de "a"; altura pelo texto
-d: { size: [2 * col + folga, max(a.height, 4 * line)], border: 2 }
+d: { size: [n * col + line, max(a.height, 4 * line)], border: 2 }
 ```
+
+A conta é conferida por dimensão: `+`, `-`, `min` e `max` só juntam
+comprimento com comprimento, `*` e `/` multiplicam e dividem dimensões, e o
+resultado de um comprimento tem de ser um comprimento. `b: { size: [200, 3 *
+line] }` ou `2 * line + 4` dão aviso ("o número solto seria um pixel") e a
+medida volta ao padrão. O `0` literal vale em qualquer lugar.
+
+A **espessura** (`border`, `thickness`) é contada em bordas: `1` é a borda
+mais fina, e ela é um número puro, sem `line`. A única proporção fixa do
+tema é a da linha de texto: uma linha vale 16 bordas.
 
 | Na expressão | Significado |
 |---|---|
@@ -149,16 +162,18 @@ d: { size: [2 * col + folga, max(a.height, 4 * line)], border: 2 }
 | `id.width`, `id.height` | tamanho de outro nó (`"meu-no".width` se o id tiver hífen) |
 | `auto` | só em `size`: a dimensão vem do texto |
 
-Expressões valem em `size`, `padding`, `border`, `thickness` e em toda
-medida de região (`x`, `y`, `r`, `w`, `h`, `from`, `to`, `band`, `reach`).
-Uma expressão que começa com `*`, `-`, `[` ou `{` precisa de aspas no YAML.
+Comprimentos valem em `size`, `padding` e em toda medida de região (`x`,
+`y`, `r`, `w`, `h`, `from`, `to`, `band`, `reach`, `points`). A config
+segue a mesma regra (ver Knobs do motor). Uma expressão que começa com `*`,
+`[` ou `{` precisa de aspas no YAML.
 
 O tamanho de um nó não pode citar o do próprio container (as medidas de
 dentro estão em outra escala; ver Escala aninhada) nem fechar um ciclo; nos
 dois casos sai um aviso e a dimensão fica automática. Erro numa medida nunca
 derruba o diagrama.
 
-O tamanho automático tem um mínimo, para rótulos curtos darem nós iguais.
+O tamanho automático tem um mínimo (9 × 3 linhas), para rótulos curtos darem
+nós iguais.
 No navegador o texto é medido com a fonte real.
 
 ### Paralelas
@@ -201,8 +216,8 @@ níveis para dentro está na escala dos dois. Consequências:
 
 - o que acontece dentro de um container (arrastar, reorganizar, recolher)
   não move nada fora dele;
-- as medidas de dentro valem na escala de dentro (`size: [140, 48]` num
-  filho é 140 × 48 no subdiagrama, menor na tela);
+- as medidas de dentro valem na escala de dentro (`size: [9 * line, 3 * line]`
+  num filho é 9 × 3 linhas do subdiagrama, menor na tela);
 - uma aresta vive na escala do subdiagrama que contém as duas pontas;
 - regiões valem no subdiagrama dos seus membros, e a âncora tem de estar
   nele (ou ser um container que o contém);
@@ -212,7 +227,7 @@ níveis para dentro está na escala dos dois. Consequências:
 ```yaml
 backend:
   label: Backend
-  padding: 28
+  padding: 1.75 * line
 
 auth:
   parent: backend
@@ -256,7 +271,7 @@ A propriedade `hasChildren` é derivada da topologia (existe outro nó cujo `par
 
 ## Arquitetura
 
-**Motor de layout** — um só, físico e vivo (`src/physics/`, compilado da IR por `src/layout/compile-world.js`, exposto pelo adapter `live`). Forças: colisão (todo par se separa, salvo camada de sobreposição; contato proporcional à penetração; containers com filhos são corpos compostos) e regiões de atração-repulsão (`src/layout/regions.js`, `region-engine.js`), inclusive as internas: o atrator central e a coesão de container, no mesmo perfil linear limitado. Assenta sozinho: emite `end` quando nenhum nó se move mais que 0,1 px/tick por 20 ticks. Objetivo, critérios e o modelo de arestas em teste: [docs/DECISOES.md](docs/DECISOES.md).
+**Motor de layout** — um só, físico e vivo (`src/physics/`, compilado da IR por `src/layout/compile-world.js`, exposto pelo adapter `live`). Forças: colisão (todo par se separa, salvo camada de sobreposição; contato proporcional à penetração; containers com filhos são corpos compostos) e regiões de atração-repulsão (`src/layout/regions.js`, `region-engine.js`), inclusive as internas: o atrator central e a coesão de container, no mesmo perfil linear limitado. Assenta sozinho: emite `end` quando nenhum nó se move mais que 0,1 unidade/tick por 20 ticks. Objetivo, critérios e o modelo de arestas em teste: [docs/DECISOES.md](docs/DECISOES.md).
 
 **Edge routers** (`src/routing/routers/`)
 - `orthogonal` (padrão) — Manhattan
@@ -402,20 +417,20 @@ fracY = 0.5 + diff/2
 Pesos iguais → 50/50; `(1, 0)` → o lado de peso 0 absorve tudo;
 `(0.75, 0.25)` → 25% / 75%. Peso fora de [0, 1] é grampeado, com aviso. O
 peso não vira massa, então não muda a resposta do nó a outras forças nem ao
-arrasto. O antigo `nodeLayers` saiu (corte seco): vira aviso com a migração.
+arrasto.
 
 Os knobs globais ficam no config:
 
 ```yaml
 collision:
-  nodePad: 12
+  nodePad: 0.75 * line
   weight: 0.5        # peso de quem não declara
   avoidNodes: true   # arestas desviam de nós
 ```
 
 **Roteamento obstacle-aware.** Por padrão, toda aresta desvia dos nós que não são suas pontas (nem ancestrais delas), por pathfinding A*, salvo os que estão numa camada de sobreposição da aresta (`overlap`); `collision.avoidNodes: false` desliga o desvio. O desvio é recalculado a cada quadro enquanto couber em 12 ms; em diagramas maiores, durante o movimento as arestas seguem a rota simples e o desvio é refeito quando o motor assenta.
 
-O routing físico antigo (`src/routing/physics/`, com `options.routing`, `snap`/`snapGroups` no nó e `edgeLayers`/`style`/`endpoints` na aresta) saiu em 2026-12-13: essas chaves viram aviso de migração. Arestas não têm regra entre si — podem se cruzar.
+Arestas não têm regra entre si — podem se cruzar.
 
 ### Regiões
 
@@ -432,14 +447,15 @@ inteira não muda o diagrama (teste `tests/layout/translation-invariance.test.js
 ```yaml
 regions:
   nivel1:   { shape: line, y: 0, anchor: members, k: rigid, order: x, draw: true }
-  nivel2:   { shape: line, y: 160, anchor: { region: nivel1 }, k: rigid }   # 160 abaixo do nível 1
-  proibida: { shape: rect, y: -300, w: 300, h: 100, anchor: ceo, effect: repel, targets: all }
-  orbita:   { shape: ring, r: [200, 260], anchor: hub }
+  nivel2:   { shape: line, y: 10 * line, anchor: { region: nivel1 }, k: rigid }   # 10 linhas abaixo do nível 1
+  proibida: { shape: rect, y: -19 * line, w: 2 * ceo.width, h: 6 * line, anchor: ceo, effect: repel, targets: all }
+  orbita:   { shape: ring, r: [12.5 * line, 16 * line], anchor: hub }
 
 ceo:  { region: nivel1, order: 1 }
 cto:  { region: nivel1, order: 2 }
 dev:  { region: nivel2 }
-lado: { region: { shape: point, x: 200, anchor: ceo, k: rigid } }   # sempre 200 à direita do ceo
+lado: { region: { shape: point, x: 1.5 * ceo.width, anchor: ceo, k: rigid } }   # sempre 1,5 largura do ceo à direita dele
+hub:  {}
 ```
 
 | Chave | Valores |
@@ -448,8 +464,8 @@ lado: { region: { shape: point, x: 200, anchor: ceo, k: rigid } }   # sempre 200
 | `x`, `y` | deslocamento a partir da âncora (padrão 0): do ponto, do centro do círculo, anel, retângulo ou moldura |
 | `effect` | `attract` (padrão) ou `repel` |
 | `k` | força plena (padrão 4), ou `rigid` (regra que sempre vale) |
-| `reach` | largura da rampa em px (padrão 120); `0` = degrau |
-| `anchor` | id de nó ou container, ou `{ node: id }` (a região anda com ele) · `{ layer: camada }` (centro dos nós da camada de visão) · `{ region: nome }` (o ponto de referência de outra região) · `members` (centro dos próprios membros: a região flutua com eles) · o próprio container, dentro dele (centro do container). Não há âncora na cena: `anchor: scene` saiu (P7) e a região é ignorada, com aviso |
+| `reach` | largura da rampa (comprimento; padrão `7.5 * line`); `0` = degrau |
+| `anchor` | id de nó ou container, ou `{ node: id }` (a região anda com ele) · `{ layer: camada }` (centro dos nós da camada de visão) · `{ region: nome }` (o ponto de referência de outra região) · `members` (centro dos próprios membros: a região flutua com eles) · o próprio container, dentro dele (centro do container). Não há âncora na cena (P7) |
 | `targets` | `all`, ou lista de camadas de visão: age também sobre nós que não declaram a região |
 | `order` | `x` ou `y`: os membros com `order` ficam nessa ordem ao longo do eixo, sem se sobrepor nele |
 | `draw` | `true` desenha a região (tracejada, no fundo) |
@@ -466,8 +482,7 @@ O atrator central é uma região interna no mesmo perfil (config
 `live.center`/`centerReach`), um por subdiagrama. O
 atrator central puxa para o centro da própria cena (a média dos nós quando a
 sessão começa), não para um ponto do mundo.
-`pin`, `constraint`, `attractTo` e `repelFrom` saíram (corte seco): viram aviso
-com a migração. Um container é um corpo no diagrama de cima: regra rígida e
+Um container é um corpo no diagrama de cima: regra rígida e
 `order` valem para ele como para qualquer nó.
 
 **Regras em conflito.** Quando duas regras não podem valer juntas, o motor não
@@ -493,14 +508,17 @@ Os chips de layer (segunda linha do header do preview) toggle a visibilidade por
 ```yaml
 live:
   center: 0.012
+  centerReach: 125 * line
   damping: 0.82
   collision: true
   interactionMode: frozen
 collision:
-  nodePad: 12
+  nodePad: 0.75 * line
+router:
+  cornerRadius: 0.5 * line
 ```
 
-`center` (atrator central: força por px até `centerReach`, depois constante) e `damping` controlam o *feel* da animação; `collision: false` desliga a separação. `collision.nodePad` é global. Chaves desconhecidas são preservadas (forward-compat).
+`center` (atrator central: força por unidade de distância até `centerReach`, depois constante) e `damping` controlam o *feel* da animação; `collision: false` desliga a separação. Os comprimentos da config (`centerReach`, `nodePad`, `cornerRadius`) seguem a regra das medidas: são escritos em `line` (`0.75 * line`); número solto dá aviso e vale o padrão. No modo estruturado, o editor desses campos é o coeficiente de `line`. Chaves desconhecidas são preservadas (forward-compat).
 
 ### Arrasto
 

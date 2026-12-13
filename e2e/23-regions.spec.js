@@ -44,7 +44,7 @@ test('polígono (R4): desenhado com os vértices e o membro rígido fica dentro'
   await gotoFresh(page);
   await setDSL(page, `
 regions:
-  ele: { shape: polygon, points: [[150, -100], [450, -100], [450, 0], [250, 0], [250, 300], [150, 300]], anchor: hub, k: rigid, draw: true, label: L }
+  ele: { shape: polygon, points: [[9.5 * line, -6 * line], [28 * line, -6 * line], [28 * line, 0], [15.5 * line, 0], [15.5 * line, 19 * line], [9.5 * line, 19 * line]], anchor: hub, k: rigid, draw: true, label: L }
 connections:
   - [hub, a]
 hub: { label: Hub }

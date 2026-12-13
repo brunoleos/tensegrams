@@ -7,6 +7,7 @@ import { parse } from '../../src/dsl/parser.js';
 import { buildIR } from '../../src/dsl/ir.js';
 import { startLayoutV2 } from '../../src/layout/compile-world.js';
 import { EXAMPLES } from '../../src/dsl/examples.js';
+import { NODE_MIN } from '../../src/dsl/text-metrics.js';
 
 const settle = (s, max = 3000) => {
   let ended = false;
@@ -70,7 +71,7 @@ d: {}
     // Um nó só, semeado longe da origem: sem ponto absoluto, ele não tem
     // para onde ir e fica onde nasceu.
     const s = settle(startLayoutV2(buildIR(parse('a: {}\n')), {
-      live: { seedPositions: new Map([['a', { x: 5000, y: 3000, width: 140, height: 48 }]]), seedAlpha: 1 },
+      live: { seedPositions: new Map([['a', { x: 5000, y: 3000, width: NODE_MIN.width, height: NODE_MIN.height }]]), seedAlpha: 1 },
     }));
     const r = s.positions.get('a');
     assert.ok(Math.abs(r.x - 5000) < 1e-3 && Math.abs(r.y - 3000) < 1e-3, `a foi para ${r.x}, ${r.y}`);
@@ -80,10 +81,10 @@ d: {}
     const src = `
 regions:
   nivel1: { shape: line, y: 0, anchor: members, k: rigid, order: x }
-  nivel2: { shape: line, y: 160, anchor: { region: nivel1 }, k: rigid }
-  longe:  { shape: circle, r: 60, y: -260, anchor: hub, effect: repel, targets: all }
+  nivel2: { shape: line, y: 10 * line, anchor: { region: nivel1 }, k: rigid }
+  longe:  { shape: circle, r: 4 * line, y: -16 * line, anchor: hub, effect: repel, targets: all }
   perto:  { shape: point, anchor: { layer: grupo }, k: 2 }
-  orbita: { shape: ring, r: [180, 220], anchor: hub, k: rigid }
+  orbita: { shape: ring, r: [11 * line, 14 * line], anchor: hub, k: rigid }
 connections:
   - [a, c]
   - [b, d]
@@ -160,8 +161,8 @@ describe('âncoras sem ponto do mundo (P7)', () => {
   test('âncora no próprio container (a que o motor aninhado usa dentro dele) anda com a cena', () => {
     const [a, b] = shiftedIR(`
 regions:
-  p: { shape: point, x: -150, anchor: members, k: rigid }
-  q: { shape: point, x: 50, anchor: members, k: rigid }
+  p: { shape: point, x: -9.5 * line, anchor: members, k: rigid }
+  q: { shape: point, x: 3 * line, anchor: members, k: rigid }
 connections:
   - [a, b]
 a: { region: p }
@@ -175,7 +176,7 @@ b: { region: q }
   test('região sem elemento onde se apoiar não vale (não cai num ponto do mundo)', () => {
     const src = `
 regions:
-  vazia: { shape: rect, w: 2000, h: 2000, anchor: { layer: ninguem }, effect: repel, targets: all, k: rigid, reach: 0 }
+  vazia: { shape: rect, w: 125 * line, h: 125 * line, anchor: { layer: ninguem }, effect: repel, targets: all, k: rigid, reach: 0 }
 connections:
   - [a, b]
 a: {}

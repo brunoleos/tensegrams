@@ -6,6 +6,8 @@
 // Detects which face of `rect` the point `p` lies on (closest face
 // by axis-aligned distance). Used after a projection to decide
 // whether the perpendicular neighbour must align in x or y.
+import { LINE } from '../dsl/text-metrics.js';
+
 export function faceOf(p, rect) {
   const right = rect.x + rect.width;
   const bottom = rect.y + rect.height;
@@ -234,7 +236,7 @@ export function simplifyCollinear(points) {
 // Manhattan stays intact (corner is axis-aligned).
 //
 // Skipped for kind === 'curve' (Bezier points carry meaning).
-const STAIR_TOL = 1.5;
+const STAIR_TOL = (3 / 32) * LINE;
 export function simplifyStairsAndExcursions(points, kind) {
   if (kind === 'curve') return points;
   if (!Array.isArray(points) || points.length < 4) return points;

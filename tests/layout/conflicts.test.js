@@ -15,17 +15,18 @@ const settle = (s) => {
   return s;
 };
 // Toda regra se apoia num elemento (P7): os pontos rígidos ficam presos ao
-// nó `o`, que fica longe (400 abaixo) para não se misturar à cena.
+// nó `o`, que fica longe (25 linhas abaixo) para não se misturar à cena.
+// x e y em linhas de texto (P8).
 const run = (src, opts = {}) => settle(startLayoutV2(buildIR(parse(`${src}o: {}\n`)), opts));
 const center = (s, id) => { const r = s.positions.get(id); return [r.x + r.width / 2, r.y + r.height / 2]; };
-const point = (x, y, on = 'o') => `{ shape: point, x: ${x}, y: ${y - 400}, anchor: ${on}, k: rigid }`;
+const point = (x, y, on = 'o') => `{ shape: point, x: ${x} * line, y: ${y - 25} * line, anchor: ${on}, k: rigid }`;
 
 describe('conflitos de regras', () => {
   test('cena sem conflito: nada a avisar', () => {
     const s = run(`
 regions:
   p: ${point(0, 0)}
-  q: ${point(300, 0)}
+  q: ${point(18, 0)}
 connections:
   - [a, b]
 a: { region: p }
@@ -38,8 +39,8 @@ b: { region: q }
     const s = run(`
 regions:
   p: ${point(0, 0)}
-  q: ${point(400, 0)}
-  r: ${point(0, 300)}
+  q: ${point(25, 0)}
+  r: ${point(0, 18)}
 connections:
   - [a, b]
 a: { region: [p, q] }
@@ -100,7 +101,7 @@ b: { region: q }
     const s = run(`
 regions:
   linha: { shape: line, y: 0, anchor: members, k: rigid, order: x }
-  pa: ${point(300, 0)}
+  pa: ${point(18, 0)}
   pb: ${point(0, 0)}
 connections:
   - [a, b]

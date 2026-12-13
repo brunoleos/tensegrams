@@ -369,8 +369,10 @@ Testes: `tests/layout/regions.test.js`, `tests/layout/region-engine.test.js`,
 
 Testes: `tests/dsl/expr.test.js`, `tests/dsl/text-metrics.test.js`,
 `tests/dsl/measures.test.js`, `tests/dsl/measures-ir.test.js`,
+`tests/dsl/config.test.js`, `tests/docs/p8-guard.test.js`,
 `tests/renderer/nodes.test.js`, `tests/renderer/edges.test.js`,
-`e2e/24-measures.spec.js`.
+`e2e/24-measures.spec.js`, `e2e/09-overlap-and-context.spec.js`,
+`e2e/10-structured-config.spec.js`.
 
 - ✅ A1. Bloco `vars:`: nome → número ou expressão; variável cita variável
   em qualquer ordem; ciclo, nome reservado ou inválido geram aviso.
@@ -388,6 +390,15 @@ Testes: `tests/dsl/expr.test.js`, `tests/dsl/text-metrics.test.js`,
   expressão; inválida: aviso e vale o padrão.
 - ✅ A7. `border` muda a espessura da borda do nó e `thickness` a do traço da
   aresta, no desenho.
+- ✅ A8. Comprimento em número solto (um `size` ou um `x` escrito só com um
+  número, ou a soma `2 * line + 4`) gera aviso de "número solto seria um pixel" e vale o
+  padrão; espessura com `line` gera aviso; o `0` literal vale.
+- ✅ A9. Na config, `nodePad`, `cornerRadius` e `centerReach` são escritos
+  em `line`; número solto ou referência que não é `line` avisam e valem o
+  padrão; o painel estruturado edita o coeficiente e grava `n * line`.
+- ✅ A10. Nenhuma DSL do repositório (exemplos, README, docs, testes, E2E)
+  tem comprimento em número solto nem âncora na cena, salvo as marcadas
+  `p8: de propósito` (os testes do próprio aviso).
 
 ## F-0022 · Escala aninhada
 

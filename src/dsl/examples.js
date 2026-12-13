@@ -105,7 +105,7 @@ connections:
 web:
   label: Web
   viewLayers: [client]
-  size: [150, 52]
+  size: [10 * line, 3.5 * line]
 
 api:
   label: API Gateway
@@ -118,7 +118,7 @@ api:
 backend:
   label: Backend
   viewLayers: [infra]
-  padding: 28
+  padding: 1.75 * line
 
 auth:
   parent: backend
@@ -144,7 +144,7 @@ db:
   parent: store
   label: Postgres
   viewLayers: [data]
-  size: [150, 56]
+  size: [web.width, web.height]   # o mesmo tamanho do web
 
 cache:
   parent: store
@@ -195,16 +195,16 @@ cache:
 # k: rigid é regra que sempre vale. draw: true desenha a região.
 # Não há posição absoluta: toda região tem uma âncora (anchor) e x, y são
 # deslocamentos a partir dela.
-# Não há pixels: toda medida é um número na unidade do diagrama (1 = a borda
-# mais fina; line = uma linha de texto) ou uma conta com variáveis (vars) e
-# com o tamanho de outro nó (hub.width).
+# Não há pixels: todo comprimento cita uma referência de tamanho — line (uma
+# linha de texto) ou o tamanho de outro nó (hub.width) — e o número só entra
+# como coeficiente dela. As variáveis (vars) dão nome a essas contas.
 
 options:
   title: Demo de regiões
 
 vars:
-  raio: 200            # raio interno do anel
-  faixa: 40            # largura do anel
+  raio: 12.5 * line    # raio interno do anel
+  faixa: 2.5 * line    # largura do anel
 
 regions:
   # Anel rígido em volta do hub (anchor: a região anda com ele).
@@ -212,7 +212,7 @@ regions:
   # Trilho: reta rígida 20 linhas abaixo do hub, com ordem ao longo de x (order no nó).
   trilho:   { shape: line, y: 20 * line, anchor: hub, k: rigid, order: x, draw: true }
   # Área proibida, acima e à esquerda do hub: repele todo nó (targets: all).
-  proibida: { shape: rect, x: -(raio + faixa), y: -230, w: hub.width + 20, h: 140, anchor: hub, effect: repel, targets: all, draw: true }
+  proibida: { shape: rect, x: -(raio + faixa), y: -(raio + 2 * line), w: hub.width + line, h: 9 * line, anchor: hub, effect: repel, targets: all, draw: true }
 
 connections:
   - [hub, orbit1]
@@ -237,6 +237,6 @@ passo3: { label: Passo 3, region: trilho, order: 3 }
 flutuante:
   label: Flutuante
   weight: 0
-  region: { shape: point, k: 3, reach: 300, anchor: { layer: orbita } }
+  region: { shape: point, k: 3, reach: 19 * line, anchor: { layer: orbita } }
 `,
 };

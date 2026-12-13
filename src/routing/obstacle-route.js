@@ -13,6 +13,7 @@
 //   orthogonal → axis-aligned (A* output already is)
 //   curved     → becomes `kind:'spline'`; renderer threads the polyline.
 
+import { LINE } from '../dsl/text-metrics.js';
 import { faceOf, simplifyStairsAndExcursions } from './anchor-utils.js';
 
 // Sub-pixel A* turn penalty — see hananRoute.
@@ -22,7 +23,7 @@ export function applyObstacleRouting(ir, routedEdges, rects, resolver, opts = {}
   if (!routedEdges || routedEdges.size === 0) return routedEdges;
   if (!resolver || resolver.edgesWithObstacles.size === 0) return routedEdges;
 
-  const nodePad0 = opts.nodePad ?? 12;
+  const nodePad0 = opts.nodePad ?? 0.75 * LINE;
   const orthogonal = !!opts.orthogonal;
   // Escala aninhada (P10): as folgas e o toco valem na escala do subdiagrama
   // em que a aresta vive (`opts.scaleOf(edge)`; 1 sem escala aninhada).
@@ -62,7 +63,7 @@ export function applyObstacleRouting(ir, routedEdges, rects, resolver, opts = {}
 // perpendicular. Routing anchor-to-anchor let the path arrive along the
 // face; fixing that leg afterwards moved a corner and could undo the
 // whole detour (straight line through the obstacle).
-const STUB = 8;
+const STUB = LINE / 2;
 
 function routeFromStubs(S, T, sRect, tRect, obstacles, stub = STUB) {
   const s1 = stubOf(S, sRect, stub), t1 = stubOf(T, tRect, stub);
@@ -151,7 +152,7 @@ export function hananRoute(S, T, obstacles) {
 }
 
 const LAZY_MIN = 12;      // abaixo disso, a grade completa já é barata
-const LAZY_MARGIN = 120;  // px em volta do segmento S→T na 1ª rodada
+const LAZY_MARGIN = 7.5 * LINE; // em volta do segmento S→T na 1ª rodada
 const LAZY_ROUNDS = 6;
 
 // true quando algum trecho do caminho passa pelo INTERIOR do retângulo

@@ -33,20 +33,20 @@ a: {}
     const long = 'Serviço de conciliação de pagamentos';
     const g = ir(`
 vars:
-  col: 200
+  col: 12
 connections:
   - [a, solto]
 a: { label: A }
 b: { label: ${long} }
-c: { size: [col, 3 * line] }
+c: { size: [col * line, 3 * line] }
 d: { size: [c.width / 2, auto] }
 e: { size: [b.width, a.height + line] }
 `);
     assert.deepEqual(msgs(g), []);
     assert.deepEqual([node(g, 'a').width, node(g, 'a').height], [NODE_MIN.width, NODE_MIN.height]);
     assert.equal(node(g, 'b').width, autoNodeSize(long).width);
-    assert.deepEqual([node(g, 'c').width, node(g, 'c').height], [200, 3 * LINE]);
-    assert.deepEqual([node(g, 'd').width, node(g, 'd').height], [100, NODE_MIN.height]);
+    assert.deepEqual([node(g, 'c').width, node(g, 'c').height], [12 * LINE, 3 * LINE]);
+    assert.deepEqual([node(g, 'd').width, node(g, 'd').height], [6 * LINE, NODE_MIN.height]);
     assert.deepEqual([node(g, 'e').width, node(g, 'e').height], [autoNodeSize(long).width, NODE_MIN.height + LINE]);
     assert.equal(node(g, 'solto').width, NODE_MIN.width);
   });
@@ -59,19 +59,19 @@ e: { size: [b.width, a.height + line] }
   test('região com expressões: zona e alcance em números', () => {
     const g = ir(`
 vars:
-  raio: 200
+  raio: 12 * line
 regions:
   anel: { shape: ring, r: [raio, raio + 3 * line], reach: 5 * line, anchor: hub }
-  caixa: { shape: rect, w: hub.width + 20, h: 2 * hub.height, anchor: hub, effect: repel, targets: all }
-hub: { size: [100, 50] }
+  caixa: { shape: rect, w: hub.width + line, h: 2 * hub.height, anchor: hub, effect: repel, targets: all }
+hub: { size: [6 * line, 3 * line] }
 s: { region: [anel, { shape: point, x: hub.width, anchor: hub, k: rigid }] }
 `);
     assert.deepEqual(msgs(g), []);
     const anel = g.regions.get('anel');
-    assert.deepEqual([anel.zone.r0, anel.zone.r1, anel.reach], [200, 200 + 3 * LINE, 5 * LINE]);
+    assert.deepEqual([anel.zone.r0, anel.zone.r1, anel.reach], [12 * LINE, 15 * LINE, 5 * LINE]);
     const caixa = g.regions.get('caixa');
-    assert.deepEqual([caixa.zone.w, caixa.zone.h], [120, 100]);
-    assert.equal(g.regions.get('s#1').zone.x, 100);
+    assert.deepEqual([caixa.zone.w, caixa.zone.h], [7 * LINE, 6 * LINE]);
+    assert.equal(g.regions.get('s#1').zone.x, 6 * LINE);
   });
 
   test('padding, border e thickness aceitam expressão; inválidos viram aviso', () => {
@@ -103,14 +103,14 @@ b: { border: -1, padding: nada }
 
   test('erros de medida não derrubam o diagrama: aviso e valor padrão', () => {
     const g = ir(`
-a: { size: [b.width, 40] }
-b: { size: [a.width, 40] }
-c: { size: [2 +, 40] }
+a: { size: [b.width, 2.5 * line] }
+b: { size: [a.width, 2.5 * line] }
+c: { size: [2 +, 2.5 * line] }
 `);
     assert.deepEqual(g.errors, []);
     assert.equal(node(g, 'a').width, NODE_MIN.width);
     assert.equal(node(g, 'c').width, NODE_MIN.width);
-    assert.equal(node(g, 'c').height, 40);
+    assert.equal(node(g, 'c').height, 2.5 * LINE);
     assert.ok(msgs(g).some((m) => /ciclo de tamanhos/.test(m)));
     assert.ok(msgs(g).some((m) => /size em "c" \(largura\)/.test(m)));
   });

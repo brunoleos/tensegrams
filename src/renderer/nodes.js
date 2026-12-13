@@ -1,5 +1,5 @@
 import { ensureEl, createSvgEl, setStrokeWidth } from './ensure-el.js';
-import { LINE, textWidth } from '../dsl/text-metrics.js';
+import { LINE, CONTAINER_HEADER, textWidth } from '../dsl/text-metrics.js';
 import { outline } from '../shapes/outline.js';
 
 // View-state is passed in by the pipeline. The renderer does NOT read
@@ -226,7 +226,7 @@ function placeContainer(el, node, world, isCollapsed, s = 1) {
   const header = el.querySelector('.container-header');
   if (header) {
     header.setAttribute('width', rect.width);
-    header.setAttribute('height', 22);
+    header.setAttribute('height', CONTAINER_HEADER);
   }
   const label = el.querySelector('.node-label');
   // Two label positions for containers — chosen by collapse state so

@@ -1,3 +1,4 @@
+import { LINE } from '../../src/dsl/text-metrics.js';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { parse } from '../../src/dsl/parser.js';
@@ -142,15 +143,15 @@ describe('buildIR — parent / containers', () => {
 });
 
 describe('buildIR — size, padding', () => {
-  test('size as [w, h]', () => {
-    const g = ir(`a:\n  size: [200, 60]\n`);
-    assert.equal(node(g, 'a').width, 200);
-    assert.equal(node(g, 'a').height, 60);
+  test('size em linhas: [largura, altura]', () => {
+    const g = ir(`a:\n  size: [12 * line, 4 * line]\n`);
+    assert.equal(node(g, 'a').width, 12 * LINE);
+    assert.equal(node(g, 'a').height, 4 * LINE);
   });
 
-  test('padding overrides the container default', () => {
-    const g = ir(`a:\n  parent: outer\n  label: A\nouter:\n  padding: 42\n`);
-    assert.equal(node(g, 'outer').padding, 42);
+  test('padding do container, em linhas, troca o padrão', () => {
+    const g = ir(`a:\n  parent: outer\n  label: A\nouter:\n  padding: 2.5 * line\n`);
+    assert.equal(node(g, 'outer').padding, 2.5 * LINE);
   });
 });
 
@@ -197,37 +198,7 @@ describe('buildIR — unknown attribute warnings', () => {
   });
 });
 
-// O routing físico antigo saiu (2026-12-13, corte seco): as chaves que só
-// ele lia não chegam à IR e avisam como migrar.
-describe('buildIR — chaves do routing físico antigo', () => {
-  const gone = (g, re) => g.warnings.some(w => /routing físico antigo/.test(w.msg) && re.test(w.msg));
-
-  test('options.routing: ignorado, com aviso; meta não tem mais routing', () => {
-    const g = ir(`options:\n  routing:\n    engine: physics\nconnections:\n  - [a, b]\n`);
-    assert.equal(g.meta.routing, undefined);
-    assert.ok(gone(g, /options\.routing saiu/));
-  });
-
-  test('snap e snapGroups no nó: ignorados, com aviso', () => {
-    const g = ir(`a:\n  snap: [top]\n  snapGroups: [cardinals]\n`);
-    const n = node(g, 'a');
-    assert.equal(n.snap, undefined);
-    assert.equal(n.snapGroups, undefined);
-    assert.ok(gone(g, /"a": snap no nó saiu/));
-    assert.ok(gone(g, /"a": snapGroups saiu/));
-  });
-
-  test('edgeLayers, style e endpoints na aresta: ignorados, com aviso', () => {
-    const g = ir(`connections:\n  - [a, b]\n? [a, b]\n: { edgeLayers: [x], style: { strokeWidth: 3 }, endpoints: { source: { side: 4 } } }\n`);
-    const e = g.edges[0];
-    assert.equal(e.edgeCollision, undefined);
-    assert.equal(e.style, undefined);
-    assert.equal(e.endpoints, undefined);
-    assert.ok(gone(g, /\[a, b\]: edgeLayers saiu/));
-    assert.ok(gone(g, /\[a, b\]: style saiu.*thickness/));
-    assert.ok(gone(g, /\[a, b\]: endpoints saiu/));
-  });
-
+describe('buildIR — snap na aresta', () => {
   test('snap: off na aresta continua valendo, sem aviso', () => {
     const g = ir(`connections:\n  - [a, b]\n? [a, b]\n: { snap: off }\n`);
     assert.equal(g.edges[0].snap, 'off');

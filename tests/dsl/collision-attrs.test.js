@@ -4,7 +4,7 @@ import { buildIR } from '../../src/dsl/ir.js';
 import { parse } from '../../src/dsl/parser.js';
 
 // Sobreposição (docs/ESPECIFICACAO.md, S1–S5): `overlap` e `weight` no nó,
-// `overlap` na aresta; `nodeLayers` saiu com aviso de migração.
+// `overlap` na aresta.
 describe('overlap e weight na IR', () => {
   test('nó: overlap vira Set de camadas; sem overlap, Set vazio', () => {
     const ir = buildIR(parse(`a:\n  overlap: [vidro, rede]\nb:\n  label: B\n`));
@@ -33,25 +33,4 @@ describe('overlap e weight na IR', () => {
     assert.deepEqual([...ir.edges[0].overlap], ['vidro']);
   });
 
-  test('nodeLayers no nó: ignorado, com aviso de migração para overlap/weight', () => {
-    const ir = buildIR(parse(`a:\n  nodeLayers: { grp: 1 }\n`));
-    const n = ir.nodes.find(x => x.id === 'a');
-    assert.equal(n.overlap.size, 0);
-    assert.equal(n.weight, null);
-    const msg = ir.warnings.map(w => w.msg).join('\n');
-    assert.match(msg, /nodeLayers saiu/);
-    assert.match(msg, /overlap/);
-    assert.match(msg, /weight/);
-  });
-
-  test('nodeLayers na aresta: ignorado, com aviso de migração para overlap', () => {
-    const ir = buildIR(parse(`connections:\n  - [a, b]\n? [a, b]\n: { nodeLayers: [x] }\n`));
-    assert.equal(ir.edges[0].overlap.size, 0);
-    assert.ok(ir.warnings.some(w => /nodeLayers saiu/.test(w.msg) && /overlap/.test(w.msg)));
-  });
-
-  test('edgeLayers on a node is rejected as unknown attr (warning)', () => {
-    const ir = buildIR(parse(`a:\n  edgeLayers: [z]\n`));
-    assert.ok(ir.warnings.some(w => /atributo desconhecido em "a": edgeLayers/.test(w.msg)));
-  });
 });

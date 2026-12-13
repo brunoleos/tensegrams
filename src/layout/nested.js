@@ -25,10 +25,10 @@
 // (senão o conteúdo se reescalaria debaixo do cursor).
 
 import { startLayoutV2 } from './compile-world.js';
-import { CONTAINER_HEADER } from '../dsl/text-metrics.js';
+import { CONTAINER_HEADER, CONTAINER_PADDING } from '../dsl/text-metrics.js';
 
 export const HEADER = CONTAINER_HEADER; // altura do cabeçalho do container (unidades do nível dele)
-export const DEFAULT_PADDING = 24; // folga interna padrão
+export const DEFAULT_PADDING = CONTAINER_PADDING;
 const ROOT = '';
 
 // Zona (já no mundo local do nível) → coordenadas da raiz.

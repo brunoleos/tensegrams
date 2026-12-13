@@ -1,10 +1,18 @@
 // Medidas da descrição (ESPECIFICACAO 3.4, premissa P8): nenhuma dimensão em
-// pixels. Toda medida é um número na unidade do diagrama — 1 = a borda mais
-// fina — ou uma expressão (dsl/expr.js) sobre:
+// pixels, nem disfarçada. Um COMPRIMENTO (tamanho, posição, raio, folga,
+// alcance, faixa, vértice) cita uma referência de tamanho, e o número só
+// entra como coeficiente dela:
 //
 //   line            altura de uma linha de texto (o tema dá a razão)
-//   vars            o bloco `vars:` no topo: nome → número ou expressão
 //   id.width/height o tamanho de outro nó
+//   vars            o bloco `vars:` no topo: nome → número (coeficiente) ou
+//                   expressão; uma variável que cita line é um comprimento
+//
+// `x: -300` é pixel com outro nome: avisa, e a medida volta ao padrão.
+// `x: -3 * line`, `x: -2 * hub.width`, `x: -passo` (com passo um
+// comprimento) valem. O literal 0 vale sozinho. A ESPESSURA (`border`,
+// `thickness`) é contada na própria unidade da borda — `1` é a borda mais
+// fina — e por isso é um número puro.
 //
 // Este módulo roda ANTES do resto do IR e troca, na estrutura que veio do
 // parser, cada expressão pelo número que ela vale. O resto do IR só vê
@@ -19,7 +27,7 @@
 // de dentro estão em outra escala) nem fecha ciclo (a cita b, b cita a): nos
 // dois casos sai aviso e a dimensão fica `auto`.
 
-import { toTree, evaluate } from './expr.js';
+import { toTree, evaluate, dimensionOf } from './expr.js';
 import { LINE, autoNodeSize, autoContainerSize } from './text-metrics.js';
 
 const BUILTINS = { line: LINE };
@@ -66,6 +74,30 @@ export function resolveMeasures(parsed, ir) {
   }
   for (const [name, d] of varTrees) {
     try { varValue(name); } catch (e) { warn(d.line, `vars.${name}: ${e.message}`); varTrees.delete(name); }
+  }
+  // Dimensão de cada variável (0 = coeficiente, 1 = comprimento).
+  const dims = new Map();
+  function varDim(name) {
+    if (name in BUILTINS) return 1;
+    if (dims.has(name)) return dims.get(name);
+    const d = varTrees.get(name);
+    if (!d) throw new Error(`"${name}" não existe (variável de vars: ou line)`);
+    const v = dimensionOf(d.tree, (n) => varDim(n)) ?? 0;
+    dims.set(name, v);
+    return v;
+  }
+  for (const [name, d] of varTrees) {
+    try { varDim(name); } catch (e) { warn(d.line, `vars.${name}: ${e.message}`); varTrees.delete(name); vars.delete(name); }
+  }
+  const refDim = (name, prop) => (prop ? 1 : varDim(name));
+  // Confere a dimensão; lança com a explicação.
+  const LENGTH = 1, COUNT = 0;
+  function needDim(tree, want) {
+    const d = dimensionOf(tree, refDim);
+    if (d === null || d === want) return;
+    if (want === LENGTH && d === 0) throw new Error('comprimento sem referência de tamanho: um número solto seria um pixel; escreva em line ou no tamanho de um elemento (ex. 3 * line, 2 * a.width)');
+    if (want === COUNT) throw new Error('espessura é contada em bordas (1 = a borda mais fina): um número puro, sem line');
+    throw new Error(`a conta não dá um comprimento (dimensão ${d}); multiplique um número por line ou pelo tamanho de um elemento`);
   }
 
   // ---- 2. nós: quem existe, rótulo, quem é container ----
@@ -116,6 +148,7 @@ export function resolveMeasures(parsed, ir) {
         pair = n.raw.map((raw, i) => {
           try {
             const t = toTree(raw);
+            if (t && !t.auto) needDim(t, LENGTH);
             return t && !t.auto ? t : null;
           } catch (e) { warn(n.line, `size em "${id}" (${i ? 'altura' : 'largura'}): ${e.message}; fica auto`); return null; }
         });
@@ -160,23 +193,24 @@ export function resolveMeasures(parsed, ir) {
     return sizes.get(name)[p];
   };
   // Devolve o número, ou undefined (com aviso) se a expressão não vale.
-  const scalar = (raw, line, where) => {
-    if (typeof raw !== 'string') return raw;
+  const scalar = (raw, line, where, want) => {
+    if (typeof raw !== 'string' && typeof raw !== 'number') return raw;
     try {
       const t = toTree(raw);
       if (!t) return raw;
       if (t.auto) throw new Error('auto não vale aqui');
+      needDim(t, want);
       return evaluate(t, resolve);
     } catch (e) { warn(line, `${where}: ${e.message}`); return undefined; }
   };
-  const measure = (obj, key, line, where) => {
+  const measure = (obj, key, line, where, want = LENGTH) => {
     if (!(key in obj)) return;
     const raw = obj[key];
     if (Array.isArray(raw)) {
-      const out = raw.map((r) => scalar(r, line, `${where}.${key}`));
+      const out = raw.map((r) => scalar(r, line, `${where}.${key}`, want));
       if (out.some((v) => v === undefined)) delete obj[key]; else obj[key] = out;
     } else {
-      const v = scalar(raw, line, `${where}.${key}`);
+      const v = scalar(raw, line, `${where}.${key}`, want);
       if (v === undefined) delete obj[key]; else obj[key] = v;
     }
   };
@@ -188,7 +222,7 @@ export function resolveMeasures(parsed, ir) {
       let bad = false;
       const pts = attrs.points.map((p, i) => {
         if (!Array.isArray(p)) return p;
-        const q = p.map((c) => scalar(c, line, `${where}.points[${i}]`));
+        const q = p.map((c) => scalar(c, line, `${where}.points[${i}]`, LENGTH));
         if (q.some((v) => v === undefined)) bad = true;
         return q;
       });
@@ -200,13 +234,13 @@ export function resolveMeasures(parsed, ir) {
   for (const [id, def] of parsed.nodes) {
     const a = def.attrs || {};
     measure(a, 'padding', def.line, `"${id}"`);
-    measure(a, 'border', def.line, `"${id}"`);
+    measure(a, 'border', def.line, `"${id}"`, COUNT);
     const items = Array.isArray(a.region) ? a.region : [a.region];
     for (const it of items) regionMeasures(it, def.line, `region em "${id}"`);
   }
   for (const [, def] of parsed.edges || []) {
     const a = def.attrs || {};
-    measure(a, 'thickness', def.line, 'aresta');
+    measure(a, 'thickness', def.line, 'aresta', COUNT);
   }
 
   return { sizes, vars };

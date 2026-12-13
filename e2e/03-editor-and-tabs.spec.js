@@ -93,7 +93,7 @@ b: { label: B }
       return Math.hypot(a.x - b.x, a.y - b.y);
     };
     const baseline = await page.evaluate(gap);
-    await setConfig(page, `collision:\n  nodePad: 90\n`);
+    await setConfig(page, `collision:\n  nodePad: 5.5 * line\n`);
     await waitSettled(page);
     const widened = await page.evaluate(gap);
     expect(widened).toBeGreaterThan(baseline + 30);
