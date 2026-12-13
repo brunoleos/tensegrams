@@ -81,7 +81,7 @@ d: {}
 regions:
   nivel1: { shape: line, y: 0, anchor: members, k: rigid, order: x }
   nivel2: { shape: line, y: 160, anchor: { region: nivel1 }, k: rigid }
-  longe:  { shape: circle, r: 60, y: -260, anchor: scene, effect: repel, targets: all }
+  longe:  { shape: circle, r: 60, y: -260, anchor: hub, effect: repel, targets: all }
   perto:  { shape: point, anchor: { layer: grupo }, k: 2 }
   orbita: { shape: ring, r: [180, 220], anchor: hub, k: rigid }
 connections:

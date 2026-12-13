@@ -332,44 +332,49 @@ export function startLayoutV2(ir, opts = {}) {
   const carried = warmRestart && Array.isArray(cfg.sceneCenter) && cfg.sceneCenter.every(Number.isFinite)
     ? [cfg.sceneCenter[0], cfg.sceneCenter[1]] : null;
   const sceneCenter0 = carried || (allSlots.length ? sceneAnchor(world) : [0, 0]);
-  // Âncora `scene`: o referencial da cena, que é esse mesmo centro parado.
-  // O centro dos corpos a cada passo não serve: ele inclui o próprio nó que
-  // a regra posiciona, e deslocamentos diferentes a partir dele se
-  // contradizem (dois nós em x 0 e x 300 "do centro" dos dois não cabem: a
-  // distância saía 600). Parado, ele não recua (âncora imóvel, R3b).
-  const sceneFrame = () => sceneCenter0;
   const slotsOfNodes = (nodes) => {
     const out = [];
     for (const n of nodes) if (idToSlot.has(n.id)) out.push(idToSlot.get(n.id));
     return out;
   };
+  // Âncora de cada região: sempre um elemento (P7). Sem elemento para se
+  // apoiar aqui (membros que não existem, camada vazia, nó escondido ou
+  // recolhido), a região não vale neste desenho: não há um "lugar do plano"
+  // para onde cair.
   const anchors = new Map();
   const anchorFor = (r) => {
     if (anchors.has(r.name)) return anchors.get(r.name);
-    let fn;
+    let fn = null;
     const a = r.anchor;
-    if (a.scene) fn = sceneFrame;
-    else if (a.members) {
+    if (a.container) {
+      // Âncora no próprio container, dentro dele (o motor aninhado traduz):
+      // o referencial deste nível é o container, e o centro dele é o centro
+      // da cena deste nível como nasceu (parado, como o do atrator central).
+      fn = () => sceneCenter0;
+    } else if (a.members) {
       const slots = slotsOfNodes(membersOf.get(r.name));
-      if (!slots.length) warn(`região "${r.name}": anchor members sem membros; usa o centro da cena`);
-      fn = slots.length ? anchorOfSlots(slots) : sceneFrame;
+      if (!slots.length) warn(`região "${r.name}": anchor members sem membros; a região não vale`);
+      else fn = anchorOfSlots(slots);
     } else if (a.node) {
       const slots = slotsOfNodes([{ id: a.node }]);
-      fn = slots.length === 1 ? anchorOfSlot(slots[0]) : (slots.length ? anchorOfSlots(slots) : sceneFrame);
+      if (slots.length) fn = slots.length === 1 ? anchorOfSlot(slots[0]) : anchorOfSlots(slots);
     } else if (a.region) {
       // Apoia-se no ponto de referência da outra região (a IR já tirou ciclos).
       const other = ir.regions.get(a.region);
-      const [rx, ry] = zoneRef(other.zone);
-      fn = anchorOffset(anchorFor(other), rx, ry);
-    } else {
+      const base = anchorFor(other);
+      if (base) { const [rx, ry] = zoneRef(other.zone); fn = anchorOffset(base, rx, ry); }
+    } else if (a.layer) {
       const slots = bodyNodes.filter((n) => (n.layers || []).includes(a.layer)).map((n) => idToSlot.get(n.id));
-      if (!slots.length) warn(`região "${r.name}": a camada "${a.layer}" não tem nós; usa o centro da cena`);
-      fn = slots.length ? anchorOfSlots(slots) : sceneFrame;
+      if (!slots.length) warn(`região "${r.name}": a camada "${a.layer}" não tem nós; a região não vale`);
+      else fn = anchorOfSlots(slots);
     }
     anchors.set(r.name, fn);
     return fn;
   };
   for (const r of regionList) anchorFor(r);
+  for (const list of [regionList, ordered]) {
+    for (let i = list.length - 1; i >= 0; i--) if (!anchors.get(list[i].name)) list.splice(i, 1);
+  }
 
   // Forças de região: as declaradas (k numérico) + a interna (atrator
   // central), todas no perfil linear limitado.

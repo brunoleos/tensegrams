@@ -38,7 +38,8 @@ Decisões que ela fixou:
   deslocava 166 px em vez de 31 px.
 - **Sem posição absoluta (2026-12-12, premissa do autor).** Nada na
   descrição é coordenada do plano: toda região tem âncora (nó, container,
-  camada, outra região, `members`, `scene`) e `x`/`y` são deslocamentos.
+  camada, outra região, `members`) e `x`/`y` são deslocamentos (`scene`
+  saiu em 2026-12-13, ver abaixo).
   Sem âncora, avisa e flutua com os membros. O ponto rígido deixou de fixar
   o nó no mundo; fixar num lugar é só estado de sessão (arrasto). O atrator
   central puxa para o centro da cena no início da sessão, parado até a
@@ -267,9 +268,27 @@ A detecção expôs um defeito da âncora `scene`: ela era o centro de todos os
 nós a cada passo, o que inclui o próprio nó que a regra posiciona, e
 deslocamentos diferentes a partir dela se contradiziam (dois nós em x 0 e
 x 300 da cena saíam a 600 um do outro; todo diagrama com `scene` avisaria).
-Agora `scene` é o centro da cena como nasceu na sessão, o mesmo alvo parado
-do atrator central (R6a): continua relativo (anda com a cena; P7), e não
-recua.
+Naquele dia `scene` passou a ser o centro da cena como nasceu na sessão, o
+mesmo alvo parado do atrator central (R6a). Saiu no mesmo dia (abaixo).
+
+### Corte de `anchor: scene` (2026-12-13)
+
+`anchor: scene` saiu, em corte seco: avisa com a migração e a região é
+ignorada. O autor apontou que pontos `x`/`y` a partir da cena violam P7:
+toda posição é relativa a OUTRO ELEMENTO, e o centro da cena não é um
+elemento — deslocamentos a partir dele são coordenadas disfarçadas. A
+âncora `scene` tinha sido proposta minha, não decisão do autor. "Fixo em
+relação a outro nó" continua: `{ shape: point, x: 300, anchor: a, k: rigid }`.
+
+Duas consequências:
+- Região sem elemento onde se apoiar neste desenho (members sem membros,
+  camada vazia, nó escondido ou recolhido) não vale, em vez de cair no
+  centro da cena.
+- Dentro de um container, a âncora no próprio container vale: o subdiagrama
+  é o container, e o centro dele é o centro parado do nível (o mesmo do
+  atrator central daquele nível). Antes isso era escrito com `scene`.
+
+O atrator central fica: é interno, não é descrição.
 
 ### Laço (2026-12-13)
 

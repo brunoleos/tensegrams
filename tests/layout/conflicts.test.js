@@ -14,9 +14,11 @@ const settle = (s) => {
   assert.ok(ended, 'o motor não assentou');
   return s;
 };
-const run = (src, opts = {}) => settle(startLayoutV2(buildIR(parse(src)), opts));
+// Toda regra se apoia num elemento (P7): os pontos rígidos ficam presos ao
+// nó `o`, que fica longe (400 abaixo) para não se misturar à cena.
+const run = (src, opts = {}) => settle(startLayoutV2(buildIR(parse(`${src}o: {}\n`)), opts));
 const center = (s, id) => { const r = s.positions.get(id); return [r.x + r.width / 2, r.y + r.height / 2]; };
-const point = (x, y) => `{ shape: point, x: ${x}, y: ${y}, anchor: scene, k: rigid }`;
+const point = (x, y, on = 'o') => `{ shape: point, x: ${x}, y: ${y - 400}, anchor: ${on}, k: rigid }`;
 
 describe('conflitos de regras', () => {
   test('cena sem conflito: nada a avisar', () => {
@@ -158,14 +160,15 @@ c: { region: linha, order: 3 }
   test('a sessão aninhada junta os conflitos de todos os níveis', () => {
     const s = settle(startNested(buildIR(parse(`
 regions:
-  p: ${point(0, 0)}
-  q: ${point(0, 0)}
+  p: ${point(0, 0, 'z')}
+  q: ${point(0, 0, 'z')}
 connections:
   - [a, b]
   - [x, y]
 g: { label: G }
 x: { parent: g, region: p }
 y: { parent: g, region: q }
+z: { parent: g }
 a: {}
 b: {}
 `))));

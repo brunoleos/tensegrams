@@ -3,8 +3,9 @@
 // desvio A*, em vez de atravessá-lo. Com uma camada de sobreposição em comum
 // entre a aresta e o nó, ela pode passar por cima dele.
 //
-// Cena: a, m e b presos numa reta (regiões de ponto rígidas ancoradas na
-// cena), m no meio; a aresta [a, b] precisa passar por m.
+// Cena: m e b presos a a numa reta (regiões de ponto rígidas ancoradas em
+// a: toda posição é relativa a outro elemento, P7), m no meio; a aresta
+// [a, b] precisa passar por m.
 
 import { test, expect } from '@playwright/test';
 import { gotoFresh, setDSL, waitSettled } from './helpers.js';
@@ -12,9 +13,9 @@ import { gotoFresh, setDSL, waitSettled } from './helpers.js';
 const scene = (edgeAttrs = '', mAttrs = '') => [
   'connections:',
   '  - [a, b]',
-  'a: { label: A, region: { shape: point, x: 0, y: 0, anchor: scene, k: rigid } }',
-  `m: { label: M, region: { shape: point, x: 200, y: 0, anchor: scene, k: rigid }${mAttrs} }`,
-  'b: { label: B, region: { shape: point, x: 400, y: 0, anchor: scene, k: rigid } }',
+  'a: { label: A }',
+  `m: { label: M, region: { shape: point, x: 200, y: 0, anchor: a, k: rigid }${mAttrs} }`,
+  'b: { label: B, region: { shape: point, x: 400, y: 0, anchor: a, k: rigid } }',
   ...(edgeAttrs ? ['? [a, b]', `: { ${edgeAttrs} }`] : []),
 ].join('\n');
 

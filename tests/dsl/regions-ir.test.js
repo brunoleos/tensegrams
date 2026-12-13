@@ -11,15 +11,16 @@ describe('bloco regions', () => {
   test('cada forma vira uma zona normalizada; padrões de effect, k e reach', () => {
     const g = ir(`
 regions:
-  p: { shape: point, x: 1, y: 2, anchor: scene }
-  o: { shape: point, anchor: scene }
-  h: { shape: line, y: 50, anchor: scene }
-  v: { shape: line, x: -5, anchor: scene }
-  s: { shape: segment, from: [0, 0], to: [10, 0], anchor: scene }
-  c: { shape: circle, r: 30, anchor: scene }
-  a: { shape: ring, r: [10, 20], anchor: scene }
-  r: { shape: rect, w: 100, h: 50, anchor: scene }
-  f: { shape: frame, x: 10, w: 100, h: 50, band: 8, anchor: scene }
+  p: { shape: point, x: 1, y: 2, anchor: hub }
+  o: { shape: point, anchor: hub }
+  h: { shape: line, y: 50, anchor: hub }
+  v: { shape: line, x: -5, anchor: hub }
+  s: { shape: segment, from: [0, 0], to: [10, 0], anchor: hub }
+  c: { shape: circle, r: 30, anchor: hub }
+  a: { shape: ring, r: [10, 20], anchor: hub }
+  r: { shape: rect, w: 100, h: 50, anchor: hub }
+  f: { shape: frame, x: 10, w: 100, h: 50, band: 8, anchor: hub }
+hub: {}
 `);
     assert.equal(g.warnings.length, 0, msgs(g));
     const z = (n) => g.regions.get(n).zone;
@@ -35,7 +36,7 @@ regions:
     assert.deepEqual(z('f'), { type: 'frame', x: -40, y: -25, w: 100, h: 50, band: 8 });
     const p = g.regions.get('p');
     assert.equal(p.effect, 'attract'); assert.equal(p.k, 4); assert.equal(p.reach, 120);
-    assert.deepEqual(p.anchor, { scene: true }); assert.equal(p.targets, null); assert.equal(p.order, null); assert.equal(p.draw, false);
+    assert.deepEqual(p.anchor, { node: 'hub' }); assert.equal(p.targets, null); assert.equal(p.order, null); assert.equal(p.draw, false);
   });
 
   test('effect, k (número ou rigid), reach, anchor, targets, order, draw', () => {
@@ -64,9 +65,10 @@ scene: {}
     const g = ir(`
 regions:
   sem: { shape: blob }
-  faltando: { shape: circle, anchor: scene }
-  efeito: { shape: point, effect: suck, anchor: scene }
-  chave: { shape: point, kk: 3, anchor: scene }
+  faltando: { shape: circle, anchor: hub }
+  efeito: { shape: point, effect: suck, anchor: hub }
+  chave: { shape: point, kk: 3, anchor: hub }
+hub: {}
 `);
     assert.equal(g.regions.has('sem'), false);
     assert.equal(g.regions.has('faltando'), false);
@@ -120,9 +122,15 @@ describe('não há posição absoluta (P7)', () => {
     assert.match(msgs(g), /região "r": anchor: members com deslocamento/);
     assert.doesNotMatch(msgs(g), /região "ok"/);
   });
+  test('anchor: scene saiu (corte seco, P7): avisa com a migração e a região é ignorada', () => {
+    const g = ir(`regions:\n  r: { shape: point, x: 300, anchor: scene, k: rigid }\n  n: { shape: point, x: 300, anchor: { node: scene }, k: rigid }\nscene: {}\n`);
+    assert.equal(g.regions.has('r'), false);
+    assert.match(msgs(g), /região "r": anchor: scene saiu: toda posição é relativa a outro elemento \(P7\)/);
+    assert.ok(g.regions.has('n'), 'um nó chamado scene continua valendo como { node: scene }');
+  });
   test('anchor inválido avisa', () => {
     const g = ir(`regions:\n  r: { shape: point, anchor: [1, 2] }\n`);
-    assert.match(msgs(g), /anchor deve ser um id de nó, members, scene/);
+    assert.match(msgs(g), /anchor deve ser um id de nó, members, \{ layer: camada \} ou \{ region: nome \}/);
   });
   test('âncora em região que não existe: avisa e flutua com os membros', () => {
     const g = ir(`regions:\n  r: { shape: point, anchor: { region: nada } }\n`);
@@ -174,7 +182,8 @@ describe('polígono (R4)', () => {
 vars:
   lado: 10
 regions:
-  t: { shape: polygon, points: [[0, 0], [lado * 2, 0], [lado, lado]], anchor: scene }
+  t: { shape: polygon, points: [[0, 0], [lado * 2, 0], [lado, lado]], anchor: hub }
+hub: {}
 `);
     assert.deepEqual(g.regions.get('t').zone, { type: 'polygon', points: [[0, 0], [20, 0], [10, 10]] });
     assert.equal(msgs(g), '');
@@ -183,7 +192,8 @@ regions:
     for (const pts of ['[[0, 0], [1, 1]]', '[[0, 0], [1], [2, 2]]', '[[0, 0], [a, 1], [2, 2]]', '3']) {
       const g = ir(`
 regions:
-  t: { shape: polygon, points: ${pts}, anchor: scene }
+  t: { shape: polygon, points: ${pts}, anchor: hub }
+hub: {}
 `);
       assert.equal(g.regions.has('t'), false, pts);
       assert.match(msgs(g), /polygon precisa de points|points/, pts);
@@ -192,8 +202,9 @@ regions:
   test('âncora em polígono se apoia na média dos vértices', () => {
     const g = ir(`
 regions:
-  t: { shape: polygon, points: [[0, 0], [30, 0], [30, 30], [0, 30]], anchor: scene }
+  t: { shape: polygon, points: [[0, 0], [30, 0], [30, 30], [0, 30]], anchor: hub }
   p: { shape: point, anchor: { region: t } }
+hub: {}
 `);
     assert.ok(g.regions.has('p'));
     assert.equal(msgs(g), '');

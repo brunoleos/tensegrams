@@ -349,7 +349,7 @@ solto: { region: linha, order: 1 }
     assert.ok(n.x + n.width <= c.x);
   });
 
-  test('âncora em outro subdiagrama: aviso, e a região usa o centro do subdiagrama', () => {
+  test('âncora em outro subdiagrama: aviso, e a região flutua com os membros', () => {
     const g = ir(`
 regions:
   perto: { shape: point, anchor: fora, k: 2 }
@@ -359,18 +359,39 @@ b: { parent: g }
 fora: {}
 `);
     settle(startNested(g, {}));
-    assert.ok(g.warnings.some((w) => /a âncora "fora" está em outro subdiagrama/.test(w.msg)));
+    assert.ok(g.warnings.some((w) => /a âncora "fora" está em outro subdiagrama; aqui a região flutua com os membros/.test(w.msg)));
   });
 
   test('âncora no container de cima a partir de dentro: vale o próprio subdiagrama (sem aviso)', () => {
     const g = ir(`
 regions:
-  borda: { shape: frame, w: 300, h: 200, band: 20, anchor: scene, k: 1 }
+  borda: { shape: frame, w: 300, h: 200, band: 20, anchor: g, k: 1 }
 g: {}
 a: { parent: g, region: borda }
 `);
     settle(startNested(g, {}));
     assert.deepEqual(g.warnings.map((w) => w.msg), []);
+  });
+
+  test('pontos presos ao container, dentro dele: valem a partir do centro do container', () => {
+    const g = ir(`
+regions:
+  esq: { shape: point, x: -150, anchor: g, k: rigid }
+  dir: { shape: point, x: 150, anchor: g, k: rigid }
+connections:
+  - [a, b]
+g: {}
+a: { parent: g, region: esq }
+b: { parent: g, region: dir }
+`);
+    const s = settle(startNested(g, {}));
+    assert.deepEqual(g.warnings.map((w) => w.msg), []);
+    const mid = (r) => [r.x + r.width / 2, r.y + r.height / 2];
+    const [ax, ay] = mid(s.positions.get('a')), [bx, by] = mid(s.positions.get('b'));
+    const [gx] = mid(s.containers.get('g'));
+    const k = s.scales.get('a'); // medidas de dentro, na escala do subdiagrama
+    assert.ok(Math.abs(bx - ax - 300 * k) < 1 && Math.abs(by - ay) < 1, `b a (${bx - ax}, ${by - ay}) de a, escala ${k}`);
+    assert.ok(Math.abs((ax + bx) / 2 - gx) < 1, `meio de a e b a ${(ax + bx) / 2 - gx} do centro de g`);
   });
 });
 
@@ -379,7 +400,7 @@ describe('escala aninhada — conteúdo virado para os vizinhos de fora', () => 
   // dela, "a" liga em "esq" e "b" em "dir".
   const src = (swap) => `
 regions:
-  trilho: { shape: line, y: 0, anchor: scene, k: rigid, order: x }
+  trilho: { shape: line, y: 0, anchor: members, k: rigid, order: x }
 connections:
   - [${swap ? 'dir' : 'esq'}, a]
   - [${swap ? 'esq' : 'dir'}, b]

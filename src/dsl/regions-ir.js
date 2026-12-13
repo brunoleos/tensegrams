@@ -5,7 +5,7 @@
 //   regions:
 //     nivel1:   { shape: line, y: 0, anchor: members, k: rigid, order: x, draw: true }
 //     nivel2:   { shape: line, y: 150, anchor: { region: nivel1 }, k: rigid }
-//     proibida: { shape: rect, y: -300, w: 300, h: 100, anchor: scene, effect: repel, targets: all }
+//     proibida: { shape: rect, y: -300, w: 300, h: 100, anchor: ceo, effect: repel, targets: all }
 //     orbita:   { shape: ring, r: [200, 260], anchor: hub }
 //   ceo:  { region: nivel1, order: 1 }
 //   lado: { region: { shape: point, x: 200, anchor: ceo, k: rigid } }
@@ -15,7 +15,9 @@
 // até o CENTRO do nó. Âncoras: um nó ou container (id, ou { node: id }),
 // { layer: camada } (centro dos nós da camada de visão), { region: nome }
 // (o ponto de referência de outra região), `members` (centro dos próprios
-// membros: a região flutua com eles) e `scene` (centro de todos os nós).
+// membros: a região flutua com eles). Não há âncora na cena nem no mundo:
+// `anchor: scene` saiu (corte seco), porque o centro da cena não é um
+// elemento e deslocamentos a partir dele são coordenadas disfarçadas.
 // Sem `anchor`, a região avisa e flutua com os membros.
 
 import { DEFAULT_REACH, DEFAULT_K } from '../layout/regions.js';
@@ -32,7 +34,7 @@ const pair = (v) => (Array.isArray(v) && v.length === 2 ? [num(v[0]), num(v[1])]
 
 // Região normalizada:
 // { name, line, label, zone, effect, k (número | 'rigid'), reach,
-//   anchor ({ node } | { layer } | { region } | { members: true } | { scene: true }),
+//   anchor ({ node } | { layer } | { region } | { members: true }),
 //   targets (null | 'all' | { layers }),
 //   order (null | 'x' | 'y'), draw }
 export function parseRegion(name, attrs, line, ir) {
@@ -67,14 +69,17 @@ export function parseRegion(name, attrs, line, ir) {
   let anchor = null;
   const A = attrs.anchor;
   if (A === 'members') anchor = { members: true };
-  else if (A === 'scene') anchor = { scene: true };
+  else if (A === 'scene') {
+    warn('anchor: scene saiu: toda posição é relativa a outro elemento (P7), e o centro da cena não é um elemento; ancore num nó ou container, em { layer: camada }, em { region: nome } ou nos membros (members). A região é ignorada. Um nó chamado scene: { node: scene }');
+    return null;
+  }
   else if (typeof A === 'string' || typeof A === 'number') anchor = { node: String(A) };
   else if (A && typeof A === 'object' && typeof A.layer === 'string') anchor = { layer: A.layer };
   else if (A && typeof A === 'object' && typeof A.region === 'string') anchor = { region: A.region };
   else if (A && typeof A === 'object' && A.node != null) anchor = { node: String(A.node) };
-  else if (A != null) warn('anchor deve ser um id de nó, members, scene, { layer: camada } ou { region: nome }');
+  else if (A != null) warn('anchor deve ser um id de nó, members, { layer: camada } ou { region: nome }');
   if (!anchor) {
-    if (A == null) warn('sem anchor: não há posição absoluta; a região flutua com os membros (declare anchor: members, scene, um nó, { layer } ou { region })');
+    if (A == null) warn('sem anchor: não há posição absoluta; a região flutua com os membros (declare anchor: members, um nó, { layer } ou { region })');
     anchor = { members: true };
   }
 

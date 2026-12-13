@@ -433,7 +433,7 @@ inteira não muda o diagrama (teste `tests/layout/translation-invariance.test.js
 regions:
   nivel1:   { shape: line, y: 0, anchor: members, k: rigid, order: x, draw: true }
   nivel2:   { shape: line, y: 160, anchor: { region: nivel1 }, k: rigid }   # 160 abaixo do nível 1
-  proibida: { shape: rect, y: -300, w: 300, h: 100, anchor: scene, effect: repel, targets: all }
+  proibida: { shape: rect, y: -300, w: 300, h: 100, anchor: ceo, effect: repel, targets: all }
   orbita:   { shape: ring, r: [200, 260], anchor: hub }
 
 ceo:  { region: nivel1, order: 1 }
@@ -449,7 +449,7 @@ lado: { region: { shape: point, x: 200, anchor: ceo, k: rigid } }   # sempre 200
 | `effect` | `attract` (padrão) ou `repel` |
 | `k` | força plena (padrão 4), ou `rigid` (regra que sempre vale) |
 | `reach` | largura da rampa em px (padrão 120); `0` = degrau |
-| `anchor` | id de nó ou container, ou `{ node: id }` (a região anda com ele) · `{ layer: camada }` (centro dos nós da camada de visão) · `{ region: nome }` (o ponto de referência de outra região) · `members` (centro dos próprios membros: a região flutua com eles) · `scene` (centro da cena como nasceu na sessão; não recua) |
+| `anchor` | id de nó ou container, ou `{ node: id }` (a região anda com ele) · `{ layer: camada }` (centro dos nós da camada de visão) · `{ region: nome }` (o ponto de referência de outra região) · `members` (centro dos próprios membros: a região flutua com eles) · o próprio container, dentro dele (centro do container). Não há âncora na cena: `anchor: scene` saiu (P7) e a região é ignorada, com aviso |
 | `targets` | `all`, ou lista de camadas de visão: age também sobre nós que não declaram a região |
 | `order` | `x` ou `y`: os membros com `order` ficam nessa ordem ao longo do eixo, sem se sobrepor nele |
 | `draw` | `true` desenha a região (tracejada, no fundo) |

@@ -77,40 +77,43 @@ b: { region: anel }
   });
 });
 
-describe('âncora scene (R6)', () => {
-  test('deslocamentos a partir da cena valem como declarados, sem se ampliar', () => {
-    // Antes a âncora era o centro de todos os nós, que inclui os próprios
-    // nós posicionados: x 0 e x 300 saíam a 600 um do outro.
+describe('deslocamento a partir de um nó (R6, P7)', () => {
+  test('pontos presos ao mesmo nó valem como declarados, sem se ampliar', () => {
+    // Com a âncora no centro de todos os nós (que inclui os próprios nós
+    // posicionados), x 0 e x 300 saíam a 600 um do outro.
     const s = run(`
 regions:
-  p: { shape: point, x: 0, y: 0, anchor: scene, k: rigid }
-  q: { shape: point, x: 300, y: 100, anchor: scene, k: rigid }
+  p: { shape: point, x: 0, y: 200, anchor: o, k: rigid }
+  q: { shape: point, x: 300, y: 300, anchor: o, k: rigid }
 connections:
   - [a, b]
 a: { region: p }
 b: { region: q }
+o: {}
 `);
-    const [ax, ay] = center(s, 'a'), [bx, by] = center(s, 'b'), [sx, sy] = s.sceneCenter;
-    assert.ok(Math.abs(ax - sx) < 1 && Math.abs(ay - sy) < 1, `a em (${ax - sx}, ${ay - sy}) da cena`);
-    assert.ok(Math.abs(bx - sx - 300) < 1 && Math.abs(by - sy - 100) < 1, `b em (${bx - sx}, ${by - sy}) da cena`);
+    const [ax, ay] = center(s, 'a'), [bx, by] = center(s, 'b'), [ox, oy] = center(s, 'o');
+    assert.ok(Math.abs(ax - ox) < 1 && Math.abs(ay - oy - 200) < 1, `a em (${ax - ox}, ${ay - oy}) de o`);
+    assert.ok(Math.abs(bx - ox - 300) < 1 && Math.abs(by - oy - 300) < 1, `b em (${bx - ox}, ${by - oy}) de o`);
   });
 });
 
 describe('repelir com targets: all (R2)', () => {
-  test('área proibida rígida no centro da cena: nenhum centro de nó fica dentro dela', () => {
+  test('área proibida rígida presa a um nó: nenhum centro de nó fica dentro dela', () => {
     const s = run(`
 regions:
-  proibida: { shape: rect, w: 300, h: 300, anchor: scene, effect: repel, targets: all, k: rigid, reach: 0 }
+  proibida: { shape: rect, w: 300, h: 300, y: -400, anchor: o, effect: repel, targets: all, k: rigid, reach: 0 }
 connections:
   - [a, b]
   - [b, c]
+  - [c, o]
 a: {}
 b: {}
 c: {}
+o: {}
 `);
-    // `scene` é o referencial da cena: o centro dela como nasceu na sessão.
+    // A área fica 400 acima de o, que não está nela.
     const cs = ['a', 'b', 'c'].map((id) => center(s, id));
-    const [mx, my] = s.sceneCenter;
+    const [ox, oy] = center(s, 'o'), mx = ox, my = oy - 400;
     for (const [x, y] of cs) {
       assert.ok(!(Math.abs(x - mx) < 150 - 0.5 && Math.abs(y - my) < 150 - 0.5), `nó em (${x - mx}, ${y - my}) do centro`);
     }
@@ -345,17 +348,19 @@ b: {}
     const T = [[-200, -150], [200, -150], [0, 150]];
     const s = run(`
 regions:
-  proibida: { shape: polygon, points: ${JSON.stringify(T)}, anchor: scene, effect: repel, targets: all, k: rigid, reach: 0 }
+  proibida: { shape: polygon, points: ${JSON.stringify(T.map(([x, y]) => [x, y - 400]))}, anchor: o, effect: repel, targets: all, k: rigid, reach: 0 }
 connections:
   - [a, b]
   - [b, c]
   - [c, d]
+  - [d, o]
 a: {}
 b: {}
 c: {}
 d: {}
+o: {}
 `);
-    const [sx, sy] = s.sceneCenter;
+    const [ox, oy] = center(s, 'o'), sx = ox, sy = oy - 400;
     for (const id of ['a', 'b', 'c', 'd']) {
       const [x, y] = center(s, id);
       assert.ok(!inPoly(T.map(([px, py]) => [px * 0.999, py * 0.999]), x - sx, y - sy), `${id} em (${x - sx}, ${y - sy}) dentro`);

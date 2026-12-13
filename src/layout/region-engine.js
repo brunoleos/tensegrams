@@ -94,7 +94,7 @@ export function createRegionForces({ entries }) {
 //   - âncora de N corpos que não inclui o nó: o nó anda c·N/(N+1) e o
 //     centro da âncora anda −c/(N+1) (massas iguais). Com N = 1, `share` (o
 //     peso do nó contra o da âncora, ADR-0021) decide a parte da âncora.
-//   - âncora que inclui o nó (`members`, `scene`): o nó anda c e os outros
+//   - âncora que inclui o nó (`members`): o nó anda c e os outros
 //     dividem −c entre si; o centro da âncora não sai do lugar.
 // Corpo imóvel da âncora (arrastado, fixado) não recebe reação; se nenhum
 // puder andar, o nó faz a correção inteira, como antes.

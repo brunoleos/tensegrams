@@ -331,9 +331,10 @@ Testes: `tests/layout/regions.test.js`, `tests/layout/region-engine.test.js`,
 - ✅ A5. Toda região tem âncora, e `x`, `y`, `from`, `to` são deslocamentos a
   partir dela: um nó ou container (a região anda com ele, inclusive no
   arrasto), o centro de uma camada de visão, o ponto de referência de outra
-  região, `members` (centro dos próprios membros) ou `scene` (centro da
-  cena como nasceu na sessão, o mesmo do atrator central; deslocamentos a
-  partir dela valem como declarados). Sem `anchor`: aviso, e a região flutua com os membros.
+  região, `members` (centro dos próprios membros) ou, dentro de um
+  container, o próprio container (deslocamentos a partir dele valem como
+  declarados). Sem `anchor`: aviso, e a região flutua com os membros.
+  `anchor: scene` saiu (P7): aviso com a migração, e a região é ignorada.
   Âncora inexistente e ciclo de âncoras entre regiões: aviso.
 - ✅ A6. `targets: all` ou camadas: a região age sobre nós que não a declaram.
 - ✅ A7. Ordem: numa região com `order: x|y`, os nós com `order` ficam na

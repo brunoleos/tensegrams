@@ -281,7 +281,7 @@ Uma região tem seis propriedades:
 | Propriedade | Valores |
 |---|---|
 | **Contornos** | Um contorno interno (o núcleo) e um externo (o alcance, `reach` px além do núcleo). A faixa entre os dois é a rampa da força. O alcance padrão é 120 px; `reach: 0` dá o degrau, que o ADR-0011 mediu tremendo (por isso não é o padrão). |
-| **Âncora** | Obrigatória (P7): a zona fica sempre em relação a algo. Presa a um nó ou container (move-se com ele); ao centro de uma camada de visão; ao ponto de referência de outra região; ao centro dos próprios membros (`members`: a região flutua com eles); ou ao referencial da cena (`scene`: o centro da cena como nasceu na sessão, o mesmo do atrator central R6a, que não recua). `x`, `y`, `from`, `to` são deslocamentos a partir da âncora. |
+| **Âncora** | Obrigatória (P7): a zona fica sempre em relação a algo. Presa a um nó ou container (move-se com ele); ao centro de uma camada de visão; ao ponto de referência de outra região; ao centro dos próprios membros (`members`: a região flutua com eles); ou, dentro de um container, ao próprio container (o centro dele). Não há âncora na cena nem no mundo: o centro da cena não é um elemento (`anchor: scene` saiu, 2026-12-13). `x`, `y`, `from`, `to` são deslocamentos a partir da âncora. |
 | **Alvo** | Em quem age: todos os nós, um grupo, ou os nós que a declaram. |
 | **Efeito** | Atrair para a zona, ou repelir da zona. |
 | **Intensidade** | A força plena `k` (um número), ou **rígida** (sempre cumprida). |
@@ -312,7 +312,8 @@ Uma região tem seis propriedades:
   o nó e a âncora, como num par rígido: âncora de um nó só, pelos pesos dos
   dois (`weight`, metade cada por padrão; âncora de peso 1 não recua);
   âncora de vários nós, em partes iguais; âncora que inclui o próprio nó
-  (`members`), sem deslocar o centro dela. Âncora imóvel (`scene`) não recua.
+  (`members`), sem deslocar o centro dela. Âncora imóvel (o próprio
+  container, visto de dentro) não recua.
   Sem a reação, um nó preso à âncora e espremido contra ela por terceiros
   fazia a cena inteira fugir. **[existe]** (2026-12-12)
   (substitui `constraint`; `pin` saiu sem substituto absoluto: fixar em
@@ -345,7 +346,8 @@ Uma região tem seis propriedades:
   âncora, a região avisa e flutua com os próprios membros. Ciclo de âncoras
   entre regiões é cortado, com aviso. A âncora conduz: a região não devolve
   força a ela. **[existe]** (2026-12-12: nó, container, camada de visão,
-  região, `members`, `scene`)
+  região, `members`, o próprio container de dentro; `scene` saiu em
+  2026-12-13)
 - R6a. O atrator central (região interna) puxa para o centro da cena como
   ela estava quando a sessão começou, parado até a próxima edição. Não é um
   ponto do mundo (desloca-se com a cena), e por ficar parado segura a cena:

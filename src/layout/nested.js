@@ -105,12 +105,15 @@ export function startNested(ir, opts = {}) {
     for (const r of regions) {
       if (!regionLevels.get(r.name).has(key)) continue;
       let anchor = r.anchor;
-      if (anchor.node) {
+      if (anchor.node && anchor.node === key) {
+        // O próprio container, visto de dentro: o subdiagrama é ele.
+        anchor = { container: true };
+      } else if (anchor.node) {
         const u = unitAt(anchor.node, key);
         if (u) anchor = { node: u };
         else {
-          warn(`região "${r.name}": a âncora "${anchor.node}" está em outro subdiagrama; aqui a região usa o centro do subdiagrama`);
-          anchor = { scene: true };
+          warn(`região "${r.name}": a âncora "${anchor.node}" está em outro subdiagrama; aqui a região flutua com os membros`);
+          anchor = { members: true };
         }
       } else if (anchor.region && !regionLevels.get(anchor.region)?.has(key)) {
         warn(`região "${r.name}": a região-âncora "${anchor.region}" está em outro subdiagrama; aqui a região flutua com os membros`);
