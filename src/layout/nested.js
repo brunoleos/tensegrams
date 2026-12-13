@@ -300,6 +300,12 @@ export function startNested(ir, opts = {}) {
     get seeds() { return merged((s) => [...s.positions, ...s.containers]); },
     get userPins() { return merged((s) => s.userPins); },
     get sceneCenter() { return new Map([...subs].map(([key, s]) => [key, s.sceneCenter])); },
+    // Regras que não valem agora, de todos os níveis (layout/conflicts.js).
+    conflicts() {
+      const out = [];
+      for (const key of levels) { const s = subs.get(key); if (s && s.conflicts) out.push(...s.conflicts()); }
+      return out;
+    },
     // Regiões com draw: true de todos os níveis, na escala da raiz.
     get regions() {
       const out = [];

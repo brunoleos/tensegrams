@@ -1,0 +1,65 @@
+// Aviso de regras que não puderam valer juntas (ESPECIFICACAO R7, T4,
+// seção 9; REQUISITOS F-0020 A15): quando o motor assenta, a barra de
+// diagnóstico mostra, como aviso (⚠), cada regra que ficou de fora.
+
+import { test, expect } from '@playwright/test';
+import { gotoFresh, setDSL, waitSettled } from './helpers.js';
+
+const point = (x, y) => `{ shape: point, x: ${x}, y: ${y}, anchor: scene, k: rigid }`;
+
+test.describe('conflito de regras', () => {
+  test('duas regiões rígidas sem ponto em comum avisam (R7)', async ({ page }) => {
+    await gotoFresh(page);
+    await setDSL(page, `
+regions:
+  p: ${point(0, 0)}
+  q: ${point(400, 0)}
+  r: ${point(0, 300)}
+connections:
+  - [a, b]
+a: { label: A, region: [p, q] }
+b: { label: B, region: r }
+`);
+    await waitSettled(page);
+    const bar = page.locator('#errors');
+    await expect(bar).toContainText('"a": as regiões rígidas p, q não têm ponto em comum; vale a declarada por último (q)');
+    await expect(bar).toHaveClass(/has-warnings/);
+    await expect(bar).not.toHaveClass(/has-errors/);
+  });
+
+  test('dois nós fixados no mesmo lugar avisam da sobreposição (seção 9)', async ({ page }) => {
+    await gotoFresh(page);
+    await setDSL(page, `
+regions:
+  p: ${point(0, 0)}
+  q: ${point(0, 0)}
+connections:
+  - [a, b]
+a: { label: A, region: p }
+b: { label: B, region: q }
+`);
+    await waitSettled(page);
+    await expect(page.locator('#errors')).toContainText('"a" e "b" ficaram sobrepostos');
+  });
+
+  test('corrigir a descrição tira o aviso', async ({ page }) => {
+    await gotoFresh(page);
+    const src = (qx) => `
+regions:
+  p: ${point(0, 0)}
+  q: ${point(qx, 0)}
+connections:
+  - [a, b]
+a: { label: A, region: p }
+b: { label: B, region: q }
+`;
+    await setDSL(page, src(0));
+    await waitSettled(page);
+    const bar = page.locator('#errors');
+    await expect(bar).toContainText('ficaram sobrepostos');
+    await setDSL(page, src(400));
+    await waitSettled(page);
+    await expect(bar).not.toContainText('ficaram sobrepostos');
+    await expect(bar).not.toHaveClass(/has-warnings/);
+  });
+});

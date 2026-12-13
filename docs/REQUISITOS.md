@@ -315,7 +315,8 @@ Testes: `e2e/07-mobile.spec.js`.
 Testes: `tests/layout/regions.test.js`, `tests/layout/region-engine.test.js`,
 `tests/layout/regions-world.test.js`, `tests/dsl/regions-ir.test.js`,
 `tests/renderer/regions.test.js`, `tests/layout/translation-invariance.test.js`,
-`e2e/23-regions.spec.js`.
+`tests/layout/conflicts.test.js`, `e2e/23-regions.spec.js`,
+`e2e/28-rule-conflicts.spec.js`.
 
 - ✅ A1. Bloco `regions:` com zonas point, line, segment, circle, ring, rect,
   frame; erro de forma ou parâmetro vira aviso e a região é ignorada.
@@ -329,8 +330,9 @@ Testes: `tests/layout/regions.test.js`, `tests/layout/region-engine.test.js`,
 - ✅ A5. Toda região tem âncora, e `x`, `y`, `from`, `to` são deslocamentos a
   partir dela: um nó ou container (a região anda com ele, inclusive no
   arrasto), o centro de uma camada de visão, o ponto de referência de outra
-  região, `members` (centro dos próprios membros) ou `scene` (centro de
-  todos os nós). Sem `anchor`: aviso, e a região flutua com os membros.
+  região, `members` (centro dos próprios membros) ou `scene` (centro da
+  cena como nasceu na sessão, o mesmo do atrator central; deslocamentos a
+  partir dela valem como declarados). Sem `anchor`: aviso, e a região flutua com os membros.
   Âncora inexistente e ciclo de âncoras entre regiões: aviso.
 - ✅ A6. `targets: all` ou camadas: a região age sobre nós que não a declaram.
 - ✅ A7. Ordem: numa região com `order: x|y`, os nós com `order` ficam na
@@ -341,19 +343,25 @@ Testes: `tests/layout/regions.test.js`, `tests/layout/region-engine.test.js`,
   mesmo perfil; dentro do alcance, a mesma força de antes.
 - ✅ A10. `pin`, `constraint`, `attractTo`, `repelFrom` saíram; cada um gera
   aviso com a migração.
-- ✅ A12. Regra rígida com ação e reação: a correção é repartida entre o nó
+- ✅ A11. Regra rígida com ação e reação: a correção é repartida entre o nó
   e a âncora (pesos; âncora imóvel ou de peso 1 não recua; âncora `members`
   não desloca o centro do grupo), e um conjunto espremido não faz a cena
   fugir (`tests/layout/regions-world.test.js`).
-- ✅ A11. Regra rígida e `order` valem para container com filhos (é um
+- ✅ A12. Regra rígida e `order` valem para container com filhos (é um
   corpo no diagrama de cima), sem aviso (`tests/layout/nested.test.js`).
-- ✅ A12. Não há posição absoluta (ESPECIFICACAO P7): deslocar a cena inteira
+- ✅ A13. Não há posição absoluta (ESPECIFICACAO P7): deslocar a cena inteira
   desloca o resultado pelo mesmo vetor, nos exemplos, com nó fixado na
   sessão e com cada tipo de âncora; um nó sozinho, longe da origem, fica
   onde nasceu.
-- ✅ A13. Nó arrastado ou fixado na sessão não é movido por regra rígida;
+- ✅ A14. Nó arrastado ou fixado na sessão não é movido por regra rígida;
   um ponto rígido ancorado num nó mantém a posição relativa exata sem a
   cena deslizar.
+- ✅ A15. Regras que não podem valer juntas avisam (⚠) quando o motor
+  assenta, sem travar o posicionador (ESPECIFICACAO R7, T4, seção 9):
+  regiões rígidas de um nó sem ponto em comum (vale a declarada por
+  último), nó fixado na sessão fora da sua região rígida (fixar vence),
+  ordem invertida e nós sobrepostos sem camada de sobreposição em comum.
+  Corrigir a descrição tira o aviso.
 
 ## F-0021 · Medidas sem pixels
 

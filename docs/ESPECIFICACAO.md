@@ -277,7 +277,7 @@ Uma região tem seis propriedades:
 | Propriedade | Valores |
 |---|---|
 | **Contornos** | Um contorno interno (o núcleo) e um externo (o alcance, `reach` px além do núcleo). A faixa entre os dois é a rampa da força. O alcance padrão é 120 px; `reach: 0` dá o degrau, que o ADR-0011 mediu tremendo (por isso não é o padrão). |
-| **Âncora** | Obrigatória (P7): a zona fica sempre em relação a algo. Presa a um nó ou container (move-se com ele); ao centro de uma camada de visão; ao ponto de referência de outra região; ao centro dos próprios membros (`members`: a região flutua com eles); ou ao centro da cena (`scene`). `x`, `y`, `from`, `to` são deslocamentos a partir da âncora. |
+| **Âncora** | Obrigatória (P7): a zona fica sempre em relação a algo. Presa a um nó ou container (move-se com ele); ao centro de uma camada de visão; ao ponto de referência de outra região; ao centro dos próprios membros (`members`: a região flutua com eles); ou ao referencial da cena (`scene`: o centro da cena como nasceu na sessão, o mesmo do atrator central R6a, que não recua). `x`, `y`, `from`, `to` são deslocamentos a partir da âncora. |
 | **Alvo** | Em quem age: todos os nós, um grupo, ou os nós que a declaram. |
 | **Efeito** | Atrair para a zona, ou repelir da zona. |
 | **Intensidade** | A força plena `k` (um número), ou **rígida** (sempre cumprida). |
@@ -308,7 +308,7 @@ Uma região tem seis propriedades:
   o nó e a âncora, como num par rígido: âncora de um nó só, pelos pesos dos
   dois (`weight`, metade cada por padrão; âncora de peso 1 não recua);
   âncora de vários nós, em partes iguais; âncora que inclui o próprio nó
-  (`members`, `scene`), sem deslocar o centro dela. Âncora imóvel não recua.
+  (`members`), sem deslocar o centro dela. Âncora imóvel (`scene`) não recua.
   Sem a reação, um nó preso à âncora e espremido contra ela por terceiros
   fazia a cena inteira fugir. **[existe]** (2026-12-12)
   (substitui `constraint`; `pin` saiu sem substituto absoluto: fixar em
@@ -345,8 +345,8 @@ Uma região tem seis propriedades:
   forças sem reação (peso desigual na colisão, regra rígida presa a uma
   âncora) não a fazem deslizar inteira. **[existe]**
 - R7. Se duas regiões rígidas do mesmo nó não têm ponto em comum, vale a
-  declarada por último, e o sistema avisa. **[parcial]** (as regras rígidas
-  aplicam-se na ordem do bloco `regions:`; o aviso não existe)
+  declarada por último, e o sistema avisa. **[existe]** (2026-12-13; as
+  regras rígidas aplicam-se na ordem do bloco `regions:`)
 
 ### 6.5 Ordem dentro de uma região
 
@@ -391,8 +391,9 @@ Uma região tem seis propriedades:
   ordenar é região ordenável (6.5). Não há uma primitiva "a à esquerda de b"
   solta: a ordem sempre vive numa região. **[novo]**
 - T4. Restrição impossível de cumprir nunca trava o posicionador: vale a
-  precedência da seção 9, e o sistema avisa na tela. **[parcial]** (o aviso
-  existe para erros da descrição; não para conflito de regras)
+  precedência da seção 9, e o sistema avisa na tela. **[existe]**
+  (2026-12-13: quando o motor assenta, cada regra que ficou de fora vira
+  aviso na barra de diagnóstico)
 
 ## 8. Arestas e seu roteamento (G10)
 
@@ -439,7 +440,7 @@ Quando duas regras não podem valer juntas, vence a de cima:
 7. Qualidade: menos cruzamentos, arestas curtas, compacidade.
 
 Exemplo: dois nós fixados no mesmo lugar ficam sobrepostos (1 vence 4), e o
-sistema avisa. **[parcial]** (a ordem já é a do motor; o aviso não existe)
+sistema avisa. **[existe]** (2026-12-13)
 
 ## 10. Cobertura de tipos de diagrama
 
@@ -532,10 +533,8 @@ descrição só fixa em relação a outro elemento.
 |---|---|
 | S6 | ordem de desenho |
 | N2 | desenhar as formas declaradas |
-| R7 | aviso de conflito entre regras rígidas |
 | P11 | enquadrar a seleção |
 | R4 | zona de contorno livre (polígono) |
-| T4, seção 9 | aviso de conflito de regras |
 | V4 | desvio ao vivo em diagramas grandes |
 | V5 | texto de aresta como obstáculo |
 

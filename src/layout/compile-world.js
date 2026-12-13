@@ -40,6 +40,7 @@ import {
   anchorOfSlot, anchorOfSlots, anchorOffset, zoneInWorld,
 } from './region-engine.js';
 import { zoneRef } from '../dsl/regions-ir.js';
+import { findConflicts } from './conflicts.js';
 
 const DEFAULTS = {
   // Atrator central = região interna: ponto no CENTRO DA CENA (média dos
@@ -331,6 +332,12 @@ export function startLayoutV2(ir, opts = {}) {
   const carried = warmRestart && Array.isArray(cfg.sceneCenter) && cfg.sceneCenter.every(Number.isFinite)
     ? [cfg.sceneCenter[0], cfg.sceneCenter[1]] : null;
   const sceneCenter0 = carried || (allSlots.length ? sceneAnchor(world) : [0, 0]);
+  // Âncora `scene`: o referencial da cena, que é esse mesmo centro parado.
+  // O centro dos corpos a cada passo não serve: ele inclui o próprio nó que
+  // a regra posiciona, e deslocamentos diferentes a partir dele se
+  // contradizem (dois nós em x 0 e x 300 "do centro" dos dois não cabem: a
+  // distância saía 600). Parado, ele não recua (âncora imóvel, R3b).
+  const sceneFrame = () => sceneCenter0;
   const slotsOfNodes = (nodes) => {
     const out = [];
     for (const n of nodes) if (idToSlot.has(n.id)) out.push(idToSlot.get(n.id));
@@ -341,14 +348,14 @@ export function startLayoutV2(ir, opts = {}) {
     if (anchors.has(r.name)) return anchors.get(r.name);
     let fn;
     const a = r.anchor;
-    if (a.scene) fn = sceneAnchor;
+    if (a.scene) fn = sceneFrame;
     else if (a.members) {
       const slots = slotsOfNodes(membersOf.get(r.name));
       if (!slots.length) warn(`região "${r.name}": anchor members sem membros; usa o centro da cena`);
-      fn = slots.length ? anchorOfSlots(slots) : sceneAnchor;
+      fn = slots.length ? anchorOfSlots(slots) : sceneFrame;
     } else if (a.node) {
       const slots = slotsOfNodes([{ id: a.node }]);
-      fn = slots.length === 1 ? anchorOfSlot(slots[0]) : (slots.length ? anchorOfSlots(slots) : sceneAnchor);
+      fn = slots.length === 1 ? anchorOfSlot(slots[0]) : (slots.length ? anchorOfSlots(slots) : sceneFrame);
     } else if (a.region) {
       // Apoia-se no ponto de referência da outra região (a IR já tirou ciclos).
       const other = ir.regions.get(a.region);
@@ -357,7 +364,7 @@ export function startLayoutV2(ir, opts = {}) {
     } else {
       const slots = bodyNodes.filter((n) => (n.layers || []).includes(a.layer)).map((n) => idToSlot.get(n.id));
       if (!slots.length) warn(`região "${r.name}": a camada "${a.layer}" não tem nós; usa o centro da cena`);
-      fn = slots.length ? anchorOfSlots(slots) : sceneAnchor;
+      fn = slots.length ? anchorOfSlots(slots) : sceneFrame;
     }
     anchors.set(r.name, fn);
     return fn;
@@ -399,6 +406,10 @@ export function startLayoutV2(ir, opts = {}) {
 
   // Regras rígidas (k: rigid) por corpo e ordem por região ordenável.
   const constraints = [];
+  // Para o aviso de conflito (conflicts()): cada regra rígida por nó e cada
+  // região ordenável, na ordem em que o motor as aplica.
+  const rigidRules = [];
+  const orderRules = [];
   for (const r of regionList) {
     if (r.k !== 'rigid') continue;
     for (const n of membersOf.get(r.name)) {
@@ -407,15 +418,20 @@ export function startLayoutV2(ir, opts = {}) {
       // parte dela segue os pesos dos dois (ADR-0021), como na colisão.
       const anchor = anchors.get(r.name);
       const one = anchor.slots && anchor.slots.length === 1 ? slotToNode.get(anchor.slots[0]) : null;
-      constraints.push(createRigidRegion({
+      const rule = createRigidRegion({
         slot: idToSlot.get(n.id), zone: r.zone, effect: r.effect, reach: r.reach, anchor,
         share: one ? weightSplit(n.id, one.id)[1] : 0.5,
-      }));
+      });
+      constraints.push(rule);
+      rigidRules.push({ node: n.id, slot: idToSlot.get(n.id), region: r.name, rule });
     }
   }
   for (const r of ordered) {
     const groups = orderGroups(r).map((g) => g.map((n) => idToSlot.get(n.id)));
-    if (groups.length > 1) constraints.push(createOrderConstraint({ axis: r.order, groups, pad: cfg.collisionPadding }));
+    if (groups.length > 1) {
+      constraints.push(createOrderConstraint({ axis: r.order, groups, pad: cfg.collisionPadding }));
+      orderRules.push({ region: r.name, axis: r.order, groups });
+    }
   }
 
   const solver = createSolver(
@@ -531,6 +547,9 @@ export function startLayoutV2(ir, opts = {}) {
   }
 
   const session = {
+    // Regras que não valem agora (ESPECIFICACAO R7, T4, seção 9). Lido com o
+    // motor parado: com o motor andando, quase toda regra está "a caminho".
+    conflicts() { return findConflicts(world, { rigidRules, orderRules, slotToNode, collision: cfg.collision !== false }); },
     // Regiões com `draw: true`, na posição atual (âncora aplicada).
     get regions() {
       return regionList.filter((r) => r.draw).map((r) => {

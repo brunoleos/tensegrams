@@ -19,6 +19,7 @@ import { applyCollapseFilter } from '../layout/collapse-filter.js';
 import { projectIR, createBreadcrumb } from '../controls/abstraction.js';
 import { topLevelContainers } from '../controls/drill.js';
 import { applyObstacleRouting } from '../routing/obstacle-route.js';
+import { conflictMessage } from '../layout/conflicts.js';
 import { isLoop, routeLoops } from '../routing/loops.js';
 import { edgeScaleFn } from '../layout/scale-of.js';
 import { locate, locationText } from './view-location.js';
@@ -64,6 +65,16 @@ export function createPipeline(deps) {
     structuredConfig.setValue(parsed);
   }
 
+  // Erros e avisos da descrição e da config da última leitura; os avisos de
+  // conflito de regras (layout/conflicts.js) somam-se a eles quando o motor
+  // assenta.
+  let baseDiagnostics = { errors: [], warnings: [] };
+  function showConflicts(session) {
+    if (typeof session.conflicts !== 'function') return;
+    const msgs = [...new Set(session.conflicts().map(conflictMessage))];
+    showErrors(baseDiagnostics.errors, [...baseDiagnostics.warnings, ...msgs.map((msg) => ({ msg }))]);
+  }
+
   // Barra de diagnóstico: erros (vermelho) e avisos (⚠), com a linha.
   function showErrors(errors, warnings = []) {
     const fmt = (e) => (e.line ? `L${e.line}: ` : '') + e.msg;
@@ -96,7 +107,8 @@ export function createPipeline(deps) {
     }
     const fullIR = read.fatal ? { ...buildIR(parse('')), errors: read.errors } : read.ir;
     currentFullIR = fullIR;
-    showErrors([...fullIR.errors, ...configResult.errors], [...fullIR.warnings, ...configResult.warnings]);
+    baseDiagnostics = { errors: [...fullIR.errors, ...configResult.errors], warnings: [...fullIR.warnings, ...configResult.warnings] };
+    showErrors(baseDiagnostics.errors, baseDiagnostics.warnings);
 
     const focused = store.state.viewState.focusedContainer;
     const projected = projectIR(fullIR, focused);
@@ -219,6 +231,7 @@ export function createPipeline(deps) {
         paint();
       }
       currentSessionAtRest = true;
+      showConflicts(session);
       setLayoutState('settled');
     });
 

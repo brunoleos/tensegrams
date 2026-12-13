@@ -446,7 +446,7 @@ lado: { region: { shape: point, x: 200, anchor: ceo, k: rigid } }   # sempre 200
 | `effect` | `attract` (padrão) ou `repel` |
 | `k` | força plena (padrão 4), ou `rigid` (regra que sempre vale) |
 | `reach` | largura da rampa em px (padrão 120); `0` = degrau |
-| `anchor` | id de nó ou container, ou `{ node: id }` (a região anda com ele) · `{ layer: camada }` (centro dos nós da camada de visão) · `{ region: nome }` (o ponto de referência de outra região) · `members` (centro dos próprios membros: a região flutua com eles) · `scene` (centro de todos os nós) |
+| `anchor` | id de nó ou container, ou `{ node: id }` (a região anda com ele) · `{ layer: camada }` (centro dos nós da camada de visão) · `{ region: nome }` (o ponto de referência de outra região) · `members` (centro dos próprios membros: a região flutua com eles) · `scene` (centro da cena como nasceu na sessão; não recua) |
 | `targets` | `all`, ou lista de camadas de visão: age também sobre nós que não declaram a região |
 | `order` | `x` ou `y`: os membros com `order` ficam nessa ordem ao longo do eixo, sem se sobrepor nele |
 | `draw` | `true` desenha a região (tracejada, no fundo) |
@@ -466,6 +466,14 @@ sessão começa), não para um ponto do mundo.
 `pin`, `constraint`, `attractTo` e `repelFrom` saíram (corte seco): viram aviso
 com a migração. Um container é um corpo no diagrama de cima: regra rígida e
 `order` valem para ele como para qualquer nó.
+
+**Regras em conflito.** Quando duas regras não podem valer juntas, o motor não
+trava: vence a de maior precedência (fixar na sessão, depois regiões rígidas e
+ordem, depois a não sobreposição; ESPECIFICACAO seção 9). Ao assentar, a barra
+de diagnóstico avisa (⚠) cada regra que ficou de fora: duas regiões rígidas de
+um nó sem ponto em comum (vale a declarada por último), nó fixado fora da sua
+região rígida, ordem invertida, nós sobrepostos sem camada de sobreposição em
+comum.
 
 ### Layer filter
 

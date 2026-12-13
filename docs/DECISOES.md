@@ -230,6 +230,24 @@ Por quê: o MVP fixou o roteamento algébrico com desvio A*, e o motor antigo
 custava manutenção sem ser usado. A hipótese C (arestas como corpos) pode
 partir do histórico: o último commit com ele é `933567f`.
 
+### Aviso de regras em conflito; âncora `scene` parada (2026-12-13)
+
+O aviso de conflito (ESPECIFICACAO R7, T4, seção 9) é lido depois que o
+motor assenta (`layout/conflicts.js`), não previsto na descrição: o motor já
+aplica as regras por precedência, e o que fica de fora é o que ele não
+conseguiu cumprir, inclusive combinações que só aparecem com a geometria
+(uma ordem contra uma região, dois nós fixados no mesmo lugar). Com o motor
+andando quase toda regra está "a caminho", por isso só no repouso. Folga de
+2 unidades.
+
+A detecção expôs um defeito da âncora `scene`: ela era o centro de todos os
+nós a cada passo, o que inclui o próprio nó que a regra posiciona, e
+deslocamentos diferentes a partir dela se contradiziam (dois nós em x 0 e
+x 300 da cena saíam a 600 um do outro; todo diagrama com `scene` avisaria).
+Agora `scene` é o centro da cena como nasceu na sessão, o mesmo alvo parado
+do atrator central (R6a): continua relativo (anda com a cena; P7), e não
+recua.
+
 ### Laço (2026-12-13)
 
 O laço (`[a, a]`, ESPECIFICACAO A7) é roteado à parte (`routing/loops.js`),

@@ -145,6 +145,18 @@ export function createRigidRegion({ slot, zone, effect, reach, anchor = ZERO, sh
         }
       }
     },
+    // Quanto falta para a regra valer agora (distância do centro do nó ao
+    // ponto da zona mais próximo; 0 = cumprida). Para o aviso de conflito
+    // (ESPECIFICACAO R7, T4): lido com o motor parado, não mexe em nada.
+    residual(world) {
+      if (!world.alive[slot]) return 0;
+      const o = slot * STRIDE, d = world.data;
+      const [ox, oy] = anchor(world);
+      const z = effect === 'attract' ? shrinkForNode(zone, d[o + HALF_W], d[o + HALF_H]) : zone;
+      const px = d[o + X], py = d[o + Y];
+      const t = rigidTarget(effect, reach, queryZone(z, px, py, ox, oy), px, py);
+      return t ? Math.hypot(t[0] - px, t[1] - py) : 0;
+    },
   };
 }
 

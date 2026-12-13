@@ -77,6 +77,25 @@ b: { region: anel }
   });
 });
 
+describe('âncora scene (R6)', () => {
+  test('deslocamentos a partir da cena valem como declarados, sem se ampliar', () => {
+    // Antes a âncora era o centro de todos os nós, que inclui os próprios
+    // nós posicionados: x 0 e x 300 saíam a 600 um do outro.
+    const s = run(`
+regions:
+  p: { shape: point, x: 0, y: 0, anchor: scene, k: rigid }
+  q: { shape: point, x: 300, y: 100, anchor: scene, k: rigid }
+connections:
+  - [a, b]
+a: { region: p }
+b: { region: q }
+`);
+    const [ax, ay] = center(s, 'a'), [bx, by] = center(s, 'b'), [sx, sy] = s.sceneCenter;
+    assert.ok(Math.abs(ax - sx) < 1 && Math.abs(ay - sy) < 1, `a em (${ax - sx}, ${ay - sy}) da cena`);
+    assert.ok(Math.abs(bx - sx - 300) < 1 && Math.abs(by - sy - 100) < 1, `b em (${bx - sx}, ${by - sy}) da cena`);
+  });
+});
+
 describe('repelir com targets: all (R2)', () => {
   test('área proibida rígida no centro da cena: nenhum centro de nó fica dentro dela', () => {
     const s = run(`
@@ -89,8 +108,9 @@ a: {}
 b: {}
 c: {}
 `);
+    // `scene` é o referencial da cena: o centro dela como nasceu na sessão.
     const cs = ['a', 'b', 'c'].map((id) => center(s, id));
-    const mx = (cs[0][0] + cs[1][0] + cs[2][0]) / 3, my = (cs[0][1] + cs[1][1] + cs[2][1]) / 3;
+    const [mx, my] = s.sceneCenter;
     for (const [x, y] of cs) {
       assert.ok(!(Math.abs(x - mx) < 150 - 0.5 && Math.abs(y - my) < 150 - 0.5), `nó em (${x - mx}, ${y - my}) do centro`);
     }
