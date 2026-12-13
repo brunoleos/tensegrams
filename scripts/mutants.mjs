@@ -210,6 +210,7 @@ export const MUTANTS = [
   M('IR-22', IR, "    if (k === 'routing') {", "    if (k === 'routingX') {", 'options.routing vira opção desconhecida, sem o aviso de migração'),
   M('CF-01', 'src/dsl/config.js', "  if ('routing' in parsed) {", "  if (false) {", 'routing da config segue nas opções, sem aviso'),
   M('CF-02', 'src/dsl/config.js', "&& 'edgePad' in col) {", "&& false) {", 'collision.edgePad segue nas opções, sem aviso'),
+  M('CF-03', 'src/dsl/config.js', "    out.warnings.push({ msg: 'routing saiu", "    out.errors.push({ msg: 'routing saiu", 'chave que saiu da config vira erro, não aviso'),
   M('IR-06', IR, '      case \'overlap\':     node.overlap = new Set(parseLayerList(v, line, ir, node.id, \'overlap\')); break;\n', '', 'overlap do nó ignorado'),
   M('IR-10', IR, '      case \'weight\':      node.weight = parseWeight(v, line, ir, node.id); break;\n', '', 'weight do nó ignorado'),
   M('IR-11', IR, '  const w = Math.min(1, Math.max(0, num));', '  const w = num;', 'weight fora de [0,1] não grampeado'),

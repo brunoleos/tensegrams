@@ -96,7 +96,7 @@ export function createPipeline(deps) {
     }
     const fullIR = read.fatal ? { ...buildIR(parse('')), errors: read.errors } : read.ir;
     currentFullIR = fullIR;
-    showErrors([...fullIR.errors, ...configResult.errors], fullIR.warnings);
+    showErrors([...fullIR.errors, ...configResult.errors], [...fullIR.warnings, ...configResult.warnings]);
 
     const focused = store.state.viewState.focusedContainer;
     const projected = projectIR(fullIR, focused);

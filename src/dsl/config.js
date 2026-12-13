@@ -1,6 +1,7 @@
 // Parse + validate the YAML config blob.
-// Returns { options, errors } where `options` is safe to merge into
-// adapter/router opts, and `errors` is a non-fatal list (UI surfaces them).
+// Returns { options, errors, warnings } where `options` is safe to merge
+// into adapter/router opts, `errors` says the text could not be read, and
+// `warnings` lists keys that were dropped (the UI surfaces both).
 //
 // Schema (all keys optional, unknown keys preserved verbatim so future
 // adapters can read them without a parser change):
@@ -19,7 +20,7 @@
 import { parse as parseYaml, LineCounter } from 'yaml';
 
 export function parseConfig(text) {
-  const out = { options: {}, errors: [] };
+  const out = { options: {}, errors: [], warnings: [] };
   const trimmed = (text || '').trim();
   if (!trimmed) return out;
   let parsed;
@@ -35,13 +36,13 @@ export function parseConfig(text) {
     return out;
   }
   if ('routing' in parsed) {
-    out.errors.push({ msg: 'routing saiu com o routing físico antigo: as arestas são sempre roteadas pelo roteador escolhido, com desvio de nós (A*)' });
+    out.warnings.push({ msg: 'routing saiu com o routing físico antigo: as arestas são sempre roteadas pelo roteador escolhido, com desvio de nós (A*)' });
     const { routing, ...rest } = parsed;
     parsed = rest;
   }
   const col = parsed.collision;
   if (col && typeof col === 'object' && !Array.isArray(col) && 'edgePad' in col) {
-    out.errors.push({ msg: 'collision.edgePad saiu: arestas não se afastam entre si (a folga em volta dos nós é collision.nodePad)' });
+    out.warnings.push({ msg: 'collision.edgePad saiu: arestas não se afastam entre si (a folga em volta dos nós é collision.nodePad)' });
     const { edgePad, ...restCol } = col;
     parsed = { ...parsed, collision: restCol };
   }

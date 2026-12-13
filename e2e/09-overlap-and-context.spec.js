@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { gotoFresh, setDSL, waitSettled } from './helpers.js';
+import { gotoFresh, setDSL, setConfig, waitSettled } from './helpers.js';
 
 test.describe('config placeholder', () => {
   test('mostra os knobs do motor e o bloco de colisão', async ({ page }) => {
@@ -12,6 +12,18 @@ test.describe('config placeholder', () => {
     expect(ph).toContain('collision:');
     expect(ph).toContain('nodePad');
     expect(ph).not.toContain('edgePad');
+  });
+});
+
+test.describe('chaves que saíram da config', () => {
+  test('routing e collision.edgePad avisam (⚠), sem virar erro', async ({ page }) => {
+    await gotoFresh(page);
+    await setConfig(page, 'routing:\n  engine: physics\ncollision:\n  edgePad: 6\n');
+    const bar = page.locator('#errors');
+    await expect(bar).toContainText('routing saiu');
+    await expect(bar).toContainText('edgePad saiu');
+    await expect(bar).toHaveClass(/has-warnings/);
+    await expect(bar).not.toHaveClass(/has-errors/);
   });
 });
 
