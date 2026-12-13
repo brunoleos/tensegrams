@@ -62,4 +62,19 @@ b: { label: B, region: q }
     await expect(bar).not.toContainText('ficaram sobrepostos');
     await expect(bar).not.toHaveClass(/has-warnings/);
   });
+
+  test('o aviso ao assentar não apaga o erro de um YAML quebrado no meio do caminho', async ({ page }) => {
+    await gotoFresh(page);
+    // Cena grande o bastante para o motor ainda estar andando quando o
+    // YAML quebra.
+    const ids = Array.from({ length: 40 }, (_, i) => `n${i}`);
+    const chain = ids.slice(1).map((id, i) => `  - [${ids[i]}, ${id}]`).join('\n');
+    const body = ids.map((id) => `${id}: { label: ${id.toUpperCase()} }`).join('\n');
+    await setDSL(page, `connections:\n${chain}\n${body}\n`);
+    await setDSL(page, `connections:\n${chain}\n${body}\nx: { label: [X\n`);
+    await waitSettled(page);
+    const bar = page.locator('#errors');
+    await expect(bar).toHaveClass(/has-errors/);
+    await expect(bar).toContainText(/YAML inválido/);
+  });
 });

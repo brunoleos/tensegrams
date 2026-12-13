@@ -221,6 +221,7 @@ export const MUTANTS = [
   M('CW-30', 'src/layout/compile-world.js', '    if (a.scene) fn = sceneFrame;', '    if (a.scene) fn = sceneAnchor;', 'âncora scene volta ao centro dos corpos (amplia deslocamentos)'),
   M('NE-30', 'src/layout/nested.js', '      for (const key of levels) { const s = subs.get(key); if (s && s.conflicts) out.push(...s.conflicts()); }', '      for (const key of levels.slice(0, 1)) { const s = subs.get(key); if (s && s.conflicts) out.push(...s.conflicts()); }', 'conflitos dos níveis de dentro somem'),
   M('PL-21', 'src/app/pipeline.js', '      showConflicts(session);', '      void session;', 'pipeline não mostra os conflitos', { e2e: ['e2e/28-rule-conflicts.spec.js'] }),
+  M('PL-22', 'src/app/pipeline.js', '      baseDiagnostics = { errors: [...read.errors, ...configResult.errors], warnings: [] };', '      void 0;', 'aviso ao assentar apaga o erro do YAML quebrado', { e2e: ['e2e/28-rule-conflicts.spec.js'] }),
   M('IR-06', IR, '      case \'overlap\':     node.overlap = new Set(parseLayerList(v, line, ir, node.id, \'overlap\')); break;\n', '', 'overlap do nó ignorado'),
   M('IR-10', IR, '      case \'weight\':      node.weight = parseWeight(v, line, ir, node.id); break;\n', '', 'weight do nó ignorado'),
   M('IR-11', IR, '  const w = Math.min(1, Math.max(0, num));', '  const w = num;', 'weight fora de [0,1] não grampeado'),

@@ -102,7 +102,10 @@ export function createPipeline(deps) {
     // YAML ilegível no meio da digitação: mostra o erro e mantém a cena e a
     // sessão como estão (REQUISITOS F-0001 A5). Sem cena ainda, desenha vazio.
     if (read.fatal && currentSession) {
-      showErrors([...read.errors, ...configResult.errors]);
+      // A sessão segue andando: o aviso de conflito que vier ao assentar
+      // não pode apagar o erro de leitura.
+      baseDiagnostics = { errors: [...read.errors, ...configResult.errors], warnings: [] };
+      showErrors(baseDiagnostics.errors);
       return;
     }
     const fullIR = read.fatal ? { ...buildIR(parse('')), errors: read.errors } : read.ir;
