@@ -375,7 +375,7 @@ describe('M4 — padrão do app (avoidAllNodes): aresta desvia de nó que não �
   const run = (orthogonal) => applyObstacleRouting(ir, new Map([['e', re]]), rects,
     resolverOf(ir), { orthogonal }).get('e').points;
 
-  test('reto/curvo: a rota contorna m, com a folga padrão de 12 px', () => {
+  test('reto/curvo: a rota contorna m, com a folga padrão de 0,75 linha', () => {
     const pts = run(false);
     assert.ok(pts.length > 2);
     const m = rects.get('m');

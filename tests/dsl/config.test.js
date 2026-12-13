@@ -73,4 +73,10 @@ describe('parseConfig', () => {
     assert.ok(r.warnings.some((e) => /router\.cornerRadius: .*mistura comprimento com número solto/.test(e.msg)));
     assert.ok(r.warnings.some((e) => /live\.centerReach: "a\.width" não existe na config/.test(e.msg)));
   });
+
+  test('a config só conhece line: outra referência avisa e vale o padrão', () => {
+    const r = parseConfig(`collision:\n  nodePad: 2 * col\n`);
+    assert.deepEqual(r.options.collision, {});
+    assert.ok(r.warnings.some((e) => /collision\.nodePad: "col" não existe na config \(só line\)/.test(e.msg)), JSON.stringify(r.warnings));
+  });
 });
