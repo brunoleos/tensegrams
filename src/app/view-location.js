@@ -54,6 +54,24 @@ export function minScale(layout) {
   return m;
 }
 
+// O que "Ajustar" enquadra com um elemento selecionado (ESPECIFICACAO P11):
+// o retângulo dele e o tamanho de leitura de quem se quer ler — num nó, a
+// escala do subdiagrama em que ele vive; num container, a do conteúdo dele
+// (a menor entre os filhos), para que enquadrar um container deixe o que
+// há dentro legível quando couber. null se o elemento não está na cena.
+export function selectionFrame(layout, ir, id) {
+  if (!layout || id == null) return null;
+  const rect = (layout.positions && layout.positions.get(id)) || (layout.containers && layout.containers.get(id));
+  if (!rect || !(rect.width > 0) || !(rect.height > 0)) return null;
+  const scales = layout.scales;
+  const scaleOf = (nid) => (scales && scales.get(nid) > 0 ? scales.get(nid) : 1);
+  let scale = scaleOf(id);
+  if (layout.containers && layout.containers.has(id) && ir) {
+    for (const n of ir.nodes) if (n.parent === id) scale = Math.min(scale, scaleOf(n.id));
+  }
+  return { rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height }, scale };
+}
+
 // O que "Ajustar" enquadra: os nós mais as regiões desenhadas de extensão
 // finita (ponto, segmento, círculo, anel, retângulo, moldura). Reta é
 // infinita e não entra.

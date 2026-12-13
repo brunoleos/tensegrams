@@ -75,7 +75,9 @@ teste, para poderem ser sempre garantidas.
     "100%" local dele.
   - Dá para aproximar até 8 vezes o tamanho de leitura do subdiagrama mais
     fundo.
-  - Falta: enquadrar a seleção.
+  - Com um elemento selecionado, **Ajustar** enquadra só ele, até o tamanho
+    de leitura dele: num nó, o do subdiagrama em que ele vive; num
+    container, o do conteúdo (2026-12-13).
 
 Exceções, nenhuma na descrição: (a) **saída** — o SVG/PNG exportado e o
 pacote de debug têm coordenadas, num referencial arbitrário; (b) **sessão** —
@@ -533,7 +535,6 @@ descrição só fixa em relação a outro elemento.
 |---|---|
 | S6 | ordem de desenho |
 | N2 | desenhar as formas declaradas |
-| P11 | enquadrar a seleção |
 | R4 | zona de contorno livre (polígono) |
 | V4 | desvio ao vivo em diagramas grandes |
 | V5 | texto de aresta como obstáculo |

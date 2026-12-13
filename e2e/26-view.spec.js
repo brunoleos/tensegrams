@@ -77,6 +77,32 @@ test.describe('zoom sem porcentagem', () => {
     expect(await zoom(page)).toBeCloseTo(1, 9);
   });
 
+  test('Ajustar com seleção enquadra o elemento selecionado, no tamanho de leitura dele (P11)', async ({ page, viewport }) => {
+    await open(page, viewport);
+    const svg = await page.locator('#canvas').boundingBox();
+    // seleciona A (dentro do container, numa escala menor)
+    const a0 = await box(page, 'a');
+    await page.mouse.click(a0.x + a0.width / 2, a0.y + a0.height / 2);
+    await expect(page.locator('g.node[data-id="a"]')).toHaveClass(/selected/);
+    await fitAndWait(page, 'a');
+    // Esc tira a seleção sem mexer na câmera; medida sem o contorno mais
+    // grosso do selecionado
+    await page.keyboard.press('Escape');
+    await expect(page.locator('g.node[data-id="a"]')).not.toHaveClass(/selected/);
+    await frame(page);
+    const a1 = await box(page, 'a');
+    // no tamanho natural (a caixa medida inclui a borda) e no centro da tela
+    expect(Math.abs(a1.width - 141)).toBeLessThan(0.5);
+    expect(Math.abs(a1.height - 49)).toBeLessThan(0.5);
+    expect(Math.abs(a1.x + a1.width / 2 - (svg.x + svg.width / 2))).toBeLessThan(2);
+    expect(Math.abs(a1.y + a1.height / 2 - (svg.y + svg.height / 2))).toBeLessThan(2);
+    // sem seleção, Ajustar volta a enquadrar a cena inteira
+    await fitAndWait(page, 'a');
+    const a2 = await box(page, 'a');
+    expect(a2.width).toBeLessThan(130);
+    await expect(page.locator('#view-location')).toHaveText('Tudo');
+  });
+
   test('dá para aproximar além de 8× quando há subdiagrama', async ({ page, viewport }) => {
     await open(page, viewport);
     const a = await box(page, 'a'), fora = await box(page, 'fora');

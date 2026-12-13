@@ -430,7 +430,9 @@ Testes: `tests/app/view-location.test.js`, `tests/viewport.test.js`,
   rótulos dos containers que contêm o centro da tela e ocupam ao menos 60%
   dela, de fora para dentro. Container recolhido não é lugar.
 - ✅ A2. Ajustar enquadra os nós e as regiões desenhadas finitas, sem
-  passar do tamanho de leitura: uma cena pequena não é ampliada.
+  passar do tamanho de leitura: uma cena pequena não é ampliada. Com um
+  elemento selecionado, enquadra só ele, até o tamanho de leitura dele (num
+  container, o do conteúdo); sem seleção, a cena inteira.
 - ✅ A3. Tamanho de leitura (`Aa`): zoom × escala do lugar = 1, mantendo o
   centro da tela.
 - ✅ A4. Limite de aproximação: 8 vezes o tamanho de leitura do subdiagrama

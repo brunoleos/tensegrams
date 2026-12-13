@@ -39,7 +39,8 @@ O workflow [.github/workflows/deploy-tensegrams.yml](.github/workflows/deploy-te
 6. **Pan/zoom**: scroll para zoom; arrastar para pan. Não há porcentagem de
    zoom: o HUD mostra **onde** a câmera está (`Tudo`, ou o caminho de
    containers que dominam a tela). **Ajustar** (ou `F`) enquadra a cena sem
-   passar do tamanho de leitura; **Aa** põe o texto do lugar onde você está
+   passar do tamanho de leitura — com um nó ou container selecionado,
+   enquadra só ele, no tamanho de leitura dele; **Aa** põe o texto do lugar onde você está
    no tamanho natural — dentro de um container, o "100%" dele.
 7. **Importar / Exportar**: ao lado das abas **DSL/Config** há dois botões (`⤒` exportar, `⤓` importar) que agem na **aba ativa**. Exportar baixa a DSL ou a config como arquivo `.yaml`; importar carrega um `.yaml` de volta (substitui o conteúdo da aba e re-renderiza). YAML inválido aparece na barra de erros, sem quebrar a cena.
 

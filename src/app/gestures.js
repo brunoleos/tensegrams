@@ -22,7 +22,7 @@
 // real drags promote within a few millimeters.
 
 import { pan, zoomAt, zoomLimits, screenToWorld } from '../viewport.js';
-import { locate, minScale, frameBounds } from './view-location.js';
+import { locate, minScale, frameBounds, selectionFrame } from './view-location.js';
 
 const TAP_MOVE_THRESHOLD = 5;
 const DOUBLE_TAP_MS = 300;
@@ -394,18 +394,21 @@ export function createGestures(deps) {
     pipeline.paint();
   }
 
+  // Ajustar (P11): com um elemento selecionado, enquadra ele; sem seleção,
+  // a cena inteira. Nunca passa do tamanho de leitura de quem é enquadrado
+  // (zoom × escala = 1): um nó pequeno não é ampliado além disso.
   function fitToView() {
-    const layout = pipeline.state.currentLayout;
+    const { currentLayout: layout, currentIR } = pipeline.state;
     if (!layout) return;
-    const b = frameBounds(layout);
+    const sel = selectionFrame(layout, currentIR, store.state.selectedNodeId);
+    const b = sel ? sel.rect : frameBounds(layout);
     if (!b || !b.width || !b.height) return;
+    const cap = sel ? FIT_MAX / sel.scale : FIT_MAX;
     const r = svg.getBoundingClientRect();
     const padding = 40;
     const scaleX = (r.width - padding * 2) / b.width;
     const scaleY = (r.height - padding * 2) / b.height;
-    // Enquadra a cena inteira, sem passar do tamanho de leitura (zoom 1):
-    // uma cena pequena não é ampliada.
-    const zoom = Math.min(FIT_MAX, Math.max(0.1, Math.min(scaleX, scaleY)));
+    const zoom = Math.min(cap, Math.max(0.1, Math.min(scaleX, scaleY)));
     viewport.zoom = zoom;
     viewport.x = padding - b.x * zoom + (r.width - padding * 2 - b.width * zoom) / 2;
     viewport.y = padding - b.y * zoom + (r.height - padding * 2 - b.height * zoom) / 2;

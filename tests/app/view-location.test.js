@@ -1,7 +1,7 @@
 // Onde a câmera está (ESPECIFICACAO P9: zoom sem porcentagem).
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { locate, locationText, minScale, frameBounds } from '../../src/app/view-location.js';
+import { locate, locationText, minScale, frameBounds, selectionFrame } from '../../src/app/view-location.js';
 
 const ir = {
   nodes: [
@@ -96,6 +96,28 @@ describe('frameBounds — o que "Ajustar" enquadra', () => {
   test('sem bounds válidos: devolve como veio', () => {
     assert.equal(frameBounds(null), null);
     assert.deepEqual(frameBounds({ bounds: { x: 0, y: 0, width: 0, height: 0 } }), { x: 0, y: 0, width: 0, height: 0 });
+  });
+});
+
+describe('selectionFrame — Ajustar com seleção (P11)', () => {
+  const lay = { ...layout, positions: new Map([['db', { x: 20, y: 30, width: 70, height: 24 }]]) };
+  test('nó: o retângulo dele, na escala em que ele vive', () => {
+    assert.deepEqual(selectionFrame(lay, ir, 'db'), { rect: { x: 20, y: 30, width: 70, height: 24 }, scale: 0.5 });
+  });
+  test('container: o retângulo dele, na escala do conteúdo (a menor entre os filhos)', () => {
+    assert.deepEqual(selectionFrame(lay, ir, 'dados'), { rect: { x: 0, y: 0, width: 400, height: 300 }, scale: 0.5 });
+    assert.equal(selectionFrame(lay, ir, 'interno').scale, 0.1);
+  });
+  test('container recolhido (sem filhos na IR): a escala dele', () => {
+    assert.equal(selectionFrame(lay, ir, 'vazio').scale, 1);
+  });
+  test('sem seleção, ou seleção fora da cena: null (Ajustar enquadra tudo)', () => {
+    assert.equal(selectionFrame(lay, ir, null), null);
+    assert.equal(selectionFrame(lay, ir, 'sumiu'), null);
+    assert.equal(selectionFrame(null, ir, 'db'), null);
+  });
+  test('sem escalas (motor plano): escala 1', () => {
+    assert.equal(selectionFrame({ positions: lay.positions }, ir, 'db').scale, 1);
   });
 });
 
