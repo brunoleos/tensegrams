@@ -96,6 +96,12 @@ Testes: `tests/routing/registry.test.js`, `tests/routing/router.test.js`,
   (`edges.test.js`).
 - ✏️ A4. `router.cornerRadius` arredonda as dobras das arestas com cantos
   (0 = canto vivo, o padrão) (`edges.test.js`, `e2e/05`).
+- ✅ A5. Laço (`[a, a]`): sai e volta ao contorno do nó por um arco do lado de
+  fora de um canto, sem cruzar o nó, nos três roteadores, com rótulo e ponta
+  (`tests/routing/loops.test.js`, `e2e/27-loop.spec.js`). Vários laços vão
+  para cantos diferentes, primeiro os que não encostam em outro nó nem têm
+  arestas para aquele lado; a partir do quinto, crescem em anéis. Acompanha
+  o tamanho do nó (escala do subdiagrama).
 
 ## F-0004 · Containers e hierarquia
 

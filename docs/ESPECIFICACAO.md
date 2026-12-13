@@ -140,7 +140,7 @@ sobreposição). Esta especificação usa um termo para cada coisa:
   um discriminador. **[existe]**
 - A7. Uma aresta pode ligar um nó a ele mesmo (laço): sai e volta ao
   contorno do nó por um arco do lado de fora, sem cruzar o próprio nó.
-  Vários laços no mesmo nó se espalham. **[novo]**
+  Vários laços no mesmo nó se espalham. **[existe]** (2026-12-13)
 - A8. Quando o nó de um terminal não está visível (container recolhido,
   visão escondida), o terminal passa para o ancestral visível mais próximo,
   ou a aresta some, conforme a regra da aresta. **[existe]**
@@ -532,7 +532,6 @@ descrição só fixa em relação a outro elemento.
 |---|---|
 | S6 | ordem de desenho |
 | N2 | desenhar as formas declaradas |
-| A7 | rotear e desenhar o laço |
 | R7 | aviso de conflito entre regras rígidas |
 | P11 | enquadrar a seleção |
 | R4 | zona de contorno livre (polígono) |

@@ -35,6 +35,15 @@ const PL = 'src/app/pipeline.js';
 const GE = 'src/app/gestures.js';
 
 export const MUTANTS = [
+  // ---------------- laço (routing/loops.js) ----------------
+  M('LP-01', 'src/routing/loops.js', '  const start = { x: kx - sx * foot, y: ky };', '  const start = { x: kx + sx * foot, y: ky };', 'pé do laço fora do contorno do nó'),
+  M('LP-02', 'src/routing/loops.js', '    { x: start.x, y: ky + sy * reach },', '    { x: start.x, y: ky - sy * reach },', 'laço passa por dentro do nó'),
+  M('LP-03', 'src/routing/loops.js', '      const c = corners[k % corners.length];', '      const c = corners[0];', 'todos os laços no mesmo canto'),
+  M('LP-04', 'src/routing/loops.js', '    .sort((a, b) => a.b - b.b || a.n - b.n || a.i - b.i)', '    .sort((a, b) => a.n - b.n || a.i - b.i)', 'canto escolhido ignora nós encostados'),
+  M('LP-05', 'src/routing/loops.js', '    .sort((a, b) => a.b - b.b || a.n - b.n || a.i - b.i)', '    .sort((a, b) => a.b - b.b || a.i - b.i)', 'canto escolhido ignora vizinhos por aresta'),
+  M('LP-06', 'src/routing/loops.js', '  const grow = 1 + RING * ring;', '  const grow = 1;', 'laços além do quarto não crescem (se sobrepõem)'),
+  M('LP-07', 'src/routing/loops.js', "    ...(orthogonal ? {} : { kind: 'spline' }),", "    kind: 'spline',", 'laço curvo no roteador ortogonal'),
+  M('PL-20', 'src/app/pipeline.js', '        for (const [id, re] of loops) routed.set(id, re);', '        for (const [id, re] of loops) void re;', 'pipeline não desenha os laços', { e2e: ['e2e/27-loop.spec.js'] }),
   // ---------------- compile-world ----------------
   M('CW-03', CW, 'Math.max(cfg.seedAlpha || 0, cfg.warmKick) : 1', '1 : 1', 'warm restart re-explode (alpha0 = 1)'),
   M('CW-04', CW, "if (cfg.interactionMode === 'frozen') {\n          // congela", "if (cfg.interactionMode !== 'frozen') {\n          // congela", 'frozen/flow invertidos no drag'),

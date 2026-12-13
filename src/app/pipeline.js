@@ -19,6 +19,7 @@ import { applyCollapseFilter } from '../layout/collapse-filter.js';
 import { projectIR, createBreadcrumb } from '../controls/abstraction.js';
 import { topLevelContainers } from '../controls/drill.js';
 import { applyObstacleRouting } from '../routing/obstacle-route.js';
+import { isLoop, routeLoops } from '../routing/loops.js';
 import { edgeScaleFn } from '../layout/scale-of.js';
 import { locate, locationText } from './view-location.js';
 import { clipAnchorsToContainerFaces } from '../routing/clip-anchors.js';
@@ -195,6 +196,10 @@ export function createPipeline(deps) {
       defaultWeight: Number.isFinite(mergedOpts.collision?.weight) ? mergedOpts.collision.weight : undefined,
     });
     const ancestors = collisionResolver.ancestors;
+    // Laços (A7) não passam pelos roteadores nem pelo desvio: não há direção
+    // entre um nó e ele mesmo. São roteados à parte (routing/loops.js).
+    const hasLoops = ir.edges.some(isLoop);
+    const routeIR = hasLoops ? { ...ir, edges: ir.edges.filter((e) => !isLoop(e)) } : ir;
 
     // Sinal de convergência para testes e ferramentas: `running` enquanto o
     // motor anda, `settled` quando ele emite 'end' (repouso).
@@ -242,13 +247,13 @@ export function createPipeline(deps) {
       if (session.containers) {
         for (const [id, rect] of session.containers) routingRects.set(id, rect);
       }
-      const rawEdges = router.route(ir, routingRects, mergedOpts.router || {});
+      const rawEdges = router.route(routeIR, routingRects, mergedOpts.router || {});
       // Desvio de obstáculos (A*). Roda antes do recorte, para que pontas
       // empurradas para dentro de containers alheios sejam corrigidas depois.
       let detoured = rawEdges;
       if (withDetour) {
         const t0 = performance.now();
-        detoured = applyObstacleRouting(ir, rawEdges, routingRects, collisionResolver, {
+        detoured = applyObstacleRouting(routeIR, rawEdges, routingRects, collisionResolver, {
           nodePad: mergedOpts.collision?.nodePad,
           scaleOf: edgeScaleFn(ir, session.scales),
           orthogonal: store.state.routerId === 'orthogonal',
@@ -257,12 +262,17 @@ export function createPipeline(deps) {
         detourLive = lastDetourMs <= ROUTE_BUDGET_MS;
       }
       // Single invariant: anchors never end inside a foreign container.
-      const clipped = clipAnchorsToContainerFaces(ir, detoured, routingRects, ancestors);
+      const clipped = clipAnchorsToContainerFaces(routeIR, detoured, routingRects, ancestors);
       // For edges that end on a container, force the anchor onto the
       // external face facing the other endpoint. High-level behavior
       // configured in the DSL (ir.meta.snapContainerAnchor + per-edge
       // `snap=` attr); see src/routing/snap-container-anchors.js.
-      return snapContainerEndpointsExternal(ir, clipped, routingRects, ancestors);
+      const routed = snapContainerEndpointsExternal(routeIR, clipped, routingRects, ancestors);
+      if (hasLoops) {
+        const loops = routeLoops(ir, routingRects, { orthogonal: store.state.routerId === 'orthogonal' });
+        for (const [id, re] of loops) routed.set(id, re);
+      }
+      return routed;
     }
   }
 

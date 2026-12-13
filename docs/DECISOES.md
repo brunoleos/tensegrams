@@ -230,6 +230,18 @@ Por quê: o MVP fixou o roteamento algébrico com desvio A*, e o motor antigo
 custava manutenção sem ser usado. A hipótese C (arestas como corpos) pode
 partir do histórico: o último commit com ele é `933567f`.
 
+### Laço (2026-12-13)
+
+O laço (`[a, a]`, ESPECIFICACAO A7) é roteado à parte (`routing/loops.js`),
+depois do desvio: os roteadores e o A* não o veem, porque não há direção
+entre um nó e ele mesmo, e o motor também não (cada nível já descartava
+arestas com as duas pontas no mesmo corpo). Forma: sai pela face horizontal
+e volta pela vertical, contornando um canto por fora; spline no reto e no
+curvo, polilinha no ortogonal. As medidas são frações do menor lado do nó,
+então o laço acompanha a escala do subdiagrama sem consultá-la. Ele não
+reserva espaço no layout: o canto é escolhido entre os que não encostam em
+outro nó, mas um nó pode chegar depois e encostar.
+
 ### Auditoria de testes por mutação (2026-12-05)
 
 `scripts/mutate.mjs` (174 mutantes, sem dependência; uso no cabeçalho) achou

@@ -176,6 +176,15 @@ connections:
 
 Misturar `[a, b]` (sem N) com `[a, b, M]` no mesmo par é erro.
 
+### Laço
+
+`[a, a]` liga o nó a ele mesmo: a aresta sai por uma face e volta pela face
+vizinha, contornando um canto do nó por fora. Vários laços no mesmo nó
+(`[a, a, 1]`, `[a, a, 2]`…) vão para cantos diferentes — primeiro os que não
+encostam em outro nó nem têm arestas para aquele lado — e, a partir do
+quinto, crescem em volta dos anteriores. O laço não entra no motor (não puxa
+nem empurra o nó) nem no desvio de obstáculos.
+
 ### Hierarquia por referência
 
 Containers não são declarados por aninhamento. Um nó vira container quando alguém o referencia em `parent:`.
