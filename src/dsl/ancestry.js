@@ -33,29 +33,3 @@ export function endpointAllowedSet(sourceId, targetId, ancestors) {
   return set;
 }
 
-// Flatten a container's subtree to just its leaf-shaped descendants
-// (skipping nested containers). Used when the user drags a container
-// — only leaves have a position in the simulation, so we move them as
-// a group.
-export function descendantLeaves(ir, containerId) {
-  if (!ir) return [];
-  const childrenByParent = new Map();
-  for (const n of ir.nodes) {
-    if (!n.parent) continue;
-    const list = childrenByParent.get(n.parent) || [];
-    list.push(n);
-    childrenByParent.set(n.parent, list);
-  }
-  const out = [];
-  const stack = [containerId];
-  while (stack.length) {
-    const id = stack.pop();
-    const kids = childrenByParent.get(id) || [];
-    for (const k of kids) {
-      if (k.hasChildren) stack.push(k.id);
-      else out.push(k.id);
-    }
-  }
-  return out;
-}
-
