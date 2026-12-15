@@ -290,6 +290,18 @@ x 300 da cena saíam a 600 um do outro; todo diagrama com `scene` avisaria).
 Naquele dia `scene` passou a ser o centro da cena como nasceu na sessão, o
 mesmo alvo parado do atrator central (R6a). Saiu no mesmo dia (abaixo).
 
+### Região pertence a um container (2026-12-15, decisão do autor; corte seco)
+
+Uma região pertence a **um** container, declarado com `parent:` na região
+(sem ele, à raiz); a escrita dentro do nó é do container do nó. Um nó
+pertence a um container e pode ser restringido por várias regiões, todas do
+seu container (a grade continua sendo linha ∩ coluna). Âncora e `targets`
+valem dentro do container. Antes, uma região com membros em subdiagramas
+diferentes virava uma cópia por subdiagrama, sem aviso: nas raias, a ordem
+dos passos valia dentro de cada raia e ninguém sabia. Agora o membro de
+outro container avisa e fica fora. Consequência aceita: raias com passos
+ordenados através delas não são cobertas (fica para depois).
+
 ### Corte de `anchor: scene` (2026-12-13)
 
 `anchor: scene` saiu, em corte seco (sem aviso de migração desde o corte

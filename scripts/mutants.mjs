@@ -89,7 +89,6 @@ export const MUTANTS = [
   M('NS-10', NS, 'const nodes = (childrenOf.get(key) || []).map((n) => ({ ...n, parent: null, hasChildren: false }));', 'const nodes = ir.nodes.map((n) => ({ ...n, parent: null, hasChildren: false }));', 'nível recebe todos os nós'),
   M('NS-11', NS, 'width: r.width * t.s, height: r.height * t.s,', 'width: r.width, height: r.height,', 'tamanho desenhado sem a escala do nível'),
   M('NS-12', NS, "subs.get(key).update({ release: ids, pin: patch.pin });", "subs.get(key).update({ release: ids });", 'fixar ao soltar não chega ao nível'),
-  M('NS-13', NS, "for (const n of ir.nodes) if ((n.regions || []).includes(r.name)) set.add(levelOf(n));", "for (const n of ir.nodes) if ((n.regions || []).includes(r.name)) set.add(ROOT);", 'região de membros internos instanciada na raiz'),
   M('NS-14', NS, "out.push({ ...r, zone: zoneToRoot(r.zone, t), scale: t.s });", "out.push({ ...r, scale: t.s });", 'região desenhada em coordenadas locais'),
   M('NS-16', NS, 'seedToward: towardOf(key) },', 'seedToward: null },', 'conteúdo não é virado para os vizinhos de fora'),
   M('NS-17', NS, 'v[0] += (q[0] - p[0]) / d; v[1] += (q[1] - p[1]) / d;', 'v[0] -= (q[0] - p[0]) / d; v[1] -= (q[1] - p[1]) / d;', 'conteúdo virado de costas para os vizinhos'),
@@ -232,7 +231,7 @@ export const MUTANTS = [
   M('CO-07', 'src/layout/conflicts.js', '          if (d[a * STRIDE + P] - d[b * STRIDE + P] > TOLERANCE) { found = [idOf(a), idOf(b)]; break; }', '          if (d[b * STRIDE + P] - d[a * STRIDE + P] > TOLERANCE) { found = [idOf(a), idOf(b)]; break; }', 'ordem respeitada avisa como invertida'),
   M('CW-46', 'src/layout/compile-world.js', '      fn = () => sceneCenter0;\n    } else if (a.members) {', '      fn = sceneAnchor;\n    } else if (a.members) {', 'âncora no próprio container volta ao centro dos corpos (amplia deslocamentos)'),
   M('CW-47', 'src/layout/compile-world.js', "    for (let i = list.length - 1; i >= 0; i--) if (!anchors.get(list[i].name)) list.splice(i, 1);\n", '', 'região sem elemento de apoio continua valendo'),
-  M('NE-31', 'src/layout/nested.js', '      if (anchor.node && anchor.node === key) {', '      if (false) {', 'âncora no próprio container, de dentro, avisa e flutua'),
+  M('NE-31', 'src/layout/nested.js', '      if (anchor.node && anchor.node === key) anchor = { container: true };', '      if (false) anchor = { container: true };', 'âncora no próprio container, de dentro, não vira o centro do subdiagrama'),
   M('NE-30', 'src/layout/nested.js', '      for (const key of levels) { const s = subs.get(key); if (s && s.conflicts) out.push(...s.conflicts()); }', '      for (const key of levels.slice(0, 1)) { const s = subs.get(key); if (s && s.conflicts) out.push(...s.conflicts()); }', 'conflitos dos níveis de dentro somem'),
   M('PL-21', 'src/app/pipeline.js', '      showConflicts(session);', '      void session;', 'pipeline não mostra os conflitos', { e2e: ['e2e/28-rule-conflicts.spec.js'] }),
   M('PL-22', 'src/app/pipeline.js', '      baseDiagnostics = { errors: [...read.errors, ...configResult.errors], warnings: [] };', '      void 0;', 'aviso ao assentar apaga o erro do YAML quebrado', { e2e: ['e2e/28-rule-conflicts.spec.js'] }),
@@ -345,4 +344,11 @@ export const MUTANTS = [
   M('P8-25', 'src/dsl/config.js', "  if (d !== null && d !== 1) {", "  if (d !== null && d !== 1 && d !== 0) {", 'config aceita comprimento em número solto'),
   M('P8-26', 'src/dsl/config.js', "    if (name === 'line' && !prop) return 1;", "    if (!prop) return 1;", 'config aceita referência que não é line'),
   M('P8-27', 'src/controls/config-editor.js', "    return Number.isFinite(n) ? `${n} * line` : schema.default;", "    return Number.isFinite(n) ? n : schema.default;", 'editor de comprimento grava número solto', { e2e: ['e2e/10-structured-config.spec.js'] }),
+  // Pertinência: a região é de um container (2026-12-15)
+  M('RM-01', 'src/dsl/regions-ir.js', "      if ((n.parent ?? null) !== r.parent) {", "      if (false) {", 'nó de outro container entra na região'),
+  M('RM-02', 'src/dsl/regions-ir.js', "    if (r.anchor.node && r.anchor.node !== r.parent && containerOf(r.anchor.node) !== r.parent) {", "    if (false) {", 'âncora fora do container vale'),
+  M('RM-03', 'src/dsl/regions-ir.js', "    if (!p || !p.hasChildren) {", "    if (!p) {", 'parent numa folha vale'),
+  M('RM-04', 'src/dsl/regions-ir.js', "    if (r.inlineOf != null) { r.parent = containerOf(r.inlineOf); continue; }", "    if (r.inlineOf != null) continue;", 'região escrita no nó vai para a raiz'),
+  M('RM-05', 'src/layout/nested.js', "  const levelOfRegion = (r) => (r.parent && byId.has(r.parent) ? r.parent : ROOT);", "  const levelOfRegion = () => ROOT;", 'toda região vive na raiz'),
+  M('RM-06', 'src/dsl/regions-ir.js', "    if (r.anchor.region && (ir.regions.get(r.anchor.region).parent ?? null) !== r.parent) {", "    if (false) {", 'região-âncora de outro container vale'),
 ];

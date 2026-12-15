@@ -298,7 +298,7 @@ describe('escala aninhada — arestas e regiões por nível', () => {
   test('região com membros dentro de um container vale lá dentro, na escala de lá', () => {
     const s = settle(startNested(ir(`
 regions:
-  trilho: { shape: line, y: 0, anchor: members, k: rigid, order: x, draw: true }
+  trilho: { shape: line, y: 0, anchor: members, k: rigid, order: x, draw: true, parent: g }
 g: {}
 a: { parent: g, region: trilho, order: 2 }
 b: { parent: g, region: trilho, order: 1 }
@@ -317,7 +317,7 @@ fora: {}
   test('polígono desenhado dentro de um container fica na escala de lá, preso à âncora', () => {
     const s = settle(startNested(ir(`
 regions:
-  tri: { shape: polygon, points: [[0, 0], [12.5 * line, 0], [6 * line, 9.5 * line]], anchor: a, draw: true }
+  tri: { shape: polygon, points: [[0, 0], [12.5 * line, 0], [6 * line, 9.5 * line]], anchor: a, draw: true, parent: g }
 g: {}
 a: { parent: g }
 b: { parent: g, region: tri }
@@ -351,23 +351,23 @@ solto: { region: linha, order: 1 }
     assert.ok(n.x + n.width <= c.x);
   });
 
-  test('âncora em outro subdiagrama: aviso, e a região flutua com os membros', () => {
+  test('âncora fora do container da região: aviso, e a região flutua com os membros', () => {
     const g = ir(`
 regions:
-  perto: { shape: point, anchor: fora, k: 2 }
+  perto: { shape: point, anchor: fora, k: 2, parent: g }
 g: {}
 a: { parent: g, region: perto }
 b: { parent: g }
 fora: {}
 `);
     settle(startNested(g, {}));
-    assert.ok(g.warnings.some((w) => /a âncora "fora" está em outro subdiagrama; aqui a região flutua com os membros/.test(w.msg)));
+    assert.ok(g.warnings.some((w) => /região "perto": anchor "fora" não está no container "g", onde a região vive; a região flutua com os membros/.test(w.msg)), JSON.stringify(g.warnings));
   });
 
-  test('âncora no container de cima a partir de dentro: vale o próprio subdiagrama (sem aviso)', () => {
+  test('âncora no próprio container da região: vale o centro do subdiagrama (sem aviso)', () => {
     const g = ir(`
 regions:
-  borda: { shape: frame, w: 19 * line, h: 12.5 * line, band: 1 * line, anchor: g, k: 1 }
+  borda: { shape: frame, w: 19 * line, h: 12.5 * line, band: 1 * line, anchor: g, k: 1, parent: g }
 g: {}
 a: { parent: g, region: borda }
 `);
@@ -378,8 +378,8 @@ a: { parent: g, region: borda }
   test('pontos presos ao container, dentro dele: valem a partir do centro do container', () => {
     const g = ir(`
 regions:
-  esq: { shape: point, x: -9.5 * line, anchor: g, k: rigid }
-  dir: { shape: point, x: 9.5 * line, anchor: g, k: rigid }
+  esq: { shape: point, x: -9.5 * line, anchor: g, k: rigid, parent: g }
+  dir: { shape: point, x: 9.5 * line, anchor: g, k: rigid, parent: g }
 connections:
   - [a, b]
 g: {}
@@ -394,6 +394,40 @@ b: { parent: g, region: dir }
     const k = s.scales.get('a'); // medidas de dentro, na escala do subdiagrama
     assert.ok(Math.abs(bx - ax - 19 * LINE * k) < 1 && Math.abs(by - ay) < 1, `b a (${bx - ax}, ${by - ay}) de a, escala ${k}`);
     assert.ok(Math.abs((ax + bx) / 2 - gx) < 1, `meio de a e b a ${(ax + bx) / 2 - gx} do centro de g`);
+  });
+});
+
+describe('escala aninhada — a região vive só no subdiagrama do seu container', () => {
+  test('região da raiz não age dentro de um container (sem cópia por nível)', () => {
+    const g = ir(`
+regions:
+  passos: { shape: line, y: 0, anchor: members, k: rigid, order: x, draw: true }
+raia: {}
+a: { parent: raia, region: passos, order: 2 }
+b: { parent: raia, region: passos, order: 1 }
+c: { parent: raia }
+`);
+    const s = settle(startNested(g, {}));
+    assert.equal(g.warnings.filter((w) => /fica fora dela/.test(w.msg)).length, 2);
+    assert.equal(s.regions.some((r) => r.name === 'passos'), false, 'não é desenhada dentro da raia');
+  });
+
+  test('targets: all age só nos nós do container da região', () => {
+    // Um círculo enorme, que repele todos: se agisse na raiz, empurraria
+    // `fora` para longe de box; vivendo em box, só age nos filhos de box.
+    const g = ir(`
+regions:
+  vazio: { shape: circle, r: 40 * line, anchor: box, effect: repel, k: rigid, targets: all, parent: box }
+box: {}
+a: { parent: box }
+b: { parent: box }
+fora: {}
+`);
+    const s = settle(startNested(g, {}));
+    const mid = (r) => [r.x + r.width / 2, r.y + r.height / 2];
+    const [fx, fy] = mid(s.positions.get('fora')), [bx, by] = mid(s.containers.get('box'));
+    const d = Math.hypot(fx - bx, fy - by);
+    assert.ok(d < 30 * LINE, `fora foi empurrado pela região de dentro de box: ${d / LINE} linhas`);
   });
 });
 

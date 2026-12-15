@@ -192,3 +192,103 @@ hub: {}
     assert.equal(msgs(g), '');
   });
 });
+
+// Pertinência (decisão do autor, 2026-12-15): a região é de um container,
+// declarado com `parent:`; membros, âncora e targets são desse container.
+describe('região pertence a um container', () => {
+  test('parent: declarado; membro do mesmo container entra, sem aviso', () => {
+    const g = ir(`
+regions:
+  fila: { shape: line, y: 0, anchor: members, k: rigid, order: x, parent: box }
+box: {}
+a: { parent: box, region: fila, order: 1 }
+b: { parent: box, region: fila, order: 2 }
+`);
+    assert.equal(msgs(g), '');
+    assert.equal(g.regions.get('fila').parent, 'box');
+    assert.deepEqual(g.nodes.find((n) => n.id === 'a').regions, ['fila']);
+  });
+
+  test('sem parent a região é da raiz: membro de dentro de um container fica fora, com aviso', () => {
+    const g = ir(`
+regions:
+  passos: { shape: line, y: 0, anchor: members, k: rigid, order: x }
+raia1: {}
+raia2: {}
+a: { parent: raia1, region: passos, order: 1 }
+b: { parent: raia2, region: passos, order: 2 }
+solto: { region: passos, order: 3 }
+`);
+    assert.match(msgs(g), /"a" está no container "raia1" e a região "passos" é da raiz: o nó fica fora dela/);
+    assert.match(msgs(g), /"b" está no container "raia2" e a região "passos" é da raiz/);
+    assert.deepEqual(g.nodes.find((n) => n.id === 'a').regions, []);
+    assert.deepEqual(g.nodes.find((n) => n.id === 'solto').regions, ['passos']);
+  });
+
+  test('membro de outro container que o declarado: aviso, fica fora', () => {
+    const g = ir(`
+regions:
+  r: { shape: point, anchor: members, parent: box }
+box: {}
+x: { parent: box }
+fora: { region: r }
+`);
+    assert.match(msgs(g), /"fora" está na raiz e a região "r" é do container "box"/);
+    assert.deepEqual(g.nodes.find((n) => n.id === 'fora').regions, []);
+  });
+
+  test('parent que não é nó, ou nó sem filhos: aviso, e a região é ignorada', () => {
+    const g = ir(`
+regions:
+  r1: { shape: point, anchor: members, parent: nada }
+  r2: { shape: point, anchor: members, parent: folha }
+folha: { region: [r1, r2] }
+`);
+    assert.match(msgs(g), /região "r1": parent "nada" não é um nó; a região é ignorada/);
+    assert.match(msgs(g), /região "r2": parent "folha" não é um container \(não tem filhos\); a região é ignorada/);
+    assert.equal(g.regions.has('r1') || g.regions.has('r2'), false);
+    assert.deepEqual(g.nodes.find((n) => n.id === 'folha').regions, []);
+    assert.doesNotMatch(msgs(g), /region desconhecida/);
+  });
+
+  test('âncora (nó ou região) fora do container da região: aviso, e flutua com os membros', () => {
+    const g = ir(`
+regions:
+  base: { shape: line, y: 0, anchor: members, k: rigid }
+  r1: { shape: point, x: 2 * line, anchor: fora, k: rigid, parent: box }
+  r2: { shape: line, y: 2 * line, anchor: { region: base }, k: rigid, parent: box }
+box: {}
+a: { parent: box, region: [r1, r2] }
+fora: { region: base }
+`);
+    assert.match(msgs(g), /região "r1": anchor "fora" não está no container "box", onde a região vive; a região flutua com os membros/);
+    assert.match(msgs(g), /região "r2": a região-âncora "base" não está no container "box", onde a região vive/);
+    assert.deepEqual(g.regions.get('r1').anchor, { members: true });
+    assert.deepEqual(g.regions.get('r2').anchor, { members: true });
+  });
+
+  test('âncora no próprio container ou num irmão: vale, sem aviso', () => {
+    const g = ir(`
+regions:
+  r1: { shape: point, x: 2 * line, anchor: box, k: rigid, parent: box }
+  r2: { shape: point, x: 2 * line, anchor: b, k: rigid, parent: box }
+box: {}
+a: { parent: box, region: [r1, r2] }
+b: { parent: box }
+`);
+    assert.equal(msgs(g), '');
+  });
+
+  test('região escrita no nó é do container do nó; parent nela avisa e não vale', () => {
+    const g = ir(`
+box: {}
+b: { parent: box }
+a: { parent: box, region: { shape: point, x: 2 * line, anchor: b, k: rigid } }
+c: { parent: box, region: { shape: point, anchor: b, parent: outro } }
+`);
+    assert.equal(g.regions.get('a#0').parent, 'box');
+    assert.deepEqual(g.nodes.find((n) => n.id === 'a').regions, ['a#0']);
+    assert.match(msgs(g), /região "c#0": parent não vale na região escrita no nó \(ela é do container do nó\)/);
+    assert.deepEqual(g.nodes.find((n) => n.id === 'c').regions, ['c#0']);
+  });
+});

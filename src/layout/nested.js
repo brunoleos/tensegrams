@@ -73,21 +73,10 @@ export function startNested(ir, opts = {}) {
     return null;
   }
 
-  // ---- regiões: em que níveis cada uma existe ----
+  // ---- regiões: cada uma vive no subdiagrama do seu container ----
+  // (a IR já conferiu membros e âncoras: são desse container)
   const regions = ir.regions ? [...ir.regions.values()] : [];
-  const regionLevels = new Map(); // nome → Set<nível>
-  for (const r of regions) {
-    const set = new Set();
-    for (const n of ir.nodes) if ((n.regions || []).includes(r.name)) set.add(levelOf(n));
-    if (r.targets) set.add(r.anchor.node && byId.has(r.anchor.node) ? levelOf(byId.get(r.anchor.node)) : ROOT);
-    regionLevels.set(r.name, set);
-  }
-  const warned = new Set();
-  const warn = (msg) => {
-    if (warned.has(msg) || !Array.isArray(ir.warnings)) return;
-    warned.add(msg);
-    ir.warnings.push({ line: 0, msg });
-  };
+  const levelOfRegion = (r) => (r.parent && byId.has(r.parent) ? r.parent : ROOT);
 
   function levelIR(key) {
     const nodes = (childrenOf.get(key) || []).map((n) => ({ ...n, parent: null, hasChildren: false }));
@@ -103,22 +92,10 @@ export function startNested(ir, opts = {}) {
     }
     const regs = new Map();
     for (const r of regions) {
-      if (!regionLevels.get(r.name).has(key)) continue;
+      if (levelOfRegion(r) !== key) continue;
       let anchor = r.anchor;
-      if (anchor.node && anchor.node === key) {
-        // O próprio container, visto de dentro: o subdiagrama é ele.
-        anchor = { container: true };
-      } else if (anchor.node) {
-        const u = unitAt(anchor.node, key);
-        if (u) anchor = { node: u };
-        else {
-          warn(`região "${r.name}": a âncora "${anchor.node}" está em outro subdiagrama; aqui a região flutua com os membros`);
-          anchor = { members: true };
-        }
-      } else if (anchor.region && !regionLevels.get(anchor.region)?.has(key)) {
-        warn(`região "${r.name}": a região-âncora "${anchor.region}" está em outro subdiagrama; aqui a região flutua com os membros`);
-        anchor = { members: true };
-      }
+      // O próprio container, visto de dentro: o subdiagrama é ele.
+      if (anchor.node && anchor.node === key) anchor = { container: true };
       regs.set(r.name, anchor === r.anchor ? r : { ...r, anchor });
     }
     return { ...ir, nodes, edges, regions: regs };

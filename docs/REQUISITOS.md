@@ -315,8 +315,8 @@ Testes: `e2e/07-mobile.spec.js`.
 Testes: `tests/layout/regions.test.js`, `tests/layout/region-engine.test.js`,
 `tests/layout/regions-world.test.js`, `tests/dsl/regions-ir.test.js`,
 `tests/renderer/regions.test.js`, `tests/layout/translation-invariance.test.js`,
-`tests/layout/conflicts.test.js`, `e2e/23-regions.spec.js`,
-`e2e/28-rule-conflicts.spec.js`.
+`tests/layout/conflicts.test.js`, `tests/layout/nested.test.js`,
+`e2e/23-regions.spec.js`, `e2e/28-rule-conflicts.spec.js`.
 
 - ✅ A1. Bloco `regions:` com zonas point, line, segment, circle, ring, rect,
   frame e polygon (côncavo vale); erro de forma ou parâmetro vira aviso e a
@@ -334,8 +334,8 @@ Testes: `tests/layout/regions.test.js`, `tests/layout/region-engine.test.js`,
   região, `members` (centro dos próprios membros) ou, dentro de um
   container, o próprio container (deslocamentos a partir dele valem como
   declarados). Sem `anchor`: aviso, e a região flutua com os membros.
-  `anchor: scene` saiu (P7): aviso com a migração, e a região é ignorada.
-  Âncora inexistente e ciclo de âncoras entre regiões: aviso.
+  Não há âncora na cena (P7). Âncora inexistente e ciclo de âncoras entre
+  regiões: aviso.
 - ✅ A6. `targets: all` ou camadas: a região age sobre nós que não a declaram.
 - ✅ A7. Ordem: numa região com `order: x|y`, os nós com `order` ficam na
   ordem declarada ao longo do eixo, separados nele, também depois de um
@@ -343,8 +343,8 @@ Testes: `tests/layout/regions.test.js`, `tests/layout/region-engine.test.js`,
 - ✅ A8. `draw: true` desenha a região (tracejada, no fundo; cor pelo efeito).
 - ✅ A9. O atrator central e a coesão de container são regiões internas no
   mesmo perfil; dentro do alcance, a mesma força de antes.
-- ✅ A10. `pin`, `constraint`, `attractTo`, `repelFrom` saíram; cada um gera
-  aviso com a migração.
+- ✅ A10. `pin`, `constraint`, `attractTo`, `repelFrom` saíram (corte seco):
+  caem no aviso de atributo desconhecido.
 - ✅ A11. Regra rígida com ação e reação: a correção é repartida entre o nó
   e a âncora (pesos; âncora imóvel ou de peso 1 não recua; âncora `members`
   não desloca o centro do grupo), e um conjunto espremido não faz a cena
@@ -364,6 +364,12 @@ Testes: `tests/layout/regions.test.js`, `tests/layout/region-engine.test.js`,
   último), nó fixado na sessão fora da sua região rígida (fixar vence),
   ordem invertida e nós sobrepostos sem camada de sobreposição em comum.
   Corrigir a descrição tira o aviso.
+- ✅ A16. A região pertence a um container (`parent:`; sem ele, à raiz; a
+  escrita no nó, ao container do nó). Nó de outro container que a declara:
+  aviso, e fica fora dela; âncora fora do container: aviso, e a região
+  flutua com os membros; `parent` que não é container: aviso, e a região é
+  ignorada. A região só age no subdiagrama do seu container, `targets`
+  inclusive.
 
 ## F-0021 · Medidas sem pixels
 

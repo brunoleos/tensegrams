@@ -22,7 +22,8 @@ O Tensegrams é um sistema para **descrever** diagramas 2D em texto e
 
 - E1. A descrição diz **o que** o diagrama é (elementos, relações, regras).
   Ela não tem coordenadas nem tamanhos absolutos: tudo é relativo (seção
-  1.1). **[existe]** para posições; **[novo]** para tamanhos
+  1.1). **[existe]** (posições desde 2026-12-12; tamanhos, P8, desde
+  2026-12-13)
 - E2. O posicionamento é automático, iterativo e visível: o diagrama se
   organiza na tela, para sozinho, e reage a edições e ao arrasto. **[existe]**
 - E3. A mesma descrição, com a mesma configuração, produz sempre o mesmo
@@ -171,8 +172,8 @@ sobreposição). Esta especificação usa um termo para cada coisa:
   automático, que o redimensiona; `size` declarado o congela. **[existe]**
 - C2b. As medidas de dentro valem na escala de dentro. Uma aresta vive na
   escala do subdiagrama que contém as duas pontas (o do ancestral comum).
-  Uma região vale no subdiagrama dos seus membros; a âncora tem de estar
-  nele ou ser um container que o contém. **[existe]**
+  Uma região vale no subdiagrama do container a que pertence (6.1,
+  Pertinência). **[existe]**
 - C2c. Ao nascer (cold start), o conteúdo de um container é **virado**
   (girado ou espelhado, como um todo) para que cada filho fique do lado dos
   vizinhos que ele tem fora do container. É só a orientação da semente:
@@ -292,12 +293,13 @@ Uma região tem seis propriedades:
 
 | Propriedade | Valores |
 |---|---|
-| **Contornos** | Um contorno interno (o núcleo) e um externo (o alcance, `reach` além do núcleo). A faixa entre os dois é a rampa da força. O alcance padrão é 120 px; `reach: 0` dá o degrau, que o ADR-0011 mediu tremendo (por isso não é o padrão). |
+| **Contornos** | Um contorno interno (o núcleo) e um externo (o alcance, `reach` além do núcleo). A faixa entre os dois é a rampa da força. O alcance padrão é 7,5 linhas; `reach: 0` dá o degrau, que o ADR-0011 mediu tremendo (por isso não é o padrão). |
 | **Âncora** | Obrigatória (P7): a zona fica sempre em relação a algo. Presa a um nó ou container (move-se com ele); ao centro de uma camada de visão; ao ponto de referência de outra região; ao centro dos próprios membros (`members`: a região flutua com eles); ou, dentro de um container, ao próprio container (o centro dele). Não há âncora na cena nem no mundo: o centro da cena não é um elemento (`anchor: scene` saiu, 2026-12-13). `x`, `y`, `from`, `to` são deslocamentos a partir da âncora. |
 | **Alvo** | Em quem age: todos os nós, um grupo, ou os nós que a declaram. |
 | **Efeito** | Atrair para a zona, ou repelir da zona. |
 | **Intensidade** | A força plena `k` (um número), ou **rígida** (sempre cumprida). |
 | **Ordem** | Opcional: um eixo ao longo do qual os nós do alvo ficam na ordem declarada (6.5). |
+| **Pertinência** | A região pertence a **um** container, declarado com `parent:` (sem ele, à raiz); a escrita dentro do nó pertence ao container do nó. Só é membro um nó desse container, e um nó pode ser membro de várias regiões do seu container. A âncora é um nó ou região desse container, ou o próprio container; `targets` age só nos nós dele. Membro, âncora ou `parent` fora da regra: aviso (o membro fica fora; a âncora vira `members`; o `parent` que não é container ignora a região). Não há região que atravesse subdiagramas. **[existe]** (2026-12-15, decisão do autor) |
 | **Desenho** | Invisível (padrão) ou desenhada. |
 
 - R1. **Perfil (zona de força, ADR-0011).** A força é linear na posição do
@@ -407,10 +409,10 @@ Uma região tem seis propriedades:
 - T1. Restrição é o que o posicionador **sempre** cumpre, ao contrário de
   uma força, que ele equilibra com as outras. **[existe]**
 - T2. Restrições: fixar (N5, região rígida de ponto), região rígida (R3a),
-  ordem (O3) e contenção no container (C3). **[parcial]** (ordem não existe)
+  ordem (O3) e contenção no container (C3). **[existe]**
 - T3. **Ordem e alinhamento** são regiões: alinhar é região reta rígida;
   ordenar é região ordenável (6.5). Não há uma primitiva "a à esquerda de b"
-  solta: a ordem sempre vive numa região. **[novo]**
+  solta: a ordem sempre vive numa região. **[existe]**
 - T4. Restrição impossível de cumprir nunca trava o posicionador: vale a
   precedência da seção 9, e o sistema avisa na tela. **[existe]**
   (2026-12-13: quando o motor assenta, cada regra que ficou de fora vira
@@ -430,7 +432,8 @@ especificação separa o que vale **sempre** do que é **estratégia**.
 - V4. A aresta acompanha os nós a cada passo, sem atraso visível.
   **[parcial]** (acima de 12 ms por quadro, o desvio só é refeito ao parar)
 - V5. O texto da aresta fica legível: não sob um nó, não sobre outro texto.
-  **[novo]** (perda aceita ao apagar o motor antigo)
+  Não é obstáculo: tem um colisor retangular e desliza ao longo da própria
+  aresta até um lugar livre; cede a nós e a endpoints. **[novo]**
 
 ### 8.2 Eixos de estratégia
 
@@ -477,7 +480,7 @@ ordem ou grade, não proximidade. A tabela diz o que cada família exige.
 | Classes UML | terminais, texto em compartimentos | parcial (compartimentos) |
 | Máquina de estados | laço (A7), formas (N2) | com laço e formas |
 | Mapa mental, radial | região em anel ou ponto (seção 6) | com regiões |
-| Raias (swimlane), BPMN | containers em faixa, região ordenável (6.5) | com regiões e ordem |
+| Raias (swimlane), BPMN | containers em faixa, ordem dos passos ATRAVÉS das raias | não coberto: a região não atravessa subdiagramas (pertinência, 6.1), e cada raia tem escala própria (P10) |
 | Árvore, organograma, camadas | uma região reta por nível, ordenável (6.5) | com regiões e ordem |
 | Conjuntos (Venn, Euler) | camada de sobreposição (S3), nó em mais de um conjunto | parcial (C6 impede) |
 | Sequência | linhas de vida, mensagens ordenadas no tempo, terminal em ponto da linha | com ordem (6.5); falta ancoragem por ponto |
@@ -554,7 +557,7 @@ descrição só fixa em relação a outro elemento.
 |---|---|
 | S6 | ordem de desenho |
 | V4 | desvio ao vivo em diagramas grandes |
-| V5 | texto de aresta como obstáculo |
+| V5 | texto de aresta com colisor, deslizando sobre a aresta |
 
 S1 a S5 entraram em 2026-12-07. O resto é posterior ao MVP.
 

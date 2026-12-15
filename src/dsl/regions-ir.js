@@ -18,13 +18,20 @@
 // membros: a região flutua com eles). Não há âncora na cena nem no mundo
 // (P7): o centro da cena não é um elemento.
 // Sem `anchor`, a região avisa e flutua com os membros.
+//
+// PERTINÊNCIA (decisão do autor, 2026-12-15): uma região pertence a UM
+// container, declarado com `parent:` (sem ele, à raiz); a região escrita
+// dentro do nó pertence ao container do nó. Só é membro o nó desse mesmo
+// container (um nó pode ter várias regiões, todas do seu container); a
+// âncora é um nó ou região desse container, ou o próprio container; e
+// `targets` age só nos nós dele.
 
 import { DEFAULT_REACH, DEFAULT_K } from '../layout/regions.js';
 import { didYouMean } from './diagnostics.js';
 
 export const REGION_KEYS = new Set([
   'shape', 'x', 'y', 'r', 'w', 'h', 'from', 'to', 'band', 'points',
-  'effect', 'k', 'reach', 'anchor', 'targets', 'order', 'draw', 'label',
+  'effect', 'k', 'reach', 'anchor', 'targets', 'order', 'draw', 'label', 'parent',
 ]);
 const SHAPES = ['point', 'line', 'segment', 'circle', 'ring', 'rect', 'frame', 'polygon'];
 
@@ -100,6 +107,7 @@ export function parseRegion(name, attrs, line, ir) {
   return {
     name, line, label: attrs.label == null ? null : String(attrs.label),
     zone, effect, k, reach, anchor, targets, order, draw: attrs.draw === true,
+    parent: attrs.parent == null ? null : String(attrs.parent),
   };
 }
 
@@ -197,7 +205,11 @@ export function parseNodeRegions(v, line, ir, node) {
     else if (it && typeof it === 'object') {
       const name = `${node.id}#${i}`;
       const r = parseRegion(name, it, line, ir);
-      if (r) { ir.regions.set(name, r); out.push(name); }
+      if (r && r.parent != null) {
+        ir.warnings.push({ line, msg: `região "${name}": parent não vale na região escrita no nó (ela é do container do nó)` });
+        r.parent = null;
+      }
+      if (r) { r.inlineOf = node.id; ir.regions.set(name, r); out.push(name); }
     } else ir.warnings.push({ line, msg: `region em "${node.id}": item inválido (nome ou mapa)` });
   });
   return out;
@@ -207,6 +219,22 @@ export function parseNodeRegions(v, line, ir, node) {
 // cadeia de âncoras em região sem ciclo) e os nomes citados pelos nós.
 export function resolveNodeRegions(ir) {
   const ids = new Set(ir.nodes.map((n) => n.id));
+  const byId = new Map(ir.nodes.map((n) => [n.id, n]));
+  const containerOf = (id) => byId.get(id)?.parent ?? null;
+  // Container de cada região: o declarado, ou o do nó (região escrita nele).
+  const dropped = new Set();
+  for (const r of [...ir.regions.values()]) {
+    if (r.inlineOf != null) { r.parent = containerOf(r.inlineOf); continue; }
+    if (r.parent == null) continue;
+    const p = byId.get(r.parent);
+    if (!p || !p.hasChildren) {
+      ir.warnings.push({ line: r.line, msg: `região "${r.name}": parent "${r.parent}" ${p ? 'não é um container (não tem filhos)' : `não é um nó${didYouMean(r.parent, [...ids])}`}; a região é ignorada` });
+      ir.regions.delete(r.name);
+      dropped.add(r.name);
+    }
+  }
+  const em = (c) => (c == null ? 'na raiz' : `no container "${c}"`);
+  const de = (c) => (c == null ? 'da raiz' : `do container "${c}"`);
   for (const r of ir.regions.values()) {
     if (r.anchor.node && !ids.has(r.anchor.node)) {
       ir.warnings.push({ line: r.line, msg: `região "${r.name}": anchor "${r.anchor.node}" não é um nó${didYouMean(r.anchor.node, [...ids])}; a região flutua com os membros` });
@@ -214,6 +242,15 @@ export function resolveNodeRegions(ir) {
     }
     if (r.anchor.region && !ir.regions.has(r.anchor.region)) {
       ir.warnings.push({ line: r.line, msg: `região "${r.name}": anchor { region: ${r.anchor.region} } não existe${didYouMean(r.anchor.region, [...ir.regions.keys()])}; a região flutua com os membros` });
+      r.anchor = { members: true };
+    }
+    // A âncora vive no container da região, ou é o próprio container.
+    if (r.anchor.node && r.anchor.node !== r.parent && containerOf(r.anchor.node) !== r.parent) {
+      ir.warnings.push({ line: r.line, msg: `região "${r.name}": anchor "${r.anchor.node}" não está ${em(r.parent)}, onde a região vive; a região flutua com os membros` });
+      r.anchor = { members: true };
+    }
+    if (r.anchor.region && (ir.regions.get(r.anchor.region).parent ?? null) !== r.parent) {
+      ir.warnings.push({ line: r.line, msg: `região "${r.name}": a região-âncora "${r.anchor.region}" não está ${em(r.parent)}, onde a região vive; a região flutua com os membros` });
       r.anchor = { members: true };
     }
   }
@@ -234,9 +271,17 @@ export function resolveNodeRegions(ir) {
   }
   for (const n of ir.nodes) {
     n.regions = n.regions.filter((name) => {
-      if (ir.regions.has(name)) return true;
-      ir.warnings.push({ line: n._line || 0, msg: `region desconhecida em "${n.id}": ${name}${didYouMean(name, [...ir.regions.keys()])}` });
-      return false;
+      if (dropped.has(name)) return false;
+      const r = ir.regions.get(name);
+      if (!r) {
+        ir.warnings.push({ line: n._line || 0, msg: `region desconhecida em "${n.id}": ${name}${didYouMean(name, [...ir.regions.keys()])}` });
+        return false;
+      }
+      if ((n.parent ?? null) !== r.parent) {
+        ir.warnings.push({ line: n._line || 0, msg: `"${n.id}" está ${em(n.parent ?? null)} e a região "${name}" é ${de(r.parent)}: o nó fica fora dela (declare parent: na região)` });
+        return false;
+      }
+      return true;
     });
   }
 }

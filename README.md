@@ -469,6 +469,22 @@ hub:  {}
 | `targets` | `all`, ou lista de camadas de visão: age também sobre nós que não declaram a região |
 | `order` | `x` ou `y`: os membros com `order` ficam nessa ordem ao longo do eixo, sem se sobrepor nele |
 | `draw` | `true` desenha a região (tracejada, no fundo) |
+| `parent` | id do container a que a região pertence (padrão: a raiz) |
+
+**Pertinência.** Uma região pertence a **um** container: o de `parent:`, ou a
+raiz sem ele; a região escrita dentro do nó é do container do nó. Só é membro
+um nó desse container (um nó pode ser membro de várias regiões dele), a
+âncora é um nó ou região desse container ou o próprio container, e `targets`
+age só nos nós dele. Fora disso sai aviso. Uma região não atravessa
+subdiagramas: os passos de raias diferentes não se ordenam juntos.
+
+```yaml
+regions:
+  fila: { shape: line, y: 0, anchor: members, k: rigid, order: x, parent: dados }
+dados: { label: Dados }
+db:    { parent: dados, region: fila, order: 1 }
+cache: { parent: dados, region: fila, order: 2 }
+```
 
 **Perfil** (zona de força do ADR-0011): linear e limitado. Atrair: zero no
 núcleo, cresce em linha reta na rampa, `k` além dela. Repelir: `k` no núcleo,

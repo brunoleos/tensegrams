@@ -161,8 +161,8 @@ c: { region: linha, order: 3 }
   test('a sessão aninhada junta os conflitos de todos os níveis', () => {
     const s = settle(startNested(buildIR(parse(`
 regions:
-  p: ${point(0, 0, 'z')}
-  q: ${point(0, 0, 'z')}
+  p: { ${point(0, 0, 'z').slice(2, -2)}, parent: g }
+  q: { ${point(0, 0, 'z').slice(2, -2)}, parent: g }
 connections:
   - [a, b]
   - [x, y]
