@@ -79,4 +79,12 @@ describe('parseConfig', () => {
     assert.deepEqual(r.options.collision, {});
     assert.ok(r.warnings.some((e) => /collision\.nodePad: "col" não existe na config \(só line\)/.test(e.msg)), JSON.stringify(r.warnings));
   });
+  test('router.*.endpoints: valor inválido e chave desconhecida avisam e saem', () => {
+    const r = parseConfig('router:\n  endpoints: { angle: 120, collide: true, foo: 1 }\n  orthogonal:\n    endpoints: { mode: rigid, size: 2 }\n');
+    assert.ok(r.warnings.some((w) => /router\.endpoints\.angle: graus/.test(w.msg)), JSON.stringify(r.warnings));
+    assert.ok(r.warnings.some((w) => /router\.endpoints\.foo: chave desconhecida/.test(w.msg)));
+    assert.deepEqual(r.options.router.endpoints, { collide: true });
+    assert.deepEqual(r.options.router.orthogonal.endpoints, { mode: 'rigid', size: 2 });
+    assert.equal(r.warnings.length, 2);
+  });
 });

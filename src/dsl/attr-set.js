@@ -5,7 +5,6 @@
 
 export const OPTION_KEYS = new Set([
   'title',
-  'snapContainerAnchor',
 ]);
 
 export const NODE_ATTRS = new Set([
@@ -28,12 +27,16 @@ export const EDGE_ATTRS = new Set([
   'label',
   'viewLayers',
   'overlap',     // a aresta pode passar sobre os nós dessas camadas
-  'snap',
   'onHidden',
-  'startStyle',
-  'endStyle',
-  'thickness',   // espessura do traço, em unidades (1 = a borda mais fina)
+  'start',       // a ponta do início: { style, angle, collide, size, mode }
+  'end',         // a ponta do fim, idem
+  'thickness',   // espessura do traço, em bordas (1 = a mais fina)
 ]);
+
+// Chaves de uma ponta (`start:`/`end:` na aresta). Fora `style`, sobrescrevem
+// os padrões de `router.endpoints` da config (routing/endpoints.js).
+export const END_KEYS = new Set(['style', 'angle', 'collide', 'size', 'mode']);
+export const END_MODES = ['stub', 'rigid'];
 
 export const RESERVED_TOP_KEYS = new Set([
   'options',
@@ -58,6 +61,5 @@ export const EDGE_STYLE_PRESETS = [
 //   "always draw an arrow at the to-end" behaviour).
 export const DEFAULT_EDGE_STYLE = { startStyle: 'none', endStyle: 'filledArrow' };
 
-// Snap accepts the same three states as before.
-export const SNAP_VALUES = new Set(['on', 'off', 'inherit']);
+// onHidden: a aresta com ponta escondida sobe ao container visível ou some.
 export const ON_HIDDEN_VALUES = new Set(['promote', 'omit']);

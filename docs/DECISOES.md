@@ -255,8 +255,8 @@ partir do histórico: o último commit com ele é `933567f`.
 A forma (`shape`, ESPECIFICACAO N2) fica inscrita na caixa do nó e encosta
 nos quatro lados dela: a caixa continua sendo o que o nó ocupa para
 sobreposição e desvio (N4), então nada no motor nem no roteamento muda. Os
-roteadores levam a ponta à caixa; um passo final (`routing/shape-anchors.js`)
-a leva pela direção da última perna até o contorno, o que mantém a chegada
+roteadores levam a ponta à caixa; um passo final (hoje
+`routing/endpoints.js`, antes `shape-anchors.js`) a leva até o contorno, o que mantém a chegada
 perpendicular no ortogonal e no curvo. O tamanho automático cresce a caixa
 até o retângulo do texto caber dentro da forma (fator calculado por forma;
 o círculo é quadrado). Polígono e estrela são regulares, com `sides`. Os
@@ -289,6 +289,30 @@ deslocamentos diferentes a partir dela se contradiziam (dois nós em x 0 e
 x 300 da cena saíam a 600 um do outro; todo diagrama com `scene` avisaria).
 Naquele dia `scene` passou a ser o centro da cena como nasceu na sessão, o
 mesmo alvo parado do atrator central (R6a). Saiu no mesmo dia (abaixo).
+
+### Endpoints com colisor (2026-12-15, decisão do autor; corte seco)
+
+Cada ponta toca o contorno, chega dentro de um ângulo da normal (`angle`, 0
+a 90 graus; 0 = rígida) e tem um colisor circular do tamanho da seta (cresce
+com a espessura; `size` é coeficiente). O colisor colide com as outras
+pontas e com os nós vizinhos, e a ponta só desliza pelo contorno do próprio
+nó: as arestas continuam passivas. Perna fora do ângulo ganha um toco do
+diâmetro do colisor. Cada roteador tem sua configuração: o reto desliza
+antes de pôr toco; o curvo mexe no ponto de controle; o ortogonal tem
+`mode: stub` (padrão, decisão do autor: toco quebrado na normal) e `rigid`.
+Padrões em `router.endpoints` e `router.<roteador>.endpoints`; a aresta
+sobrescreve por ponta em `start:`/`end:`, blocos que absorveram
+`startStyle`/`endStyle` (opção (a) do autor). Saíram
+`options.snapContainerAnchor`, `snap` na aresta e o passo
+`snap-container-anchors`. Propostas minhas aceitas pelo autor: o toco tem o
+diâmetro do colisor; sem lugar livre, as pontas se distribuem e a
+sobreposição é aceita, sem aviso; precedência nó > ponta > texto.
+Proposta minha, não confirmada: os dois deslizamentos (o do reto até caber
+no ângulo e o dos colisores) entram no orçamento do desvio — durante o
+movimento, se o quadro passa de ROUTE_BUDGET_MS, ficam para quando o motor
+assenta; contato, ângulo e toco valem em todo quadro. Medido no syn:300: o
+quadro cai de 228 ms para 3 ms (reto) e o passe completo assentado leva
+~80 ms.
 
 ### Região pertence a um container (2026-12-15, decisão do autor; corte seco)
 
@@ -369,7 +393,7 @@ Mutação não é gate (custa ~15 min); rodar ao mexer no motor ou no routing.
 | Id antigo | Decisão |
 |---|---|
 | ADR-0002 | Dois conceitos: Node e Edge. Node com filhos renderiza como container (`hasChildren` derivado da topologia). |
-| ADR-0003 | Arestas não direcionadas: `[a,b]` = `[b,a]`; a ordem só posiciona `startStyle`/`endStyle`. |
+| ADR-0003 | Arestas não direcionadas: `[a,b]` = `[b,a]`; a ordem só diz qual ponta é `start:` e qual é `end:`. |
 | ADR-0004 | Hierarquia por referência (`parent:`), não por aninhamento. |
 | ADR-0006 | Sem bundler: ES modules + importmap; `dist/` é só cópia. |
 | ADR-0007 | DSL = o que o diagrama é; Config = ajuste fino do motor. |

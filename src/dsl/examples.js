@@ -86,7 +86,6 @@ cache:
 
 options:
   title: Showcase de arquitetura
-  snapContainerAnchor: on
 
 connections:
   - [web, api]
@@ -151,14 +150,15 @@ cache:
   label: Redis
   viewLayers: [data, infra]
 
-# Decorações de arestas: rótulo, snap: off (ponta livre no container) e
-# onHidden: promote (a aresta sobe para o container visível).
+# Decorações de arestas: rótulo, uma ponta que chega com até 30° de folga
+# (end: { angle }) e onHidden: promote (a aresta sobe para o container
+# visível).
 
 ? [web, api]
 : { label: HTTPS }
 
 ? [api, backend]
-: { label: requests, snap: off }
+: { label: requests, end: { angle: 30 } }
 
 ? [backend, web]
 : { label: callbacks }
@@ -178,15 +178,16 @@ cache:
 ? [worker, store]
 : { label: grava }
 
-# startStyle / endStyle escolhem o desenho de cada ponta. Edges são
-# não-direcionadas — a ordem do par [a, b] em connections só define
-# qual endpoint recebe startStyle (a) e qual recebe endStyle (b).
+# start / end descrevem cada ponta: o desenho (style) e, se quiser, como ela
+# chega ao nó (angle, collide, size). Edges são não-direcionadas — a ordem
+# do par [a, b] em connections só define qual ponta é start (a) e qual é
+# end (b).
 
 ? [auth, queue]
-: { startStyle: none, endStyle: filledArrow }
+: { start: { style: none }, end: { style: filledArrow } }
 
 ? [worker, queue]
-: { startStyle: none, endStyle: filledArrow }
+: { start: { style: none }, end: { style: filledArrow } }
 `,
 
   forces: `# Demo de regiões (atração, repulsão, rígida, ordem).

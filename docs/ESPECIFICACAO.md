@@ -434,6 +434,24 @@ especificação separa o que vale **sempre** do que é **estratégia**.
 - V5. O texto da aresta fica legível: não sob um nó, não sobre outro texto.
   Não é obstáculo: tem um colisor retangular e desliza ao longo da própria
   aresta até um lugar livre; cede a nós e a endpoints. **[novo]**
+- V6. **Endpoints** (decisão do autor, 2026-12-15). Cada ponta toca o
+  contorno da forma e chega dentro de um **ângulo** máximo da normal do
+  contorno (`angle`: 0 = a normal, rígida; até 90 graus de folga). Quando a
+  perna não cabe, ganha um **toco** na direção permitida, do diâmetro do
+  colisor. A ponta tem um **colisor** circular: a seta toca o círculo por
+  dentro, e o círculo acompanha o tamanho da ponta, que cresce com a
+  espessura (`size` = coeficiente dele). O colisor colide com as outras
+  pontas e com os nós vizinhos; para se livrar, a ponta **desliza** pelo
+  contorno do próprio nó, nunca empurra nó (arestas passivas). Quinas não
+  recebem ponta. Precedência: nó > ponta > texto da aresta. Por roteador:
+  no reto, a ponta primeiro desliza até a reta caber no ângulo, senão toco;
+  no curvo, o ponto de controle sai na direção permitida; no ortogonal,
+  `mode: stub` (padrão) põe o toco na normal do contato e mantém o resto
+  ortogonal, e `mode: rigid` faz a ponta seguir a orientação da aresta (o
+  ângulo não se aplica). Padrões na config (`router.endpoints` e
+  `router.<roteador>.endpoints`); a aresta sobrescreve por ponta (`start:`,
+  `end:`). Sem lugar livre, as pontas se distribuem e a sobreposição é
+  aceita, sem aviso. **[existe]**
 
 ### 8.2 Eixos de estratégia
 
@@ -441,7 +459,7 @@ especificação separa o que vale **sempre** do que é **estratégia**.
 |---|---|---|
 | Reação nos nós | de 0 (passiva: não move nós) a 1 (mola: aproxima os nós ligados) | 0; mola opcional |
 | Aresta × nó | a aresta contorna (rota calculada); ou ambos cedem (aresta é corpo e empurra nós) | contorna |
-| Aresta × aresta | ignora; ou separa (não se sobrepõem) | ignora |
+| Aresta × aresta | ignora; ou separa (não se sobrepõem) | as pontas separam (colisor, V6); o resto ignora |
 | Cálculo | algébrico (rota recalculada a cada passo); ou dinâmico (a aresta tem pontos que se movem por forças) | algébrico |
 | Ângulos | livres; ou lista de orientações | livres |
 | Ancoragem | automática; por lado; por ponto | automática |

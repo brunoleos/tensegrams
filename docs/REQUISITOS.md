@@ -275,8 +275,9 @@ Testes: `tests/app/dsl-io.test.js`, `tests/app/download.test.js`,
 Testes: `tests/renderer/edge-end-styles.test.js`, `tests/dsl/ir.test.js`.
 
 - ✅ A1. `[a, b]` e `[b, a]` são a mesma aresta; a ordem só posiciona as
-  pontas (`startStyle` em `a`, `endStyle` em `b`).
-- ✅ A2. Sem estilos declarados: `startStyle: none`, `endStyle: filledArrow`.
+  pontas (`start:` em `a`, `end:` em `b`).
+- ✅ A2. Sem estilos declarados: `start.style: none`, `end.style:
+  filledArrow`; estilo desconhecido avisa e fica o padrão.
 - ✅ A3. Presets: none, filledArrow, outlineArrow, crowfoot, diamond, circle.
 
 ## F-0017 · Routing físico antigo — removido
@@ -285,10 +286,9 @@ Saiu em 2026-12-13 (corte seco, passo 4 do MVP). A última versão com ele é o
 commit `933567f`, referência da hipótese C.
 Testes: `tests/dsl/ir.test.js`, `tests/dsl/config.test.js`.
 
-- ✅ A1. `options.routing` na DSL e `routing` na config são ignorados, com
-  aviso de migração.
+- ✅ A1. `options.routing` na DSL cai no aviso de opção desconhecida.
 - ✅ A2. `snap` e `snapGroups` no nó e `edgeLayers`, `style` e `endpoints` na
-  aresta são ignorados, com aviso; `snap: off` na aresta continua valendo.
+  aresta caem no aviso de atributo desconhecido.
 
 ## F-0018 · Overlay de debug e pacote
 
@@ -465,7 +465,7 @@ Testes: `tests/app/view-location.test.js`, `tests/viewport.test.js`,
 ## F-0024 · Forma do nó
 
 Testes: `tests/shapes/outline.test.js`, `tests/renderer/nodes.test.js`,
-`tests/routing/shape-anchors.test.js`, `tests/dsl/measures-ir.test.js`,
+`tests/routing/endpoints.test.js`, `tests/dsl/measures-ir.test.js`,
 `e2e/29-node-shapes.spec.js`.
 
 - ✅ A1. `shape: rect | circle | diamond | polygon | star` desenha a forma
@@ -480,3 +480,29 @@ Testes: `tests/shapes/outline.test.js`, `tests/renderer/nodes.test.js`,
   ocupando a caixa (ESPECIFICACAO N4).
 - ✅ A5. Container é sempre retângulo: `shape` num container avisa e sai.
 
+
+## F-0025 · Endpoints
+
+Decisão do autor, 2026-12-15 (ESPECIFICACAO V6).
+Testes: `tests/routing/endpoints.test.js`, `tests/dsl/ir.test.js`,
+`tests/dsl/config.test.js`, `tests/controls/config-schema.test.js`,
+`e2e/30-endpoints.spec.js`.
+
+- ✅ A1. A ponta toca o contorno da forma (retângulo, círculo, losango,
+  polígono, estrela), fora das quinas.
+- ✅ A2. Ângulo de chegada: `angle: 0` chega na normal; entre 0 e 90, no
+  máximo esse desvio; quando a perna não cabe, um toco na direção
+  permitida, do diâmetro do colisor.
+- ✅ A3. Reto: a ponta desliza pelo contorno até a reta caber no ângulo;
+  senão, toco. Curvo: o ponto de controle sai na direção permitida.
+  Ortogonal: `mode: stub` (padrão) põe o toco na normal e mantém o resto
+  ortogonal; `mode: rigid` mantém tudo ortogonal.
+- ✅ A4. Colisor circular do tamanho da ponta (cresce com a espessura;
+  `size` é coeficiente): duas pontas no mesmo lugar se separam deslizando
+  pelo contorno, também as de arestas paralelas; a ponta sai de baixo de um
+  nó vizinho; nenhum nó é movido. `collide: false` desliga.
+- ✅ A5. Padrões em `router.endpoints` e `router.<roteador>.endpoints` da
+  config (valor inválido avisa e vale o padrão); a aresta sobrescreve por
+  ponta em `start:`/`end:` (com `style`), e o inválido avisa.
+- ✅ A6. `options.snapContainerAnchor`, `snap` na aresta e
+  `startStyle`/`endStyle` saíram (corte seco).

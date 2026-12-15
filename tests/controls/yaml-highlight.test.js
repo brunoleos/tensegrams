@@ -33,7 +33,7 @@ describe('yaml-highlight — basic constructs', () => {
   });
 
   test('boolean keyword', () => {
-    const out = highlight('snap: on');
+    const out = highlight('collide: on');
     assert.match(out, new RegExp(tag('keyword', 'on')));
   });
 

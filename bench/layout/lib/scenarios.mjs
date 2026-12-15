@@ -133,7 +133,7 @@ function mkEdge(a, b) {
   return {
     id: `e:pert:${a}:${b}`, canonical: `pert:${a}:${b}`, source: a, target: b, parallelKey: null,
     label: '', layers: [], overlap: new Set(), edgeCollision: new Map(),
-    snap: 'inherit', onHidden: 'omit', startStyle: 'none', endStyle: 'none', _line: 0,
+    ends: { start: {}, end: {} }, onHidden: 'omit', startStyle: 'none', endStyle: 'none', _line: 0,
   };
 }
 

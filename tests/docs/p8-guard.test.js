@@ -48,13 +48,19 @@ const DSL_LINE = /^\s*['"`]?\s*[\w-]+:\s*\{[^}]*\b(shape|anchor|region|size|pare
 // depois: o número chega solto à DSL
 const INTERP = new RegExp(`(?:^|[\\s{,])(?:${LENGTH_KEYS}):\\s*\\[*\\s*-?\\$\\{(?!inLines\\()[^}]*\\}(?!\\s*\\*\\s*(?:line|[\\w-]+\\.(?:width|height)))`);
 
+// Na ponta da aresta (`start:`/`end:`, `endpoints:` da config), `size` não
+// é comprimento: é coeficiente do tamanho da ponta de seta, que já acompanha
+// a espessura (README, Endpoints).
+const END_SIZE = /\b((?:endpoints|start|end):\s*\{[^}]*?)\bsize:\s*[\d.]+/g;
+
 function bareLengthLines(text) {
   const hits = [];
-  text.split('\n').forEach((line, i) => {
-    if (/p8: de propósito/.test(line)) return;
-    if (/\banchor:\s*scene\b/.test(line)) hits.push(`${i + 1}: ${line.trim()} (P7: anchor: scene)`);
-    if (DSL_LINE.test(line) && BARE.test(line)) hits.push(`${i + 1}: ${line.trim()}`);
-    else if (/\b(shape|anchor):/.test(line) && INTERP.test(line)) hits.push(`${i + 1}: ${line.trim()} (interpolação sem referência)`);
+  text.split('\n').forEach((raw, i) => {
+    if (/p8: de propósito/.test(raw)) return;
+    const line = raw.replace(END_SIZE, '$1');
+    if (/\banchor:\s*scene\b/.test(line)) hits.push(`${i + 1}: ${raw.trim()} (P7: anchor: scene)`);
+    if (DSL_LINE.test(line) && BARE.test(line)) hits.push(`${i + 1}: ${raw.trim()}`);
+    else if (/\b(shape|anchor):/.test(line) && INTERP.test(line)) hits.push(`${i + 1}: ${raw.trim()} (interpolação sem referência)`);
   });
   return hits;
 }

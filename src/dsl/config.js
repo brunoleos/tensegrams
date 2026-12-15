@@ -43,6 +43,29 @@ function resolveLength(raw) {
   return v;
 }
 
+// Endpoints (routing/endpoints.js): o padrão comum em `router.endpoints` e o
+// de cada roteador em `router.<roteador>.endpoints`. Valor inválido avisa e
+// vale o padrão.
+export const ENDPOINT_BLOCKS = [['endpoints'], ['straight', 'endpoints'], ['orthogonal', 'endpoints'], ['curved', 'endpoints']];
+function checkEndpoints(router, warnings) {
+  if (!router || typeof router !== 'object' || Array.isArray(router)) return;
+  for (const path of ENDPOINT_BLOCKS) {
+    let box = router;
+    for (const k of path) box = box && typeof box === 'object' && !Array.isArray(box) ? box[k] : undefined;
+    if (box == null) continue;
+    const where = `router.${path.join('.')}`;
+    if (typeof box !== 'object' || Array.isArray(box)) { warnings.push({ msg: `${where}: deve ser um mapa (collide, angle, size${path[0] === 'orthogonal' ? ', mode' : ''}); vale o padrão` }); continue; }
+    const bad = (k, msg) => { warnings.push({ msg: `${where}.${k}: ${msg}; vale o padrão` }); delete box[k]; };
+    for (const [k, v] of Object.entries(box)) {
+      if (k === 'collide') { if (typeof v !== 'boolean') bad(k, 'true | false'); }
+      else if (k === 'angle') { if (typeof v !== 'number' || !(v >= 0 && v <= 90)) bad(k, 'graus, de 0 (a normal) a 90'); }
+      else if (k === 'size') { if (typeof v !== 'number' || !(v > 0)) bad(k, 'coeficiente do tamanho da ponta, > 0'); }
+      else if (k === 'mode' && path[0] === 'orthogonal') { if (v !== 'stub' && v !== 'rigid') bad(k, 'stub | rigid'); }
+      else bad(k, 'chave desconhecida');
+    }
+  }
+}
+
 export function parseConfig(text) {
   const out = { options: {}, errors: [], warnings: [] };
   const trimmed = (text || '').trim();
@@ -67,6 +90,7 @@ export function parseConfig(text) {
       delete box[path[1]];
     }
   }
+  checkEndpoints(parsed.router, out.warnings);
   out.options = parsed;
   return out;
 }

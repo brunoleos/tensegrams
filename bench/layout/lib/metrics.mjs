@@ -1,7 +1,7 @@
 // Métricas de qualidade de layout — funções PURAS sobre (graph neutro, layout).
 // Não dependem do motor que gerou as posições: servem para qualquer layout.
 import { ancestorsOf, deriveContainers } from './graph.mjs';
-import { straightRouter } from './repo.mjs';
+import { straightRouter, placeEndpoints, ARROW_PER_THICKNESS } from './repo.mjs';
 
 const EPS = 0.5; // tolerância em px (Float32 do motor v2 + arredondamentos)
 
@@ -129,7 +129,33 @@ export function computeMetrics(graph, layout) {
   // ---- arestas: comprimento + cruzamentos (router straight do repo) --------
   const rects = new Map(positions);
   for (const [id, r] of containers) rects.set(id, r);
-  const routed = straightRouter.route({ edges: graph.edges }, rects);
+  // como no app: o roteador e depois as pontas (endpoints com colisor)
+  const raw = straightRouter.route({ edges: graph.edges }, rects);
+  const routed = graph.nodes ? placeEndpoints(graph, raw, rects, { router: 'straight' }) : raw;
+  // colisores de ponta sobrepostos: sem as pontas novas (o colisor na
+  // âncora do roteador, na direção da aresta) e com elas
+  const rawColliders = [];
+  for (const e of graph.edges) {
+    const re = raw.get(e.id);
+    if (!re || e.source === e.target) continue;
+    const r = (ARROW_PER_THICKNESS * (e.thickness ?? 1.5)) / 2;
+    for (const [P, Q] of [[re.sourceAnchor, re.targetAnchor], [re.targetAnchor, re.sourceAnchor]]) {
+      const L = Math.hypot(Q.x - P.x, Q.y - P.y) || 1;
+      rawColliders.push({ x: P.x + ((Q.x - P.x) / L) * r, y: P.y + ((Q.y - P.y) / L) * r, r });
+    }
+  }
+  const placedColliders = [];
+  for (const e of graph.edges) {
+    const re = routed.get(e.id);
+    if (re && re.colliders && e.source !== e.target) placedColliders.push(...re.colliders);
+  }
+  const overlapsOf = (cs) => {
+    let k = 0;
+    for (let i = 0; i < cs.length; i++) for (let j = i + 1; j < cs.length; j++) {
+      if (Math.hypot(cs[i].x - cs[j].x, cs[i].y - cs[j].y) < cs[i].r + cs[j].r - 0.5) k++;
+    }
+    return k;
+  };
   const segs = [];
   let lenSum = 0, ccSum = 0, nLen = 0;
   for (const e of graph.edges) {
@@ -187,6 +213,8 @@ export function computeMetrics(graph, layout) {
     edgeLenNorm: nLen ? +((ccSum / nLen) / meanDiag).toFixed(2) : 0, // em diagonais de nó
     crossings,
     edgeThruNode,
+    endOv0: overlapsOf(rawColliders),     // pontas sobrepostas sem o colisor
+    endOv: overlapsOf(placedColliders),   // pontas sobrepostas com o colisor
   };
 }
 

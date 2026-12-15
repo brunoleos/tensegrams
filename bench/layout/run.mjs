@@ -44,7 +44,7 @@ for (const s of scen) {
     mkdirSync(dirname(out), { recursive: true });
     writeFileSync(out, JSON.stringify(rows, null, 2)); // incremental: sobrevive a interrupção
     console.error(`${s.name.padEnd(24)} ${v.name.padEnd(16)} ticks=${String(rec.ticks).padStart(4)} ended=${rec.ended} kin=${rec.ticksKinetic} ` +
-      `viol=${rec.colViol} ovAll=${rec.ovAll} intr=${rec.intrusion} cont=${rec.contain} X=${rec.crossings} ` +
+      `viol=${rec.colViol} ovAll=${rec.ovAll} intr=${rec.intrusion} cont=${rec.contain} X=${rec.crossings} ends=${rec.endOv0}→${rec.endOv} ` +
       `t=${rec.timeMs}ms det=${rec.deterministic} warm=${rec.pertWarm ?? '-'}`);
   }
 }

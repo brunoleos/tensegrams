@@ -32,16 +32,16 @@ describe('parse — empty / malformed', () => {
 });
 
 describe('parse — options', () => {
-  test('reads options block (booleans normalised by buildIR, not parser)', () => {
-    const r = parse(`options:\n  title: T\n  snapContainerAnchor: on\n`);
+  test('reads options block (values kept raw; buildIR validates)', () => {
+    const r = parse(`options:\n  title: T\n  extra: on\n`);
     assert.equal(r.options.title, 'T');
-    // YAML 1.2 core schema keeps "on" as a string — buildIR coerces it.
-    assert.equal(r.options.snapContainerAnchor, 'on');
+    // YAML 1.2 core schema keeps "on" as a string.
+    assert.equal(r.options.extra, 'on');
   });
 
   test('true/false in options parse as booleans', () => {
-    const r = parse(`options:\n  snapContainerAnchor: false\n`);
-    assert.equal(r.options.snapContainerAnchor, false);
+    const r = parse(`options:\n  extra: false\n`);
+    assert.equal(r.options.extra, false);
   });
 
   test('rejects non-mapping options', () => {

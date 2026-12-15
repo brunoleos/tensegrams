@@ -21,11 +21,10 @@ import { topLevelContainers } from '../controls/drill.js';
 import { applyObstacleRouting } from '../routing/obstacle-route.js';
 import { conflictMessage } from '../layout/conflicts.js';
 import { isLoop, routeLoops } from '../routing/loops.js';
-import { touchNodeShapes } from '../routing/shape-anchors.js';
+import { placeEndpoints } from '../routing/endpoints.js';
 import { edgeScaleFn } from '../layout/scale-of.js';
 import { locate, locationText } from './view-location.js';
 import { clipAnchorsToContainerFaces } from '../routing/clip-anchors.js';
-import { snapContainerEndpointsExternal } from '../routing/snap-container-anchors.js';
 
 // Teto do desvio de arestas por quadro (ms); ver route() em rerender.
 const ROUTE_BUDGET_MS = 12;
@@ -222,9 +221,10 @@ export function createPipeline(deps) {
     const root = typeof document !== 'undefined' ? document.documentElement : null;
     const setLayoutState = (v) => { if (root && root.dataset.layout !== v) root.dataset.layout = v; };
     setLayoutState('running');
-    // Desvio de arestas com orçamento: recalculado a cada quadro enquanto
-    // couber em ROUTE_BUDGET_MS; acima disso, durante o movimento as arestas
-    // seguem a rota simples e o desvio é feito quando o motor assenta.
+    // Desvio de arestas e deslizamento das pontas com orçamento: recalculados
+    // a cada quadro enquanto couberem em ROUTE_BUDGET_MS; acima disso,
+    // durante o movimento as arestas seguem a rota simples, as pontas não
+    // deslizam, e os dois são feitos quando o motor assenta.
     let lastDetourMs = 0;
     let detourLive = true;
 
@@ -276,21 +276,25 @@ export function createPipeline(deps) {
           orthogonal: store.state.routerId === 'orthogonal',
         });
         lastDetourMs = performance.now() - t0;
-        detourLive = lastDetourMs <= ROUTE_BUDGET_MS;
       }
       // Single invariant: anchors never end inside a foreign container.
       const clipped = clipAnchorsToContainerFaces(routeIR, detoured, routingRects, ancestors);
-      // For edges that end on a container, force the anchor onto the
-      // external face facing the other endpoint. High-level behavior
-      // configured in the DSL (ir.meta.snapContainerAnchor + per-edge
-      // `snap=` attr); see src/routing/snap-container-anchors.js.
-      const routed = snapContainerEndpointsExternal(routeIR, clipped, routingRects, ancestors);
+      const routed = new Map(clipped);
       if (hasLoops) {
         const loops = routeLoops(ir, routingRects, { orthogonal: store.state.routerId === 'orthogonal' });
         for (const [id, re] of loops) routed.set(id, re);
       }
-      // Por último, as pontas vão da caixa ao contorno da forma do nó (N2).
-      return touchNodeShapes(ir, routed, routingRects);
+      // Por último, as pontas: contorno da forma, ângulo de chegada, toco e
+      // colisor (routing/endpoints.js).
+      const t1 = performance.now();
+      const out = placeEndpoints(ir, routed, routingRects, {
+        router: store.state.routerId,
+        routerOpts: mergedOpts.router || {},
+        scaleOf: edgeScaleFn(ir, session.scales),
+        slide: withDetour,
+      });
+      if (withDetour) detourLive = lastDetourMs + (performance.now() - t1) <= ROUTE_BUDGET_MS;
+      return out;
     }
   }
 

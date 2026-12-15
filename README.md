@@ -48,7 +48,7 @@ O workflow [.github/workflows/deploy-tensegrams.yml](.github/workflows/deploy-te
 
 O documento tem três famílias de chave no topo:
 
-- `options:` — config global (`title`, `snapContainerAnchor`).
+- `options:` — config global (`title`).
 - `connections:` — lista de pares `[from, to]` (ou `[from, to, N]` para paralelas). **Declara a topologia e implicitamente os nós que aparecem nela.**
 - Top-level string keys — bloco de atributos por nó.
 - Top-level composite keys `? [a, b]` seguidas de `:` em linha própria — decoração da aresta correspondente.
@@ -86,12 +86,12 @@ cache:
 
 ### Edges são não-direcionadas
 
-`[a, b]` e `[b, a]` referenciam a mesma aresta. A ordem do par só posiciona o desenho das pontas:
+`[a, b]` e `[b, a]` referenciam a mesma aresta. A ordem do par só diz qual ponta é qual:
 
-- `startStyle` decora o endpoint **`a`** (primeiro do par)
-- `endStyle` decora o endpoint **`b`** (segundo)
+- `start:` descreve a ponta **`a`** (primeiro do par)
+- `end:` descreve a ponta **`b`** (segundo)
 
-Presets aceitos: `none`, `filledArrow`, `outlineArrow`, `crowfoot`, `diamond`, `circle`. Defaults: `startStyle=none, endStyle=filledArrow` (preserva a intuição "seta no destino").
+Estilos (`style`): `none`, `filledArrow`, `outlineArrow`, `crowfoot`, `diamond`, `circle`. Padrão: `start.style: none`, `end.style: filledArrow` ("seta no destino").
 
 ### Atributos de nó
 
@@ -118,9 +118,8 @@ Presets aceitos: `none`, `filledArrow`, `outlineArrow`, `crowfoot`, `diamond`, `
 | `label` | Texto exibido sobre a aresta |
 | `viewLayers` | Lista de tags pra filtro de visibilidade |
 | `overlap` | Lista de camadas: a aresta pode passar sobre os nós dessas camadas (por padrão, desvia de todo nó que não é ponta) |
-| `snap` | `on\|off\|inherit` — override por aresta de `snapContainerAnchor` |
 | `onHidden` | `omit\|promote` — comportamento quando um endpoint é filtrado |
-| `startStyle`, `endStyle` | Preset de ponta (ver lista acima) |
+| `start`, `end` | A ponta: `{ style, angle, collide, size, mode }`. `style` é o desenho (lista acima); os outros sobrescrevem, só nessa ponta, os padrões de endpoint da config (ver Endpoints) |
 | `thickness` | Espessura do traço (medida; padrão 1,5) |
 
 ### Medidas: sem pixels
@@ -189,7 +188,7 @@ connections:
 : { label: primária }
 
 ? [a, b, 2]
-: { label: backup, endStyle: outlineArrow }
+: { label: backup, end: { style: outlineArrow } }
 ```
 
 Misturar `[a, b]` (sem N) com `[a, b, M]` no mesmo par é erro.
@@ -245,7 +244,6 @@ worker:
 ```yaml
 options:
   title: Meu sistema
-  snapContainerAnchor: on   # default; arestas que terminam em container são forçadas à face externa
 ```
 
 ### Editor + syntax highlight
@@ -324,12 +322,13 @@ O renderer faz **culling por viewport** (só desenha elementos dentro do retâng
 │   │                        # contributors/connectivity-spring
 │   ├── routing/
 │   │   ├── {router,registry,geometry,crossings,face-select}.js
-│   │   ├── {anchor-utils,clip-anchors,obstacle-route}.js
-│   │   ├── {snap-resolver,snap-endpoints,snap-container-anchors}.js
+│   │   ├── {anchor-utils,clip-anchors,obstacle-route,loops}.js
+│   │   ├── endpoints.js     # pontas: contorno, ângulo, toco, colisor
 │   │   ├── routers/{straight,orthogonal,curved}.js
 │   │   └── physics/{index,solver,bodies,constraints,topology,warm-start,forces,forces-edge-central,forces-endpoint-bbox}.js
 │   ├── renderer/{index,nodes,edges,edge-end-styles,collision-debug,ensure-el}.js
 │   ├── shapes/outline.js   # contorno do nó (forma declarada)
+│   ├── shapes/perimeter.js # o contorno percorrido por comprimento (pontas deslizam nele)
 │   ├── ui/{action-fab,context-menu,menu-button}.js
 │   └── controls/{layers,abstraction,drill,config-editor,config-schema,yaml-highlight}.js
 ├── scripts/build-dist.js   # monta dist/ (cópia do conjunto deployável, sem bundler)
@@ -431,6 +430,45 @@ collision:
 **Roteamento obstacle-aware.** Por padrão, toda aresta desvia dos nós que não são suas pontas (nem ancestrais delas), por pathfinding A*, salvo os que estão numa camada de sobreposição da aresta (`overlap`); `collision.avoidNodes: false` desliga o desvio. O desvio é recalculado a cada quadro enquanto couber em 12 ms; em diagramas maiores, durante o movimento as arestas seguem a rota simples e o desvio é refeito quando o motor assenta.
 
 Arestas não têm regra entre si — podem se cruzar.
+
+### Endpoints
+
+Cada ponta de aresta toca o contorno da forma do nó e chega dentro de um
+**ângulo** máximo em relação à normal do contorno. Quando a perna não cabe
+no ângulo, ganha um **toco** curto na direção permitida. A ponta tem um
+**colisor** circular, do tamanho da seta (cresce com a espessura): colide
+com as outras pontas e com os nós vizinhos, e a ponta **desliza** pelo
+contorno do próprio nó para se livrar — nunca empurra nó. Assim, arestas
+paralelas não correm uma sobre a outra. Quinas não recebem ponta.
+
+| Parâmetro | Valores |
+|---|---|
+| `collide` | `true` (padrão) / `false` — se o colisor colide |
+| `angle` | graus, de `0` (a normal; padrão) a `90` |
+| `size` | coeficiente do tamanho da ponta (padrão `1`: o diâmetro é o comprimento da seta) |
+| `mode` | só no ortogonal: `stub` (padrão; toco na normal, o resto ortogonal) ou `rigid` (a ponta segue a orientação da aresta; o ângulo não se aplica) |
+
+Por roteador: no **reto**, a ponta primeiro desliza até a reta caber no
+ângulo, senão toco; no **curvo**, o ponto de controle sai na direção
+permitida; no **ortogonal**, conforme `mode`.
+
+```yaml
+# config
+router:
+  endpoints: { collide: true, angle: 0, size: 1 }   # padrão de todos
+  straight:
+    endpoints: { angle: 30 }                        # só no reto
+  orthogonal:
+    endpoints: { mode: rigid }
+```
+
+```yaml
+# DSL: por ponta
+connections:
+  - [a, b]
+? [a, b]
+: { start: { style: circle, collide: false }, end: { style: filledArrow, angle: 45 } }
+```
 
 ### Regiões
 

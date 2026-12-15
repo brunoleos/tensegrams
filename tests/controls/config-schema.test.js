@@ -26,8 +26,10 @@ describe('knownChildrenAt — schema discoverability', () => {
     }
   });
 
-  test('router só expõe cornerRadius (router.padding saiu: nenhum router o lia)', () => {
-    assert.deepEqual(knownChildrenAt(['router']), ['cornerRadius']);
+  test('router expõe cornerRadius, o padrão das pontas e os blocos por roteador', () => {
+    assert.deepEqual(knownChildrenAt(['router']), ['cornerRadius', 'endpoints', 'straight', 'orthogonal', 'curved']);
+    assert.deepEqual(knownChildrenAt(['router', 'endpoints']), ['collide', 'angle', 'size']);
+    assert.deepEqual(knownChildrenAt(['router', 'orthogonal', 'endpoints']), ['collide', 'angle', 'size', 'mode']);
   });
 });
 

@@ -47,16 +47,16 @@ describe('buildIR — edges are undirected, source/target positional', () => {
     assert.equal(g.edges[0].endStyle, 'filledArrow');
   });
 
-  test('startStyle/endStyle accept presets', () => {
-    const g = ir(`connections:\n  - [a, b]\n? [a, b]\n: { startStyle: diamond, endStyle: crowfoot }\n`);
+  test('start.style / end.style aceitam os presets', () => {
+    const g = ir(`connections:\n  - [a, b]\n? [a, b]\n: { start: { style: diamond }, end: { style: crowfoot } }\n`);
     assert.equal(g.edges[0].startStyle, 'diamond');
     assert.equal(g.edges[0].endStyle, 'crowfoot');
   });
 
-  test('unknown style falls back to default with a warning', () => {
-    const g = ir(`connections:\n  - [a, b]\n? [a, b]\n: { endStyle: bogus }\n`);
+  test('estilo desconhecido volta ao padrão, com aviso', () => {
+    const g = ir(`connections:\n  - [a, b]\n? [a, b]\n: { end: { style: bogus } }\n`);
     assert.equal(g.edges[0].endStyle, 'filledArrow');
-    assert.ok(g.warnings.some(w => /endStyle desconhecido/.test(w.msg)));
+    assert.ok(g.warnings.some(w => /end\.style desconhecido/.test(w.msg)));
   });
 });
 
@@ -156,14 +156,9 @@ describe('buildIR — size, padding', () => {
 });
 
 describe('buildIR — options', () => {
-  test('title / snapContainerAnchor land in meta', () => {
-    const g = ir(`options:\n  title: T\n  snapContainerAnchor: off\n`);
+  test('title vai para meta', () => {
+    const g = ir(`options:\n  title: T\n`);
     assert.equal(g.meta.title, 'T');
-    assert.equal(g.meta.snapContainerAnchor, false);
-  });
-  test('snapContainerAnchor on/off coerced to boolean', () => {
-    assert.equal(ir(`options:\n  snapContainerAnchor: on\n`).meta.snapContainerAnchor, true);
-    assert.equal(ir(`options:\n  snapContainerAnchor: off\n`).meta.snapContainerAnchor, false);
   });
   test('unknown option → warning', () => {
     const g = ir(`options:\n  bogus: 1\n`);
@@ -171,12 +166,7 @@ describe('buildIR — options', () => {
   });
 });
 
-describe('buildIR — edge attrs (snap, onHidden)', () => {
-  test('snap defaults to inherit, "on"/"off" accepted', () => {
-    const g = ir(`connections:\n  - [a, b]\n  - [c, d]\n? [a, b]\n: { snap: off }\n? [c, d]\n: { snap: on }\n`);
-    assert.equal(edge(g, 'a', 'b').snap, 'off');
-    assert.equal(edge(g, 'c', 'd').snap, 'on');
-  });
+describe('buildIR — edge attrs (onHidden)', () => {
   test('onHidden=promote recognised', () => {
     const g = ir(`connections:\n  - [a, b]\n? [a, b]\n: { onHidden: promote }\n`);
     assert.equal(g.edges[0].onHidden, 'promote');
@@ -198,11 +188,22 @@ describe('buildIR — unknown attribute warnings', () => {
   });
 });
 
-describe('buildIR — snap na aresta', () => {
-  test('snap: off na aresta continua valendo, sem aviso', () => {
-    const g = ir(`connections:\n  - [a, b]\n? [a, b]\n: { snap: off }\n`);
-    assert.equal(g.edges[0].snap, 'off');
+describe('buildIR — pontas (start:/end:)', () => {
+  test('sobrescritas por ponta: angle, collide, size, mode', () => {
+    const g = ir(`connections:\n  - [a, b]\n? [a, b]\n: { start: { angle: 30, collide: false }, end: { size: 2, mode: rigid, style: circle } }\n`);
+    assert.deepEqual(g.edges[0].ends, { start: { angle: 30, collide: false }, end: { size: 2, mode: 'rigid' } });
+    assert.equal(g.edges[0].endStyle, 'circle');
     assert.equal(g.warnings.length, 0);
+  });
+  test('valor inválido avisa e não entra; chave desconhecida avisa', () => {
+    const g = ir(`connections:\n  - [a, b]\n? [a, b]\n: { start: { angle: 120, size: 0, collide: sim, mode: x, cor: azul } }\n`);
+    assert.deepEqual(g.edges[0].ends.start, {});
+    const m = g.warnings.map((w) => w.msg).join('\n');
+    for (const re of [/start em \[a, b\]: angle "120" inválido \(graus, de 0 a 90\)/, /size "0" inválido/, /collide "sim" inválido/, /mode "x" inválido \(stub \| rigid\)/, /chave desconhecida "cor"/]) assert.match(m, re);
+  });
+  test('ponta que não é mapa avisa', () => {
+    const g = ir(`connections:\n  - [a, b]\n? [a, b]\n: { end: filledArrow }\n`);
+    assert.match(g.warnings.map((w) => w.msg).join('\n'), /end em \[a, b\]: deve ser um mapa/);
   });
 });
 
