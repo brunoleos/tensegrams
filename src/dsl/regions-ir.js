@@ -4,11 +4,11 @@
 //
 //   regions:
 //     nivel1:   { shape: line, y: 0, anchor: members, k: rigid, order: x, draw: true }
-//     nivel2:   { shape: line, y: 150, anchor: { region: nivel1 }, k: rigid }
-//     proibida: { shape: rect, y: -300, w: 300, h: 100, anchor: ceo, effect: repel, targets: all }
-//     orbita:   { shape: ring, r: [200, 260], anchor: hub }
+//     nivel2:   { shape: line, y: 9 * line, anchor: { region: nivel1 }, k: rigid }
+//     proibida: { shape: rect, y: -18 * line, w: 2 * ceo.width, h: 6 * line, anchor: ceo, effect: repel, targets: all }
+//     orbita:   { shape: ring, r: [12 * line, 16 * line], anchor: hub }
 //   ceo:  { region: nivel1, order: 1 }
-//   lado: { region: { shape: point, x: 200, anchor: ceo, k: rigid } }
+//   lado: { region: { shape: point, x: 1.5 * ceo.width, anchor: ceo, k: rigid } }
 //
 // NÃO HÁ COORDENADA ABSOLUTA (ESPECIFICACAO P7): toda região tem âncora e
 // `x`, `y`, `from`, `to` são deslocamentos a partir dela (padrão 0), medidos

@@ -99,6 +99,14 @@ describe('P7/P8 em toda DSL do repositório', () => {
     });
   }
 
+  // exemplos de DSL nos comentários do código também saem da sessão
+  for (const f of walk(join(ROOT, 'src')).filter((x) => /\.(js|mjs)$/.test(x))) {
+    test(`${f.slice(ROOT.length)}: comentários sem DSL com comprimento em número solto`, () => {
+      const comments = readFileSync(f, 'utf8').split('\n').map((l) => (/^\s*\/\//.test(l) ? l.replace(/^\s*\/\/ ?/, '') : ''));
+      assert.deepEqual(bareLengthLines(comments.join('\n')), []);
+    });
+  }
+
   test('o padrão pega número solto e deixa passar o que cita referência', () => {
     const bad = ['  size: [150, 52]', 'const point = (x) => `{ shape: point, x: ${x}, anchor: o }`;', 'p: { shape: point, x: 300, anchor: a, k: rigid }', '  padding: 28', 'r: { shape: ring, r: [200, 240], anchor: hub }'];
     const good = ['  size: [10 * line, 3.5 * line]', 'p: { shape: point, x: 3 * line, anchor: a, k: rigid }', 'p: { shape: point, x: 0, y: -a.height, anchor: a }', '  padding: 1.75 * line', 'const point = (x) => `{ shape: point, x: ${x} * line, anchor: o }`;', '  a: { x: 10, y: 20, width: 140, height: 48 },'];
