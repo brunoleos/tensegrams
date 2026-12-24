@@ -40,6 +40,7 @@ import {
   anchorOfSlot, anchorOfSlots, anchorOffset, zoneInWorld,
 } from './region-engine.js';
 import { zoneRef } from '../dsl/regions-ir.js';
+import { createSeparation } from './separation.js';
 import { findConflicts } from './conflicts.js';
 import { textsOf, createTextBetween, createTextOnLoop } from './edge-texts.js';
 import { LINE, NODE_GAP, CONTAINER_PADDING } from '../dsl/text-metrics.js';
@@ -315,7 +316,7 @@ export function startLayoutV2(ir, opts = {}) {
       const [x, y] = (warmRestart && textSeeds?.get(t.id)) || [(ax + bx) / 2 + side, (ay + by) / 2];
       t.slot = addBody(world, { x, y, invMass: 1, halfW: t.width / 2, halfH: t.height / 2, kind: SHAPE.RECT, dof: DOF.FREE2 });
       textSlots.set(t.slot, t);
-      slotToNode.set(t.slot, { id: `texto:${t.id}`, text: t });
+      slotToNode.set(t.slot, { id: `texto «${t.label}»`, text: t });
       originalInvMass.set(t.slot, 1);
     }
   }
@@ -395,6 +396,13 @@ export function startLayoutV2(ir, opts = {}) {
       if (!slots.length) warn(`região "${r.name}": a camada "${a.layer}" não tem nós; a região não vale`);
       else fn = anchorOfSlots(slots);
     }
+    // Região que atrai todos os nós em que se apoia: um deslocamento mandaria cada
+    // um ficar longe do centro de todos eles, e a cena corria atrás de si mesma
+    // para sempre. Vale o centro deles.
+    if (fn?.slots && r.effect === 'attract') {
+      const mine = new Set(slotsOfNodes(membersOf.get(r.name))), [rx, ry] = zoneRef(r.zone);
+      if (fn.slots.every((s) => mine.has(s))) fn = anchorOffset(fn, -rx, -ry);
+    }
     anchors.set(r.name, fn);
     return fn;
   };
@@ -473,8 +481,9 @@ export function startLayoutV2(ir, opts = {}) {
   for (const r of ordered) {
     const groups = orderGroups(r).map((g) => g.map((n) => idToSlot.get(n.id)));
     if (groups.length > 1) {
-      constraints.push(createOrderConstraint({ axis: r.order, groups, pad: cfg.collisionPadding }));
-      orderRules.push({ region: r.name, axis: r.order, groups });
+      const rule = createOrderConstraint({ axis: r.order, groups, pad: cfg.collisionPadding });
+      constraints.push(rule);
+      orderRules.push({ region: r.name, axis: r.order, groups, rule });
     }
   }
 
@@ -511,6 +520,23 @@ export function startLayoutV2(ir, opts = {}) {
       constraints.push(hold);
     }
     if (holds.size) contributors.push({ apply(w, ctx) { for (const h of holds.values()) h.pull(w, ctx?.alpha ?? 1); } });
+  }
+  // Por último em cada passo: ninguém cobre ninguém (separation.js).
+  if (cfg.collision !== false && constraints.length) {
+    const bound = new Map();        // slot → quanto falta para cada regra dele
+    const bind = (slot, f) => { if (!bound.has(slot)) bound.set(slot, []); bound.get(slot).push(f); };
+    for (const r of rigidRules) bind(r.slot, (w) => r.rule.residual(w));
+    for (const r of orderRules) for (const g of r.groups) for (const s of g) bind(s, r.rule.residualOf(s));
+    for (const [slot, h] of holds) {
+      const t = textSlots.get(slot), f = (w) => h.residual(w);
+      bind(slot, f);
+      for (const id of new Set([t.a, t.b])) bind(idToSlot.get(id), f);
+    }
+    constraints.push(createSeparation({
+      slots: [...slotToNode.keys()], bound, padOf, split: pairSplit,
+      skip: (a, b) => ownText(a, b) || ownText(b, a),
+      reach: (cfg.velocityCap ?? 32) / cfg.substeps,
+    }));
   }
   // Quem anda quando dois corpos têm de se afastar: só os que podem.
   function moveShare(a, b) {

@@ -30,7 +30,7 @@ o: { label: O }
     await expect(bar).not.toHaveClass(/has-errors/);
   });
 
-  test('dois nós fixados no mesmo lugar avisam da sobreposição (seção 9)', async ({ page }) => {
+  test('duas regiões rígidas no mesmo lugar: os nós ficam lado a lado, e a barra avisa', async ({ page }) => {
     await gotoFresh(page);
     await setDSL(page, `
 regions:
@@ -43,7 +43,9 @@ b: { label: B, region: q }
 o: { label: O }
 `);
     await waitSettled(page);
-    await expect(page.locator('#errors')).toContainText('"a" e "b" ficaram sobrepostos');
+    await expect(page.locator('#errors')).toContainText('"a": a região rígida p não pôde valer');
+    const [a, b] = await Promise.all(['a', 'b'].map((id) => page.locator(`g.node[data-id="${id}"]`).boundingBox()));
+    expect(a.y + a.height <= b.y || b.y + b.height <= a.y || a.x + a.width <= b.x || b.x + b.width <= a.x).toBe(true);
   });
 
   test('corrigir a descrição tira o aviso', async ({ page }) => {
@@ -61,10 +63,10 @@ o: { label: O }
     await setDSL(page, src(0));
     await waitSettled(page);
     const bar = page.locator('#errors');
-    await expect(bar).toContainText('ficaram sobrepostos');
+    await expect(bar).toContainText('não pôde valer');
     await setDSL(page, src(25));
     await waitSettled(page);
-    await expect(bar).not.toContainText('ficaram sobrepostos');
+    await expect(bar).not.toContainText('não pôde valer');
     await expect(bar).not.toHaveClass(/has-warnings/);
   });
 

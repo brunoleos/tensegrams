@@ -189,6 +189,9 @@ export function placeEndpoints(ir, routed, rects, opts = {}) {
   };
   const pointOf = (E) => E.per.at(E.s);
   const rigid = (E) => orthogonal && E.prm.mode === 'rigid';
+  // Num retângulo, a perna ortogonal só chega de frente numa face: virar a
+  // quina deslizando deixaria a seta de lado, sob o próprio nó.
+  const keepsFace = (E) => rigid(E) || (orthogonal && !E.kind && !shapeOf(E.id));
   const maxAngle = (E) => (Math.min(90, Math.max(0, E.prm.angle)) * Math.PI) / 180;
 
   // Direção em que a ponta sai do contorno (para fora), no ponto s.
@@ -244,7 +247,7 @@ export function placeEndpoints(ir, routed, rects, opts = {}) {
     if (cornerFree(E, E.s)) continue;
     const step = E.r / 2;
     for (let k = 1; k <= 64; k++) {
-      const hit = [E.s + k * step, E.s - k * step].find((s) => cornerFree(E, s) && (!rigid(E) || sameFace(E, s)));
+      const hit = [E.s + k * step, E.s - k * step].find((s) => cornerFree(E, s) && (!keepsFace(E) || sameFace(E, s)));
       if (hit != null) { E.s = E.per.wrap(hit); break; }
     }
   }
@@ -341,7 +344,7 @@ export function placeEndpoints(ir, routed, rects, opts = {}) {
         for (const k of [0.5, 1, 2, 4]) {
           for (const sgn of [1, -1]) {
             const s = E.per.wrap(E.s + sgn * k * E.r);
-            if (!cornerFree(E, s) || (rigid(E) && !sameFace(E, s))) continue;
+            if (!cornerFree(E, s) || (keepsFace(E) && !sameFace(E, s))) continue;
             const c = cost(E, s) + E.per.dist(s, E.s0) / (100 * E.r);
             if (c < bestCost - EPS) { bestCost = c; best = s; }
           }

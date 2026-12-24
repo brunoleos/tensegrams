@@ -102,9 +102,10 @@ export function createRigidRegion({ slot, zone, effect, reach, anchor = ZERO, sh
   const all = anchor.slots || [];
   const self = all.includes(slot);
   const others = self ? all.filter((s) => s !== slot) : all;
+  const alone = self && !others.length; // só se apoia em si mesmo: andar não muda nada
   return {
     apply(world) {
-      if (!world.alive[slot]) return;
+      if (alone || !world.alive[slot]) return;
       const o = slot * STRIDE, d = world.data;
       if (d[o + INV_MASS] === 0) return;
       const [ox, oy] = anchor(world);
@@ -193,6 +194,18 @@ export function createOrderConstraint({ axis, groups, pad = 0, passes = 4 }) {
         }
         if (!moved) break;
       }
+    },
+    // Quanto falta para `slot` estar em ordem com os grupos vizinhos.
+    residualOf(slot) {
+      const g = groups.findIndex((x) => x.includes(slot));
+      return (world) => {
+        const d = world.data, o = slot * STRIDE;
+        let lack = 0;
+        for (const [other, s] of [[groups[g - 1], 1], [groups[g + 1], -1]]) for (const q of other || []) {
+          lack = Math.max(lack, d[o + H] + d[q * STRIDE + H] + 2 * pad - s * (d[o + P] - d[q * STRIDE + P]));
+        }
+        return lack;
+      };
     },
   };
 }

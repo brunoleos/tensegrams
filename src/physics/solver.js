@@ -11,7 +11,8 @@
 // 1× por tick, não por sub-passo.
 //
 // Cada contributor/constraint é um objeto `{ apply(world, ctx) }`; `ctx` tem
-// `{ dt, alpha }`.
+// `{ dt, alpha }` e, para as constraints, `first` e `last`: a primeira e a
+// última repassada do sub-passo.
 
 import { clearForces } from './world.js';
 import { integrate } from './integrator.js';
@@ -42,6 +43,8 @@ export function createSolver(schedule = {}, opts = {}) {
       for (let i = 0; i < topology.length; i++) topology[i].apply(world, ctx);
       integrate(world, { ...integratorOpts, dt });
       for (let p = 0; p < constraintPasses; p++) {
+        ctx.first = p === 0;
+        ctx.last = p === constraintPasses - 1;
         for (let i = 0; i < constraints.length; i++) constraints[i].apply(world, ctx);
       }
     }

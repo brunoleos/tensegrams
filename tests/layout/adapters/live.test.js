@@ -149,14 +149,14 @@ far: { label: Far }
 connections:
   - [a, b]
 
-a: { label: A, region: { shape: rect, w: 19 * line, h: 12 * line, anchor: b, k: rigid } }
+a: { label: A, region: { shape: rect, w: 19 * line, h: 16 * line, anchor: b, k: rigid } }
 b: { label: B, overlap: [o] }   # @570,524
 c: { label: C, overlap: [o] }
 `);
     runUntilSettled(session);
     const pa = session.positions.get('a');
-    // retângulo de 19 × 12 linhas centrado em b (570, 524)
-    const [x0, x1, y0, y1] = [570 - 9.5 * LINE, 570 + 9.5 * LINE, 524 - 6 * LINE, 524 + 6 * LINE];
+    // retângulo de 19 × 16 linhas centrado em b (570, 524)
+    const [x0, x1, y0, y1] = [570 - 9.5 * LINE, 570 + 9.5 * LINE, 524 - 8 * LINE, 524 + 8 * LINE];
     assert.ok(pa.x >= x0 - 1e-3 && pa.x + pa.width <= x1 + 1e-3, `x ${pa.x}..${pa.x + pa.width} fora de [${x0}, ${x1}]`);
     assert.ok(pa.y >= y0 - 1e-3 && pa.y + pa.height <= y1 + 1e-3, `y ${pa.y}..${pa.y + pa.height} fora de [${y0}, ${y1}]`);
   });

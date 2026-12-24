@@ -9,10 +9,11 @@
 //   - rigid: um nó fora de uma região rígida sua. Com duas ou mais regiões
 //     rígidas, elas não têm ponto em comum (spec precedencia); vale a aplicada por último,
 //     que é a declarada por último no bloco `regions:`. Com o nó fixado na
-//     sessão, fixar vence (seção 9, item 1).
+//     sessão, fixar vence. Com um só: valê-la cobriria um nó ou um texto, ou
+//     contrariaria a ordem.
 //   - order: dois nós de uma região ordenável fora da ordem declarada.
-//   - overlap: dois nós que não deviam se sobrepor, sobrepostos (uma regra de
-//     cima venceu a não sobreposição, como dois nós fixados no mesmo lugar).
+//   - overlap: dois nós, ou um nó e um texto, sobrepostos sem poder: só a mão
+//     da pessoa vence a não sobreposição (dois nós fixados no mesmo lugar).
 
 import { STRIDE, X, Y, INV_MASS, HALF_W, HALF_H } from '../physics/world.js';
 import { layersIntersect } from '../physics/collision.js';
@@ -86,12 +87,13 @@ export function conflictMessage(c) {
     if (c.regions.length > 1 && !c.broken.includes(last)) {
       return `"${c.node}": as regiões rígidas ${list(c.regions)} não têm ponto em comum; vale a declarada por último (${last})`;
     }
-    return `"${c.node}": a região rígida ${list(c.broken)} não pôde valer; uma regra de mesma precedência (ordem, outra região) venceu`;
+    return `"${c.node}": a região rígida ${list(c.broken)} não pôde valer; uma regra de maior precedência (não cobrir nó nem texto, ordem) venceu`;
   }
   if (c.kind === 'order') {
-    return `região ${c.region}: "${c.nodes[1]}" ficou antes de "${c.nodes[0]}", contra a ordem declarada; outra regra rígida venceu`;
+    return `região ${c.region}: "${c.nodes[1]}" ficou antes de "${c.nodes[0]}", contra a ordem declarada; uma regra de maior precedência (fixar, não cobrir nó nem texto) venceu`;
   }
-  return `"${c.nodes[0]}" e "${c.nodes[1]}" ficaram sobrepostos: uma regra de maior precedência (fixar, região rígida, ordem) venceu a não sobreposição`;
+  const [a, b] = c.nodes.map((n) => (n.startsWith('texto «') ? n : `"${n}"`));
+  return `${a} e ${b} ficaram sobrepostos: não houve lugar para separá-los`;
 }
 
 function list(names) { return names.join(', '); }

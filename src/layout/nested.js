@@ -108,7 +108,7 @@ export function startNested(ir, opts = {}) {
       const loop = e.source === e.target;
       const a = unitAt(e.source, key), b = unitAt(e.target, key);
       if (!a || !b || (loop ? a !== e.source : a === b)) continue;
-      texts.push({ id: e.id, a, b, ...edgeTextSize(e.label) });
+      texts.push({ id: e.id, a, b, label: e.label, ...edgeTextSize(e.label) });
     }
     return { ...ir, nodes, edges, texts, regions: regs };
   }

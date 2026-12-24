@@ -6,6 +6,8 @@ import { buildIR } from '../../src/dsl/ir.js';
 import { startLayoutV2 } from '../../src/layout/compile-world.js';
 import { startNested } from '../../src/layout/nested.js';
 import { conflictMessage } from '../../src/layout/conflicts.js';
+import { LINE, NODE_GAP } from '../../src/dsl/text-metrics.js';
+import { pinnedIR, startPinned } from '../_util/session-pins.js';
 
 const settle = (s) => {
   let ended = false;
@@ -55,7 +57,7 @@ b: { region: r }
     assert.match(conflictMessage(cs[0]), /"a": as regiões rígidas p, q não têm ponto em comum; vale a declarada por último \(q\)/);
   });
 
-  test('seção 9: dois nós fixados no mesmo lugar ficam sobrepostos e avisam', () => {
+  test('regiões rígidas no mesmo lugar: lado a lado, o mais perto que cabem, com aviso', () => {
     const s = run(`
 regions:
   p: ${point(0, 0)}
@@ -65,9 +67,63 @@ connections:
 a: { region: p }
 b: { region: q }
 `);
+    const [a, b] = ['a', 'b'].map((id) => s.positions.get(id)), [o] = ['o'].map((id) => center(s, id));
+    const gap = Math.max(Math.abs(b.y - a.y) - a.height, Math.abs(b.x - a.x) - a.width);
+    assert.ok(Math.abs(gap - 2 * NODE_GAP) < 1, `vão ${gap}`);
+    const m = [(center(s, 'a')[0] + center(s, 'b')[0]) / 2 - o[0], (center(s, 'a')[1] + center(s, 'b')[1]) / 2 - o[1] + 25 * LINE];
+    assert.ok(Math.hypot(...m) < 1.5 * LINE, `os dois em volta do ponto: ${m}`);
     const cs = s.conflicts();
-    assert.deepEqual(cs, [{ kind: 'overlap', nodes: ['a', 'b'] }]);
-    assert.match(conflictMessage(cs[0]), /"a" e "b" ficaram sobrepostos/);
+    assert.deepEqual(cs.map((c) => [c.kind, c.node]), [['rigid', 'a'], ['rigid', 'b']]);
+    assert.match(conflictMessage(cs[0]), /"a": a região rígida p não pôde valer/);
+  });
+
+  test('na mesma reta rígida, os nós se separam ao longo dela, e a regra vale', () => {
+    const s = run(`
+regions:
+  reta: { shape: line, x: 0, anchor: o, k: rigid }
+${['a', 'b', 'c'].map((id) => `${id}: { region: reta }`).join('\n')}
+`);
+    assert.deepEqual(s.conflicts(), []);
+    const [x] = center(s, 'o');
+    for (const id of ['a', 'b', 'c']) assert.ok(Math.abs(center(s, id)[0] - x) < 1, id);
+  });
+
+  test('nó preso e nó livre: anda o livre', () => {
+    const s = run(`
+regions:
+  p: ${point(0, 0)}
+a: { region: p }
+b: { region: { shape: point, x: line, y: -24 * line, anchor: o, k: 40 } }
+`);
+    assert.deepEqual(s.conflicts(), []);
+    const [ox, oy] = center(s, 'o'), [x, y] = center(s, 'a');
+    assert.ok(Math.hypot(x - ox, y - oy + 25 * LINE) < 1, 'a no ponto dele');
+    const a = s.positions.get('a'), b = s.positions.get('b');
+    assert.ok(Math.max(Math.abs(b.y - a.y) - a.height, Math.abs(b.x - a.x) - a.width) > 2 * NODE_GAP - 1);
+  });
+
+  test('texto entre dois nós presos perto demais: os nós cedem, e o aviso diz a regra', () => {
+    const s = run(`
+regions:
+  p: ${point(0, 0)}
+  q: ${point(0, 6)}
+connections:
+  - [a, b]
+? [a, b]
+: { label: "texto" }
+a: { region: p }
+b: { region: q }
+`);
+    const [t] = [...s.labels.values()], a = s.positions.get('a'), b = s.positions.get('b');
+    assert.ok(t.y >= a.y + a.height + NODE_GAP - 1 && t.y + t.height + NODE_GAP - 1 <= b.y, JSON.stringify([a, t, b]));
+    const said = s.conflicts().map(conflictMessage).join('; ');
+    assert.match(said, /região rígida [pq] não pôde valer/);
+  });
+
+  test('texto entre dois nós fixados perto demais pela pessoa: fica coberto, com aviso', () => {
+    const s = settle(startPinned(startLayoutV2, pinnedIR('connections:\n  - [a, b]\n? [a, b]\n: { label: "um texto" }\na: {}   # @0,0\nb: {}   # @0,50\n'), {}));
+    const said = s.conflicts().map(conflictMessage).join('; ');
+    assert.match(said, /texto «um texto»/);
   });
 
   test('sobrepostos com camada de sobreposição em comum: não avisa', () => {
@@ -173,7 +229,7 @@ z: { parent: g }
 a: {}
 b: {}
 `))));
-    assert.deepEqual(s.conflicts(), [{ kind: 'overlap', nodes: ['x', 'y'] }]);
+    assert.deepEqual(s.conflicts().map((c) => [c.kind, c.node]), [['rigid', 'x'], ['rigid', 'y']]);
   });
 });
 

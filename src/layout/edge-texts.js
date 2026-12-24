@@ -22,11 +22,11 @@ const hold = (d) => HOLD * Math.max(-HOLD_REACH, Math.min(HOLD_REACH, d));
 // sem a diferença, um par na diagonal ficaria trocando a cada passo.
 const SWITCH = LINE;
 
-// Os textos de um diagrama de um nível só: [{ id, a, b, width, height }].
+// Os textos de um diagrama de um nível só: [{ id, a, b, label, width, height }].
 export function textsOf(ir) {
   const has = new Set(ir.nodes.map((n) => n.id));
   return ir.edges.filter((e) => e.label && has.has(e.source) && has.has(e.target))
-    .map((e) => ({ id: e.id, a: e.source, b: e.target, ...edgeTextSize(e.label) }));
+    .map((e) => ({ id: e.id, a: e.source, b: e.target, label: e.label, ...edgeTextSize(e.label) }));
 }
 
 // Texto entre os nós `a` e `b`. `gap` é a distância mínima entre o texto e cada
@@ -52,6 +52,13 @@ export function createTextBetween({ a, b, t, gap, axis = null, share, push = tru
   };
   return {
     get axis() { return current; },
+    // Quanto falta de vão, mais quanto o texto está fora dele.
+    residual(world) {
+      // Chamado muitas vezes por passo: sem alocar. É a soma do que falta de cada
+      // lado do texto.
+      const d = world.data, P = current ?? pick(d), h = H(P), s = d[B + P] >= d[A + P] ? 1 : -1, t = d[T + h] + gap;
+      return Math.max(0, d[A + h] + t - s * (d[T + P] - d[A + P])) + Math.max(0, d[B + h] + t - s * (d[B + P] - d[T + P]));
+    },
     // Força suave para o meio do vão e, no outro eixo, para entre os dois
     // centros. Nesse outro eixo não há limite: com o vão cheio de textos, eles
     // se põem lado a lado, e a rota vai até eles.
@@ -99,6 +106,12 @@ export function createTextOnLoop({ a, t, taken, busy }) {
   return {
     axis: null,
     pull() {},
+    residual(world) {
+      const d = world.data;
+      if (!corner) return 0;
+      const [x, y] = at(d, corner);
+      return Math.hypot(x - d[T + X], y - d[T + Y]);
+    },
     apply(world) {
       const d = world.data;
       choose(d);

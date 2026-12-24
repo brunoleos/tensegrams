@@ -375,3 +375,26 @@ o: {}
   });
 });
 
+
+describe('região que só se apoia nos próprios membros', () => {
+  // O centro dos membros mais um deslocamento não é lugar nenhum: cada um
+  // correria atrás de si mesmo.
+  const zones = { reta: 'shape: line, y: 5 * line', ponto: 'shape: point, x: 9 * line, y: 4 * line', caixa: 'shape: rect, w: 20 * line, h: 12 * line, y: 14 * line' };
+  for (const [name, zone] of Object.entries(zones)) for (const members of [['a'], ['a', 'b']]) {
+    test(`${name} deslocada, ${members.length} membro(s): a cena fica, e a região se centra neles`, () => {
+      const s = run(`regions:\n  r: { ${zone}, anchor: members, k: rigid, draw: true }\n${members.map((m) => `${m}: { region: r }`).join('\n')}\nlivre: {}\n`);
+      assert.ok(Math.max(s.bounds.width, s.bounds.height) < 60 * LINE, JSON.stringify(s.bounds));
+      const mean = [0, 1].map((i) => members.reduce((t, m) => t + center(s, m)[i], 0) / members.length);
+      const z = s.regions[0].zone, at = z.type === 'line' ? z.ay : z.y + (z.h || 0) / 2;
+      assert.ok(Math.abs(at - mean[1]) < 1, `${at} × ${mean[1]}`);
+    });
+  }
+  test('âncora numa camada de visão que é a dos próprios membros: vale o mesmo', () => {
+    const s = run('regions:\n  r: { shape: line, y: 9 * line, anchor: { layer: x }, k: rigid }\na: { region: r, layers: [x] }\nlivre: {}\n');
+    assert.ok(Math.max(s.bounds.width, s.bounds.height) < 60 * LINE, JSON.stringify(s.bounds));
+  });
+  test('repelir o único membro em que se apoia não o põe em fuga', () => {
+    const s = run('regions:\n  r: { shape: circle, r: 9 * line, x: line, anchor: members, effect: repel, k: rigid }\na: { region: r }\nlivre: {}\n');
+    assert.ok(Math.max(s.bounds.width, s.bounds.height) < 60 * LINE, JSON.stringify(s.bounds));
+  });
+});
