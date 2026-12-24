@@ -15,11 +15,11 @@ function key(cx, cy) {
   return cx + ',' + cy;
 }
 
-// `pad` infla cada BBox na inserção, de modo que dois corpos cujas BBoxes
+// `pad` (um número ou uma função do slot) infla cada BBox na inserção, de modo que dois corpos cujas BBoxes
 // padded se tocam caiam na mesma célula. `cellSize` deve ser ≳ maior
 // (extensão + pad) para não perder pares; quando omitido, é derivado.
 export function buildGrid(world, opts = {}) {
-  const pad = opts.pad ?? 0;
+  const padOf = typeof opts.pad === 'function' ? opts.pad : () => opts.pad ?? 0;
   let cellSize = opts.cellSize;
   const { data, alive, highWater } = world;
 
@@ -29,17 +29,17 @@ export function buildGrid(world, opts = {}) {
     for (let slot = 0; slot < highWater; slot++) {
       if (!alive[slot]) continue;
       const o = slot * STRIDE;
-      const h = Math.max(data[o + HALF_W], data[o + HALF_H]);
+      const h = Math.max(data[o + HALF_W], data[o + HALF_H]) + padOf(slot);
       if (h > maxHalf) maxHalf = h;
     }
-    cellSize = Math.max(1, 2 * (maxHalf + pad));
+    cellSize = Math.max(1, 2 * maxHalf);
   }
 
   const cells = new Map();
   const inv = 1 / cellSize;
   for (let slot = 0; slot < highWater; slot++) {
     if (!alive[slot]) continue;
-    const o = slot * STRIDE;
+    const o = slot * STRIDE, pad = padOf(slot);
     const minX = data[o + X] - data[o + HALF_W] - pad;
     const minY = data[o + Y] - data[o + HALF_H] - pad;
     const maxX = data[o + X] + data[o + HALF_W] + pad;
@@ -55,7 +55,7 @@ export function buildGrid(world, opts = {}) {
       }
     }
   }
-  return { cellSize, pad, cells };
+  return { cellSize, cells };
 }
 
 // Enumera pares candidatos únicos (a < b). `fn(a, b)` por par. Dedupe entre

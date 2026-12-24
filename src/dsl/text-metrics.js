@@ -80,6 +80,12 @@ export function autoNodeSize(label, shape = 'rect', sides) {
   return { width: Math.max(NODE_MIN.width, w), height: Math.max(NODE_MIN.height, h) };
 }
 
+// Caixa do texto de uma aresta: uma linha, na fonte menor (`.edge-label`).
+export const EDGE_FONT = (11 / 16) * LINE;
+export function edgeTextSize(text) {
+  return { width: Math.ceil(textWidth(String(text).replace(/\s+/g, ' '), EDGE_FONT)), height: Math.ceil(EDGE_FONT * 1.25) };
+}
+
 // Tamanho automático de um container com filhos, no diagrama de cima
 // (spec containers): depende só de QUANTOS filhos diretos ele tem, nunca
 // de onde eles estão — o conteúdo é reduzido para caber. Cresce com a raiz

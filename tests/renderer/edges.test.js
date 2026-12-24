@@ -85,18 +85,33 @@ describe('renderEdges', () => {
     assert.equal(occlusion.getAttribute('fill'), 'black');
   });
 
-  test('occlusion rect é dimensionado pelo bbox do label + padding', () => {
+  test('o texto fica no centro da caixa que o motor lhe deu, e o recorte a cobre com folga', () => {
     const g = makeG();
     const ir = { edges: [{ id: 'e1', source: 'a', target: 'b', label: 'AB', layers: [] }] };
-    const routed = new Map([
-      ['e1', { points: [{ x: 0, y: 0 }, { x: 100, y: 0 }], sourceAnchor: {}, targetAnchor: {} }],
-    ]);
-    renderEdges(g, ir, routed);
-    const occlusion = g.children[0].querySelector('rect.edge-label-occlusion');
-    // padX=4 padY=1, bbox.width = "AB".length * 7 = 14, height = 14
-    assert.equal(Number(occlusion.getAttribute('width')),  14 + 8);
-    assert.equal(Number(occlusion.getAttribute('height')), 14 + 2);
+    const routed = new Map([['e1', { points: [{ x: 0, y: 0 }, { x: 100, y: 0 }], sourceAnchor: {}, targetAnchor: {} }]]);
+    const box = { x: 40, y: 200, width: 20, height: 14 };
+    renderEdges(g, ir, routed, { labels: new Map([['e1', box]]) });
+    const text = g.children[0].querySelector('text.edge-label'), occlusion = g.children[0].querySelector('rect.edge-label-occlusion');
+    const num = (el, ...keys) => keys.map((k) => Number(el.getAttribute(k)));
+    assert.equal(num(text, 'x')[0], 50);
+    assert.ok(num(text, 'y')[0] > 207 && num(text, 'y')[0] < 214, 'linha de base entre o centro e o pé da caixa');
+    assert.deepEqual(num(occlusion, 'x', 'y', 'width', 'height'), [36, 199, 28, 16]);
     assert.notEqual(occlusion.style.display, 'none');
+  });
+
+  test('sem lugar dado pelo motor, o texto fica no meio da linha, na escala dela', () => {
+    const g = makeG();
+    const ir = { edges: [{ id: 'e1', source: 'a', target: 'b', label: 'AB', layers: [] }] };
+    const routed = new Map([['e1', { points: [{ x: 0, y: 50 }, { x: 100, y: 50 }], sourceAnchor: {}, targetAnchor: {} }]]);
+    const size = (k) => {
+      renderEdges(g, ir, routed, { scaleOf: () => k });
+      const o = g.children[0].querySelector('rect.edge-label-occlusion'), [x, y, w, h] = ['x', 'y', 'width', 'height'].map((a) => Number(o.getAttribute(a)));
+      assert.ok(Math.abs(x + w / 2 - 50) < 1e-9 && Math.abs(y + h / 2 - 50) < 1e-9, 'centrado no meio da linha');
+      return [w, h];
+    };
+    const [w, h] = size(1);
+    assert.deepEqual(size(0.5), [w / 2, h / 2]);
+    assert.ok(w > 8 && h > 2);
   });
 
   test('mask cobre o BBox dos pontos da edge + padding', () => {
@@ -155,35 +170,7 @@ describe('renderEdges', () => {
     const w1 = Number(occlusion.getAttribute('width'));
     renderEdges(g, ir2, routed);
     const w2 = Number(occlusion.getAttribute('width'));
-    // "X" = 7px, "XXXXX" = 35px → bbox.width muda → occlusion.width muda.
     assert.ok(w2 > w1, `occlusion width deve crescer (w1=${w1} w2=${w2})`);
-  });
-
-  test('o texto é medido uma vez, e o recorte o acompanha em cada quadro e escala', () => {
-    const g = makeG();
-    const ir = { edges: [{ id: 'e', source: 'a', target: 'b', layers: [], label: 'abc' }] };
-    const at = (x, y) => new Map([['e', { kind: 'line', points: [{ x, y }, { x: x + 100, y }] }]]);
-    renderEdges(g, ir, at(0, 50));
-    const label = g.children[0].querySelector('text.edge-label');
-    const occlusion = g.children[0].querySelector('rect.edge-label-occlusion');
-    // Como no navegador: a caixa sai da âncora e do tamanho da fonte.
-    let measured = 0;
-    label.getBBox = function () {
-      measured += 1;
-      const k = this.style.fontSize ? parseFloat(this.style.fontSize) / 11 : 1;
-      return { x: Number(this.getAttribute('x')) - 10 * k, y: Number(this.getAttribute('y')) - 11 * k, width: 20 * k, height: 14 * k };
-    };
-    const box = () => ['x', 'y', 'width', 'height'].map((a) => Number(occlusion.getAttribute(a)));
-    ir.edges[0].label = 'outro';
-    renderEdges(g, ir, at(0, 50), { zoom: 0.1 });
-    assert.equal(measured, 0, 'texto escondido, longe demais, não se mede');
-    renderEdges(g, ir, at(0, 50));
-    assert.deepEqual(box(), [50 - 10 - 4, 46 - 11 - 1, 28, 16]);
-    renderEdges(g, ir, at(300, 80));
-    assert.deepEqual(box(), [350 - 10 - 4, 76 - 11 - 1, 28, 16]);
-    renderEdges(g, ir, at(300, 80), { scaleOf: () => 0.5 });
-    assert.deepEqual(box(), [350 - 5 - 4, 78 - 5.5 - 1, 18, 9]);
-    assert.equal(measured, 1);
   });
 
   test('re-render com points diferentes atualiza dimensões do mask', () => {

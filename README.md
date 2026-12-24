@@ -603,11 +603,11 @@ fluxograma, arquitetura e máquina de estados; classe UML vem logo depois.
 
 | Família | Precisa de | Situação |
 |---|---|---|
-| Fluxograma | ordem declarada numa região, texto nas arestas | arranjo bom; textos e setas ainda somem sob os nós |
+| Fluxograma | ordem declarada numa região, texto nas arestas | textos à vista; faltam as saídas da decisão, uma de cada lado |
 | Arquitetura, C4, componentes | containers aninhados, arestas que se distinguem | arestas correm pela mesma linha |
-| Máquina de estados | laço, paralelas, texto nas arestas | textos ficam cortados pelos nós |
+| Máquina de estados | laço, paralelas, texto nas arestas | textos à vista; arestas ainda correm pela mesma linha |
 | Classes UML | texto em compartimentos | espera o desenho dos nós compostos |
-| Grafo geral, rede | nós, arestas, desvio de nós | até uns 10 nós; acima disso, arestas ainda passam sobre nós |
+| Grafo geral, rede | nós, arestas, desvio de nós | arestas desviam de nós; muitas ainda se cruzam |
 | Entidade-relacionamento | pé de galinha, texto na aresta | coberta, sem atributos dentro da entidade |
 | Mapa mental, radial | região em anel ou ponto | com regiões |
 | Árvore, organograma, camadas | uma região reta por nível, ordenada | com regiões e ordem |

@@ -77,7 +77,7 @@ describe('warm restart: nó novo não nasce sobre o contorno de container alheio
     const run = (s) => { let e = false; s.on('end', () => { e = true; }); for (let t = 0; !e && t < 3000; t++) s.tick(); return s; };
     const s1 = run(startLayoutV2(buildIR(parse(src)), {}));
     const seedPositions = new Map([...s1.positions, ...s1.containers]);
-    const s2 = startLayoutV2(buildIR(parse(src + '\nzz_new: { label: Z }\n')), { live: { seedPositions, seedAlpha: 0.01 } });
+    const s2 = startLayoutV2(buildIR(parse(src + '\nzz_new: { label: Z }\n')), { live: { seedPositions, seedAlpha: 0.01, textSeeds: s1.textSeeds } });
     const z = s2.positions.get('zz_new');
     for (const [id, r] of s2.containers) {
       const ix = Math.min(z.x + z.width, r.x + r.width) - Math.max(z.x, r.x);

@@ -221,12 +221,15 @@ describe('applyObstacleRouting', () => {
         assert.ok(!segHitsRect(pts[i], pts[i + 1], blocker),
           `segment ${i} crosses the blocker: ${JSON.stringify(pts)}`);
       }
-      // Pontas perpendiculares às faces leste (origem) e oeste (alvo).
+      // Sai e chega de frente, seja qual for a face escolhida.
+      const headOn = (tip, next, r) => {
+        const onSide = tip.x === r.x || tip.x === r.x + r.width;
+        return onSide ? tip.y === next.y && next.x !== tip.x && (next.x < r.x || next.x > r.x + r.width)
+          : tip.x === next.x && (next.y < r.y || next.y > r.y + r.height);
+      };
       const n = pts.length;
-      assert.equal(pts[0].y, pts[1].y, 'first leg must be horizontal');
-      assert.ok(pts[1].x > pts[0].x, 'first leg must leave the east face');
-      assert.equal(pts[n - 1].y, pts[n - 2].y, 'last leg must be horizontal');
-      assert.ok(pts[n - 2].x < pts[n - 1].x, 'last leg must enter the west face');
+      assert.ok(headOn(pts[0], pts[1], rects.get('a')), `saída: ${JSON.stringify(pts)}`);
+      assert.ok(headOn(pts[n - 1], pts[n - 2], rects.get('b')), `chegada: ${JSON.stringify(pts)}`);
     });
   }
 

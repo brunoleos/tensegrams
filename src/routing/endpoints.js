@@ -135,9 +135,9 @@ export function placeEndpoints(ir, routed, rects, opts = {}) {
     if (orthogonal && !re.kind && pts.length === 2 && !loop) {
       const [A, B] = pts;
       const vertical = Math.abs(B.y - A.y) >= Math.abs(B.x - A.x);
-      pts = vertical
-        ? [A, { x: A.x, y: (A.y + B.y) / 2 }, { x: B.x, y: (A.y + B.y) / 2 }, B]
-        : [A, { x: (A.x + B.x) / 2, y: A.y }, { x: (A.x + B.x) / 2, y: B.y }, B];
+      // a dobra fica no meio, ou sob o texto da aresta
+      const { x, y } = re.via || { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 };
+      pts = vertical ? [A, { x: A.x, y }, { x: B.x, y }, B] : [A, { x, y: A.y }, { x, y: B.y }, B];
     }
     paths.set(e.id, pts);
     const k = scaleOf(e);
@@ -417,8 +417,10 @@ export function placeEndpoints(ir, routed, rects, opts = {}) {
         if (!along) next.splice(which === 'start' ? 1 : n - 1, 0, tip);
         continue;
       }
-      // polilinha (desvio): o 1º ponto depois da ponta é um toco; anda junto
-      if (n0 > 2) {
+      // polilinha (desvio): o 1º ponto depois da ponta é um toco; anda junto, a
+      // não ser que seja o texto
+      const onText = re.via && next[nbr].x === re.via.x && next[nbr].y === re.via.y;
+      if (n0 > 2 && !onText) {
         const P0 = E.P0;
         next[nbr] = { x: next[nbr].x + P.x - P0.x, y: next[nbr].y + P.y - P0.y };
       }

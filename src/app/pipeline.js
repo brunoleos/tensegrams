@@ -18,13 +18,9 @@ import { applyLayerFilter, chipLayers } from '../layout/layer-filter.js';
 import { applyCollapseFilter } from '../layout/collapse-filter.js';
 import { projectIR, createBreadcrumb } from '../controls/abstraction.js';
 import { topLevelContainers } from '../controls/drill.js';
-import { applyObstacleRouting } from '../routing/obstacle-route.js';
 import { conflictMessage } from '../layout/conflicts.js';
-import { isLoop, routeLoops } from '../routing/loops.js';
-import { placeEndpoints } from '../routing/endpoints.js';
-import { edgeScaleFn } from '../layout/scale-of.js';
+import { routeAll } from '../routing/route-all.js';
 import { locate, locationText } from './view-location.js';
-import { clipAnchorsToContainerFaces } from '../routing/clip-anchors.js';
 
 // Teto do desvio de arestas por quadro (ms); ver route() em rerender.
 const ROUTE_BUDGET_MS = 12;
@@ -156,6 +152,7 @@ export function createPipeline(deps) {
     let seedAlpha = 0;
     let userPins = null;
     let sceneCenter = null;
+    let textSeeds = null;
     if (currentSession) {
       // Com escala aninhada, as sementes são os retângulos LOCAIS de cada
       // nível (`session.seeds`), não os da tela.
@@ -177,6 +174,7 @@ export function createPipeline(deps) {
       // Nós que o usuário fixou ao soltar continuam fixos depois da edição.
       if (currentSession.userPins && currentSession.userPins.size) userPins = currentSession.userPins;
       sceneCenter = currentSession.sceneCenter || null;
+      textSeeds = currentSession.textSeeds || null;
       currentSession.stop();
     }
 
@@ -193,7 +191,7 @@ export function createPipeline(deps) {
 
     const mergedOpts = { ...configResult.options };
     if (seedPositions && seedPositions.size) {
-      mergedOpts.live = { ...(mergedOpts.live || {}), seedPositions, seedAlpha };
+      mergedOpts.live = { ...(mergedOpts.live || {}), seedPositions, seedAlpha, textSeeds };
       if (sceneCenter) mergedOpts.live.sceneCenter = sceneCenter;
     }
     if (userPins) mergedOpts.live = { ...(mergedOpts.live || {}), userPins };
@@ -210,11 +208,6 @@ export function createPipeline(deps) {
       avoidAllNodes: mergedOpts.collision?.avoidNodes !== false,
       defaultWeight: Number.isFinite(mergedOpts.collision?.weight) ? mergedOpts.collision.weight : undefined,
     });
-    const ancestors = collisionResolver.ancestors;
-    // Laços não passam pelos roteadores nem pelo desvio: não há direção
-    // entre um nó e ele mesmo. São roteados à parte (routing/loops.js).
-    const hasLoops = ir.edges.some(isLoop);
-    const routeIR = hasLoops ? { ...ir, edges: ir.edges.filter((e) => !isLoop(e)) } : ir;
 
     // Sinal de convergência para testes e ferramentas: `running` enquanto o
     // motor anda, `settled` quando ele emite 'end' (repouso).
@@ -225,7 +218,6 @@ export function createPipeline(deps) {
     // a cada quadro enquanto couberem em ROUTE_BUDGET_MS; acima disso,
     // durante o movimento as arestas seguem a rota simples, as pontas não
     // deslizam, e os dois são feitos quando o motor assenta.
-    let lastDetourMs = 0;
     let detourLive = true;
 
     session.on('end', () => {
@@ -248,6 +240,7 @@ export function createPipeline(deps) {
       currentLayout = {
         positions: session.positions,
         containers: session.containers,
+        labels: session.labels || null,
         routedEdges: route(detourLive),
         bounds: session.bounds,
         regions: session.regions,
@@ -257,43 +250,9 @@ export function createPipeline(deps) {
     });
 
     function route(withDetour) {
-      // Edges may legitimately point at CONTAINERS after layer-filter
-      // promotion (onHidden=promote). Routers treat each entry of
-      // `positions` as a rect, so we merge containers into the map.
-      const routingRects = new Map(session.positions);
-      if (session.containers) {
-        for (const [id, rect] of session.containers) routingRects.set(id, rect);
-      }
-      const rawEdges = router.route(routeIR, routingRects, mergedOpts.router || {});
-      // Desvio de obstáculos (A*). Roda antes do recorte, para que pontas
-      // empurradas para dentro de containers alheios sejam corrigidas depois.
-      let detoured = rawEdges;
-      if (withDetour) {
-        const t0 = performance.now();
-        detoured = applyObstacleRouting(routeIR, rawEdges, routingRects, collisionResolver, {
-          nodePad: mergedOpts.collision?.nodePad,
-          scaleOf: edgeScaleFn(ir, session.scales),
-          orthogonal: store.state.routerId === 'orthogonal',
-        });
-        lastDetourMs = performance.now() - t0;
-      }
-      // Single invariant: anchors never end inside a foreign container.
-      const clipped = clipAnchorsToContainerFaces(routeIR, detoured, routingRects, ancestors);
-      const routed = new Map(clipped);
-      if (hasLoops) {
-        const loops = routeLoops(ir, routingRects, { orthogonal: store.state.routerId === 'orthogonal' });
-        for (const [id, re] of loops) routed.set(id, re);
-      }
-      // Por último, as pontas: contorno da forma, ângulo de chegada, toco e
-      // colisor (routing/endpoints.js).
-      const t1 = performance.now();
-      const out = placeEndpoints(ir, routed, routingRects, {
-        router: store.state.routerId,
-        routerOpts: mergedOpts.router || {},
-        scaleOf: edgeScaleFn(ir, session.scales),
-        slide: withDetour,
-      });
-      if (withDetour) detourLive = lastDetourMs + (performance.now() - t1) <= ROUTE_BUDGET_MS;
+      const t0 = performance.now();
+      const out = routeAll(ir, session, { router, config: mergedOpts, resolver: collisionResolver, detour: withDetour });
+      if (withDetour) detourLive = performance.now() - t0 <= ROUTE_BUDGET_MS;
       return out;
     }
   }

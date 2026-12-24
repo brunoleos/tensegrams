@@ -5,7 +5,7 @@
 // bounds/on/tick/update/stop/alpha). É o motor do adapter `live`, o único.
 //
 // Modelo físico:
-//   - corpos = TODOS os nós da IR. O motor resolve UM nível: quem compõe a
+//   - corpos = TODOS os nós da IR e o texto de cada aresta (edge-texts.js). O motor resolve UM nível: quem compõe a
 //     hierarquia é src/layout/nested.js (escala aninhada, spec containers),
 //     que chama este módulo uma vez por container, com os filhos diretos
 //     como corpos simples.
@@ -41,6 +41,7 @@ import {
 } from './region-engine.js';
 import { zoneRef } from '../dsl/regions-ir.js';
 import { findConflicts } from './conflicts.js';
+import { textsOf, createTextBetween, createTextOnLoop } from './edge-texts.js';
 import { LINE, NODE_GAP, CONTAINER_PADDING } from '../dsl/text-metrics.js';
 
 const DEFAULTS = {
@@ -62,6 +63,9 @@ const DEFAULTS = {
   // sub-passo vibra. Medição: bench/layout, ex:+syn:30+syn:100 × 5 seeds (R04).
   collisionK: 0.9,        // Kp do contato de colisão
   collisionPadding: NODE_GAP,
+  // A folga do texto de aresta, em fração da do nó: a do nó já guarda o lugar da
+  // seta, e o texto só precisa não encostar nos outros.
+  textGap: 0.25,
   alphaDecay: 0.012,
   alphaMin: 0.003,
   alphaKick: 0.5,   // reaquecimento de drag/release
@@ -296,6 +300,28 @@ export function startLayoutV2(ir, opts = {}) {
   });
   for (const slot of userPinned) world.data[slot * STRIDE + INV_MASS] = 0;
 
+  // ---- textos das arestas (spec arestas): um corpo cada ----
+  const texts = (ir.texts || textsOf(ir)).filter((t) => idToSlot.has(t.a) && idToSlot.has(t.b));
+  const textPad = cfg.collisionPadding * cfg.textGap;
+  const textSlots = new Map();      // slot → texto
+  const textSeeds = cfg.textSeeds instanceof Map ? cfg.textSeeds : null;
+  {
+    const pairs = new Map();        // textos do mesmo par nascem lado a lado
+    const pairOf = (t) => (t.a < t.b ? `${t.a}\u0000${t.b}` : `${t.b}\u0000${t.a}`);
+    for (const t of texts) { const k = pairOf(t); if (!pairs.has(k)) pairs.set(k, []); pairs.get(k).push(t); }
+    for (const t of texts) {
+      const [ax, ay] = center.get(t.a), [bx, by] = center.get(t.b), mates = pairs.get(pairOf(t));
+      const side = (mates.indexOf(t) - (mates.length - 1) / 2) * (t.width + 2 * textPad);
+      const [x, y] = (warmRestart && textSeeds?.get(t.id)) || [(ax + bx) / 2 + side, (ay + by) / 2];
+      t.slot = addBody(world, { x, y, invMass: 1, halfW: t.width / 2, halfH: t.height / 2, kind: SHAPE.RECT, dof: DOF.FREE2 });
+      textSlots.set(t.slot, t);
+      slotToNode.set(t.slot, { id: `texto:${t.id}`, text: t });
+      originalInvMass.set(t.slot, 1);
+    }
+  }
+  const isText = (slot) => textSlots.has(slot);
+  const padOf = (slot) => (isText(slot) ? textPad : cfg.collisionPadding);
+
   // Split por par dos pesos dos nós (ADR-0021), memoizado por par de ids
   // (pesos são estáticos na sessão). Com um lado imóvel (fixado ou arrasto),
   // força igual e oposta: a massa infinita já decide quem cede.
@@ -394,9 +420,21 @@ export function startLayoutV2(ir, opts = {}) {
 
   const contributors = [createRegionForces({ entries: forceEntries })];
   // `live.collision: false` desliga a separação (nós podem se sobrepor).
+  // O texto não colide com os nós da própria aresta: quem cuida desse vão é a
+  // regra que o mantém entre eles. Dois textos no mesmo tipo de vão se separam
+  // ao longo dele, e não empurrando os nós para longe.
+  const holds = new Map();          // slot do texto → regra que o prende
   if (cfg.collision !== false) {
-    contributors.push(createCollision({ Kp: cfg.collisionK, pad: cfg.collisionPadding, split: pairSplit }));
+    contributors.push(createCollision({
+      Kp: cfg.collisionK, pad: textSlots.size ? padOf : cfg.collisionPadding, split: pairSplit,
+      pairFilter: textSlots.size ? (w, a, b) => !ownText(a, b) && !ownText(b, a) : null,
+      axisOf: textSlots.size ? (a, b) => {
+        const p = holds.get(a)?.axis ?? null, q = holds.get(b)?.axis ?? null;
+        return p === null || p !== q ? null : (p === X ? Y : X);
+      } : null,
+    }));
   }
+  function ownText(t, n) { const x = textSlots.get(t); return !!x && (idToSlot.get(x.a) === n || idToSlot.get(x.b) === n); }
 
   // Campo opt-in: mola de conectividade (Fase 3) entre as pontas de cada
   // aresta do nível.
@@ -438,6 +476,47 @@ export function startLayoutV2(ir, opts = {}) {
       constraints.push(createOrderConstraint({ axis: r.order, groups, pad: cfg.collisionPadding }));
       orderRules.push({ region: r.name, axis: r.order, groups });
     }
+  }
+
+  // O texto fica entre os seus dois nós, ou no canto do laço.
+  {
+    const orderOf = new Map();      // slot → [{ rule, group }]
+    for (const r of orderRules) r.groups.forEach((g, i) => g.forEach((s) => {
+      if (!orderOf.has(s)) orderOf.set(s, []);
+      orderOf.get(s).push({ axis: r.axis, region: r.region, group: i });
+    }));
+    const orderedAxis = (a, b) => {
+      for (const p of orderOf.get(a) || []) for (const q of orderOf.get(b) || []) if (p.region === q.region && p.group !== q.group) return p.axis;
+      return null;
+    };
+    const taken = new Map();        // nó → cantos com laço
+    for (const t of texts) {
+      const a = idToSlot.get(t.a), b = idToSlot.get(t.b);
+      let hold;
+      if (a === b) {
+        if (!taken.has(a)) taken.set(a, new Set());
+        hold = createTextOnLoop({ a, t: t.slot, taken: taken.get(a), busy: (x, y, hw, hh) => {
+          const d = world.data;
+          for (const s of slotToNode.keys()) {
+            if (s === a || s === t.slot) continue;
+            const o = s * STRIDE;
+            if (Math.abs(d[o + X] - x) < d[o + HALF_W] + hw && Math.abs(d[o + Y] - y) < d[o + HALF_H] + hh) return true;
+          }
+          return false;
+        } });
+      } else {
+        hold = createTextBetween({ a, b, t: t.slot, gap: cfg.collisionPadding + textPad, axis: orderedAxis(a, b), share: moveShare, push: cfg.collision !== false });
+      }
+      holds.set(t.slot, hold);
+      constraints.push(hold);
+    }
+    if (holds.size) contributors.push({ apply(w, ctx) { for (const h of holds.values()) h.pull(w, ctx?.alpha ?? 1); } });
+  }
+  // Quem anda quando dois corpos têm de se afastar: só os que podem.
+  function moveShare(a, b) {
+    const d = world.data, ma = d[a * STRIDE + INV_MASS] !== 0, mb = d[b * STRIDE + INV_MASS] !== 0;
+    if (ma && mb) return pairSplit(a, b);
+    return [ma ? 1 : 0, mb ? 1 : 0];
   }
 
   const solver = createSolver(
@@ -485,11 +564,19 @@ export function startLayoutV2(ir, opts = {}) {
     };
     for (const p of positions.values()) merge(p.x, p.y, p.width, p.height);
     for (const c of containers.values()) merge(c.x, c.y, c.width, c.height);
+    const labels = new Map();
+    for (const [slot, t] of textSlots) {
+      const o = slot * STRIDE;
+      const r = { x: d[o + X] - d[o + HALF_W], y: d[o + Y] - d[o + HALF_H], width: t.width, height: t.height };
+      labels.set(t.id, r);
+      merge(r.x, r.y, r.width, r.height);
+    }
     const bounds = Number.isFinite(minX)
       ? { x: minX, y: minY, width: maxX - minX, height: maxY - minY }
       : { x: 0, y: 0, width: 0, height: 0 };
     session.positions = positions;
     session.containers = containers;
+    session.labels = labels;
     session.bounds = bounds;
   }
 
@@ -565,6 +652,8 @@ export function startLayoutV2(ir, opts = {}) {
     },
     positions: new Map(),
     containers: new Map(),
+    // Caixa do texto de cada aresta (id da aresta → rect).
+    labels: new Map(),
     bounds: { x: 0, y: 0, width: 0, height: 0 },
     on(ev, cb) { listeners[ev].add(cb); return () => listeners[ev].delete(cb); },
     update(patch) {
@@ -589,7 +678,8 @@ export function startLayoutV2(ir, opts = {}) {
         if (cfg.interactionMode === 'frozen') {
           // congela todos os outros móveis no lugar
           for (const slot of originalInvMass.keys()) {
-            if (active.has(slot)) continue;
+            // o texto acompanha a sua aresta também durante o arrasto
+            if (active.has(slot) || isText(slot)) continue;
             world.data[slot * STRIDE + INV_MASS] = 0;
           }
         }
@@ -635,6 +725,12 @@ export function startLayoutV2(ir, opts = {}) {
         const r = session.positions.get(id) || session.containers.get(id);
         if (r) out.set(id, { x: r.x, y: r.y });
       }
+      return out;
+    },
+    // Centro do texto de cada aresta, para a próxima sessão numa edição.
+    get textSeeds() {
+      const out = new Map();
+      for (const [slot, t] of textSlots) out.set(t.id, [world.data[slot * STRIDE + X], world.data[slot * STRIDE + Y]]);
       return out;
     },
     // Observáveis de movimento do último tick (px/tick e ½·Σ m·v²).

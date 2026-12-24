@@ -37,6 +37,11 @@ export function createCollision(opts = {}) {
   const pad = opts.pad ?? 0;
   const pairFilter = opts.pairFilter ?? null;
   const split = opts.split ?? null;
+  // Folga por corpo: um número para todos, ou uma função do slot.
+  const padOf = typeof pad === 'function' ? pad : () => pad;
+  // Eixo de separação imposto pelo compilador (X ou Y), ou null: o de menor
+  // sobreposição.
+  const axisOf = opts.axisOf ?? null;
 
   function apply(world) {
     const grid = buildGrid(world, { pad });
@@ -52,13 +57,15 @@ export function createCollision(opts = {}) {
       // Contrato = PADDED BBox: `pad` é o gap POR LADO (cada corpo contribui o
       // seu) → separação alvo = 2·pad. A broad-phase (buildGrid) infla cada
       // corpo por `pad`, então é consistente.
-      const sx = data[oa + HALF_W] + data[ob + HALF_W] + 2 * pad;
-      const sy = data[oa + HALF_H] + data[ob + HALF_H] + 2 * pad;
+      const pads = padOf(a) + padOf(b);
+      const sx = data[oa + HALF_W] + data[ob + HALF_W] + pads;
+      const sy = data[oa + HALF_H] + data[ob + HALF_H] + pads;
       const ox = sx - Math.abs(dx);
       const oy = sy - Math.abs(dy);
       if (ox <= 0 || oy <= 0) return; // separados
 
-      const axisX = ox < oy;
+      const forced = axisOf ? axisOf(a, b) : null;
+      const axisX = forced === null ? ox < oy : forced === X;
       const f = Kp * (axisX ? ox : oy);
       let fa = f, fb = f;
       if (split) { const sp = split(a, b); fa = 2 * f * sp[0]; fb = 2 * f * sp[1]; }

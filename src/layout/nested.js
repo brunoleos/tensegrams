@@ -18,6 +18,7 @@
 //   scales    Map<id, escala do nível em que o nó vive> (1 na raiz)
 //   seeds     Map<id, rect LOCAL> — o que o pipeline devolve em
 //             `live.seedPositions` na próxima sessão (warm start por nível)
+//   labels    Map<id da aresta, caixa do texto>; textSeeds, o centro LOCAL
 //   userPins  Map<id, {x, y} LOCAL>; sceneCenter  Map<nível, [x, y]>
 //
 // `drag` chega em coordenadas da raiz e é convertido para o nível do nó.
@@ -25,7 +26,7 @@
 // (senão o conteúdo se reescalaria debaixo do cursor).
 
 import { startLayoutV2 } from './compile-world.js';
-import { CONTAINER_HEADER, CONTAINER_PADDING } from '../dsl/text-metrics.js';
+import { CONTAINER_HEADER, CONTAINER_PADDING, edgeTextSize } from '../dsl/text-metrics.js';
 
 export const HEADER = CONTAINER_HEADER; // altura do cabeçalho do container (unidades do nível dele)
 export const DEFAULT_PADDING = CONTAINER_PADDING;
@@ -98,7 +99,18 @@ export function startNested(ir, opts = {}) {
       if (anchor.node && anchor.node === key) anchor = { container: true };
       regs.set(r.name, anchor === r.anchor ? r : { ...r, anchor });
     }
-    return { ...ir, nodes, edges, regions: regs };
+    // O texto vive onde a aresta vive: no nível em que as duas pontas são corpos
+    // diferentes. (Entre um container e o que está nele não há esse nível: o
+    // texto fica no meio da linha.)
+    const texts = [];
+    for (const e of ir.edges) {
+      if (!e.label) continue;
+      const loop = e.source === e.target;
+      const a = unitAt(e.source, key), b = unitAt(e.target, key);
+      if (!a || !b || (loop ? a !== e.source : a === b)) continue;
+      texts.push({ id: e.id, a, b, ...edgeTextSize(e.label) });
+    }
+    return { ...ir, nodes, edges, texts, regions: regs };
   }
 
   // ---- uma sessão do motor por nível ----
@@ -172,12 +184,15 @@ export function startNested(ir, opts = {}) {
   }
 
   function commit() {
-    const positions = new Map(), containers = new Map(), scales = new Map();
+    const positions = new Map(), containers = new Map(), scales = new Map(), labels = new Map();
     T.clear();
     T.set(ROOT, { s: 1, ox: 0, oy: 0, cx: 0, cy: 0, f: 1 });
     for (const key of levels) {
       const t = T.get(key);
       if (!t) continue;
+      for (const [id, r] of subs.get(key).labels) {
+        labels.set(id, { x: t.ox + (r.x - t.cx) * t.s, y: t.oy + (r.y - t.cy) * t.s, width: r.width * t.s, height: r.height * t.s });
+      }
       for (const n of childrenOf.get(key) || []) {
         const r = localRect(key, n.id);
         if (!r) continue;
@@ -194,6 +209,7 @@ export function startNested(ir, opts = {}) {
     session.positions = positions;
     session.containers = containers;
     session.scales = scales;
+    session.labels = labels;
     session.bounds = subs.get(ROOT).bounds;
   }
 
@@ -231,7 +247,7 @@ export function startNested(ir, opts = {}) {
   };
 
   const session = {
-    positions: new Map(), containers: new Map(), scales: new Map(),
+    positions: new Map(), containers: new Map(), scales: new Map(), labels: new Map(),
     bounds: { x: 0, y: 0, width: 0, height: 0 },
     on(ev, cb) { listeners[ev].add(cb); return () => listeners[ev].delete(cb); },
     update(patch) {
@@ -279,6 +295,7 @@ export function startNested(ir, opts = {}) {
     // Estado de sessão para a próxima (edição da DSL): tudo em coordenadas
     // LOCAIS do nível de cada nó.
     get seeds() { return merged((s) => [...s.positions, ...s.containers]); },
+    get textSeeds() { return merged((s) => s.textSeeds); },
     get userPins() { return merged((s) => s.userPins); },
     get sceneCenter() { return new Map([...subs].map(([key, s]) => [key, s.sceneCenter])); },
     // Regras que não valem agora, de todos os níveis (layout/conflicts.js).

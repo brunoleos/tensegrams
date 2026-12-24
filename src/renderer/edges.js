@@ -1,20 +1,23 @@
 import { ensureEl, createSvgEl, setStrokeWidth } from './ensure-el.js';
 import { markerUrl } from './edge-end-styles.js';
 import { midPoint } from '../routing/geometry.js';
+import { edgeTextSize } from '../dsl/text-metrics.js';
 
 const DEFAULT_THICKNESS = 1.5; // o mesmo de `.edge-path` no style.css
 const LABEL_FONT = 11;         // o mesmo de `.edge-label`
+const BASELINE = 0.35 * LABEL_FONT; // do centro do texto à linha de base
+const PAD_X = 4, PAD_Y = 1;    // entre o texto e o recorte da linha
 const FAR_EDGE_LABEL = 0.4;    // abaixo disso na tela (zoom × escala), o texto some
 
 // `opts.cornerRadius`: raio dos cantos de polilinhas (ortogonal/reta com
 // desvio); 0 = canto vivo.
+// `opts.labels`: a caixa do texto de cada aresta, posta pelo motor.
 export function renderEdges(group, ir, routedEdges, opts = {}) {
   const cornerRadius = Math.max(0, Number(opts.cornerRadius) || 0);
   // Escala do subdiagrama em que cada aresta vive (spec containers) e zoom da câmera.
   const scaleOf = typeof opts.scaleOf === 'function' ? opts.scaleOf : null;
   const zoom = Number.isFinite(opts.zoom) ? opts.zoom : 1;
   const alive = new Set();
-  const texts = [];
   for (const e of ir.edges) {
     const re = routedEdges.get(e.id);
     if (!re) continue;
@@ -48,14 +51,20 @@ export function renderEdges(group, ir, routedEdges, opts = {}) {
     // total — path com mask=url(...) some por completo.
     sizeMask(mask, maskFill, geometryPoints(re));
     if (e.label) {
-      const mid = midPoint(re.points);
-      const x = mid.x, y = mid.y - 4 * k;
-      label.setAttribute('x', x);
-      label.setAttribute('y', y);
+      // O texto é um corpo do motor, e a linha passa pelo centro dele. Sem corpo
+      // (entre um container e um membro dele), fica no meio da linha.
+      const box = opts.labels?.get(e.id) || boxAt(midPoint(re.points), e.label, k);
+      label.setAttribute('x', box.x + box.width / 2);
+      label.setAttribute('y', box.y + box.height / 2 + BASELINE * k);
       if (label.style) label.style.fontSize = k === 1 ? '' : `${LABEL_FONT * k}px`;
       if (label.textContent !== e.label) label.textContent = e.label;
       label.style.display = '';
-      texts.push({ label, occlusion, text: e.label, x, y, k, far });
+      // O texto perfura a aresta por baixo dele: o rect preto da <mask>.
+      occlusion.style.display = '';
+      occlusion.setAttribute('x', box.x - PAD_X * k);
+      occlusion.setAttribute('y', box.y - PAD_Y * k);
+      occlusion.setAttribute('width', box.width + 2 * PAD_X * k);
+      occlusion.setAttribute('height', box.height + 2 * PAD_Y * k);
     } else {
       label.style.display = 'none';
       // Sem label → occlusion oculto; mask é pass-through (só o
@@ -63,36 +72,14 @@ export function renderEdges(group, ir, routedEdges, opts = {}) {
       occlusion.style.display = 'none';
     }
   }
-  // O texto perfura a aresta por baixo dele: o rect preto da <mask>. Primeiro
-  // se medem todos, depois se escreve: intercalar refaz o layout a cada um.
-  const boxes = texts.map(labelBox);
-  texts.forEach(({ occlusion, x, y, k }, i) => {
-    const box = boxes[i], padX = 4, padY = 1;
-    occlusion.style.display = box ? '' : 'none';
-    if (!box) return;
-    occlusion.setAttribute('x', x + box.x * k - padX);
-    occlusion.setAttribute('y', y + box.y * k - padY);
-    occlusion.setAttribute('width',  box.width  * k + padX * 2);
-    occlusion.setAttribute('height', box.height * k + padY * 2);
-  });
   for (const child of Array.from(group.children)) {
     if (!alive.has(child.dataset.id)) child.remove();
   }
 }
 
-// Caixa do texto em relação à sua âncora, na escala 1. Medida uma vez por
-// texto: `getBBox` obriga o navegador a refazer o layout da página, e medir
-// cada texto a cada quadro derrubava um diagrama de 11 nós para 10 quadros por
-// segundo. Texto escondido, longe demais, não tem o que medir.
-const labelBoxes = new WeakMap();
-function labelBox({ label, text, x, y, k, far }) {
-  const known = labelBoxes.get(label);
-  if (known && known.text === text) return known;
-  if (far || typeof label.getBBox !== 'function') return null;
-  const b = label.getBBox();
-  const box = { text, x: (b.x - x) / k, y: (b.y - y) / k, width: b.width / k, height: b.height / k };
-  labelBoxes.set(label, box);
-  return box;
+function boxAt(p, text, k) {
+  const { width, height } = edgeTextSize(text);
+  return { x: p.x - (width * k) / 2, y: p.y - (height * k) / 2, width: width * k, height: height * k };
 }
 
 function ensureEdgeEl(group, edge) {

@@ -14,7 +14,7 @@
 
 // Cantos em ordem fixa de desempate: (sx, sy) = direção do canto a partir
 // do centro do nó (y cresce para baixo).
-const CORNERS = [
+export const LOOP_CORNERS = [
   { id: 'ne', sx: 1, sy: -1 },
   { id: 'se', sx: 1, sy: 1 },
   { id: 'sw', sx: -1, sy: 1 },
@@ -25,6 +25,9 @@ const FOOT = 0.35;  // distância do pé do laço ao canto, em fração do menor
 const REACH = 0.6;  // quanto o laço se afasta do nó, idem
 const RING = 0.6;   // crescimento por anel (a cada 4 laços no mesmo nó)
 
+// Distância do nó ao trecho de fora do laço, para um nó de lados w e h.
+export const loopReach = (w, h) => Math.min(w, h) * REACH;
+
 export function isLoop(e) {
   return e.source === e.target;
 }
@@ -33,7 +36,8 @@ export function isLoop(e) {
 // retângulo em `rects`. `orthogonal`: polilinha de cantos retos (sem
 // `kind`, como as do roteador ortogonal; o renderer arredonda os cantos com
 // `router.cornerRadius`); senão, spline suave pelos mesmos pontos.
-export function routeLoops(ir, rects, { orthogonal = false } = {}) {
+// O laço com texto usa o canto onde o motor pôs o texto (`labels`).
+export function routeLoops(ir, rects, { orthogonal = false, labels = new Map() } = {}) {
   const out = new Map();
   const loopsOf = new Map(); // nó → arestas-laço, na ordem de declaração
   for (const e of ir.edges) {
@@ -45,9 +49,18 @@ export function routeLoops(ir, rects, { orthogonal = false } = {}) {
 
   for (const [id, loops] of loopsOf) {
     const r = rects.get(id);
-    const corners = cornersByFreedom(id, r, ir, rects);
-    loops.forEach((e, k) => {
-      const c = corners[k % corners.length];
+    const cornerOfText = (e) => {
+      const l = labels.get(e.id);
+      if (!l) return null;
+      const right = l.x + l.width / 2 >= r.x + r.width / 2, below = l.y + l.height / 2 >= r.y + r.height / 2;
+      return LOOP_CORNERS.find((c) => (c.sx > 0) === right && (c.sy > 0) === below);
+    };
+    const taken = new Set(loops.map(cornerOfText).filter(Boolean));
+    const corners = cornersByFreedom(id, r, ir, rects).sort((a, b) => taken.has(a) - taken.has(b));
+    let next = 0;
+    loops.forEach((e) => {
+      const own = cornerOfText(e), k = own ? 0 : next++;
+      const c = own || corners[k % corners.length];
       const ring = Math.floor(k / corners.length);
       out.set(e.id, loopRoute(r, c, ring, orthogonal));
     });
@@ -61,14 +74,14 @@ export function routeLoops(ir, rects, { orthogonal = false } = {}) {
 // lado daquele canto.
 function cornersByFreedom(id, r, ir, rects) {
   const cx = r.x + r.width / 2, cy = r.y + r.height / 2;
-  const used = new Map(CORNERS.map((c) => [c.id, 0]));
+  const used = new Map(LOOP_CORNERS.map((c) => [c.id, 0]));
   for (const e of ir.edges) {
     if (isLoop(e)) continue;
     const other = e.source === id ? e.target : e.target === id ? e.source : null;
     const o = other != null ? rects.get(other) : null;
     if (!o) continue;
     const dx = o.x + o.width / 2 - cx, dy = o.y + o.height / 2 - cy;
-    for (const c of CORNERS) {
+    for (const c of LOOP_CORNERS) {
       // o vizinho "ocupa" os cantos do lado dele (meio-plano), mais o do
       // quadrante exato
       if (dx * c.sx > 0) used.set(c.id, used.get(c.id) + 1);
@@ -83,7 +96,7 @@ function cornersByFreedom(id, r, ir, rects) {
     }
     return 0;
   };
-  return CORNERS
+  return LOOP_CORNERS
     .map((c, i) => ({ c, i, b: blocked(c), n: used.get(c.id) }))
     .sort((a, b) => a.b - b.b || a.n - b.n || a.i - b.i)
     .map((x) => x.c);
