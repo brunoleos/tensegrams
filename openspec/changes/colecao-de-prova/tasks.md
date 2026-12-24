@@ -8,13 +8,13 @@
 
 ## 2. Script da prova
 
-- [ ] 2.1 Desenhar uma descrição do zero no app, guardar a imagem e a versão, e conferir com um exemplo do app
-- [ ] 2.2 Barrar nó ou texto encoberto e aresta sobre nó alheio, com um teste para cada caso que falhe sem a checagem
-- [ ] 2.3 Medir trecho em comum, cruzamentos e menor ângulo, e contar o custo da descrição, com testes sobre cenas de resultado conhecido
+- [x] 2.1 Desenhar uma descrição do zero no app, guardar a imagem e a versão, e conferir as checagens contra as doze imagens
+- [x] 2.2 Barrar nó ou texto encoberto e aresta sobre nó alheio, com um teste para cada caso que falhe sem a checagem
+- [x] 2.3 Medir trecho em comum, cruzamentos e menor ângulo, e contar o custo da descrição, com testes sobre cenas de resultado conhecido
 
 ## 3. Linha de base
 
-- [ ] 3.1 Escrever as doze descrições, conferi-las contra P7 e P8 e rodar a prova na versão de hoje
+- [x] 3.1 Escrever as doze descrições, conferi-las contra P7 e P8 e rodar a prova na versão de hoje
 - [ ] 3.2 O autor dá o veredito dos que passarem pelas máquinas; conferir que o placar inicial está gravado
 
 ## 4. Push

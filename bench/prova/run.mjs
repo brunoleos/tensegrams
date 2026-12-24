@@ -1,6 +1,7 @@
 // Roda a prova (spec prova): desenha cada descrição da coleção no app, do
 // zero, com a configuração padrão e o estilo ortogonal; guarda a imagem, barra
-// o que é objetivo, mede o resto e conta o custo.
+// o que é objetivo, mede o resto e conta o custo. O veredito é do autor, em
+// placar.md.
 //
 //   node bench/prova/run.mjs [--only F1,E2] [--out pasta]
 //
@@ -124,7 +125,7 @@ async function one(id) {
   results.push({
     id, familia: original.familia, titulo: original.titulo, versao: version + (dirty ? ' (com mudanças sem commit)' : ''),
     descricaoInfiel: wrong, barrado: [...(d.settled ? [] : [`não assentou em ${WAIT / 1000} s`]), ...d.errors.map((e) => `erro na página: ${e}`), ...missing, ...a.barrado],
-    medidas: { ...a.medidas, textosEscondidos: d.hidden, menorEscala: Number(d.minScale.toPrecision(2)) }, custo: cost(parsed), veredito: null, segundos: Math.round(d.seconds * 10) / 10,
+    medidas: { ...a.medidas, textosEscondidos: d.hidden, menorEscala: Number(d.minScale.toPrecision(2)) }, custo: cost(parsed), segundos: Math.round(d.seconds * 10) / 10,
   });
 }
 // Dois por vez: o navegador é compartilhado com outros usos da máquina.

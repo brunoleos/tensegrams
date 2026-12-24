@@ -4,15 +4,17 @@ Lista única, em ordem de prioridade. Pergunta respondida vira decisão num chan
 
 ## Espera o autor
 
-1. **Aprovar o que quebra em `legivel-primeiro`**, com três propostas do agente: folga de 1,5 linha, texto do laço como corpo, e tamanho de container automático que não se cita de fora.
-2. **Desenho dos nós compostos**, para a classe UML. O autor disse que vai propor. Pergunta que ele precisa responder: o compartimento é um nó, que recebe aresta, ou só texto dividido? Recomendação: só texto na primeira versão.
-3. **Fechar a pergunta do público do pacote de depuração?** Recomendação: fechar. A parte de produto está congelada.
-4. **Confirmar o orçamento do deslizamento das pontas?** Já está no app: quando o quadro estoura 12 ms, as pontas só deslizam depois que o motor assenta. Recomendação: sim.
-5. **O que é erro e o que é aviso?** Recomendação: erro quando um trecho ficou fora do desenho; aviso quando ele vale com outro valor.
+1. **Dar o veredito de E3 e F5**, os dois que passaram pelas máquinas ([placar](../bench/prova/placar.md)).
+2. **Texto que some no primeiro desenho barra o diagrama?** Dentro de um container encolhido, os nós saem sem texto: 11 em F5 e 15 em A1. Hoje a prova só conta. Recomendação: barrar.
+3. **Aprovar o que quebra em `legivel-primeiro`**, com três propostas do agente: folga de 1,5 linha, texto do laço como corpo, e tamanho de container automático que não se cita de fora.
+4. **Desenho dos nós compostos**, para a classe UML. O autor disse que vai propor. Pergunta que ele precisa responder: o compartimento é um nó, que recebe aresta, ou só texto dividido? Recomendação: só texto na primeira versão.
+5. **Fechar a pergunta do público do pacote de depuração?** Recomendação: fechar. A parte de produto está congelada.
+6. **Confirmar o orçamento do deslizamento das pontas?** Já está no app: quando o quadro estoura 12 ms, as pontas só deslizam depois que o motor assenta. Recomendação: sim.
+7. **O que é erro e o que é aviso?** Recomendação: erro quando um trecho ficou fora do desenho; aviso quando ele vale com outro valor.
 
 ## Próximos changes, em ordem
 
-1. `colecao-de-prova`: escrito. Dá a linha de base antes de qualquer mudança no motor.
+1. `colecao-de-prova`: feito, à espera dos primeiros vereditos.
 2. `legivel-primeiro`: escrito.
 3. `concurso-de-roteamento`: protótipos fora do produto, julgados pelo autor em imagens lado a lado.
    - Ideias escolhidas pelo autor: Manhattan com pistas; reto com uma dobra livre e ângulo mínimo de cruzamento; curvo com pistas; containers com porta e filhos virados para fora.

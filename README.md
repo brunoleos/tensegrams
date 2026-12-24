@@ -338,6 +338,7 @@ O renderer faz **culling por viewport** (só desenha elementos dentro do retâng
 ├── tests/                   # node --test (Node 22+) — espelha a árvore de src/
 ├── e2e/                     # Playwright: bootstrap, temas, roteadores, regiões, import/export, …
 ├── e2e-prod/                # smoke visual contra o deploy publicado
+├── bench/prova/             # a prova: doze diagramas reais, julgados pelo autor
 ├── bench/layout/            # bancada headless de layout (métricas, seeds, layouts externos)
 └── dist/                    # (gitignored) saída de `npm run build` — é o que vai pro Pages
 ```
@@ -366,6 +367,8 @@ Leva uns minutos e roda no CI a cada push: o site só é publicado se passar. Do
 ```bash
 npx playwright test --config=playwright.config.prod.js
 ```
+
+**A prova (`bench/prova`):** desenha os doze diagramas reais da coleção, barra o que é objetivo e mede o resto, com `node bench/prova/run.mjs`. O veredito é do autor, em [bench/prova/placar.md](bench/prova/placar.md).
 
 **Bancada de layout (`bench/layout`):** roda os layouts do app e layouts externos sobre os mesmos cenários e mede colisão, contenção, cruzamentos, determinismo, assentamento e estabilidade do mapa mental. Não é gate de CI; um teste de fumaça em `tests/bench` garante que ela segue rodando. Detalhes em [bench/layout/README.md](bench/layout/README.md).
 
