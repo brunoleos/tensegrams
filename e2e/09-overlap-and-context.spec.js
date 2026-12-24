@@ -26,7 +26,7 @@ test.describe('comprimento da config sem referência (P8)', () => {
   });
 });
 
-test.describe('sobreposição no app (ESPECIFICACAO S1–S3)', () => {
+test.describe('sobreposição no app (spec sobreposicao)', () => {
   test('by default a foreign leaf is pushed out of a container', async ({ page }) => {
     await gotoFresh(page);
     await setDSL(page, `

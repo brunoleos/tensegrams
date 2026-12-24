@@ -1,5 +1,5 @@
 // Temperatura (alpha) do reinício do motor depois de uma edição, de um filtro
-// de camadas ou de um colapso (docs/DECISOES.md, M3 e F-0006).
+// de camadas ou de um colapso (spec posicionamento).
 //
 // - Sessão ainda em movimento: passa o calor que tem (a edição continua o
 //   movimento em vez de recomeçar).

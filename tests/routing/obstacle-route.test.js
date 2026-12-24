@@ -4,7 +4,7 @@ import { applyObstacleRouting, hananRoute } from '../../src/routing/obstacle-rou
 import { buildCollisionResolver } from '../../src/layout/collision.js';
 
 // Nó e aresta da IR; `overlap` (camadas de sobreposição) opcional. Arestas desviam de todo nó que não é ponta (resolver com
-// avoidAllNodes, como no app; docs/ESPECIFICACAO.md S4).
+// avoidAllNodes, como no app; spec desvio-de-nos).
 function node(id, { overlap = [], ...extra } = {}) {
   return { id, hasChildren: false, overlap: new Set(overlap), ...extra };
 }
@@ -362,7 +362,7 @@ describe('applyObstacleRouting — só desvia do que está NO segmento', () => {
   });
 });
 
-describe('M4 — padrão do app (avoidAllNodes): aresta desvia de nó que não é ponta', () => {
+describe('padrão do app (avoidAllNodes): aresta desvia de nó que não é ponta', () => {
   // Três nós alinhados, sem nenhuma layer: a — m — b, aresta a–b.
   const ir = mkIr([node('a'), node('m'), node('b')], [edge('e', 'a', 'b')]);
   const rects = new Map([

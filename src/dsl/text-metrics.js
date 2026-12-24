@@ -1,4 +1,4 @@
-// Medida de texto para o tamanho automático do nó (ESPECIFICACAO P8, N3).
+// Medida de texto para o tamanho automático do nó (spec medidas).
 //
 // A unidade do diagrama é a espessura da borda mais fina; `LINE` é a altura
 // de uma linha de texto nessa unidade (o tema decide a razão texto/borda).
@@ -60,7 +60,7 @@ export function autoNodeSize(label, shape = 'rect', sides) {
   const lines = String(label ?? '').split('\n');
   let tw = 0;
   for (const l of lines) tw = Math.max(tw, textWidth(l));
-  // Forma (N2): a caixa cresce até o texto, com meia linha de margem, caber
+  // Forma (spec nos): a caixa cresce até o texto, com meia linha de margem, caber
   // dentro do contorno. Círculo é quadrado: o diâmetro é a diagonal do texto.
   if (shape && shape !== 'rect' && SHAPES.includes(shape)) {
     const w0 = tw + LINE, h0 = lines.length * LINE + LINE;
@@ -77,7 +77,7 @@ export function autoNodeSize(label, shape = 'rect', sides) {
 }
 
 // Tamanho automático de um container com filhos, no diagrama de cima
-// (ESPECIFICACAO P10): depende só de QUANTOS filhos diretos ele tem, nunca
+// (spec containers): depende só de QUANTOS filhos diretos ele tem, nunca
 // de onde eles estão — o conteúdo é reduzido para caber. Cresce com a raiz
 // do número de filhos, proporção 5:3 mais o cabeçalho, e nunca é mais
 // estreito que o título.

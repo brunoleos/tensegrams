@@ -293,7 +293,7 @@ queue:   { label: Queue }
     assert.equal(hit, null, hit ? `still overlapping: ${JSON.stringify(hit)}` : '');
   });
 
-  // S3: nós com uma camada de sobreposição em comum podem se sobrepor.
+  // Nós com uma camada de sobreposição em comum podem se sobrepor.
   test('nodes sharing an overlap layer are free to overlap', () => {
     const ir = pinnedIR(`
 connections:
@@ -312,7 +312,7 @@ b: { label: B, overlap: [o] }
     assert.equal(overlaps(session.positions.get('a'), session.positions.get('hub')), true);
   });
 
-  // S1: sem declarar nada, ninguém se sobrepõe.
+  // Sem declarar nada, ninguém se sobrepõe.
   test('by default (no overlap layer) nodes never overlap', () => {
     const ir = pinnedIR(`
 connections:
@@ -331,7 +331,7 @@ b: { label: B }
     }
   });
 
-  // S3: camada em comum libera só entre os membros; quem está fora continua
+  // Camada em comum libera só entre os membros; quem está fora continua
   // separado deles.
   test('an overlap layer frees only its members, not outsiders', () => {
     const ir = pinnedIR(`
@@ -395,7 +395,7 @@ b: { label: B }
     const ia = inflate(a), ib = inflate(b);
     const gapX = Math.max(ib.x - (ia.x + ia.width), ia.x - (ib.x + ib.width));
     const gapY = Math.max(ib.y - (ia.y + ia.height), ia.y - (ib.y + ib.height));
-    // Contato P puro (docs/DECISOES.md): a zona de folga pode ceder alguns
+    // Contato P puro (ADR-0011): a zona de folga pode ceder alguns
     // décimos de pixel no repouso; o retângulo real nunca se sobrepõe.
     assert.ok(Math.max(gapX, gapY) >= -1,
       `padded BBoxes overlap (gapX=${gapX}, gapY=${gapY}): a@(${a.x},${a.y}) b@(${b.x},${b.y})`);
@@ -434,7 +434,7 @@ loose: { label: L }
   });
 
   test('os filhos ficam dentro do container, e ele não sai de onde nasceu', () => {
-    // Escala aninhada (P10): o container é um corpo no diagrama de cima; o
+    // Escala aninhada (spec containers): o container é um corpo no diagrama de cima; o
     // que acontece dentro dele não o move.
     const ir = pinnedIR(`
 box: { label: box }

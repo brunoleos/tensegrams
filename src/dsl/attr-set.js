@@ -9,7 +9,7 @@ export const OPTION_KEYS = new Set([
 
 export const NODE_ATTRS = new Set([
   'label',
-  'detail',      // texto extra, visível só de perto (ESPECIFICACAO N6)
+  'detail',      // texto extra, visível só de perto (spec nos)
   'parent',
   'viewLayers',
   'overlap',     // camadas de sobreposição: nós com camada em comum podem se sobrepor
@@ -17,9 +17,9 @@ export const NODE_ATTRS = new Set([
   'size',        // [largura, altura] | auto — número, expressão ou auto por dimensão (P8)
   'padding',
   'border',      // espessura da borda, em unidades (1 = a mais fina)
-  'region',      // nome, lista de nomes ou região anônima (ESPECIFICACAO 6)
+  'region',      // nome, lista de nomes ou região anônima (spec regioes)
   'order',       // posição numa região ordenável
-  'shape',       // 'rect' (default) | 'circle' | 'diamond' | 'polygon' | 'star' (ESPECIFICACAO N2)
+  'shape',       // 'rect' (default) | 'circle' | 'diamond' | 'polygon' | 'star' (spec nos)
   'sides',       // lados do polygon (6) ou pontas da star (5)
 ]);
 

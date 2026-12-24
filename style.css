@@ -864,7 +864,7 @@ textarea#config-editor.editor-input::selection {
 }
 
 .edge { color: var(--edge); }
-/* Regiões com draw: true (ESPECIFICACAO 6): fundo, tracejadas. */
+/* Regiões com draw: true (spec regioes): fundo, tracejadas. */
 .regions .region-shape {
   fill: none;
   stroke: var(--accent);

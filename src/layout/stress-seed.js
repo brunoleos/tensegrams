@@ -3,7 +3,7 @@
 // Nós ligados nascem perto e o layout de partida já reflete a topologia: na
 // bancada, cortou 43% dos cruzamentos (syn:30 e syn:100, 3 seeds) sem custo
 // de estabilidade, contra 13–37% de molas fortes que desestabilizam
-// (docs/DECISOES.md, bake-off). A hierarquia entra como aresta filho→pai
+// (change arquivado bakeoff-das-arestas). A hierarquia entra como aresta filho→pai
 // (irmãos ficam a 2 saltos), então containers também nascem agrupados.
 //
 // Determinística e independente da ordem do YAML: parte das posições de

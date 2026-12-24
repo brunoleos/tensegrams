@@ -1,6 +1,6 @@
 // Notação de teste para "nó fixado na sessão": um comentário `# @x,y` na
 // linha do nó (ou numa linha do seu bloco) dá o CENTRO onde ele fica fixo.
-// A descrição não tem posição absoluta (ESPECIFICACAO P7); fixar é estado de
+// A descrição não tem posição absoluta (P7, spec premissas); fixar é estado de
 // sessão (o mesmo `userPins` do Shift + arrasto), e é assim que os testes
 // montam uma geometria exata.
 //

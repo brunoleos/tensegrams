@@ -3,7 +3,7 @@
 //
 // - Contato P: força = Kp·penetração no eixo de menor sobreposição, sem
 //   memória entre passos. O termo integral (PI) saiu: mantinha ciclo-limite e
-//   o motor já o usava desligado (Ki 0); ver docs/DECISOES.md (ADR-0011).
+//   o motor já o usava desligado (Ki 0); ver o ADR-0011.
 //   Colisão não escala por alpha: precisa ficar firme no repouso.
 // - Sem `split`, a força é igual e oposta nos dois corpos e o integrador a
 //   converte pela massa inversa: o pinado (invMass 0) não cede.
@@ -13,7 +13,7 @@
 // `weight`, calculados pelo compilador). O corpo a recebe 2·fa·f e o b
 // 2·fb·f: a taxa de separação do par é a mesma do 50/50, só a divisão muda.
 //
-// Gate por camada de sobreposição (docs/ESPECIFICACAO.md, S1–S3): todo par
+// Gate por camada de sobreposição (spec sobreposicao): todo par
 // colide, salvo se os dois compartilham uma camada de sobreposição
 // (`layers` do corpo). Exclusões de domínio (nó × seu container ancestral, aresta ×
 // seus endpoints) são injetadas pelo compilador via `pairFilter` — a física

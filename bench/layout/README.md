@@ -4,7 +4,7 @@ Bancada headless (Node ≥ 20, ESM puro, zero dependências) que roda os layouts
 Tensegrams **e qualquer layout externo** sobre o mesmo conjunto de cenários e mede
 qualidade, custo, determinismo e estabilidade do mapa mental. Veio da avaliação
 de 2026-09-30 (`docs/audits/2026-09-30/05-layout.md`) e é o item R06 do roadmap:
-a régua comum para as decisões do motor (critérios do MVP em `docs/DECISOES.md`).
+a régua comum para as decisões do motor (a coleção de prova, em `openspec/changes/`, é quem fecha o MVP).
 
 Ela só lê o repositório (os módulos de `src/` são importados como estão). Para
 medir outra árvore — um worktree, um commit antigo —, use

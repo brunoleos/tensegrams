@@ -26,7 +26,9 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } },
     },
     {
+      // Só toque e tela estreita: o resto é o mesmo app, já testado acima.
       name: 'mobile-chromium',
+      testMatch: /(06-interaction|07-mobile|12-container-collapse|21-drag-pin)\.spec\.js/,
       use: { ...devices['Pixel 7'] },
     },
   ],

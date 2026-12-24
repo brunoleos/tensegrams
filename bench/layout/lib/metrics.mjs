@@ -56,11 +56,11 @@ export function computeMetrics(graph, layout) {
   // ---- sobreposição -------------------------------------------------------
   const leafIds = graph.nodes.filter((n) => !n.isContainer && positions.get(n.id)).map((n) => n.id);
   const contIds = graph.nodes.filter((n) => n.isContainer && containers.get(n.id)).map((n) => n.id);
-  // Contrato (docs/ESPECIFICACAO.md S1–S3): todo par colide, salvo os que
+  // Contrato (spec sobreposicao): todo par colide, salvo os que
   // compartilham camada de sobreposição.
   const layersOf = new Map(graph.nodes.map((n) => [n.id, new Set(n.overlapLayers || [])]));
   const shareOverlap = (a, b) => { const A = layersOf.get(a), B = layersOf.get(b); for (const l of A) if (B.has(l)) return true; return false; };
-  // A sobreposição se decide em cada subdiagrama (S3a, escala aninhada):
+  // A sobreposição se decide em cada subdiagrama (escala aninhada, spec sobreposicao):
   // vale a camada das unidades sob o ancestral comum. Containers que podem
   // se sobrepor levam o conteúdo junto.
   const chainOf = (id) => { const c = [id]; let p = byId.get(id)?.parent; while (p) { c.push(p); p = byId.get(p)?.parent; } return c; };

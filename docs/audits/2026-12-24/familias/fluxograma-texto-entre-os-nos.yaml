@@ -1,0 +1,40 @@
+regions:
+  fluxo: { shape: line, x: 0, anchor: members, k: 1, order: y }
+connections:
+  - [inicio, receber]
+  - [receber, estoque]
+  - [estoque, txt2]
+  - [txt2, reservar]
+  - [estoque, txt3]
+  - [txt3, avisar]
+  - [reservar, pagar]
+  - [pagar, txt5]
+  - [txt5, separar]
+  - [pagar, txt6]
+  - [txt6, cancelar]
+  - [separar, enviar]
+  - [enviar, fim]
+  - [avisar, fim]
+  - [cancelar, fim]
+inicio:   { region: fluxo, order: 1, label: Início, shape: circle }
+receber:  { region: fluxo, order: 2, label: Receber pedido }
+estoque:  { region: fluxo, order: 3, label: "Tem em estoque?", shape: diamond }
+reservar: { region: fluxo, order: 4, label: Reservar itens }
+avisar:   { region: fluxo, order: 4, label: Avisar cliente }
+pagar:    { region: fluxo, order: 5, label: "Pagamento aprovado?", shape: diamond }
+separar:  { region: fluxo, order: 6, label: Separar itens }
+cancelar: { region: fluxo, order: 6, label: Cancelar pedido }
+enviar:   { region: fluxo, order: 7, label: Enviar }
+fim:      { region: fluxo, order: 8, label: Fim, shape: circle }
+txt2: { region: fluxo, order: 3.5, label: sim, size: [1.66 * line, 1.2 * line], border: 0.1 }
+txt3: { region: fluxo, order: 3.5, label: não, size: [1.66 * line, 1.2 * line], border: 0.1 }
+txt5: { region: fluxo, order: 5.5, label: sim, size: [1.66 * line, 1.2 * line], border: 0.1 }
+txt6: { region: fluxo, order: 5.5, label: não, size: [1.66 * line, 1.2 * line], border: 0.1 }
+? [estoque, txt2]
+: { start: { style: none }, end: { style: none } }
+? [estoque, txt3]
+: { start: { style: none }, end: { style: none } }
+? [pagar, txt5]
+: { start: { style: none }, end: { style: none } }
+? [pagar, txt6]
+: { start: { style: none }, end: { style: none } }

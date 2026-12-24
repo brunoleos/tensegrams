@@ -1,4 +1,4 @@
-// Regiões no motor inteiro (compile-world): ESPECIFICACAO 6.1–6.5.
+// Regiões no motor inteiro (compile-world): spec regioes.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { parse } from '../../src/dsl/parser.js';
@@ -57,7 +57,7 @@ b: { region: nivel, order: 2 }
   });
 });
 
-describe('anel rígido ancorado num nó (R3a, R6)', () => {
+describe('anel rígido ancorado num nó (spec regioes)', () => {
   const SRC = `
 regions:
   anel: { shape: ring, r: [12.5 * line, 15 * line], anchor: hub, k: rigid }
@@ -80,7 +80,7 @@ b: { region: anel }
   });
 });
 
-describe('deslocamento a partir de um nó (R6, P7)', () => {
+describe('deslocamento a partir de um nó (P7)', () => {
   test('pontos presos ao mesmo nó valem como declarados, sem se ampliar', () => {
     // Com a âncora no centro de todos os nós (que inclui os próprios nós
     // posicionados), x 0 e x 19 linhas saíam a 38 linhas um do outro.
@@ -100,7 +100,7 @@ o: {}
   });
 });
 
-describe('repelir com targets: all (R2)', () => {
+describe('repelir com targets: all', () => {
   test('área proibida rígida presa a um nó: nenhum centro de nó fica dentro dela', () => {
     const s = run(`
 regions:
@@ -136,7 +136,7 @@ a: {}
   });
 });
 
-describe('atrator central no perfil linear limitado (R1)', () => {
+describe('atrator central no perfil linear limitado', () => {
   test('dois nós a 6000 de distância se aproximam (a força satura, não some)', () => {
     const seeds = new Map([['a', { x: 6000, y: 0, width: 140, height: 48 }], ['b', { x: 0, y: 0, width: 140, height: 48 }]]);
     const s = run(`a: {}\nb: {}\n`, { live: { seedPositions: seeds, seedAlpha: 1 } });
@@ -322,7 +322,7 @@ c: { region: linha }
   });
 });
 
-describe('polígono no motor (R4)', () => {
+describe('polígono no motor', () => {
   const inPoly = (pts, x, y) => {
     let inside = false;
     for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {

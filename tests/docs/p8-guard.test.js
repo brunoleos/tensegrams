@@ -1,6 +1,6 @@
-// Checador das premissas P7 e P8 (AGENTS.md, "Fase de POC", regra 5): toda
-// DSL do repositório — exemplos do app, blocos e trechos dos documentos,
-// testes e E2E — escreve comprimento citando uma referência de tamanho
+// Checador das premissas P7 e P8 (AGENTS.md, regra 4): toda
+// DSL do repositório — exemplos do app, blocos e trechos do README e das specs,
+// testes, E2E e bancada — escreve comprimento citando uma referência de tamanho
 // (`line`, `id.width`, uma variável) e nunca ancora na cena.
 //
 // Duas camadas:
@@ -65,6 +65,28 @@ function bareLengthLines(text) {
   return hits;
 }
 
+// DSL montada dentro de texto JS ('a: { size: [40, 30] }\\n'): cada linha de
+// cada string, com o mesmo padrão de número solto.
+const STRING = /'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\\n]|\\.)*`/g;
+function bareInStrings(text) {
+  const hits = [];
+  text.split('\n').forEach((raw, i) => {
+    if (/p8: de propósito/.test(raw) || /^\s*\/\//.test(raw)) return;
+    for (const [str] of raw.matchAll(STRING)) {
+      for (const l of str.slice(1, -1).split('\\n')) {
+        const line = l.replace(END_SIZE, '$1');
+        if ((/^\s*[\w-]+(?:\$\{\w+\})?:\s*\{/.test(line) || /\b(?:shape|anchor|region):/.test(line)) && BARE.test(line)) hits.push(`${i + 1}: ${l.trim()}`);
+      }
+    }
+  });
+  return hits;
+}
+// Trechos entre crases num documento. `anchor: scene` sozinho é citação do
+// nome; dentro de um mapa, é DSL que viola P7.
+const inlineHits = (text) => [...text.matchAll(/`([^`\n]+)`/g)].map((m) => m[1])
+  .filter((t) => /\b(shape|size|anchor|region|padding|reach):/.test(t))
+  .filter((t) => BARE.test(t.replace(END_SIZE, '$1')) || /\{.*\banchor:\s*scene\b/.test(t));
+
 describe('P7/P8 em toda DSL do repositório', () => {
   for (const [name, src] of Object.entries(EXAMPLES)) {
     test(`exemplo ${name} compila sem aviso de P7/P8`, () => compiles(src, `exemplo ${name}`));
@@ -73,7 +95,9 @@ describe('P7/P8 em toda DSL do repositório', () => {
     });
   }
 
-  const docs = ['README.md', ...readdirSync(join(ROOT, 'docs')).filter((f) => f.endsWith('.md')).map((f) => `docs/${f}`)];
+  // README e o que está em vigor ou proposto no OpenSpec; o arquivo morto
+  // (changes/archive) é história e fica de fora.
+  const docs = ['README.md', ...walk(join(ROOT, 'openspec')).filter((f) => f.endsWith('.md') && !f.includes('/changes/archive/')).map((f) => f.slice(ROOT.length))];
   for (const doc of docs) {
     const text = readFileSync(join(ROOT, doc), 'utf8');
     test(`${doc}: blocos yaml compilam sem aviso de P7/P8`, () => {
@@ -85,17 +109,17 @@ describe('P7/P8 em toda DSL do repositório', () => {
       });
     });
     test(`${doc}: nenhum trecho de DSL com comprimento em número solto`, () => {
-      const inline = [...text.matchAll(/`([^`\n]+)`/g)].map((m) => m[1]).filter((t) => /\b(shape|size|anchor|region|padding|reach):/.test(t));
-      const hits = [...bareLengthLines(text.replace(/`[^`\n]+`/g, '')), ...inline.flatMap((t) => (BARE.test(t) ? [t] : []))];
+      const hits = [...bareLengthLines(text.replace(/`[^`\n]+`/g, '')), ...inlineHits(text)];
       assert.deepEqual(hits, []);
     });
   }
 
-  const files = [...walk(join(ROOT, 'tests')), ...walk(join(ROOT, 'e2e')), ...walk(join(ROOT, 'e2e-prod'))]
+  const files = ['tests', 'e2e', 'e2e-prod', 'bench'].flatMap((d) => walk(join(ROOT, d)))
     .filter((f) => /\.(js|mjs)$/.test(f) && !f.endsWith('p8-guard.test.js'));
   for (const f of files) {
     test(`${f.slice(ROOT.length)}: DSL sem comprimento em número solto`, () => {
-      assert.deepEqual(bareLengthLines(readFileSync(f, 'utf8')), []);
+      const text = readFileSync(f, 'utf8');
+      assert.deepEqual([...bareLengthLines(text), ...bareInStrings(text)], []);
     });
   }
 
@@ -112,5 +136,13 @@ describe('P7/P8 em toda DSL do repositório', () => {
     const good = ['  size: [10 * line, 3.5 * line]', 'p: { shape: point, x: 3 * line, anchor: a, k: rigid }', 'p: { shape: point, x: 0, y: -a.height, anchor: a }', '  padding: 1.75 * line', 'const point = (x) => `{ shape: point, x: ${x} * line, anchor: o }`;', '  a: { x: 10, y: 20, width: 140, height: 48 },'];
     for (const l of bad) assert.equal(bareLengthLines(l).length, 1, l);
     for (const l of good) assert.equal(bareLengthLines(l).length, 0, l);
+  });
+
+  test('pega número solto em DSL montada em texto, e âncora na cena entre crases', () => {
+    assert.equal(bareInStrings("const s = BASE + 'z: { size: [40, 30] }\\n';").length, 1); // p8: de propósito
+    assert.equal(bareInStrings("const s = BASE + 'z: { size: [2 * line, 3 * line] }\\n';").length, 0);
+    assert.equal(bareInStrings('const r = { size: [40, 30] };').length, 0);
+    assert.equal(inlineHits('use `r: { shape: point, x: 3 * line, anchor: scene }`').length, 1);
+    assert.equal(inlineHits('a âncora `anchor: scene` saiu').length, 0);
   });
 });

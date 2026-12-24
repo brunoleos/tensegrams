@@ -1,5 +1,5 @@
 // Collision resolver for routing, derived from the GraphIR
-// (docs/ESPECIFICACAO.md, S1–S5).
+// (spec sobreposicao).
 //
 // Nodes: by default no two nodes overlap. Two nodes that share an overlap
 // layer (`overlap: [camada]` in the DSL → `node.overlap`) may overlap.

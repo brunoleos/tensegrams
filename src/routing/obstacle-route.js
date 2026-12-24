@@ -25,7 +25,7 @@ export function applyObstacleRouting(ir, routedEdges, rects, resolver, opts = {}
 
   const nodePad0 = opts.nodePad ?? 0.75 * LINE;
   const orthogonal = !!opts.orthogonal;
-  // Escala aninhada (P10): as folgas e o toco valem na escala do subdiagrama
+  // Escala aninhada (spec containers): as folgas e o toco valem na escala do subdiagrama
   // em que a aresta vive (`opts.scaleOf(edge)`; 1 sem escala aninhada).
   const scaleOf = typeof opts.scaleOf === 'function' ? opts.scaleOf : null;
 

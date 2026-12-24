@@ -1,4 +1,4 @@
-// Onde a câmera está (ESPECIFICACAO P9: zoom sem porcentagem).
+// Onde a câmera está (spec navegacao: zoom sem porcentagem).
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { locate, locationText, minScale, frameBounds, selectionFrame } from '../../src/app/view-location.js';
@@ -103,7 +103,7 @@ describe('frameBounds — o que "Ajustar" enquadra', () => {
   });
 });
 
-describe('selectionFrame — Ajustar com seleção (P11)', () => {
+describe('selectionFrame — Ajustar com seleção', () => {
   const lay = { ...layout, positions: new Map([['db', { x: 20, y: 30, width: 70, height: 24 }]]) };
   test('nó: o retângulo dele, na escala em que ele vive', () => {
     assert.deepEqual(selectionFrame(lay, ir, 'db'), { rect: { x: 20, y: 30, width: 70, height: 24 }, scale: 0.5 });

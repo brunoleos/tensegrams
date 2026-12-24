@@ -32,7 +32,7 @@ describe('physics/collision — contato P', () => {
     assert.equal(w.data[b * STRIDE + FX], 4, 'f = Kp·penetração (0,5·8)');
   });
 
-  // `layers` do corpo = camadas de sobreposição (ESPECIFICACAO S3).
+  // `layers` do corpo = camadas de sobreposição (spec sobreposicao).
   test('mesma camada de sobreposição, nenhuma força', () => {
     const w = createWorld(4);
     const a = addBody(w, { x: 0, halfW: 10, halfH: 10, layers: L('o', 'x') });

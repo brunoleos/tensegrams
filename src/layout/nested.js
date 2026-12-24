@@ -1,4 +1,4 @@
-// Escala aninhada (ESPECIFICACAO P10): um container com filhos é um
+// Escala aninhada (spec containers): um container com filhos é um
 // SUBDIAGRAMA com escala própria.
 //
 //   - Cada nível (a raiz e cada container com filhos) é resolvido pelo motor

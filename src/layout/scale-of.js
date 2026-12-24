@@ -1,4 +1,4 @@
-// Escala em que uma ARESTA vive (ESPECIFICACAO P10): a do subdiagrama que
+// Escala em que uma ARESTA vive (spec containers): a do subdiagrama que
 // contém as duas pontas — o nível do ancestral comum mais próximo. Uma
 // aresta entre dois nós do mesmo container está na escala do conteúdo dele;
 // uma que sai de um container para a raiz está na escala da raiz.

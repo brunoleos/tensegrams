@@ -1,4 +1,4 @@
-// Medidas sem pixels (src/dsl/measures.js; ESPECIFICACAO 3.4, P8): todo
+// Medidas sem pixels (src/dsl/measures.js; spec medidas, P8): todo
 // comprimento cita uma referência de tamanho (line, o tamanho de um nó, uma
 // variável que cite um deles) e o número só entra como coeficiente. A
 // espessura (border, thickness) é contada em bordas: número puro.

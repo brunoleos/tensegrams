@@ -1,4 +1,4 @@
-// Geometria das zonas e perfil de força das regiões (ESPECIFICACAO 6, R1–R4).
+// Geometria das zonas e perfil de força das regiões (spec regioes).
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { queryZone, regionForce, rigidTarget, shrinkForNode } from '../../src/layout/regions.js';
@@ -96,7 +96,7 @@ describe('rigidTarget e shrinkForNode — regra rígida', () => {
   });
 });
 
-describe('polígono (R4, contorno livre)', () => {
+describe('polígono (contorno livre)', () => {
   // L (côncavo): o quadrado 0..200 sem o quarto de cima à direita
   const L = { type: 'polygon', points: [[0, 0], [100, 0], [100, 100], [200, 100], [200, 200], [0, 200]] };
   test('dentro: d 0, e a saída é a borda mais próxima', () => {

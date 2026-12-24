@@ -1,4 +1,4 @@
-// Regiões na DSL (src/dsl/regions-ir.js; ESPECIFICACAO 6).
+// Regiões na DSL (src/dsl/regions-ir.js; spec regioes).
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { parse } from '../../src/dsl/parser.js';
@@ -157,7 +157,7 @@ describe('âncora inexistente e container como membro', () => {
   });
 });
 
-describe('polígono (R4)', () => {
+describe('polígono', () => {
   test('points vira a zona; deslocamentos a partir da âncora, medidas valem', () => {
     const g = ir(`
 vars:

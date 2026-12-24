@@ -10,7 +10,7 @@ const FAR_EDGE_LABEL = 0.4;    // abaixo disso na tela (zoom × escala), o texto
 // desvio); 0 = canto vivo.
 export function renderEdges(group, ir, routedEdges, opts = {}) {
   const cornerRadius = Math.max(0, Number(opts.cornerRadius) || 0);
-  // Escala do subdiagrama em que cada aresta vive (P10) e zoom da câmera.
+  // Escala do subdiagrama em que cada aresta vive (spec containers) e zoom da câmera.
   const scaleOf = typeof opts.scaleOf === 'function' ? opts.scaleOf : null;
   const zoom = Number.isFinite(opts.zoom) ? opts.zoom : 1;
   const alive = new Set();

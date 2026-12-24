@@ -1,8 +1,8 @@
-// Contorno do nó (ESPECIFICACAO N2): a forma desenhada é a declarada.
+// Contorno do nó (spec nos): a forma desenhada é a declarada.
 //
 // Toda forma fica inscrita na caixa do nó (w × h) e encosta nos quatro
 // lados dela: a caixa continua sendo o que o nó ocupa para as regras de
-// espaço (N4: sobreposição, desvio de arestas), e a forma é o que se vê e
+// espaço (sobreposição, desvio de arestas), e a forma é o que se vê e
 // onde as arestas tocam.
 //
 //   rect      retângulo (padrão)

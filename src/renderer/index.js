@@ -41,9 +41,9 @@ export function createRenderer(svg) {
       svg.classList.toggle('lod-no-labels', lod === 'no-labels' || lod === 'simple');
       svg.classList.toggle('lod-simple', lod === 'simple');
 
-      // Escala aninhada (P10): cada nó é desenhado na escala do subdiagrama
+      // Escala aninhada (spec containers): cada nó é desenhado na escala do subdiagrama
       // em que vive; o detalhe (texto) aparece conforme o tamanho na TELA
-      // (zoom × escala), não conforme o zoom sozinho (P9).
+      // (zoom × escala), não conforme o zoom sozinho (spec navegacao).
       const nodeView = { ...view, scales: layout.scales || null, zoom: vp.zoom };
       renderRegions(regionsGroup, layout.regions, visibleWorld);
       renderNodes(

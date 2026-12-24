@@ -31,7 +31,7 @@ const LONG_PRESS_MS = 450;
 
 export function createGestures(deps) {
   const { svg, viewport, store, pipeline, isEditorFocused } = deps;
-  // Até onde dá para aproximar depende do subdiagrama mais fundo (P10).
+  // Até onde dá para aproximar depende do subdiagrama mais fundo (spec containers).
   const limits = () => zoomLimits(minScale(pipeline.state.currentLayout));
 
   const pointers = new Map();           // pointerId → { x, y }
@@ -121,7 +121,7 @@ export function createGestures(deps) {
     const { currentAdapter, currentSession, currentLayout, currentIR } = pipeline.state;
     if (currentAdapter?.caps?.interactive && currentSession && currentLayout) {
       const w = screenToWorld(viewport, sx, sy);
-      // Escala aninhada (P10): o container é um corpo no diagrama de cima,
+      // Escala aninhada (spec containers): o container é um corpo no diagrama de cima,
       // com filhos ou recolhido; arrasta-se pelo próprio retângulo e o
       // conteúdo vai junto.
       const rect = currentLayout.containers.get(containerId);
@@ -382,7 +382,7 @@ export function createGestures(deps) {
     pipeline.paint();
   }
 
-  // Tamanho de leitura (P9): o texto do lugar onde a câmera está fica no
+  // Tamanho de leitura (spec navegacao): o texto do lugar onde a câmera está fica no
   // tamanho natural — zoom × escala do subdiagrama = 1 —, sem tirar do
   // lugar o que está no centro da tela. Na raiz é o zoom 1; dentro de um
   // container, o "100%" dele.
@@ -394,7 +394,7 @@ export function createGestures(deps) {
     pipeline.paint();
   }
 
-  // Ajustar (P11): com um elemento selecionado, enquadra ele; sem seleção,
+  // Ajustar (spec navegacao): com um elemento selecionado, enquadra ele; sem seleção,
   // a cena inteira. Nunca passa do tamanho de leitura de quem é enquadrado
   // (zoom × escala = 1): um nó pequeno não é ampliado além disso.
   function fitToView() {

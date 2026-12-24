@@ -1,4 +1,4 @@
-// P7 (ESPECIFICACAO): não há coordenada absoluta. Deslocar a cena inteira por
+// P7 (spec premissas): não há coordenada absoluta. Deslocar a cena inteira por
 // um vetor qualquer desloca o resultado pelo mesmo vetor: nada no motor se
 // apoia num ponto do mundo.
 import { test, describe } from 'node:test';

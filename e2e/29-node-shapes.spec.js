@@ -1,4 +1,4 @@
-// Forma do nó (ESPECIFICACAO N2): a forma desenhada é a declarada, e as
+// Forma do nó (spec nos): a forma desenhada é a declarada, e as
 // pontas das arestas tocam o contorno dela, não a caixa.
 
 import { test, expect } from '@playwright/test';

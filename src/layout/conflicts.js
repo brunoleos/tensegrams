@@ -1,4 +1,4 @@
-// Regras que não puderam valer juntas (ESPECIFICACAO R7, T4, seção 9).
+// Regras que não puderam valer juntas (spec precedencia).
 //
 // O motor nunca trava numa regra impossível: aplica as regras na ordem de
 // precedência e a de cima vence. Este módulo lê o mundo depois que o motor
@@ -7,7 +7,7 @@
 //
 // Três casos:
 //   - rigid: um nó fora de uma região rígida sua. Com duas ou mais regiões
-//     rígidas, elas não têm ponto em comum (R7); vale a aplicada por último,
+//     rígidas, elas não têm ponto em comum (spec precedencia); vale a aplicada por último,
 //     que é a declarada por último no bloco `regions:`. Com o nó fixado na
 //     sessão, fixar vence (seção 9, item 1).
 //   - order: dois nós de uma região ordenável fora da ordem declarada.

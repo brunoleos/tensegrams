@@ -1,5 +1,5 @@
 // Contorno do nó como caminho fechado, percorrido por comprimento de arco
-// (endpoints, ESPECIFICACAO V-endpoints): a ponta de uma aresta desliza
+// (spec pontas-de-aresta): a ponta de uma aresta desliza
 // sobre ele.
 //
 // Toda forma vira um polígono no mundo — o retângulo com 4 vértices, a

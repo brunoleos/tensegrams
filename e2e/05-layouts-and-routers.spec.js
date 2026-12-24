@@ -115,7 +115,7 @@ c: { label: C }
     });
   }
 
-  test('router.cornerRadius arredonda as dobras do ortogonal (REQUISITOS F-0003 A4)', async ({ page }) => {
+  test('router.cornerRadius arredonda as dobras do ortogonal (spec arestas)', async ({ page }) => {
     await gotoFresh(page);
     await setDSL(page, `
 connections:
@@ -133,7 +133,7 @@ b: { label: B, region: { shape: point, x: 19 * line, y: 10 * line, anchor: a, k:
     expect(d1).toContain('Q');
   });
 
-  test('o estilo curvo desenha uma curva, não uma reta (REQUISITOS F-0003 A3)', async ({ page }) => {
+  test('o estilo curvo desenha uma curva, não uma reta (spec arestas)', async ({ page }) => {
     await gotoFresh(page);
     await setDSL(page, `
 connections:

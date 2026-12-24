@@ -100,7 +100,7 @@ export function createPipeline(deps) {
     const read = readDSL(store.state.dsl);
     const configResult = parseConfig(store.state.config);
     // YAML ilegível no meio da digitação: mostra o erro e mantém a cena e a
-    // sessão como estão (REQUISITOS F-0001 A5). Sem cena ainda, desenha vazio.
+    // sessão como estão (spec descricao). Sem cena ainda, desenha vazio.
     if (read.fatal && currentSession) {
       // A sessão segue andando: o aviso de conflito que vier ao assentar
       // não pode apagar o erro de leitura.
@@ -211,7 +211,7 @@ export function createPipeline(deps) {
       defaultWeight: Number.isFinite(mergedOpts.collision?.weight) ? mergedOpts.collision.weight : undefined,
     });
     const ancestors = collisionResolver.ancestors;
-    // Laços (A7) não passam pelos roteadores nem pelo desvio: não há direção
+    // Laços não passam pelos roteadores nem pelo desvio: não há direção
     // entre um nó e ele mesmo. São roteados à parte (routing/loops.js).
     const hasLoops = ir.edges.some(isLoop);
     const routeIR = hasLoops ? { ...ir, edges: ir.edges.filter((e) => !isLoop(e)) } : ir;
@@ -311,7 +311,7 @@ export function createPipeline(deps) {
     showLocation();
   }
 
-  // Onde a câmera está (P9: zoom sem porcentagem): o caminho de containers
+  // Onde a câmera está (spec navegacao: zoom sem porcentagem): o caminho de containers
   // que dominam a tela. `data-zoom` fica para testes e ferramentas.
   let lastLocation = null;
   function showLocation() {

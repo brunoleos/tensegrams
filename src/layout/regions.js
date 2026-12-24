@@ -1,4 +1,4 @@
-// Regiões de atração-repulsão (docs/ESPECIFICACAO.md, seção 6).
+// Regiões de atração-repulsão (spec regioes).
 //
 // Uma região é uma ZONA (o núcleo: ponto, reta, segmento, círculo, anel,
 // retângulo, moldura ou polígono) com um ALCANCE (`reach`, a largura da rampa em volta

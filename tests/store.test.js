@@ -170,7 +170,7 @@ describe('store — persistence', () => {
     assert.equal(s2.state.routerId, 'straight');
   });
 
-  test('estado salvo com layout custom/off abre sem layoutId (REQUISITOS F-0013 A4)', () => {
+  test('estado salvo com layout custom/off abre sem layoutId (spec persistencia-e-arquivos)', () => {
     localStorage.setItem('tensegrams:dsl-v2', JSON.stringify({ dsl: 'a: A', layoutId: 'custom', routerId: 'curved' }));
     const s = createStore();
     assert.equal(s.state.layoutId, undefined);
@@ -195,7 +195,7 @@ describe('store — persistence', () => {
     assert.equal(s.state.ui.theme, 'dark');
   });
 
-  test('blob parcial: o que foi salvo volta e o que falta vem do default (REQUISITOS F-0013 A1)', () => {
+  test('blob parcial: o que foi salvo volta e o que falta vem do default (spec persistencia-e-arquivos)', () => {
     localStorage.setItem('tensegrams:dsl-v2', JSON.stringify({
       dsl: 'a: A',
       options: { foo: 1 },
@@ -221,7 +221,7 @@ describe('store — persistence', () => {
     assert.equal(s2.state.ui.activeTab, 'config');
   });
 
-  test('no boot, blobs legados são apagados (REQUISITOS F-0013 A3)', () => {
+  test('no boot, blobs legados são apagados (spec persistencia-e-arquivos)', () => {
     for (const k of ['tensegrams:dsl-v1', 'whiteboard:dsl-v2', 'whiteboard:dsl-v1']) localStorage.setItem(k, 'x');
     createStore();
     for (const k of ['tensegrams:dsl-v1', 'whiteboard:dsl-v2', 'whiteboard:dsl-v1']) {

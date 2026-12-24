@@ -1,4 +1,4 @@
-// Laço (ESPECIFICACAO A7; REQUISITOS F-0003 A6): uma aresta de um nó para
+// Laço (spec arestas): uma aresta de um nó para
 // ele mesmo é desenhada no app como um arco por fora do nó, nos três
 // roteadores, com rótulo e ponta.
 

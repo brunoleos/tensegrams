@@ -1,4 +1,4 @@
-// Fixar ao soltar (REQUISITOS F-0009 A1, A6, A7): Shift + arrasto no desktop e
+// Fixar ao soltar (spec arrasto): Shift + arrasto no desktop e
 // toque longo no celular fixam o nó onde foi solto; o pin sobrevive a uma
 // edição da DSL; soltar sem o gesto devolve o nó às forças.
 import { test, expect } from '@playwright/test';

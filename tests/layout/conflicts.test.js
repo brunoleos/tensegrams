@@ -1,4 +1,4 @@
-// Aviso de regras que não puderam valer juntas (ESPECIFICACAO R7, T4, seção 9).
+// Aviso de regras que não puderam valer juntas (spec precedencia).
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { parse } from '../../src/dsl/parser.js';
@@ -35,7 +35,7 @@ b: { region: q }
     assert.deepEqual(s.conflicts(), []);
   });
 
-  test('R7: duas regiões rígidas sem ponto em comum avisam, e vale a declarada por último', () => {
+  test('duas regiões rígidas sem ponto em comum avisam, e vale a declarada por último', () => {
     const s = run(`
 regions:
   p: ${point(0, 0)}
@@ -96,7 +96,7 @@ b: { region: q }
     assert.deepEqual(s.conflicts(), []);
   });
 
-  test('T4: ordem contra região rígida — uma das duas fica de fora, e avisa', () => {
+  test('ordem contra região rígida — uma das duas fica de fora, e avisa', () => {
     // b deve vir depois de a no eixo x, mas está preso 300 à esquerda dele.
     const s = run(`
 regions:

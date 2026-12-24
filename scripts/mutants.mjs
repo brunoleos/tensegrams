@@ -326,7 +326,7 @@ export const MUTANTS = [
   M('PL-02', PL, 'avoidAllNodes: mergedOpts.collision?.avoidNodes !== false,', 'avoidAllNodes: mergedOpts.collision?.avoidNodes === false,', 'arestas não desviam por padrão', { e2e: ['e2e/22-mvp-edit-and-detour.spec.js', 'e2e/13-geometry-invariants.spec.js'] }),
   M('PL-03', PL, '    if (userPins) mergedOpts.live = { ...(mergedOpts.live || {}), userPins };\n', '', 'pin do usuário some na edição', { e2e: ['e2e/21-drag-pin.spec.js'] }),
   M('PL-04', PL, '      mergedOpts.live = { ...(mergedOpts.live || {}), seedPositions, seedAlpha };\n', '', 'edição re-explode (sem warm start)', { e2e: ['e2e/22-mvp-edit-and-detour.spec.js'] }),
-  M('PL-05', PL, 'detourLive = lastDetourMs <= ROUTE_BUDGET_MS;', 'detourLive = false;', 'desvio só ao assentar', { e2e: ['e2e/22-mvp-edit-and-detour.spec.js'] }),
+  M('PL-05', PL, 'detourLive = lastDetourMs + (performance.now() - t1) <= ROUTE_BUDGET_MS;', 'detourLive = false;', 'desvio só ao assentar', { e2e: ['e2e/22-mvp-edit-and-detour.spec.js'] }),
   M('PL-06', PL, "    errorsEl.classList.toggle('has-warnings', !(errors && errors.length) && items.length > 0);\n", '', 'aviso sem marca de aviso', { e2e: ['e2e/03-editor-and-tabs.spec.js'] }),
   M('PL-07', PL, "orthogonal: store.state.routerId === 'orthogonal',", 'orthogonal: false,', 'desvio ortogonal sem forma axial', { e2e: ['e2e/22-mvp-edit-and-detour.spec.js', 'e2e/13-geometry-invariants.spec.js'] }),
   M('GE-01', GE, 'if (ev.shiftKey) { single.pinOnRelease = true; return; }', 'if (false) { single.pinOnRelease = true; return; }', 'Shift+arrasto não fixa', { e2e: ['e2e/21-drag-pin.spec.js'] }),

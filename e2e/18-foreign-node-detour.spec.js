@@ -1,4 +1,4 @@
-// Desvio de nós no app (ESPECIFICACAO S4; REQUISITOS F-0005 A3): uma aresta
+// Desvio de nós no app (spec desvio-de-nos): uma aresta
 // cujas pontas estão dos dois lados de um nó alheio contorna o nó pelo
 // desvio A*, em vez de atravessá-lo. Com uma camada de sobreposição em comum
 // entre a aresta e o nó, ela pode passar por cima dele.

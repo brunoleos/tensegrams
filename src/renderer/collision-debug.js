@@ -95,7 +95,7 @@ export function renderCollisionDebugOverlay(parent, ir, currentLayout, mergedOpt
   const nodePad = mergedOpts.collision?.nodePad ?? 0.75 * LINE;
   const edgePad = EDGE_BOX; // meia-largura da caixa desenhada em volta de cada segmento
 
-  // "/" marks: one per overlap layer (ESPECIFICACAO S3/S4), slots built
+  // "/" marks: one per overlap layer (spec sobreposicao), slots built
   // from every node.overlap and every edge.overlap layer.
   const nodeLayerOrder = [];
   const nodeSeen = new Set();
@@ -123,7 +123,7 @@ export function renderCollisionDebugOverlay(parent, ir, currentLayout, mergedOpt
   const colorOf = (L) => colorByLayer.get(L) || colorForLayer(L);
 
   // ---- Node BBoxes + one "/" per overlap layer ----
-  // Every node collides (S1), so every node gets its padded BBox; the
+  // Every node collides (spec sobreposicao), so every node gets its padded BBox; the
   // colour is its first overlap layer's, or neutral without one.
   if (ir.nodes && currentLayout.positions) {
     for (const node of ir.nodes) {

@@ -243,7 +243,7 @@ c: { size: [2.5 * line, 2 * line] }
 
   test('a velocidade de nenhum corpo passa do limite (32 sem mola, 8 com mola)', () => {
     // 12 nós grandes empilhados no mesmo ponto: a colisão empurra forte.
-    const nodes = Array.from({ length: 12 }, (_, i) => `n${i}: { size: [200, 100] }`).join('\n');
+    const nodes = Array.from({ length: 12 }, (_, i) => `n${i}: { size: [12.5 * line, 6.25 * line] }`).join('\n');
     const conns = Array.from({ length: 11 }, (_, i) => `  - [n${i}, n${i + 1}]`).join('\n');
     const src = `connections:\n${conns}\n${nodes}\n`;
     for (const [opts, cap] of [[{}, 32], [{ connectivitySpring: true }, 8]]) {
@@ -291,7 +291,7 @@ d: { size: [2.5 * line, 2 * line] }
 
   test('+1 nó: existentes andam < 1 px no 1º tick e o novo nasce perto do vizinho', () => {
     const s0 = settle(startPinned(startLayoutV2, ir(BASE), { live: {} }));
-    const plus = BASE.replace('  - [c, d]\n', '  - [c, d]\n  - [d, e]\n') + 'e: { size: [40, 30] }\n';
+    const plus = BASE.replace('  - [c, d]\n', '  - [c, d]\n  - [d, e]\n') + 'e: { size: [2.5 * line, 1.875 * line] }\n';
     const s1 = startPinned(startLayoutV2, ir(plus), { live: { seedPositions: seedOf(s0), seedAlpha: s0.alpha } });
     const e0 = s1.positions.get('e');
     assert.ok(dist(e0, s0.positions.get('d')) < 120, 'e nasce junto de d (vizinho semeado)');
@@ -324,7 +324,7 @@ b: { size: [2.5 * line, 2 * line] }
     const s0 = startPinned(startLayoutV2, ir(BASE), { live: {} });
     runUntilSettled(s0, 2000);
     const seed = new Map(s0.positions);
-    const s1 = startPinned(startLayoutV2, ir(BASE + 'z: { size: [40, 30] }\n'), { live: { seedPositions: seed, seedAlpha: s0.alpha } });
+    const s1 = startPinned(startLayoutV2, ir(BASE + 'z: { size: [2.5 * line, 1.875 * line] }\n'), { live: { seedPositions: seed, seedAlpha: s0.alpha } });
     s1.tick();
     for (const id of ['a', 'b']) {
       const p = s1.positions.get(id), q = s0.positions.get(id);

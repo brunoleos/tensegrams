@@ -17,10 +17,14 @@
     "bench:layout": "node bench/layout/run.mjs"
   },
   "devDependencies": {
+    "@fission-ai/openspec": "2.4.2",
     "@playwright/test": "1.56.1",
     "pngjs": "^7.0.0"
   },
   "dependencies": {
     "yaml": "^2.9.0"
+  },
+  "overrides": {
+    "tar": "8.1.10"
   }
 }

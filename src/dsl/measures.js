@@ -1,4 +1,4 @@
-// Medidas da descrição (ESPECIFICACAO 3.4, premissa P8): nenhuma dimensão em
+// Medidas da descrição (spec medidas, premissa P8): nenhuma dimensão em
 // pixels, nem disfarçada. Um COMPRIMENTO (tamanho, posição, raio, folga,
 // alcance, faixa, vértice) cita uma referência de tamanho, e o número só
 // entra como coeficiente dela:
@@ -21,7 +21,7 @@
 //   size ausente ou `auto`   pelo texto (dsl/text-metrics.js), com um mínimo
 //   size: [l, a]             cada um número, expressão ou `auto`
 //
-// Um container com filhos é um subdiagrama (P10): no diagrama de cima ele
+// Um container com filhos é um subdiagrama (spec containers): no diagrama de cima ele
 // tem o `size` declarado ou um tamanho automático que depende só de quantos
 // filhos tem. O tamanho de um nó não cita o do próprio container (as medidas
 // de dentro estão em outra escala) nem fecha ciclo (a cita b, b cita a): nos

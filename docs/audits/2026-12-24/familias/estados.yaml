@@ -1,0 +1,30 @@
+connections:
+  - [rascunho, revisao, 1]
+  - [rascunho, revisao, 2]
+  - [revisao, revisao]
+  - [revisao, aprovado]
+  - [aprovado, publicado]
+  - [publicado, arquivado]
+  - [publicado, rascunho]
+  - [aprovado, rascunho]
+rascunho:  { label: Rascunho }
+revisao:   { label: Em revisão }
+aprovado:  { label: Aprovado }
+publicado: { label: Publicado }
+arquivado: { label: Arquivado }
+? [rascunho, revisao, 1]
+: { label: enviar }
+? [rascunho, revisao, 2]
+: { label: devolver, start: { style: filledArrow }, end: { style: none } }
+? [revisao, revisao]
+: { label: comentar }
+? [revisao, aprovado]
+: { label: aprovar }
+? [aprovado, publicado]
+: { label: publicar }
+? [publicado, arquivado]
+: { label: arquivar }
+? [publicado, rascunho]
+: { label: nova versão }
+? [aprovado, rascunho]
+: { label: reabrir }

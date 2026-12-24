@@ -1,4 +1,4 @@
-// Expressões de medida (src/dsl/expr.js; ESPECIFICACAO 3.4).
+// Expressões de medida (src/dsl/expr.js; spec medidas).
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseExpr, evaluate, toTree, refsOf, AUTO, dimensionOf } from '../../src/dsl/expr.js';

@@ -30,7 +30,7 @@ describe('weightSplit e shareOverlap (o que o motor usa)', () => {
   });
 });
 
-// S1–S3, S5: todo par de nós colide, salvo camada de sobreposição em comum.
+// Spec sobreposicao: todo par de nós colide, salvo camada de sobreposição em comum.
 describe('collision resolver — node-node', () => {
   test('por padrão (nada declarado) dois nós colidem, 50/50', () => {
     const r = buildCollisionResolver(ir([node('a'), node('b')]));
@@ -69,7 +69,7 @@ describe('collision resolver — node-node', () => {
   });
 });
 
-// S4: com avoidAllNodes (padrão do app), a aresta desvia de todo nó que não é
+// Spec desvio-de-nos: com avoidAllNodes (padrão do app), a aresta desvia de todo nó que não é
 // ponta nem ancestral delas, salvo camada de sobreposição em comum.
 describe('collision resolver — edge-node', () => {
   const g = ir(

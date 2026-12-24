@@ -199,8 +199,8 @@ function makeNode(id, label, line, ir) {
     _isContainerSyntax: false,
     _parentRaw: null,           // raw parent string from attrs; resolved later
     layers: [],
-    overlap: new Set(),         // camadas de sobreposição (ESPECIFICACAO S3)
-    weight: null,               // peso na separação, 0..1; null = padrão da config (S5)
+    overlap: new Set(),         // camadas de sobreposição (spec sobreposicao)
+    weight: null,               // peso na separação, 0..1; null = padrão da config (spec sobreposicao)
     width: DEFAULT_NODE_SIZE.width,
     height: DEFAULT_NODE_SIZE.height,
     regions: [],                // nomes em ir.regions
@@ -240,7 +240,7 @@ function applyNodeAttrs(node, attrs, line, ir) {
                               ir.warnings.push({ line, msg: `order em "${node.id}" deve ser um número` });
                             } else node.order = o;
                           } break;
-      // Forma desenhada (N2; src/shapes/outline.js).
+      // Forma desenhada (spec nos; src/shapes/outline.js).
       case 'shape':       if (v != null && SHAPES.includes(String(v))) node.shape = String(v);
                           else ir.warnings.push({ line, msg: `shape em "${node.id}" deve ser ${SHAPES.join(' | ')}` });
                           break;
@@ -312,7 +312,7 @@ function makeEdge(a, b, key, canonical, line) {
     parallelKey: key == null ? null : String(key),
     label: '',
     layers: [],
-    overlap: new Set(),         // nós sobre os quais a aresta pode passar (S4)
+    overlap: new Set(),         // nós sobre os quais a aresta pode passar (spec desvio-de-nos)
     onHidden: 'omit',
     startStyle: DEFAULT_EDGE_STYLE.startStyle,
     endStyle:   DEFAULT_EDGE_STYLE.endStyle,
@@ -421,7 +421,7 @@ function parseLayerList(v, line, ir, owner, attrName = 'viewLayers') {
   return [];
 }
 
-// Peso de nó (S5): número em [0, 1]; fora disso é grampeado, com aviso.
+// Peso de nó (spec sobreposicao): número em [0, 1]; fora disso é grampeado, com aviso.
 function parseWeight(v, line, ir, owner) {
   const num = Number(v);
   if (v == null || typeof v === 'boolean' || !Number.isFinite(num)) {

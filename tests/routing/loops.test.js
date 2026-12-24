@@ -1,4 +1,4 @@
-// Laço (ESPECIFICACAO A7; REQUISITOS F-0003): aresta de um nó para ele
+// Laço (spec arestas): aresta de um nó para ele
 // mesmo sai e volta ao contorno do nó por fora, e vários laços se espalham.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
@@ -38,7 +38,7 @@ function samples(re) {
   return out;
 }
 
-describe('laço (A7)', () => {
+describe('laço', () => {
   test('isLoop: só quando as duas pontas são o mesmo nó', () => {
     assert.equal(isLoop({ source: 'a', target: 'a' }), true);
     assert.equal(isLoop({ source: 'a', target: 'b' }), false);

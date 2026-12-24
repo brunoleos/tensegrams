@@ -1,4 +1,4 @@
-// Pontas das arestas (ESPECIFICACAO V6, REQUISITOS F-0025): no app, as
+// Pontas das arestas (spec pontas-de-aresta): no app, as
 // pontas paralelas não ocupam o mesmo ponto, o ângulo da config e da aresta
 // decide o toco, e o ortogonal em modo stub chega na normal do losango.
 

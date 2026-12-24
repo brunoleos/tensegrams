@@ -34,7 +34,7 @@ b: { label: B }
     expect(labels.sort()).toEqual(['A', 'B']);
   });
 
-  test('YAML inválido na DSL mostra o erro e mantém a cena (REQUISITOS F-0001 A5)', async ({ page }) => {
+  test('YAML inválido na DSL mostra o erro e mantém a cena (spec descricao)', async ({ page }) => {
     await gotoFresh(page);
     await setDSL(page, `
 a: { label: A }
@@ -59,7 +59,7 @@ c: { label: C }
     await expect(page.locator('g.node')).toHaveCount(3);
   });
 
-  test('avisos da DSL aparecem na barra, com a linha (REQUISITOS F-0001 A6)', async ({ page }) => {
+  test('avisos da DSL aparecem na barra, com a linha (spec descricao)', async ({ page }) => {
     await gotoFresh(page);
     await setDSL(page, `
 a: { label: A, weight: 2 }

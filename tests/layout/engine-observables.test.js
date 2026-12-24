@@ -1,4 +1,4 @@
-// Observáveis da sessão do motor (REQUISITOS F-0002 A4, F-0005 A6, M3):
+// Observáveis da sessão do motor (specs posicionamento e regioes):
 // bounds, energia cinética, limite de velocidade e forças por tag ligadas
 // pela DSL. Tudo medido pela saída da sessão, sem olhar o World.
 import { test, describe } from 'node:test';
@@ -60,7 +60,7 @@ describe('limite de velocidade (32 px/tick por eixo, sem mola)', () => {
     // Empilhados DE VERDADE (semente explícita): a semente por stress já os
     // espalharia e o limite nunca seria exercido.
     const N = 12;
-    const nodes = Array.from({ length: N }, (_, i) => `n${i}: { size: [200, 100] }`).join('\n');
+    const nodes = Array.from({ length: N }, (_, i) => `n${i}: { size: [12.5 * line, 6.25 * line] }`).join('\n');
     const seedPositions = new Map(Array.from({ length: N }, (_, i) => [`n${i}`, { x: i * 0.5, y: i * 0.25, width: 200, height: 100 }]));
     const s = startPinned(startLayoutV2, ir(nodes + '\n'), { live: { seedPositions, seedAlpha: 1 } });
     let vmax = 0;
@@ -71,7 +71,7 @@ describe('limite de velocidade (32 px/tick por eixo, sem mola)', () => {
   });
 });
 
-describe('região ancorada numa camada chega ao motor (ESPECIFICACAO 6)', () => {
+describe('região ancorada numa camada chega ao motor (spec regioes)', () => {
   // `x` é puxado para o centro da camada `svc` (o nó fixo t); o atrator
   // central o puxa para o centro da cena, que fica entre t e u (fixo, longe).
   // k maior → x fica mais perto do alvo.
@@ -87,7 +87,7 @@ x: { size: [2.5 * line, 2 * line]${attr} }
     return Math.hypot(x - 220, y - 15);
   };
   test('sem região < k 2 < k 6 (distância ao alvo)', () => {
-    const reg = (k) => `, region: { shape: point, k: ${k}, reach: 400, anchor: { layer: svc } }`;
+    const reg = (k) => `, region: { shape: point, k: ${k}, reach: 25 * line, anchor: { layer: svc } }`;
     const none = distToTarget('');
     const one = distToTarget(reg(2));
     const three = distToTarget(reg(6));

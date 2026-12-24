@@ -1,5 +1,5 @@
-// Semente de cold start e nascimento de nós (REQUISITOS M2, M3; DECISOES,
-// bake-off A × B). Testes de comportamento observável: posições iniciais,
+// Semente de cold start e nascimento de nós (spec posicionamento;
+// change arquivado bakeoff-das-arestas). Testes de comportamento observável: posições iniciais,
 // posições finais e cruzamentos medidos com a régua da bancada.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
@@ -22,7 +22,7 @@ function settle(irv, live = {}, maxTicks = 3000) {
   return s;
 }
 
-describe('M2 — a semente por stress (padrão) reduz cruzamentos', () => {
+describe('a semente por stress (padrão) reduz cruzamentos', () => {
   // A bancada mede −32% (syn:100) a −55% (syn:30); aqui syn:30, 3 seeds, e
   // exige pelo menos 20% a menos que a semente em círculo, somando as seeds.
   test('syn:30, 3 seeds: stress tem ≥ 20% menos cruzamentos que o círculo, sem sobreposição', () => {
@@ -46,7 +46,7 @@ connections:
 a: { size: [2.5 * line, 2 * line] }
 b: { size: [2.5 * line, 2 * line] }
 `;
-  const PLUS = BASE + 'z: { size: [40, 30] }\n';
+  const PLUS = BASE + 'z: { size: [2.5 * line, 1.875 * line] }\n';
   const rect = (cx, cy) => ({ x: cx - 20, y: cy - 15, width: 40, height: 30 });
 
   test('não nasce em cima de um nó existente que ocupa o seu lugar da semente', () => {
@@ -70,7 +70,7 @@ b: { size: [2.5 * line, 2 * line] }
 // (envoltório recursivo: o de `store` cresce dentro do de `backend`). Antes,
 // ele nascia no vão entre folhas, sobre o contorno de `backend`, e empurrava
 // o container inteiro (db andava 76 px no e2e/22).
-describe('warm restart: nó novo não nasce sobre o contorno de container alheio (S1, M3)', () => {
+describe('warm restart: nó novo não nasce sobre o contorno de container alheio', () => {
   test('acrescentar um nó isolado ao exemplo containers', async () => {
     const { EXAMPLES } = await import('../../src/dsl/examples.js');
     const src = EXAMPLES.containers;

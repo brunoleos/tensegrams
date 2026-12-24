@@ -1,5 +1,5 @@
-// Aviso de regras que não puderam valer juntas (ESPECIFICACAO R7, T4,
-// seção 9; REQUISITOS F-0020 A15): quando o motor assenta, a barra de
+// Aviso de regras que não puderam valer juntas (spec
+// precedencia): quando o motor assenta, a barra de
 // diagnóstico mostra, como aviso (⚠), cada regra que ficou de fora.
 
 import { test, expect } from '@playwright/test';
@@ -10,7 +10,7 @@ import { gotoFresh, setDSL, waitSettled } from './helpers.js';
 const point = (x, y) => `{ shape: point, x: ${x} * line, y: ${y - 25} * line, anchor: o, k: rigid }`;
 
 test.describe('conflito de regras', () => {
-  test('duas regiões rígidas sem ponto em comum avisam (R7)', async ({ page }) => {
+  test('duas regiões rígidas sem ponto em comum avisam', async ({ page }) => {
     await gotoFresh(page);
     await setDSL(page, `
 regions:

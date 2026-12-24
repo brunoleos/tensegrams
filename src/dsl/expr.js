@@ -1,4 +1,4 @@
-// Expressões de medida da DSL (docs/ESPECIFICACAO.md, seção 3.4; premissa P8:
+// Expressões de medida da DSL (spec medidas; premissa P8:
 // nenhuma dimensão em pixels). Toda medida é um número na unidade do
 // diagrama (1 = a borda mais fina) ou uma expressão em texto:
 //

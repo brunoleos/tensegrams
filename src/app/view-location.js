@@ -1,6 +1,6 @@
-// Onde a câmera está (ESPECIFICACAO P9: zoom sem porcentagem).
+// Onde a câmera está (spec navegacao: zoom sem porcentagem).
 //
-// Com escala aninhada (P10) não existe um "100%" do diagrama: cada
+// Com escala aninhada (spec containers) não existe um "100%" do diagrama: cada
 // subdiagrama tem o seu. Em vez de um número, o app diz ONDE a câmera está —
 // o caminho de containers que dominam a tela — e oferece dois enquadramentos:
 // "Ajustar" (a cena inteira) e "Tamanho de leitura" (o texto do lugar onde a
@@ -54,7 +54,7 @@ export function minScale(layout) {
   return m;
 }
 
-// O que "Ajustar" enquadra com um elemento selecionado (ESPECIFICACAO P11):
+// O que "Ajustar" enquadra com um elemento selecionado (spec navegacao):
 // o retângulo dele e o tamanho de leitura de quem se quer ler — num nó, a
 // escala do subdiagrama em que ele vive; num container, a do conteúdo dele
 // (a menor entre os filhos), para que enquadrar um container deixe o que

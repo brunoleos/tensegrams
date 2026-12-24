@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { buildIR } from '../../src/dsl/ir.js';
 import { parse } from '../../src/dsl/parser.js';
 
-// Sobreposição (docs/ESPECIFICACAO.md, S1–S5): `overlap` e `weight` no nó,
+// Sobreposição (spec sobreposicao): `overlap` e `weight` no nó,
 // `overlap` na aresta.
 describe('overlap e weight na IR', () => {
   test('nó: overlap vira Set de camadas; sem overlap, Set vazio', () => {

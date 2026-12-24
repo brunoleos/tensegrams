@@ -6,10 +6,10 @@
 //
 // Modelo físico:
 //   - corpos = TODOS os nós da IR. O motor resolve UM nível: quem compõe a
-//     hierarquia é src/layout/nested.js (escala aninhada, ESPECIFICACAO P10),
+//     hierarquia é src/layout/nested.js (escala aninhada, spec containers),
 //     que chama este módulo uma vez por container, com os filhos diretos
 //     como corpos simples.
-//   - sobreposição (docs/ESPECIFICACAO.md, S1–S5): todo par de nós colide,
+//   - sobreposição (spec sobreposicao): todo par de nós colide,
 //     salvo os que compartilham camada de sobreposição (`node.overlap`, que
 //     vira `layers` do corpo).
 //   - peso do nó (`node.weight`, padrão `collision.weight` da config, 0,5):
@@ -19,7 +19,7 @@
 //   - forças: regiões (declaradas + a interna: o atrator central) + colisão
 //     P; mola de conectividade opt-in.
 //   - constraints: regiões rígidas e ordem.
-//   - SEM COORDENADA ABSOLUTA (ESPECIFICACAO P7): nada no motor se apoia num
+//   - SEM COORDENADA ABSOLUTA (P7, spec premissas): nada no motor se apoia num
 //     ponto do mundo. O atrator central puxa para o centro da própria cena e
 //     toda região tem âncora. Deslocar a cena inteira desloca o resultado
 //     por igual (tests/layout/translation-invariance.test.js).
@@ -47,7 +47,7 @@ const DEFAULTS = {
   // Atrator central = região interna: ponto no CENTRO DA CENA (média dos
   // corpos no início da sessão, não a origem do mundo: P7) que atrai todo
   // corpo, no perfil
-  // linear limitado (ESPECIFICACAO R1). `center` é a inclinação
+  // linear limitado (spec regioes). `center` é a inclinação
   // (força por unidade de distância) dentro do alcance `centerReach`; além
   // dele, satura em center·centerReach. Com 37,5 linhas a cena de 100 nós
   // ficava frouxa: inserir um nó deslocava a cena 10 linhas em vez de 2
@@ -245,7 +245,7 @@ export function startLayoutV2(ir, opts = {}) {
     }
   }
 
-  // ---- regiões (ESPECIFICACAO 6): membros por região ----
+  // ---- regiões (spec regioes): membros por região ----
   const regionList = ir.regions ? [...ir.regions.values()] : [];
   const membersOf = new Map(regionList.map((r) => [r.name, new Set()]));
   for (const n of ir.nodes) for (const name of n.regions || []) membersOf.get(name)?.add(n);
@@ -553,7 +553,7 @@ export function startLayoutV2(ir, opts = {}) {
   }
 
   const session = {
-    // Regras que não valem agora (ESPECIFICACAO R7, T4, seção 9). Lido com o
+    // Regras que não valem agora (spec precedencia). Lido com o
     // motor parado: com o motor andando, quase toda regra está "a caminho".
     conflicts() { return findConflicts(world, { rigidRules, orderRules, slotToNode, collision: cfg.collision !== false }); },
     // Regiões com `draw: true`, na posição atual (âncora aplicada).

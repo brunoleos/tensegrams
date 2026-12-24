@@ -1,4 +1,4 @@
-// Critérios do MVP no app (REQUISITOS M3, M4): editar mexe pouco no resto;
+// Critérios do MVP no app (specs posicionamento e desvio-de-nos): editar mexe pouco no resto;
 // arestas desviam de nós que não são suas pontas, por padrão, inclusive com o
 // diagrama em movimento (arrasto).
 import { test, expect } from '@playwright/test';
@@ -25,7 +25,7 @@ const edgeCrossesNode = (page, source, target, nodeId) => page.evaluate(({ sourc
   return null;
 }, { source, target, nodeId });
 
-test.describe('M3 — editar mexe pouco no resto', () => {
+test.describe('editar mexe pouco no resto', () => {
   test('acrescentar um nó ao exemplo containers desloca os existentes em menos de 25 px', async ({ page }) => {
     await gotoFresh(page);
     const src = await page.evaluate(() => window.__examples__.containers);
@@ -55,7 +55,7 @@ m: { label: M, region: { shape: point, x: 12.5 * line, anchor: a, k: rigid } }
 b: { label: B, region: { shape: point, x: 25 * line, anchor: a, k: rigid } }
 `;
 
-test.describe('M4 — arestas desviam de nós, por padrão', () => {
+test.describe('arestas desviam de nós, por padrão', () => {
   test('roteador reto: a aresta a–b contorna m (nenhum nó declara layer)', async ({ page }) => {
     await gotoFresh(page);
     await setDSL(page, ALIGNED);

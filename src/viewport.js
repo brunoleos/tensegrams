@@ -1,4 +1,4 @@
-// Limites do zoom (ESPECIFICACAO P9). Sem escala aninhada: de 0,1 a 8 vezes
+// Limites do zoom (spec navegacao). Sem escala aninhada: de 0,1 a 8 vezes
 // o tamanho de leitura. Com ela, dá para aproximar até 8 vezes o tamanho de
 // leitura do subdiagrama mais fundo (`minScale` = a menor escala desenhada).
 const MIN_ZOOM = 0.1;

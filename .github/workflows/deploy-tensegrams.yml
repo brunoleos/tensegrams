@@ -31,6 +31,12 @@ jobs:
         run: npm ci
       - name: Run tensegrams unit suite
         run: node --test $(find tests -name '*.test.js')
+      - name: Validate OpenSpec specs, changes and archive
+        env:
+          OPENSPEC_TELEMETRY: '0'
+        run: |
+          npx openspec validate --all --strict
+          npx openspec validate --archived
 
   e2e:
     runs-on: ubuntu-24.04
@@ -100,7 +106,7 @@ jobs:
       - id: deployment
         uses: actions/deploy-pages@v4
 
-  # Confere o deploy de verdade (lição 5 do AGENTS.md, automatizada): espera
+  # Confere o deploy de verdade: espera
   # o Pages servir o SHA deste commit e roda o smoke de e2e-prod contra ele.
   smoke:
     needs: deploy

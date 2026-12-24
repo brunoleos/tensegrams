@@ -1,4 +1,4 @@
-// Escala aninhada (ESPECIFICACAO P10): container com filhos = subdiagrama com
+// Escala aninhada (spec containers): container com filhos = subdiagrama com
 // escala própria (src/layout/nested.js).
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';

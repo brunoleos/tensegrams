@@ -1,4 +1,4 @@
-// Laço: aresta de um nó para ele mesmo (ESPECIFICACAO A7).
+// Laço: aresta de um nó para ele mesmo (spec arestas).
 //
 // O laço sai por uma face do nó e volta pela face vizinha, contornando um
 // canto do nó por fora — nunca cruza o próprio nó. Vários laços no mesmo nó
@@ -10,7 +10,7 @@
 // Os roteadores comuns não veem laços (não há direção entre um nó e ele
 // mesmo); o pipeline os roteia aqui, depois do desvio de obstáculos. As
 // medidas são frações do próprio nó, então o laço acompanha a escala do
-// subdiagrama (P10) sem precisar dela.
+// subdiagrama (spec containers) sem precisar dela.
 
 // Cantos em ordem fixa de desempate: (sx, sy) = direção do canto a partir
 // do centro do nó (y cresce para baixo).

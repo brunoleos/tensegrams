@@ -1,4 +1,4 @@
-// Regiões na DSL (docs/ESPECIFICACAO.md, seção 6): bloco `regions:` no topo
+// Regiões na DSL (spec regioes): bloco `regions:` no topo
 // (nome → região) e, no nó, `region:` (nome, lista de nomes ou região anônima
 // inline) e `order:` (posição numa região ordenável).
 //
@@ -10,7 +10,7 @@
 //   ceo:  { region: nivel1, order: 1 }
 //   lado: { region: { shape: point, x: 1.5 * ceo.width, anchor: ceo, k: rigid } }
 //
-// NÃO HÁ COORDENADA ABSOLUTA (ESPECIFICACAO P7): toda região tem âncora e
+// NÃO HÁ COORDENADA ABSOLUTA (P7, spec premissas): toda região tem âncora e
 // `x`, `y`, `from`, `to` são deslocamentos a partir dela (padrão 0), medidos
 // até o CENTRO do nó. Âncoras: um nó ou container (id, ou { node: id }),
 // { layer: camada } (centro dos nós da camada de visão), { region: nome }
@@ -170,7 +170,7 @@ function parseLine(type, a, need) {
   return null;
 }
 
-// Polígono (R4, contorno livre): `points: [[x, y], …]`, ao menos 3
+// Polígono (contorno livre): `points: [[x, y], …]`, ao menos 3
 // vértices, deslocamentos a partir da âncora. Simples ou não: dentro é o
 // que a regra par-ímpar diz (um contorno que se cruza tem buracos).
 function parsePolygon(a, need) {

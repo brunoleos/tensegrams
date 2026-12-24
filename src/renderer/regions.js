@@ -1,4 +1,4 @@
-// Desenho das regiões com `draw: true` (ESPECIFICACAO 6.1, "Desenho").
+// Desenho das regiões com `draw: true` (spec regioes).
 // Camada de fundo, abaixo dos containers: contorno tracejado da zona e o
 // nome. Reta infinita é recortada na área visível.
 

@@ -12,7 +12,7 @@ export function renderNodes(group, ir, positions, containers, view = {}) {
   const selectedId = view.selectedId ?? null;
   const collapsedIds = view.collapsedIds || EMPTY_SET;
   const alive = new Set();
-  // Escala do subdiagrama de cada nó (P10) e zoom da câmera: o grupo do nó é
+  // Escala do subdiagrama de cada nó (spec containers) e zoom da câmera: o grupo do nó é
   // desenhado nas medidas locais e reduzido por `scale(s)`; o texto some
   // quando o nó fica pequeno demais NA TELA (zoom × escala).
   const scaleOf = (id) => (view.scales && view.scales.get(id)) || 1;
@@ -52,8 +52,8 @@ const EMPTY_SET = new Set();
 // some: o rótulo da folha primeiro, o título do container bem depois.
 const FAR_LEAF = 0.4;
 const FAR_CONTAINER = 0.18;
-// A partir deste tamanho na tela aparece o `detail` do nó (N6): texto
-// pequeno, que não entra no tamanho do nó — o zoom não muda o layout (P9).
+// A partir deste tamanho na tela aparece o `detail` do nó (spec nos): texto
+// pequeno, que não entra no tamanho do nó — o zoom não muda o layout (spec navegacao).
 const NEAR_DETAIL = 2.5;
 const DETAIL_SCALE = 0.4;  // o texto do detalhe é desenhado a 40% do tamanho
 const DETAIL_FONT = 11;    // ... de uma fonte 11 → 4,4 unidades
@@ -96,7 +96,7 @@ function ensureNodeEl(group, node) {
   });
 }
 
-// Contorno da folha (N2): <rect> no retângulo, <ellipse> no círculo,
+// Contorno da folha (spec nos): <rect> no retângulo, <ellipse> no círculo,
 // <polygon> no losango, polígono e estrela. Sempre com a classe node-rect
 // (o estilo e a seleção são os mesmos). Trocar a forma troca o elemento.
 function shapeOf(node) {

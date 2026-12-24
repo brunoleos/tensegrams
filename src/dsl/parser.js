@@ -49,8 +49,8 @@ export function parse(text) {
   const out = {
     options: {},
     connections: [],
-    regions: new Map(),     // nome → { attrs, line } (ESPECIFICACAO 6)
-    vars: new Map(),        // nome → { value, line } (ESPECIFICACAO 3.4)
+    regions: new Map(),     // nome → { attrs, line } (spec regioes)
+    vars: new Map(),        // nome → { value, line } (spec medidas)
     nodes: new Map(),
     edges: new Map(),
     errors,

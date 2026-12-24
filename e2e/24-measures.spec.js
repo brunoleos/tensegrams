@@ -1,4 +1,4 @@
-// Medidas sem pixels no app (ESPECIFICACAO 3.4, P8): tamanho automático pelo
+// Medidas sem pixels no app (spec medidas, P8): tamanho automático pelo
 // texto, variáveis, referências entre nós, border e thickness.
 import { test, expect } from '@playwright/test';
 import { gotoFresh, setDSL, waitSettled } from './helpers.js';
@@ -86,7 +86,7 @@ test('border e thickness mudam a espessura desenhada; o padrão é 1 e 1,5', asy
 
 test('medida inválida vira aviso e não derruba o diagrama', async ({ page }) => {
   await gotoFresh(page);
-  await setDSL(page, 'a: { size: [b.width, 40] }\nb: { size: [a.width, 40] }\n');
+  await setDSL(page, 'a: { size: [b.width, 2.5 * line] }\nb: { size: [a.width, 2.5 * line] }\n');
   await waitSettled(page);
   await expect(page.locator('g.node[data-kind="leaf"]')).toHaveCount(2);
   await expect(page.locator('#errors')).toContainText(/ciclo de tamanhos/);

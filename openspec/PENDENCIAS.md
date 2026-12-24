@@ -1,0 +1,57 @@
+# Pendências
+
+Lista única, em ordem de prioridade. Pergunta respondida vira decisão num change ou numa spec e sai daqui.
+
+## Espera o autor
+
+1. **Escolher os doze diagramas da coleção**, quando os candidatos estiverem reunidos (`colecao-de-prova`, tarefa 1.2).
+2. **Aprovar o que quebra em `legivel-primeiro`**, com três propostas do agente: folga de 1,5 linha, texto do laço como corpo, e tamanho de container automático que não se cita de fora.
+3. **Desenho dos nós compostos**, para a classe UML. O autor disse que vai propor. Pergunta que ele precisa responder: o compartimento é um nó, que recebe aresta, ou só texto dividido? Recomendação: só texto na primeira versão.
+4. **Na prova, julgar com a configuração padrão e no estilo ortogonal?** Recomendação: sim.
+5. **Fechar a pergunta do público do pacote de depuração?** Recomendação: fechar. A parte de produto está congelada.
+6. **Confirmar o orçamento do deslizamento das pontas?** Já está no app: quando o quadro estoura 12 ms, as pontas só deslizam depois que o motor assenta. Recomendação: sim.
+7. **O que é erro e o que é aviso?** Recomendação: erro quando um trecho ficou fora do desenho; aviso quando ele vale com outro valor.
+
+## Próximos changes, em ordem
+
+1. `colecao-de-prova`: escrito. Dá a linha de base antes de qualquer mudança no motor.
+2. `legivel-primeiro`: escrito.
+3. `concurso-de-roteamento`: protótipos fora do produto, julgados pelo autor em imagens lado a lado.
+   - Ideias escolhidas pelo autor: Manhattan com pistas; reto com uma dobra livre e ângulo mínimo de cruzamento; curvo com pistas; containers com porta e filhos virados para fora.
+   - Também decide se a linha segue passiva, com a folga garantindo o caminho, ou se empurra os nós. O autor pediu pesquisa entre as duas.
+   - Ponto de partida: na cena de 20 nós, 3 ou 4 das 26 arestas passam sobre nós. Dobrar a folga não resolve, porque o corredor exigido cresce junto. Com o corredor em 11,5 unidades em vez de 12, os casos caíram de 35 para 1 em 14 cenas.
+4. `arranjo-preservado`: recarregar devolve o arranjo; um botão refaz do zero; a fixação sobrevive a esconder, recolher e entrar num container; entrar e sair não desloca a cena de fora. Aceito pelo autor em 2026-12-24.
+5. `consertos-do-app`: os defeitos abaixo.
+6. `corta-ancora-no-container`: sai a âncora no próprio container, que usa o centro da cena do nível (P7). Aceito pelo autor em 2026-12-24.
+
+## Onde o app descumpre a spec
+
+Detalhe e reprodução em [docs/audits/2026-12-24](../docs/audits/2026-12-24/README.md).
+
+| Defeito | Spec |
+| :--- | :--- |
+| Aresta passa sobre nó alheio quando não há caminho com folga (concurso de roteamento) | `desvio-de-nos` |
+| No texto da Config, a barra de espaço não funciona, e `f`, `+` e `-` mexem na câmera | `interface` |
+| Com o YAML da Config quebrado, `+ chave` no painel apaga a configuração | `configuracao` |
+| Laço some ao desligar uma camada ou recolher um container sem relação com ele | `visoes` |
+| Valor inválido na configuração, como `damping: 0,9`, quebra as posições até recarregar | `configuracao` |
+| Chave desconhecida ou valor inválido na configuração não avisa (aceito pelo autor em 2026-12-24) | `configuracao` |
+| `edgeRestLength`, `collisionPadding`, `velocityCap` e `restSpeed` aceitam número solto | `premissas` |
+| Desligar a camada de uma aresta não a esconde | `visoes` |
+| A ponta do laço não toca o contorno de losango e estrela | `pontas-de-aresta` |
+| Certas combinações de regras rígidas fazem a cena fugir | `regioes` |
+| A tecla `0` dá erro interno | `navegacao` |
+
+## Adiado
+
+- **Raias com ordem através delas:** depois da pesquisa (autor, dezembro de 2026).
+- **Ângulos por lista, ancoragem por lado ou ponto, contorno exato da forma:** depois (especificação de 2026-12-07).
+- **Ordem de desenho.** Regra aprovada, ainda não feita: «Nós que podem se sobrepor têm ordem de desenho definida: a ordem de declaração, ou um valor explícito.»
+- **Desvio ao vivo acima de 30 nós:** fora da promessa da pesquisa (autor, 2026-12-24).
+
+## Resolvido nesta rodada, 2026-12-24
+
+- **Fluxo `next` → `main`:** não há; push direto na `main`, e o CI barra a publicação.
+- **Direção de fluxo:** a ordem declarada em região basta.
+- **Texto da aresta com colisor, que desliza:** substituído por `legivel-primeiro`. A regra antiga era: «O texto da aresta fica legível: não sob um nó, não sobre outro texto. Não é obstáculo: tem um colisor retangular e desliza ao longo da própria aresta até um lugar livre; cede a nós e a endpoints.»
+- **Limites de cruzamento e estabilidade:** deixam de fechar o MVP; quem fecha é o placar da prova.

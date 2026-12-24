@@ -65,7 +65,7 @@ describe('parseConfig', () => {
   });
 
   test('comprimento com número solto é pixel (P8): aviso, e vale o padrão', () => {
-    const r = parseConfig(`collision:\n  nodePad: 20\n  weight: 0.3\nrouter:\n  cornerRadius: 2 * line + 3\nlive:\n  centerReach: a.width\n`);
+    const r = parseConfig(`collision:\n  nodePad: 20\n  weight: 0.3\nrouter:\n  cornerRadius: 2 * line + 3\nlive:\n  centerReach: a.width\n`); // p8: de propósito
     assert.deepEqual(r.options.collision, { weight: 0.3 });
     assert.ok(!('cornerRadius' in r.options.router));
     assert.ok(!('centerReach' in r.options.live));

@@ -1,5 +1,5 @@
 // Motor live: arrasto, fixar ao soltar e kill-switch de colisão
-// (docs/REQUISITOS.md F-0009 A1, A6–A8; F-0002 A2).
+// (spec arrasto).
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { parse } from '../../src/dsl/parser.js';
@@ -75,7 +75,7 @@ describe('v2 — soltar um nó arrastado', () => {
     s1.update({ release: 'a', pin: true });
     const userPins = s1.userPins;
     const seedPositions = new Map([...s1.positions]);
-    const s2 = start(PAIR + 'c: { size: [80, 40] }\n', { userPins, seedPositions, seedAlpha: s1.alpha });
+    const s2 = start(PAIR + 'c: { size: [5 * line, 2.5 * line] }\n', { userPins, seedPositions, seedAlpha: s1.alpha });
     run(s2, 300);
     assert.ok(dist(pos(s2, 'a'), { x: 400, y: 400 }) < 0.5);
     assert.ok(s2.userPins.has('a'));

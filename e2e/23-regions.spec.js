@@ -1,4 +1,4 @@
-// Regiões no app (ESPECIFICACAO 6): exemplo `forces` — anel rígido preso ao
+// Regiões no app (spec regioes): exemplo `forces` — anel rígido preso ao
 // hub, trilho rígido com ordem, área proibida; as três com draw: true.
 import { test, expect } from '@playwright/test';
 import { gotoFresh, setDSL, waitSettled } from './helpers.js';
@@ -40,7 +40,7 @@ test('as órbitas ficam no anel em volta do hub', async ({ page }) => {
   }
 });
 
-test('polígono (R4): desenhado com os vértices e o membro rígido fica dentro', async ({ page }) => {
+test('polígono: desenhado com os vértices e o membro rígido fica dentro', async ({ page }) => {
   await gotoFresh(page);
   await setDSL(page, `
 regions:

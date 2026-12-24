@@ -92,7 +92,7 @@ describe('renderNodes — borda e rótulo de várias linhas (P8)', () => {
   });
 });
 
-describe('detail — texto extra do nó, só de perto (N6)', () => {
+describe('detail — texto extra do nó, só de perto (spec nos)', () => {
   const node = (extra = {}) => ({ id: 'a', kind: 'leaf', hasChildren: false, label: 'A', layers: [], ...extra });
   const pos = () => new Map([['a', { x: 0, y: 0, width: 140, height: 48 }]]);
   const draw = (n, view) => { const g = makeG(); renderNodes(g, { nodes: [n], edges: [] }, pos(), new Map(), view); return g.children[0]; };
@@ -152,7 +152,7 @@ describe('wrapLines', () => {
 });
 
 
-describe('renderNodes — forma declarada (N2)', () => {
+describe('renderNodes — forma declarada (spec nos)', () => {
   const leaf = (shape, extra = {}) => ({ id: 'a', hasChildren: false, label: 'A', layers: [], shape, ...extra });
   const pos = new Map([['a', { x: 0, y: 0, width: 200, height: 100 }]]);
   const shapeEl = (g) => g.children[0].querySelector('.node-rect');

@@ -1,4 +1,4 @@
-// Escala aninhada (ESPECIFICACAO P10, REQUISITOS F-0022): um container com
+// Escala aninhada (spec containers): um container com
 // filhos é um subdiagrama com escala própria.
 import { test, expect } from '@playwright/test';
 import { gotoFresh, setDSL, waitSettled, fitAndWait } from './helpers.js';

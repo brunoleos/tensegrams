@@ -1,4 +1,4 @@
-// Zoom sem porcentagem (ESPECIFICACAO P9) e detalhe do nó só de perto (N6).
+// Zoom sem porcentagem (spec navegacao) e detalhe do nó só de perto (spec nos).
 import { test, expect } from '@playwright/test';
 import { gotoFresh, setDSL, waitSettled, fitAndWait } from './helpers.js';
 
@@ -77,7 +77,7 @@ test.describe('zoom sem porcentagem', () => {
     expect(await zoom(page)).toBeCloseTo(1, 9);
   });
 
-  test('Ajustar com seleção enquadra o elemento selecionado, no tamanho de leitura dele (P11)', async ({ page, viewport }) => {
+  test('Ajustar com seleção enquadra o elemento selecionado, no tamanho de leitura dele', async ({ page, viewport }) => {
     await open(page, viewport);
     const svg = await page.locator('#canvas').boundingBox();
     // seleciona A (dentro do container, numa escala menor)

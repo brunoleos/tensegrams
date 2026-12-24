@@ -152,7 +152,7 @@ blk:
     const rects = new Map(session.positions);
     for (const [id, rc] of session.containers) rects.set(id, rc);
     const raw = router.route(ir, rects);
-    // Como no app: arestas desviam de todo nó que não é ponta (S4/V2).
+    // Como no app: arestas desviam de todo nó que não é ponta (spec desvio-de-nos).
     const resolver = buildCollisionResolver(ir, { avoidAllNodes: true });
     const out = applyObstacleRouting(ir, raw, rects, resolver, {
       orthogonal: routerId === 'orthogonal',
@@ -181,14 +181,14 @@ blk:
       });
     }
   }
-  // Regressão (M4): enforcePerpendicularLegs desfazia o desvio do A* no
+  // Regressão: enforcePerpendicularLegs desfazia o desvio do A* no
   // ortogonal e a aresta atravessava blk.
   test('live + orthogonal: a aresta contorna blk', async () => {
     const { re, blk } = await routeCOLL('orthogonal');
     assertAvoids(re, blk);
   });
 
-  // S4: aresta e nó na mesma camada de sobreposição → a aresta passa por cima.
+  // Aresta e nó na mesma camada de sobreposição → a aresta passa por cima.
   test('live + straight: aresta e blk na mesma camada de sobreposição → sem desvio', async () => {
     const src = COLL.replace('  label: Block\n', '  label: Block\n  overlap: [wire]\n')
       + '? [a, b]\n: { overlap: [wire] }\n';

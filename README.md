@@ -1,6 +1,8 @@
 # Tensegrams — DSL e visualizador de diagramas
 
-SPA standalone para desenhar diagramas via DSL em YAML, com auto-layout e auto-routing pluggáveis. ES modules vanilla, sem bundler; única dep de runtime é `yaml` (npm), carregada no navegador via importmap.
+Descreva um diagrama em YAML só com relações, sem coordenada nem pixel, e um motor físico arruma tudo na tela. É um projeto de pesquisa: a pergunta, a prova e a situação estão em [openspec/config.yaml](openspec/config.yaml), e o que vem a seguir, em [openspec/PENDENCIAS.md](openspec/PENDENCIAS.md). Este README é a referência da sintaxe e dos valores padrão.
+
+SPA standalone em ES modules vanilla, sem bundler; única dep de runtime é `yaml` (npm), carregada no navegador via importmap.
 
 ## Rodar localmente
 
@@ -269,7 +271,7 @@ A propriedade `hasChildren` é derivada da topologia (existe outro nó cujo `par
 
 ## Arquitetura
 
-**Motor de layout** — um só, físico e vivo (`src/physics/`, compilado da IR por `src/layout/compile-world.js`, exposto pelo adapter `live`). Forças: colisão (todo par se separa, salvo camada de sobreposição; contato proporcional à penetração; containers com filhos são corpos compostos) e regiões de atração-repulsão (`src/layout/regions.js`, `region-engine.js`), inclusive as internas: o atrator central e a coesão de container, no mesmo perfil linear limitado. Assenta sozinho: emite `end` quando nenhum nó se move mais que 0,1 unidade/tick por 20 ticks. Objetivo, critérios e o modelo de arestas em teste: [docs/DECISOES.md](docs/DECISOES.md).
+**Motor de layout** — um só, físico e vivo (`src/physics/`, compilado da IR por `src/layout/compile-world.js`, exposto pelo adapter `live`). Forças: colisão (todo par se separa, salvo camada de sobreposição; contato proporcional à penetração) e regiões de atração-repulsão (`src/layout/regions.js`, `region-engine.js`), inclusive a interna, o atrator central. Cada container é um mundo próprio (`src/layout/nested.js`). Assenta sozinho: emite `end` quando nenhum nó se move mais que 0,1 unidade/tick por 20 ticks.
 
 **Edge routers** (`src/routing/routers/`)
 - `orthogonal` (padrão) — Manhattan
@@ -289,7 +291,8 @@ O renderer faz **culling por viewport** (só desenha elementos dentro do retâng
 ├── index.html               # importmap: yaml → node_modules/yaml/browser
 ├── style.css
 ├── README.md
-├── AGENTS.md                # instruções canônicas para agentes
+├── AGENTS.md                # regras de trabalho, para agentes
+├── openspec/                # meta, specs, pendências, changes e o histórico de decisões
 ├── package.json             # deps: yaml; devDeps: @playwright/test, pngjs
 ├── playwright.config.js     # E2E local (http.server na porta 5179)
 ├── playwright.config.prod.js # smoke contra deploy externo (GitHub Pages)
@@ -321,11 +324,11 @@ O renderer faz **culling por viewport** (só desenha elementos dentro do retâng
 │   ├── physics/             # world, solver, integrator, collision, spatial-grid,
 │   │                        # contributors/connectivity-spring
 │   ├── routing/
-│   │   ├── {router,registry,geometry,crossings,face-select}.js
-│   │   ├── {anchor-utils,clip-anchors,obstacle-route,loops}.js
+│   │   ├── {router,registry,geometry,anchor-utils,clip-anchors}.js
+│   │   ├── obstacle-route.js # desvio de nós (A*)
+│   │   ├── loops.js         # laço
 │   │   ├── endpoints.js     # pontas: contorno, ângulo, toco, colisor
-│   │   ├── routers/{straight,orthogonal,curved}.js
-│   │   └── physics/{index,solver,bodies,constraints,topology,warm-start,forces,forces-edge-central,forces-endpoint-bbox}.js
+│   │   └── routers/{straight,orthogonal,curved}.js
 │   ├── renderer/{index,nodes,edges,edge-end-styles,collision-debug,ensure-el}.js
 │   ├── shapes/outline.js   # contorno do nó (forma declarada)
 │   ├── shapes/perimeter.js # o contorno percorrido por comprimento (pontas deslizam nele)
@@ -333,7 +336,7 @@ O renderer faz **culling por viewport** (só desenha elementos dentro do retâng
 │   └── controls/{layers,abstraction,drill,config-editor,config-schema,yaml-highlight}.js
 ├── scripts/build-dist.js   # monta dist/ (cópia do conjunto deployável, sem bundler)
 ├── tests/                   # node --test (Node 22+) — espelha a árvore de src/
-├── e2e/                     # Playwright (19 specs): bootstrap, temas, layouts×routers, import/export, …
+├── e2e/                     # Playwright: bootstrap, temas, roteadores, regiões, import/export, …
 ├── e2e-prod/                # smoke visual contra o deploy publicado
 ├── bench/layout/            # bancada headless de layout (métricas, seeds, layouts externos)
 └── dist/                    # (gitignored) saída de `npm run build` — é o que vai pro Pages
@@ -347,7 +350,7 @@ O renderer faz **culling por viewport** (só desenha elementos dentro do retâng
 node --test $(find tests -name '*.test.js')
 ```
 
-Cobertura ampla: parser, IR builder, todos os layouts/routers, solver físico de routing, projeção de abstração, store, renderer (com mock de DOM), LOD/culling, endpoint styles, import/export, integração end-to-end. ~751 casos em ~72 arquivos (espelhando a árvore de `src/`).
+Roda em poucos segundos e espelha a árvore de `src/`. `tests/docs/` confere as specs e as premissas P7 e P8. É o que se roda antes do push.
 
 **E2E (Playwright):**
 
@@ -356,7 +359,7 @@ npx playwright install chromium
 npx playwright test
 ```
 
-Dois projetos: `chromium` (1280×800) e `mobile-chromium` (Pixel 7). Cobre bootstrap, temas, tabs DSL/Config, splitter, todos os routers, drill-in, pan/zoom/drag/pinch, persistência localStorage, geometry invariants.
+Leva uns minutos e roda no CI a cada push: o site só é publicado se passar. Dois projetos: `chromium` (1280×800), com tudo, e `mobile-chromium` (Pixel 7), só com os testes de toque e de tela estreita. Cobre bootstrap, temas, tabs DSL/Config, splitter, todos os routers, drill-in, pan/zoom/drag/pinch, persistência localStorage, geometry invariants.
 
 **Smoke contra produção (`e2e-prod`):** valida o deploy publicado (default `https://brunoleos.github.io/tensegrams/`, sobreescritível via `PLAYWRIGHT_BASE_URL`). Sem `webServer` próprio:
 
@@ -386,7 +389,7 @@ Os dois modos compartilham o mesmo estado: editar num atualiza o outro.
 
 ### Sobreposição
 
-Regra (docs/ESPECIFICACAO.md, S1–S5): **nenhum nó se sobrepõe a outro**, por
+Regra: **nenhum nó se sobrepõe a outro**, por
 padrão — folhas e containers, em cada subdiagrama. Um membro sempre fica
 dentro do seu container.
 
@@ -472,7 +475,7 @@ connections:
 
 ### Regiões
 
-Regiões de atração-repulsão (docs/ESPECIFICACAO.md, seção 6): lugares do
+Regiões de atração-repulsão: lugares do
 plano que puxam, empurram ou prendem o **centro** dos nós. Declaradas num
 bloco `regions:` no topo; o nó entra com `region:` (nome, lista, ou região
 anônima inline) e, numa região ordenável, `order:`.
@@ -501,9 +504,9 @@ hub:  {}
 | `shape` | `point` · `line` (`y` = horizontal, `x` = vertical, ou `from`/`to`) · `segment` (`from`, `to`) · `circle` (`r`) · `ring` (`r: [interno, externo]`) · `rect` (`w`, `h`) · `frame` (rect + `band`, a faixa junto à borda) · `polygon` (`points: [[x, y], …]`, ao menos 3 vértices, deslocamentos a partir da âncora; côncavo vale) |
 | `x`, `y` | deslocamento a partir da âncora (padrão 0): do ponto, do centro do círculo, anel, retângulo ou moldura |
 | `effect` | `attract` (padrão) ou `repel` |
-| `k` | força plena (padrão 4), ou `rigid` (regra que sempre vale) |
+| `k` | força plena (padrão 4), ou `rigid` (cumprida quando o motor assenta) |
 | `reach` | largura da rampa (comprimento; padrão `7.5 * line`); `0` = degrau |
-| `anchor` | id de nó ou container, ou `{ node: id }` (a região anda com ele) · `{ layer: camada }` (centro dos nós da camada de visão) · `{ region: nome }` (o ponto de referência de outra região) · `members` (centro dos próprios membros: a região flutua com eles) · o próprio container, dentro dele (centro do container). Não há âncora na cena (P7) |
+| `anchor` | id de nó ou container, ou `{ node: id }` (a região anda com ele) · `{ layer: camada }` (centro dos nós da camada de visão) · `{ region: nome }` (o ponto de referência de outra região) · `members` (centro dos próprios membros: a região flutua com eles) · o próprio container, dentro dele (o centro do conteúdo, que pode não ser o da caixa). Não há âncora na cena (P7) |
 | `targets` | `all`, ou lista de camadas de visão: age também sobre nós que não declaram a região |
 | `order` | `x` ou `y`: os membros com `order` ficam nessa ordem ao longo do eixo, sem se sobrepor nele |
 | `draw` | `true` desenha a região (tracejada, no fundo) |
@@ -540,16 +543,14 @@ Um container é um corpo no diagrama de cima: regra rígida e
 `order` valem para ele como para qualquer nó.
 
 **Regras em conflito.** Quando duas regras não podem valer juntas, o motor não
-trava: vence a de maior precedência (fixar na sessão, depois regiões rígidas e
-ordem, depois a não sobreposição; ESPECIFICACAO seção 9). Ao assentar, a barra
-de diagnóstico avisa (⚠) cada regra que ficou de fora: duas regiões rígidas de
-um nó sem ponto em comum (vale a declarada por último), nó fixado fora da sua
-região rígida, ordem invertida, nós sobrepostos sem camada de sobreposição em
-comum.
+trava: vence nó fixado na sessão, depois ordem, depois região rígida, depois a
+não sobreposição. Entre duas regiões rígidas sem ponto em comum vale a última
+do bloco `regions:`. Ao assentar, a barra de diagnóstico avisa (⚠) cada
+região rígida, ordem ou não sobreposição que ficou de fora.
 
 ### Layer filter
 
-Os chips de layer (segunda linha do header do preview) toggle a visibilidade por tag. O filtro é aplicado no IR (não via CSS): nós escondidos são removidos antes do layout, então o live mode redistribui os que sobraram. Esconder um container esconde toda sua subtree.
+Os chips de layer (segunda linha do header do preview) toggle a visibilidade por tag. O filtro é aplicado no IR (não via CSS): nós escondidos são removidos antes do layout, então o live mode redistribui os que sobraram. Esconder um container não esconde os membros: eles passam ao ancestral visível mais próximo.
 
 **Sem layer = sempre visível por default.** Quando há mistura de nós tagueados e sem tag na mesma view, um chip extra **"(sem camada)"** aparece — togglar ele esconde os untagged.
 
@@ -592,10 +593,23 @@ live:
 
 DSL + config + escolha de router + tema + estado do drawer + camadas escondidas + container em foco + largura do painel vão pra `localStorage` (chave `tensegrams:dsl-v2`; blobs legados `tensegrams:dsl-v1` e os antigos `whiteboard:dsl-*` da marca anterior são purgados no boot). IR e posicionamento são recomputados no load.
 
-## Status
+## Famílias de diagrama
 
-Migração da DSL e do config para YAML concluída (hard cut, v1 → v2). Suítes: **751/751 unit** verdes; **e2e** com 233 specs ativos + 7 skip (240 no total) nos dois projetos — verde sob a política de retry do CI (`retries: 1`). Rodando local sem retry, specs sensíveis a timing/snapshot golden podem precisar de re-run (a suíte roda sequencial de propósito).
+O que cada família exige e a situação em 2026-12-24. As três da prova são
+fluxograma, arquitetura e máquina de estados; classe UML vem logo depois.
 
-Próximos passos abertos:
-- Editor estruturado para a DSL (espelho do que existe pra config): chips por nó / por aresta com schema-driven popovers.
-- Mais presets de ponta de aresta sob demanda.
+| Família | Precisa de | Situação |
+|---|---|---|
+| Fluxograma | ordem declarada numa região, texto nas arestas | arranjo bom; textos e setas ainda somem sob os nós |
+| Arquitetura, C4, componentes | containers aninhados, arestas que se distinguem | arestas correm pela mesma linha |
+| Máquina de estados | laço, paralelas, texto nas arestas | textos ficam cortados pelos nós |
+| Classes UML | texto em compartimentos | espera o desenho dos nós compostos |
+| Grafo geral, rede | nós, arestas, desvio de nós | até uns 10 nós; acima disso, arestas ainda passam sobre nós |
+| Entidade-relacionamento | pé de galinha, texto na aresta | coberta, sem atributos dentro da entidade |
+| Mapa mental, radial | região em anel ou ponto | com regiões |
+| Árvore, organograma, camadas | uma região reta por nível, ordenada | com regiões e ordem |
+| Tabela, matriz, grade | alinhamento em linhas e colunas | com retas rígidas por linha e coluna |
+| Conjuntos (Venn, Euler) | camada de sobreposição, nó em mais de um conjunto | parcial: um nó só pertence a um container |
+| Raias, BPMN | ordem dos passos através das raias | não coberta: uma região não atravessa containers |
+| Sequência | ordem no tempo, ponta num ponto da linha | falta ancoragem por ponto |
+| Linha do tempo, Gantt | posição proporcional a um dado | só a ordem |

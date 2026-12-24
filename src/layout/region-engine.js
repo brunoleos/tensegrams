@@ -1,4 +1,4 @@
-// Regiões no motor físico (docs/ESPECIFICACAO.md, seção 6): contribuinte de
+// Regiões no motor físico (spec regioes): contribuinte de
 // força (regiões com `k` numérico), regra rígida por corpo (`k: rigid`) e
 // ordem ao longo de um eixo (6.5). A geometria e o perfil moram em
 // regions.js; aqui só se aplica ao World.
@@ -147,7 +147,7 @@ export function createRigidRegion({ slot, zone, effect, reach, anchor = ZERO, sh
     },
     // Quanto falta para a regra valer agora (distância do centro do nó ao
     // ponto da zona mais próximo; 0 = cumprida). Para o aviso de conflito
-    // (ESPECIFICACAO R7, T4): lido com o motor parado, não mexe em nada.
+    // (spec precedencia): lido com o motor parado, não mexe em nada.
     residual(world) {
       if (!world.alive[slot]) return 0;
       const o = slot * STRIDE, d = world.data;

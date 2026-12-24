@@ -1,0 +1,26 @@
+connections:
+  - [navegador, gateway]
+  - [celular, gateway]
+  - [gateway, login]
+  - [gateway, pedidos]
+  - [gateway, catalogo]
+  - [pedidos, fila]
+  - [fila, estoque]
+  - [fila, avisos]
+  - [pedidos, banco]
+  - [catalogo, banco]
+  - [catalogo, cache]
+  - [login, banco]
+navegador: { label: Navegador }
+celular:   { label: Celular }
+gateway:   { label: Gateway }
+servicos:  { label: Serviços }
+login:     { parent: servicos, label: Login }
+pedidos:   { parent: servicos, label: Pedidos }
+catalogo:  { parent: servicos, label: Catálogo }
+estoque:   { parent: servicos, label: Estoque }
+avisos:    { parent: servicos, label: Avisos }
+dados:     { label: Dados }
+banco:     { parent: dados, label: Postgres }
+cache:     { parent: dados, label: Redis }
+fila:      { parent: dados, label: Fila }

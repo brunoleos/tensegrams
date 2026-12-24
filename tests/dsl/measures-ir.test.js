@@ -116,7 +116,7 @@ c: { size: [2 +, 2.5 * line] }
   });
 });
 
-describe('detail — texto extra do nó (N6)', () => {
+describe('detail — texto extra do nó (spec nos)', () => {
   test('texto ou número vira node.detail; não entra no tamanho do nó', () => {
     const g = ir(`
 a: { label: A, detail: "porta 5432\\nréplica 2" }
@@ -137,7 +137,7 @@ c: { detail: 42 }
   });
 });
 
-describe('forma do nó (N2)', () => {
+describe('forma do nó (spec nos)', () => {
   test('shape e sides vão para a IR; valores ruins avisam e ficam de fora', () => {
     const g = ir(`
 a: { shape: circle }

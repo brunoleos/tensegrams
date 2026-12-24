@@ -1,4 +1,4 @@
-// Contorno do nó (ESPECIFICACAO N2).
+// Contorno do nó (spec nos).
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { outline, fitScale, touchOutline, SHAPES } from '../../src/shapes/outline.js';

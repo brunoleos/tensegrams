@@ -1,0 +1,30 @@
+connections:
+  - [inicio, receber]
+  - [receber, estoque]
+  - [estoque, reservar]
+  - [estoque, avisar]
+  - [reservar, pagar]
+  - [pagar, separar]
+  - [pagar, cancelar]
+  - [separar, enviar]
+  - [enviar, fim]
+  - [avisar, fim]
+  - [cancelar, fim]
+inicio:   { label: Início, shape: circle }
+receber:  { label: Receber pedido }
+estoque:  { label: "Tem em estoque?", shape: diamond }
+reservar: { label: Reservar itens }
+avisar:   { label: Avisar cliente }
+pagar:    { label: "Pagamento aprovado?", shape: diamond }
+separar:  { label: Separar itens }
+cancelar: { label: Cancelar pedido }
+enviar:   { label: Enviar }
+fim:      { label: Fim, shape: circle }
+? [estoque, reservar]
+: { label: sim }
+? [estoque, avisar]
+: { label: não }
+? [pagar, separar]
+: { label: sim }
+? [pagar, cancelar]
+: { label: não }
