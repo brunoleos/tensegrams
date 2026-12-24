@@ -4,21 +4,21 @@ Lista única, em ordem de prioridade. Pergunta respondida vira decisão num chan
 
 ## Espera o autor
 
-1. **Dar o veredito de E3 e F5**, os dois que passaram pelas máquinas ([placar](../bench/prova/placar.md)).
-2. **Texto que some no primeiro desenho barra o diagrama?** Dentro de um container encolhido, os nós saem sem texto: 11 em F5 e 15 em A1. Hoje a prova só conta. Recomendação: barrar.
-3. **Aprovar o que quebra em `legivel-primeiro`**, com três propostas do agente: folga de 1,5 linha, texto do laço como corpo, e tamanho de container automático que não se cita de fora.
-4. **Desenho dos nós compostos**, para a classe UML. O autor disse que vai propor. Pergunta que ele precisa responder: o compartimento é um nó, que recebe aresta, ou só texto dividido? Recomendação: só texto na primeira versão.
-5. **Fechar a pergunta do público do pacote de depuração?** Recomendação: fechar. A parte de produto está congelada.
-6. **Confirmar o orçamento do deslizamento das pontas?** Já está no app: quando o quadro estoura 12 ms, as pontas só deslizam depois que o motor assenta. Recomendação: sim.
-7. **O que é erro e o que é aviso?** Recomendação: erro quando um trecho ficou fora do desenho; aviso quando ele vale com outro valor.
+1. **Aprovar o que quebra em `pontas-legiveis`**: a ponta pousa no vértice do losango, as saídas da decisão vão uma para cada lado, e a seta ganha um trecho de linha atrás dela. A primeira revê «não pousa em quina», de dezembro.
+2. **Nó sem texto e seta escondida barram o diagrama?** A prova já barra, a partir do veredito de F5. Falta o autor confirmar que leu assim.
+3. **Desenho dos nós compostos**, para a classe UML. O autor disse que vai propor. Pergunta que ele precisa responder: o compartimento é um nó, que recebe aresta, ou só texto dividido? Recomendação: só texto na primeira versão.
+4. **Fechar a pergunta do público do pacote de depuração?** Recomendação: fechar. A parte de produto está congelada.
+5. **Confirmar o orçamento do deslizamento das pontas?** Já está no app: quando o quadro estoura 12 ms, as pontas só deslizam depois que o motor assenta. Recomendação: sim.
+6. **O que é erro e o que é aviso?** Recomendação: erro quando um trecho ficou fora do desenho; aviso quando ele vale com outro valor.
 
 ## Próximos changes, em ordem
 
-1. `colecao-de-prova`: feito, à espera dos primeiros vereditos.
-2. `legivel-primeiro`: escrito.
+1. `legivel-primeiro`: aprovado em 2026-12-24, em andamento.
+2. `pontas-legiveis`: escrito.
 3. `concurso-de-roteamento`: protótipos fora do produto, julgados pelo autor em imagens lado a lado.
    - Ideias escolhidas pelo autor: Manhattan com pistas; reto com uma dobra livre e ângulo mínimo de cruzamento; curvo com pistas; containers com porta e filhos virados para fora.
    - Também decide se a linha segue passiva, com a folga garantindo o caminho, ou se empurra os nós. O autor pediu pesquisa entre as duas.
+   - Do veredito de E3: «setas e arestas se cruzando».
    - Ponto de partida: na cena de 20 nós, 3 ou 4 das 26 arestas passam sobre nós. Dobrar a folga não resolve, porque o corredor exigido cresce junto. Com o corredor em 11,5 unidades em vez de 12, os casos caíram de 35 para 1 em 14 cenas.
 4. `arranjo-preservado`: recarregar devolve o arranjo; um botão refaz do zero; a fixação sobrevive a esconder, recolher e entrar num container; entrar e sair não desloca a cena de fora. Aceito pelo autor em 2026-12-24.
 5. `consertos-do-app`: os defeitos abaixo.

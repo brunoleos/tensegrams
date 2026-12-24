@@ -22,7 +22,7 @@ Fonte: autor, 2026-12-24.
 ### Requirement: O texto fica entre os dois nós
 O texto SHALL ficar entre os dois nós que a aresta liga. No laço, fica no arco, do lado de fora do nó.
 
-Fonte: autor, 2026-12-24; texto do laço, proposta do agente a confirmar.
+Fonte: autor, 2026-12-24; texto do laço, proposta do agente aceita.
 
 #### Scenario: Decisão com duas saídas
 - **WHEN** um losango de uma região ordenada de cima para baixo tem as saídas «sim» e «não»

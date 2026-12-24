@@ -61,6 +61,15 @@ describe('prova: o que as máquinas barram', () => {
     assert.deepEqual(look([box('a', 0, 0), box('b', 300, 0), box('n', 150, 21)], [e]).barrado, []);
   });
 
+  test('seta meio escondida atrás do próprio nó; de frente para ele, não', () => {
+    const nodes = [box('a', 0, 100), box('b', 0, 0)], arrow = (...points) => ({ ...line('a', 'b', ...points), heads: ['end'], thickness: 1.5 });
+    assert.deepEqual(look(nodes, [arrow([-20, 120], [-20, 40], [50, 40])]).barrado, ['seta escondida: a – b sob b']);
+    assert.deepEqual(look(nodes, [arrow([50, 100], [50, 40])]).barrado, []);
+    assert.deepEqual(look(nodes, [{ ...arrow([-20, 120], [-20, 40], [50, 40]), heads: [] }]).barrado, []);
+    const start = { ...line('b', 'a', [50, 40], [-20, 40], [-20, 120]), heads: ['start'], thickness: 1.5 };
+    assert.deepEqual(look(nodes, [start]).barrado, ['seta escondida: b – a sob b']);
+  });
+
   test('vale a forma desenhada: o canto vazio de um losango não cobre nada', () => {
     const n = box('n', 0, 0, { poly: diamond });
     const corner = line('a', 'b', [-20, 8], [20, 8], [20, -20]), through = line('a', 'b', [-20, 20], [120, 20]);

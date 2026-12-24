@@ -32,14 +32,24 @@ Fonte: autor, 2026-12-24; configuração padrão e estilo ortogonal, proposta do
 - Teste: sem teste
 
 ### Requirement: As máquinas barram o objetivo
-Um diagrama MUST NOT ir ao autor se houver nó ou texto encoberto, ou aresta sobre nó alheio. Trecho em comum entre arestas, cruzamentos e menor ângulo SHALL ser medidos e mostrados, sem barrar.
+Um diagrama MUST NOT ir ao autor se houver nó, texto ou seta encoberta, aresta sobre nó alheio, ou texto que não aparece. Trecho em comum entre arestas, cruzamentos e menor ângulo SHALL ser medidos e mostrados, sem barrar.
 
-Fonte: autor, 2026-12-24.
+Fonte: autor, 2026-12-24; seta encoberta e texto que não aparece, proposta do agente depois do veredito de F5, a confirmar.
 
 #### Scenario: Texto encoberto
 - **WHEN** o texto de uma aresta fica sob um nó
 - **THEN** o diagrama é reprovado sem passar pelo autor, com o motivo
 - Teste: `tests/bench/prova.test.js`
+
+#### Scenario: Seta atrás do nó
+- **WHEN** a seta de uma aresta corre rente ao nó e fica meio escondida por ele
+- **THEN** o diagrama é reprovado sem passar pelo autor
+- Teste: `tests/bench/prova.test.js`
+
+#### Scenario: Nó sem texto
+- **WHEN** o primeiro desenho esconde um texto por estar pequeno demais
+- **THEN** o diagrama é reprovado sem passar pelo autor, com a contagem
+- Teste: sem teste
 
 #### Scenario: Arestas pela mesma linha
 - **WHEN** duas arestas sem ponta em comum correm pela mesma linha

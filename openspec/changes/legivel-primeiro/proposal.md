@@ -28,8 +28,8 @@ O autor reprovou os três primeiros desenhos da prova, em 2026-12-24, e fixou a 
 | Ordem das prioridades; ninguém cobre ninguém, nem com região rígida; a mão vence | autor, 2026-12-24 |
 | O texto «deve se comportar como um nó, e impedir sobreposição por qualquer nó»; fica entre os dois nós | autor, 2026-12-24. Revê a fala «ele não é um obstáculo», de dezembro |
 | O container cresce; recolhido, vira um nó | autor, 2026-12-24. Revê «o que acontece dentro não move fora», de 2026-12-12 |
-| Folga de 1,5 linha | proposta do agente, testada em três cenas; a confirmar |
-| Texto do laço também é corpo; tamanho de container automático não pode ser citado de fora | proposta do agente, a confirmar |
+| Folga de 1,5 linha | proposta do agente, aceita pelo autor em 2026-12-24 |
+| Texto do laço também é corpo; tamanho de container automático não pode ser citado de fora | proposta do agente, aceita pelo autor em 2026-12-24 |
 
 ## Capabilities
 
@@ -49,4 +49,4 @@ O autor reprovou os três primeiros desenhos da prova, em 2026-12-24, e fixou a 
 
 ## Aprovação
 
-Pendente.
+2026-12-24, autor: «avalie minhas respostas, e depois comece», em resposta a «Posso começar o `legivel-primeiro`, com as três propostas?» (folga de 1,5 linha; texto do laço como corpo; tamanho de container automático não se cita de fora).

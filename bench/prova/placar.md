@@ -10,15 +10,20 @@ As máquinas barram o que é objetivo; só o autor aprova. Um diagrama barrado n
 | [A4](resultados/cb57055/A4.png) | Loja de demonstração do OpenTelemetry | 38 textos encobertos, 29 arestas sobre nó | 35 textos encobertos, 29 arestas sobre nó | – | 0 e 0 |  |
 | [E1](resultados/cb57055/E1.png) | Conexão TCP | 15 textos encobertos | 16 textos encobertos | – | 0 e 0 |  |
 | [E2](resultados/cb57055/E2.png) | Cliente DHCP | 14 textos encobertos, 2 arestas sobre nó | 16 textos encobertos, 2 arestas sobre nó | – | 0 e 0 |  |
-| [E3](resultados/cb57055/E3.png) | Vida de uma PEP | **passou** | **passou** | – | 0 e 0 |  |
+| [E3](resultados/cb57055/E3.png) | Vida de uma PEP | **passou** | **passou** | – | 0 e 0 | **Reprovado** ¹ |
 | [E4](resultados/cb57055/E4.png) | Vida de um pull request do Python | 8 textos encobertos, 1 aresta sobre nó | 8 textos encobertos, 1 aresta sobre nó | – | 0 e 0 |  |
 | [F1](resultados/cb57055/F1.png) | Que token usar para acessar a API do GitLab | 2 textos encobertos | 1 texto encoberto | – | 41 e 1 |  |
 | [F2](resultados/cb57055/F2.png) | Perguntas sobre tabagismo numa avaliação de risco de pulmão (NHS) | 1 texto encoberto | 1 texto encoberto | – | 27 e 1 |  |
 | [F3](resultados/cb57055/F3.png) | Revisão de uma API nova no .NET | 2 textos encobertos | 1 texto encoberto | – | 25 e 1 |  |
-| [F5](resultados/cb57055/F5.png) | Execução semanal que atualiza princípios (GitLab) | 2 textos encobertos | **passou** | 11 | 40 e 2 |  |
+| [F5](resultados/cb57055/F5.png) | Execução semanal que atualiza princípios (GitLab) | 2 textos encobertos | **passou** | 11 | 40 e 2 | **Reprovado** ² |
+
+Vereditos do autor, sobre `cb57055`:
+
+1. E3, 2026-12-24: «setas e arestas se cruzando, pouco espaço para arestas, aresta não conecta à base das setas.»
+2. F5, 2026-12-24: «endpoints sem espaço adequado para caber a seta e uma pequena aresta, setas se conectando a pontos estranhos na forma e com inclinação estranha, arestas sem gap com alguns nós parecendo que passa por cima da borda do nó, arestas da decisão deveriam sair uma de cada lado e nao juntas da parte de baixo do losango.» E, sobre os nós sem texto: «realmente fica estranho um nó sem exibir texto.»
 
 - **Entre as duas versões** só mudou a escolha da face de saída da aresta (`cb57055`). Na linha de base, linhas e setas passavam por trás do próprio nó.
-- **Textos que somem** são os que o app esconde no primeiro desenho, por ficarem pequenos demais. Contam, mas não barram.
+- **Textos que somem** são os que o app esconde no primeiro desenho, por ficarem pequenos demais. Nestas duas versões só contavam; desde o veredito de F5, barram, e seta escondida atrás de um nó também.
 - **Medidas completas** (trecho em comum, cruzamentos, menor ângulo) em `resultados/<versão>/resultado.json`.
 - **O que faltou à linguagem:** não há forma de cilindro nem de cápsula; bancos de dados e terminais saíram como retângulo.
 

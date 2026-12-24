@@ -2,7 +2,7 @@
 // prova). Funções puras sobre a geometria tirada da tela, em unidades do
 // diagrama:
 //   nodes:  [{ id, parent, container, rect, poly, header?, overlap: [], scale }]
-//   edges:  [{ id, source, target, points: [[x, y], …], scale }]
+//   edges:  [{ id, source, target, points: [[x, y], …], heads: ['end'], thickness, scale }]
 //   labels: [{ edge, text, rect }]
 // `scale` é a do subdiagrama (1 na raiz): as tolerâncias e as medidas a
 // acompanham, porque dentro de um container encolhido um nó inteiro pode ser
@@ -99,6 +99,17 @@ function crossingAngles(a, b, s) {
   return out;
 }
 
+// A ponta desenhada (renderer/edge-end-styles.js): 8 traços de comprimento e de
+// largura, com a base 0,9 do comprimento atrás do fim da linha.
+function headOf(e, which) {
+  const pts = which === 'end' ? e.points : [...e.points].reverse(), s = scaleOf(e), size = 8 * e.thickness * s;
+  const tip = pts.at(-1), from = pts.findLast((p) => gap(p, tip) > 0.25 * s);
+  if (!from) return null;
+  const l = gap(from, tip), ux = (tip[0] - from[0]) / l, uy = (tip[1] - from[1]) / l;
+  const at = (back, side) => [tip[0] - ux * back * size - uy * side * size, tip[1] - uy * back * size + ux * side * size];
+  return [tip, at(0.9, 0.5), at(0.9, -0.5)];
+}
+
 export function analyze({ nodes, edges, labels: drawn }) {
   const labels = drawn.map((l) => ({ ...l, rect: ink(l.rect, l.text) }));
   const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -138,6 +149,13 @@ export function analyze({ nodes, edges, labels: drawn }) {
       if (mine) for (const [p, q] of pieces) { if (inPoly([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], shape)) behindOwn += gap(p, q) / scaleOf(e); }
       else if (pieces.some(([p, q]) => entersPoly(p, q, shape))) barred.push(`aresta sobre nó: ${e.source} – ${e.target} sobre ${n.id}`);
     }
+  }
+
+  // Os nós são desenhados sobre as arestas: escondem também a seta da própria.
+  for (const e of edges) for (const which of e.heads || []) {
+    const head = headOf(e, which);
+    const n = head && leaves.find((x) => { const shape = shrunk(x, EPS * scaleOf(x)); return inPoly(head[1], shape) || inPoly(head[2], shape); });
+    if (n) barred.push(`seta escondida: ${e.source} – ${e.target} sob ${n.id}`);
   }
 
   let shared = 0, trunk = 0;

@@ -15,8 +15,8 @@
 ## 3. Linha de base
 
 - [x] 3.1 Escrever as doze descrições, conferi-las contra P7 e P8 e rodar a prova na versão de hoje
-- [ ] 3.2 O autor dá o veredito dos que passarem pelas máquinas; conferir que o placar inicial está gravado
+- [x] 3.2 O autor dá o veredito dos que passarem pelas máquinas; conferir que o placar inicial está gravado
 
 ## 4. Push
 
-- [ ] 4.1 Suíte unit verde e diff revisado; depois do push, o CI publica se o E2E passar
+- [x] 4.1 Suíte unit verde e diff revisado; depois do push, o CI publica se o E2E passar
