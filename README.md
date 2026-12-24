@@ -396,6 +396,12 @@ Regra: **nenhum nó se sobrepõe a outro**, por
 padrão — folhas e containers, em cada subdiagrama. Um membro sempre fica
 dentro do seu container.
 
+Vale também **contra a regra declarada**: quando uma região rígida ou uma ordem
+prende dois nós no mesmo lugar, e não há como ambas valerem, eles ainda se
+afastam até caber, e o aviso diz qual regra cedeu. Só a mão da pessoa vence a
+não sobreposição (dois nós fixados no mesmo lugar pela sessão). O texto de uma
+aresta é um corpo como outro: ninguém o cobre.
+
 - `overlap: [camada]` em **nó** — nós com uma camada em comum, no mesmo
   subdiagrama, podem se sobrepor entre si; quem está fora da camada continua
   separado deles. Dois containers que se sobrepõem levam o conteúdo junto.

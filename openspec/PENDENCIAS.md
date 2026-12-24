@@ -39,7 +39,7 @@ Detalhe e reprodução em [docs/audits/2026-12-24](../docs/audits/2026-12-24/REA
 | `edgeRestLength`, `collisionPadding`, `velocityCap` e `restSpeed` aceitam número solto | `premissas` |
 | Desligar a camada de uma aresta não a esconde | `visoes` |
 | A ponta do laço não toca o contorno de losango e estrela | `pontas-de-aresta` |
-| Certas combinações de regras rígidas fazem a cena fugir | `regioes` |
+| Certas combinações de regras rígidas ainda fazem a cena fugir: 4 de 80 cenas ao acaso (eram 18 antes de `89b92f1`); a cena foge, e não só cresce, quando três ou mais regiões rígidas disputam o mesmo nó, ou com âncora `members` sobreposta | `regioes` |
 | A tecla `0` dá erro interno | `navegacao` |
 
 ## Adiado
