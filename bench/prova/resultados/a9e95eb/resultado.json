@@ -1,0 +1,485 @@
+[
+ {
+  "id": "A1",
+  "familia": "arquitetura",
+  "titulo": "Componentes de um cluster Kubernetes",
+  "versao": "a9e95eb",
+  "descricaoInfiel": [],
+  "barrado": [
+   "aresta sobre nó: kubelet1 – api sobre cm",
+   "aresta sobre nó: proxy1 – api sobre cm",
+   "aresta sobre nó: kubelet2 – api sobre sched",
+   "aresta sobre nó: proxy2 – api sobre sched"
+  ],
+  "medidas": {
+   "trechoComum": 0,
+   "tronco": 11,
+   "cruzamentos": 0,
+   "menorAngulo": null,
+   "atrasDoProprioNo": 0,
+   "textosRiscados": 0,
+   "textosEscondidos": 15,
+   "menorEscala": 0.0005
+  },
+  "custo": {
+   "regioes": 0,
+   "entradas": 0,
+   "posicoes": 0,
+   "outras": 0,
+   "numeros": 0,
+   "relacoes": 0
+  },
+  "veredito": null,
+  "segundos": 2.6
+ },
+ {
+  "id": "A2",
+  "familia": "arquitetura",
+  "titulo": "Componentes da API de um banco (exemplo do modelo C4)",
+  "versao": "a9e95eb",
+  "descricaoInfiel": [],
+  "barrado": [
+   "texto encoberto: «Makes API calls to» (spa – signin) sob emailc",
+   "texto encoberto: «Makes API calls to» (spa – signin) e «Makes API calls to» se cobrem",
+   "texto encoberto: «Makes API calls to» (mobile – signin) no título de api",
+   "texto encoberto: «Uses» (reset – security) sob security",
+   "texto encoberto: «Reads from and writes to» (security – db) sob facade",
+   "texto encoberto: «Makes API calls to» (facade – mainframe) sob mobile",
+   "texto encoberto: «Sends e-mail using» (emailc – email) sob spa",
+   "aresta sobre nó: spa – signin sobre reset",
+   "aresta sobre nó: spa – signin sobre security",
+   "aresta sobre nó: spa – accounts sobre reset",
+   "aresta sobre nó: spa – accounts sobre facade",
+   "aresta sobre nó: spa – accounts sobre emailc",
+   "aresta sobre nó: spa – reset sobre emailc",
+   "aresta sobre nó: facade – mainframe sobre accounts"
+  ],
+  "medidas": {
+   "trechoComum": 0,
+   "tronco": 147,
+   "cruzamentos": 8,
+   "menorAngulo": 90,
+   "atrasDoProprioNo": 122,
+   "textosRiscados": 4,
+   "textosEscondidos": 10,
+   "menorEscala": 0.2
+  },
+  "custo": {
+   "regioes": 0,
+   "entradas": 0,
+   "posicoes": 0,
+   "outras": 0,
+   "numeros": 0,
+   "relacoes": 0
+  },
+  "veredito": null,
+  "segundos": 3.2
+ },
+ {
+  "id": "A3",
+  "familia": "arquitetura",
+  "titulo": "Airflow distribuído",
+  "versao": "a9e95eb",
+  "descricaoInfiel": [],
+  "barrado": [
+   "texto encoberto: «operate» (web – opera) no título de ui",
+   "texto encoberto: «install» (plugins – workers) no título de exec",
+   "texto encoberto: «install» (plugins – proc) sob trig",
+   "aresta sobre nó: trig – db sobre bundle"
+  ],
+  "medidas": {
+   "trechoComum": 13,
+   "tronco": 133,
+   "cruzamentos": 4,
+   "menorAngulo": 4,
+   "atrasDoProprioNo": 102,
+   "textosRiscados": 4,
+   "textosEscondidos": 0,
+   "menorEscala": 1
+  },
+  "custo": {
+   "regioes": 0,
+   "entradas": 0,
+   "posicoes": 0,
+   "outras": 0,
+   "numeros": 0,
+   "relacoes": 0
+  },
+  "veredito": null,
+  "segundos": 5.4
+ },
+ {
+  "id": "A4",
+  "familia": "arquitetura",
+  "titulo": "Loja de demonstração do OpenTelemetry",
+  "versao": "a9e95eb",
+  "descricaoInfiel": [],
+  "barrado": [
+   "texto encoberto: «HTTP» (agent – mcp) sob mcp",
+   "texto encoberto: «gRPC» (checkout – flagd) sob cart",
+   "texto encoberto: «gRPC» (product-catalog – flagd) sob recommendation",
+   "texto encoberto: «gRPC» (email – flagd) sob email",
+   "texto encoberto: «gRPC» (shipping – flagd) sob recommendation",
+   "texto encoberto: «gRPC» (shipping – flagd) e «gRPC» se cobrem",
+   "texto encoberto: «gRPC» (agent – flagd) sob agent",
+   "texto encoberto: «gRPC» (agent – flagd) e «HTTP» se cobrem",
+   "texto encoberto: «HTTP» (load-generator – flagd) sob ad",
+   "texto encoberto: «gRPC» (checkout – currency) sob product-catalog",
+   "texto encoberto: «gRPC» (checkout – cart) e «gRPC» se cobrem",
+   "texto encoberto: «gRPC» (cart – flagd) sob cart",
+   "texto encoberto: «gRPC» (checkout – payment) sob checkout",
+   "texto encoberto: «HTTP» (checkout – email) sob cart",
+   "texto encoberto: «HTTP» (checkout – email) e «gRPC» se cobrem",
+   "texto encoberto: «TCP» (checkout – queue) sob fraud-detection",
+   "texto encoberto: «gRPC» (checkout – product-catalog) sob fraud-detection",
+   "texto encoberto: «HTTP» (checkout – shipping) sob shipping",
+   "texto encoberto: «HTTP» (shipping – quote) sob shipping",
+   "texto encoberto: «gRPC» (frontend – ad) sob flagd",
+   "texto encoberto: «gRPC» (frontend – cart) sob cart",
+   "texto encoberto: «gRPC» (frontend – currency) sob shipping",
+   "texto encoberto: «gRPC» (frontend – currency) e «gRPC» se cobrem",
+   "texto encoberto: «gRPC» (frontend – checkout) sob recommendation",
+   "texto encoberto: «HTTP» (frontend – shipping) sob recommendation",
+   "texto encoberto: «gRPC» (frontend – product-catalog) sob shipping",
+   "texto encoberto: «gRPC» (frontend – recommendation) sob recommendation",
+   "texto encoberto: «HTTP» (frontend-proxy – flagd-ui) sob Internet",
+   "texto encoberto: «HTTP» (frontend-proxy – image-provider) sob Internet",
+   "texto encoberto: «HTTP» (frontend-proxy – frontend) sob flagd",
+   "texto encoberto: «HTTP» (frontend-proxy – chatbot) sob chatbot",
+   "texto encoberto: «HTTP» (mcp – frontend) sob frontend",
+   "texto encoberto: «gRPC» (payment – flagd) sob cart",
+   "texto encoberto: «gRPC» (recommendation – product-catalog) sob shipping",
+   "texto encoberto: «gRPC» (recommendation – flagd) sob frontend",
+   "texto encoberto: «HTTP» (load-generator – frontend-proxy) sob frontend-proxy",
+   "texto encoberto: «HTTP» (react-native-app – frontend-proxy) sob Internet",
+   "texto encoberto: «TCP» (queue – accounting) sob accounting",
+   "aresta sobre nó: checkout – flagd sobre cart",
+   "aresta sobre nó: checkout – flagd sobre frontend",
+   "aresta sobre nó: product-catalog – flagd sobre recommendation",
+   "aresta sobre nó: product-catalog – flagd sobre shipping",
+   "aresta sobre nó: shipping – flagd sobre frontend",
+   "aresta sobre nó: shipping – flagd sobre recommendation",
+   "aresta sobre nó: load-generator – flagd sobre ad",
+   "aresta sobre nó: load-generator – flagd sobre frontend-proxy",
+   "aresta sobre nó: checkout – currency sobre fraud-detection",
+   "aresta sobre nó: checkout – currency sobre product-catalog",
+   "aresta sobre nó: checkout – email sobre cart",
+   "aresta sobre nó: checkout – queue sobre fraud-detection",
+   "aresta sobre nó: fraud-detection – flagd sobre cart",
+   "aresta sobre nó: fraud-detection – flagd sobre checkout",
+   "aresta sobre nó: frontend – ad sobre cart",
+   "aresta sobre nó: frontend – ad sobre flagd",
+   "aresta sobre nó: frontend – ad sobre frontend-proxy",
+   "aresta sobre nó: frontend – currency sobre product-catalog",
+   "aresta sobre nó: frontend – currency sobre recommendation",
+   "aresta sobre nó: frontend – currency sobre shipping",
+   "aresta sobre nó: frontend – shipping sobre recommendation",
+   "aresta sobre nó: frontend – product-catalog sobre recommendation",
+   "aresta sobre nó: frontend – product-catalog sobre shipping",
+   "aresta sobre nó: frontend-proxy – frontend sobre flagd",
+   "aresta sobre nó: payment – flagd sobre cart",
+   "aresta sobre nó: payment – flagd sobre checkout",
+   "aresta sobre nó: payment – flagd sobre email",
+   "aresta sobre nó: recommendation – product-catalog sobre shipping",
+   "aresta sobre nó: recommendation – flagd sobre frontend"
+  ],
+  "medidas": {
+   "trechoComum": 273,
+   "tronco": 412,
+   "cruzamentos": 13,
+   "menorAngulo": 89,
+   "atrasDoProprioNo": 412,
+   "textosRiscados": 20,
+   "textosEscondidos": 0,
+   "menorEscala": 0.56
+  },
+  "custo": {
+   "regioes": 0,
+   "entradas": 0,
+   "posicoes": 0,
+   "outras": 0,
+   "numeros": 0,
+   "relacoes": 0
+  },
+  "veredito": null,
+  "segundos": 15.5
+ },
+ {
+  "id": "E1",
+  "familia": "estados",
+  "titulo": "Conexão TCP",
+  "versao": "a9e95eb",
+  "descricaoInfiel": [],
+  "barrado": [
+   "texto encoberto: «passive OPEN create TCB» (closed – listen) e «CLOSE delete TCB» se cobrem",
+   "texto encoberto: «passive OPEN create TCB» (closed – listen) e «SEND snd SYN» se cobrem",
+   "texto encoberto: «CLOSE delete TCB» (listen – closed) e «SEND snd SYN» se cobrem",
+   "texto encoberto: «active OPEN create TCB, snd SYN» (closed – sent) sob closed",
+   "texto encoberto: «active OPEN create TCB, snd SYN» (closed – sent) e «CLOSE delete TCB» se cobrem",
+   "texto encoberto: «CLOSE delete TCB» (sent – closed) sob closed",
+   "texto encoberto: «rcv RST» (rcvd – listen) e «rcv SYN snd SYN,ACK» se cobrem",
+   "texto encoberto: «rcv SYN snd SYN,ACK» (listen – rcvd) e «rcv ACK of SYN» se cobrem",
+   "texto encoberto: «rcv SYN snd SYN,ACK» (sent – rcvd) sob estab",
+   "texto encoberto: «CLOSE snd FIN» (estab – fin1) sob rcvd",
+   "texto encoberto: «rcv FIN snd ACK» (estab – closewait) sob sent",
+   "texto encoberto: «rcv ACK of FIN» (fin1 – fin2) sob fin1",
+   "texto encoberto: «CLOSE snd FIN» (closewait – lastack) sob closewait",
+   "texto encoberto: «rcv ACK of FIN» (closing – timewait) sob fin2",
+   "texto encoberto: «Timeout=2MSL delete TCB» (timewait – closed) sob listen"
+  ],
+  "medidas": {
+   "trechoComum": 0,
+   "tronco": 135,
+   "cruzamentos": 2,
+   "menorAngulo": 88,
+   "atrasDoProprioNo": 103,
+   "textosRiscados": 10,
+   "textosEscondidos": 0,
+   "menorEscala": 1
+  },
+  "custo": {
+   "regioes": 0,
+   "entradas": 0,
+   "posicoes": 0,
+   "outras": 0,
+   "numeros": 0,
+   "relacoes": 0
+  },
+  "veredito": null,
+  "segundos": 3.2
+ },
+ {
+  "id": "E2",
+  "familia": "estados",
+  "titulo": "Cliente DHCP",
+  "versao": "a9e95eb",
+  "descricaoInfiel": [],
+  "barrado": [
+   "texto encoberto: «-/Send DHCPDISCOVER» (init – selecting) sob rebooting",
+   "texto encoberto: «DHCPACK/Record lease, set timers T1, T2» (rebooting – bound) sob init",
+   "texto encoberto: «DHCPACK/Record lease, set timers T1, T2» (rebooting – bound) e «DHCPACK (not accept.)/ Send DHCPDECLINE» se cobrem",
+   "texto encoberto: «DHCPNAK/Discard offer» (requesting – init) sob init",
+   "texto encoberto: «DHCPNAK/Discard offer» (requesting – init) e «DHCPOFFER, DHCPACK, DHCPNAK/Discard» se cobrem",
+   "texto encoberto: «DHCPACK (not accept.)/ Send DHCPDECLINE» (requesting – init) sob init",
+   "texto encoberto: «DHCPOFFER, DHCPACK, DHCPNAK/Discard» (bound – bound) sob init",
+   "texto encoberto: «DHCPOFFER, DHCPACK, DHCPNAK/Discard» (bound – bound) e «DHCPNAK, Lease expired Halt network» se cobrem",
+   "texto encoberto: «T1 expires Send DHCPREQUEST to leasing server» (bound – renewing) e «DHCPACK/Record lease, set timers T1, T2» se cobrem",
+   "texto encoberto: «T1 expires Send DHCPREQUEST to leasing server» (bound – renewing) e «DHCPACK/Record lease, set timers T1, T2» se cobrem",
+   "texto encoberto: «DHCPACK/Record lease, set timers T1, T2» (renewing – bound) e «DHCPACK/Record lease, set timers T1, T2» se cobrem",
+   "texto encoberto: «T2 expires Broadcast DHCPREQUEST» (renewing – rebinding) sob renewing",
+   "texto encoberto: «DHCPNAK Halt network» (renewing – init) sob bound",
+   "texto encoberto: «DHCPNAK, Lease expired Halt network» (rebinding – init) sob requesting",
+   "aresta sobre nó: bound – bound sobre init",
+   "aresta sobre nó: bound – bound sobre requesting"
+  ],
+  "medidas": {
+   "trechoComum": 11,
+   "tronco": 42,
+   "cruzamentos": 5,
+   "menorAngulo": 31,
+   "atrasDoProprioNo": 237,
+   "textosRiscados": 11,
+   "textosEscondidos": 0,
+   "menorEscala": 1
+  },
+  "custo": {
+   "regioes": 0,
+   "entradas": 0,
+   "posicoes": 0,
+   "outras": 0,
+   "numeros": 0,
+   "relacoes": 0
+  },
+  "veredito": null,
+  "segundos": 3.2
+ },
+ {
+  "id": "E3",
+  "familia": "estados",
+  "titulo": "Vida de uma PEP",
+  "versao": "a9e95eb",
+  "descricaoInfiel": [],
+  "barrado": [],
+  "medidas": {
+   "trechoComum": 0,
+   "tronco": 133,
+   "cruzamentos": 0,
+   "menorAngulo": null,
+   "atrasDoProprioNo": 720,
+   "textosRiscados": 0,
+   "textosEscondidos": 0,
+   "menorEscala": 1
+  },
+  "custo": {
+   "regioes": 0,
+   "entradas": 0,
+   "posicoes": 0,
+   "outras": 0,
+   "numeros": 0,
+   "relacoes": 0
+  },
+  "veredito": null,
+  "segundos": 2.6
+ },
+ {
+  "id": "E4",
+  "familia": "estados",
+  "titulo": "Vida de um pull request do Python",
+  "versao": "a9e95eb",
+  "descricaoInfiel": [],
+  "barrado": [
+   "texto encoberto: «by contributor» (A – B) sob C",
+   "texto encoberto: «new review by another contributor» (B – C) sob B",
+   "texto encoberto: «new review by another contributor» (C – C) sob A",
+   "texto encoberto: «new core review requests changes» (B – D) sob B",
+   "texto encoberto: «new core review requests changes» (E – D) sob F",
+   "texto encoberto: «new core review requests changes» (E – D) e «changes by contributor» se cobrem",
+   "texto encoberto: «changes by contributor» (D – E) sob F",
+   "texto encoberto: «new core review approves» (C – F) sob D",
+   "aresta sobre nó: C – C sobre A"
+  ],
+  "medidas": {
+   "trechoComum": 0,
+   "tronco": 127,
+   "cruzamentos": 4,
+   "menorAngulo": 90,
+   "atrasDoProprioNo": 203,
+   "textosRiscados": 7,
+   "textosEscondidos": 0,
+   "menorEscala": 1
+  },
+  "custo": {
+   "regioes": 0,
+   "entradas": 0,
+   "posicoes": 0,
+   "outras": 0,
+   "numeros": 0,
+   "relacoes": 0
+  },
+  "veredito": null,
+  "segundos": 2.8
+ },
+ {
+  "id": "F1",
+  "familia": "fluxograma",
+  "titulo": "Que token usar para acessar a API do GitLab",
+  "versao": "a9e95eb",
+  "descricaoInfiel": [],
+  "barrado": [
+   "texto encoberto: «Yes» (C – D) sob C",
+   "texto encoberto: «No» (O – Q) sob O"
+  ],
+  "medidas": {
+   "trechoComum": 245,
+   "tronco": 909,
+   "cruzamentos": 15,
+   "menorAngulo": 62,
+   "atrasDoProprioNo": 331,
+   "textosRiscados": 4,
+   "textosEscondidos": 0,
+   "menorEscala": 1
+  },
+  "custo": {
+   "regioes": 1,
+   "entradas": 20,
+   "posicoes": 20,
+   "outras": 0,
+   "numeros": 1,
+   "relacoes": 41
+  },
+  "veredito": null,
+  "segundos": 10.8
+ },
+ {
+  "id": "F2",
+  "familia": "fluxograma",
+  "titulo": "Perguntas sobre tabagismo numa avaliação de risco de pulmão (NHS)",
+  "versao": "a9e95eb",
+  "descricaoInfiel": [],
+  "barrado": [
+   "texto encoberto: «No change selected» (changedDecision – moreTypes) sob fewerSelected"
+  ],
+  "medidas": {
+   "trechoComum": 190,
+   "tronco": 746,
+   "cruzamentos": 0,
+   "menorAngulo": null,
+   "atrasDoProprioNo": 0,
+   "textosRiscados": 5,
+   "textosEscondidos": 0,
+   "menorEscala": 1
+  },
+  "custo": {
+   "regioes": 1,
+   "entradas": 13,
+   "posicoes": 13,
+   "outras": 0,
+   "numeros": 1,
+   "relacoes": 27
+  },
+  "veredito": null,
+  "segundos": 4.2
+ },
+ {
+  "id": "F3",
+  "familia": "fluxograma",
+  "titulo": "Revisão de uma API nova no .NET",
+  "versao": "a9e95eb",
+  "descricaoInfiel": [],
+  "barrado": [
+   "texto encoberto: «Implementation may begin after proposal development» (proposal – implementation) sob open",
+   "texto encoberto: «Yes» (approved – label) sob approved"
+  ],
+  "medidas": {
+   "trechoComum": 152,
+   "tronco": 45,
+   "cruzamentos": 2,
+   "menorAngulo": 90,
+   "atrasDoProprioNo": 558,
+   "textosRiscados": 3,
+   "textosEscondidos": 0,
+   "menorEscala": 1
+  },
+  "custo": {
+   "regioes": 1,
+   "entradas": 12,
+   "posicoes": 12,
+   "outras": 0,
+   "numeros": 1,
+   "relacoes": 25
+  },
+  "veredito": null,
+  "segundos": 3.9
+ },
+ {
+  "id": "F5",
+  "familia": "fluxograma",
+  "titulo": "Execução semanal que atualiza princípios (GitLab)",
+  "versao": "a9e95eb",
+  "descricaoInfiel": [],
+  "barrado": [
+   "texto encoberto: «Yes» (Meaningful – Updated) sob Meaningful",
+   "texto encoberto: «No» (AnyUpdated – Done) sob AnyUpdated"
+  ],
+  "medidas": {
+   "trechoComum": 0,
+   "tronco": 14,
+   "cruzamentos": 0,
+   "menorAngulo": null,
+   "atrasDoProprioNo": 496,
+   "textosRiscados": 0,
+   "textosEscondidos": 11,
+   "menorEscala": 0.51
+  },
+  "custo": {
+   "regioes": 2,
+   "entradas": 19,
+   "posicoes": 19,
+   "outras": 0,
+   "numeros": 2,
+   "relacoes": 40
+  },
+  "veredito": null,
+  "segundos": 2.7
+ }
+]
