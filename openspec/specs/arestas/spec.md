@@ -21,6 +21,11 @@ Fonte: especificação aprovada em 2026-12-07.
 - **THEN** a aresta é desenhada até o contorno do container
 - Teste: `e2e/11-unified-model.spec.js`
 
+#### Scenario: Nós desencontrados
+- **WHEN** um nó está abaixo do outro, deslocado para o lado, sem vão na horizontal
+- **THEN** a aresta sai por baixo e chega por cima, sem trecho nem ponta atrás dos dois
+- Teste: `tests/routing/routers/orthogonal.test.js`, `tests/routing/routers/curved.test.js`
+
 ### Requirement: Aresta não tem direção
 `[a, b]` e `[b, a]` SHALL ser a mesma ligação. A ordem só diz qual ponta é `start:` e qual é `end:`.
 

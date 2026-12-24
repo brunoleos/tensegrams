@@ -15,6 +15,15 @@ describe('curved router', () => {
     assert.equal(e.kind, 'curve');
   });
 
+  test('nós desencontrados, sem vão na horizontal: sai por baixo e chega por cima', () => {
+    const near = new Map([['a', positions.get('a')], ['b', { x: 80, y: 60, width: 100, height: 40 }]]);
+    // Centros mais longe em x (80) do que em y (60), mas só há vão em y.
+    const pts = router.route(ir, near).get('e1').points;
+    assert.equal(pts[0].y, 40);
+    assert.equal(pts.at(-1).y, 60);
+    assert.ok(pts.every((p) => p.y >= 40 && p.y <= 60), 'nenhum trecho por trás dos nós');
+  });
+
   test('endpoints are clipped to node rects', () => {
     const e = router.route(ir, positions).get('e1');
     const a = positions.get('a');

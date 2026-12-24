@@ -7,7 +7,7 @@
 // No obstacle avoidance. Anchor correctness against foreign containers
 // is enforced downstream by `clipAnchorsToContainerFaces`.
 
-import { centerOf } from '../router.js';
+import { centerOf, facesSideways } from '../router.js';
 
 const STRAIGHT_TOL = 0.5;
 
@@ -27,7 +27,7 @@ export const router = {
       const tC = centerOf(t);
       const dx = tC.x - sC.x;
       const dy = tC.y - sC.y;
-      const horizontalFirst = Math.abs(dx) >= Math.abs(dy);
+      const horizontalFirst = facesSideways(s, t);
       let sourceAnchor, targetAnchor, mid;
 
       if (horizontalFirst) {

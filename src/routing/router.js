@@ -32,3 +32,12 @@ export function clipToRect(rect, tx, ty) {
 export function centerOf(rect) {
   return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
 }
+
+// A aresta sai pela lateral (true) ou por cima e por baixo? Decide o vão entre
+// as caixas, e não a distância dos centros: dois nós desencontrados, um acima
+// do outro, têm centros longe na horizontal e nenhum vão nela, e a aresta que
+// saía de lado passava por trás dos dois, com a seta escondida.
+export function facesSideways(s, t) {
+  const a = centerOf(s), b = centerOf(t);
+  return Math.abs(b.x - a.x) - (s.width + t.width) / 2 >= Math.abs(b.y - a.y) - (s.height + t.height) / 2;
+}

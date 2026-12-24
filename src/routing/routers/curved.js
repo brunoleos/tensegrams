@@ -5,7 +5,7 @@
 // and bends in an S between them. Aligned nodes give a straight curve.
 // The renderer recognises the 'curve' kind and draws the cubic Bezier.
 
-import { centerOf } from '../router.js';
+import { centerOf, facesSideways } from '../router.js';
 
 // Fração da distância (no eixo dominante) usada como alavanca dos pontos de
 // controle: 0,5 dá um S suave sem laçadas.
@@ -27,7 +27,7 @@ export const router = {
       const dx = tC.x - sC.x;
       const dy = tC.y - sC.y;
       let sourceAnchor, targetAnchor, c1, c2;
-      if (Math.abs(dx) >= Math.abs(dy)) {
+      if (facesSideways(s, t)) {
         const dir = dx >= 0 ? 1 : -1;
         sourceAnchor = { x: dir > 0 ? s.x + s.width : s.x, y: sC.y };
         targetAnchor = { x: dir > 0 ? t.x : t.x + t.width, y: tC.y };

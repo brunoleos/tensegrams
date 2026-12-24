@@ -19,6 +19,15 @@ describe('orthogonal router', () => {
     assert.equal(e.points.length, 4);
   });
 
+  test('nós desencontrados, sem vão na horizontal: sai por baixo e chega por cima', () => {
+    const { ir, positions } = build({ x: 0, y: 0 }, { x: 80, y: 60 });
+    // Centros mais longe em x (80) do que em y (60), mas só há vão em y.
+    const pts = router.route(ir, positions).get('e1').points;
+    assert.equal(pts[0].y, 40);
+    assert.equal(pts.at(-1).y, 60);
+    assert.ok(pts.every((p) => p.y >= 40 && p.y <= 60), 'nenhum trecho por trás dos nós');
+  });
+
   test('every segment is axis-aligned', () => {
     const { ir, positions } = build({ x: 0, y: 0 }, { x: 400, y: 200 });
     const pts = router.route(ir, positions).get('e1').points;
