@@ -24,7 +24,7 @@ O projeto é pesquisa (autor, 2026-12-24) e precisa de uma prova que possa dar �
 | :--- | :--- |
 | Pesquisa; a pergunta; coleção real com veredito do autor; tudo vale, medindo o custo; só diagramas públicos; três de quatro por família; até 30 nós | autor, 2026-12-24 |
 | Quatro por família; escolha antes de desenhar | proposta do agente, na pergunta que o autor respondeu |
-| Contar o custo em relações e em números; julgar com a configuração padrão, no estilo ortogonal | proposta do agente, a confirmar |
+| Contar o custo em relações e em números; julgar com a configuração padrão, no estilo ortogonal | proposta do agente, aceita em 2026-12-24 |
 
 ## Capabilities
 
@@ -39,4 +39,4 @@ O projeto é pesquisa (autor, 2026-12-24) e precisa de uma prova que possa dar �
 
 ## Aprovação
 
-Pendente.
+2026-12-24, autor: «sim», em resposta a «Posso começar pela coleção de prova, com essas duas propostas?» (contar o custo em relações e em números; julgar com a configuração padrão, no estilo ortogonal).

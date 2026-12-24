@@ -1,0 +1,33 @@
+{
+ "id": "E4",
+ "familia": "estados",
+ "titulo": "Vida de um pull request do Python",
+ "fonte": "https://github.com/python/bedevere/blob/main/README.md",
+ "licenca": "Apache-2.0",
+ "gravado": "2026-12-24",
+ "containers": [],
+ "nos": [
+  { "id": "A", "texto": "Published PR", "forma": "inicio-fim" },
+  { "id": "A_draft", "texto": "New Draft PR", "forma": "inicio-fim" },
+  { "id": "B", "texto": "Awaiting review", "forma": "passo" },
+  { "id": "C", "texto": "Awaiting core review", "forma": "passo" },
+  { "id": "D", "texto": "Awaiting changes", "forma": "passo" },
+  { "id": "E", "texto": "Awaiting change review", "forma": "passo" },
+  { "id": "F", "texto": "Awaiting merge", "forma": "passo" },
+  { "id": "G", "texto": "When a review is dismissed\nthe highest remaining state is restored\nbased on the remaining reviews", "forma": "passo" }
+ ],
+ "ligacoes": [
+  { "de": "A_draft", "para": "A", "texto": "publish draft by contributor" },
+  { "de": "A", "para": "B", "texto": "by contributor" },
+  { "de": "A", "para": "C", "texto": "by core dev" },
+  { "de": "B", "para": "C", "texto": "new review by\nanother contributor" },
+  { "de": "C", "para": "C", "texto": "new review by\nanother contributor" },
+  { "de": "C", "para": "D", "texto": "new core review\nrequests changes" },
+  { "de": "B", "para": "D", "texto": "new core review\nrequests changes" },
+  { "de": "E", "para": "D", "texto": "new core review\nrequests changes" },
+  { "de": "D", "para": "E", "texto": "changes by contributor" },
+  { "de": "C", "para": "F", "texto": "new core review\napproves" },
+  { "de": "E", "para": "F", "texto": "new core review\napproves" },
+  { "de": "B", "para": "F", "texto": "new core review\napproves" }
+ ]
+}

@@ -2,9 +2,9 @@
 
 ## 1. Coleção
 
-- [ ] 1.1 Reunir ao menos cinco candidatos por família, com link, licença e número de nós, e conferir que cada link abre
-- [ ] 1.2 O autor escolhe quatro por família; conferir que a escolha está gravada com a data, antes de qualquer descrição em DSL
-- [ ] 1.3 Gravar nós, ligações e textos de cada original e conferir a contagem contra a fonte
+- [x] 1.1 Reunir ao menos cinco candidatos por família, com link, licença e número de nós, e conferir que cada link abre
+- [x] 1.2 O autor escolhe quatro por família; conferir que a escolha está gravada com a data, antes de qualquer descrição em DSL
+- [x] 1.3 Gravar nós, ligações e textos de cada original e conferir a contagem contra a fonte
 
 ## 2. Script da prova
 

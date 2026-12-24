@@ -1,0 +1,56 @@
+{
+ "id": "F5",
+ "familia": "fluxograma",
+ "titulo": "Execução semanal que atualiza princípios (GitLab)",
+ "fonte": "https://docs.gitlab.com/development/agent_principles/distillation_flow/",
+ "licenca": "CC BY-SA 4.0",
+ "gravado": "2026-12-24",
+ "containers": [
+  {
+   "id": "child",
+   "texto": "child [Child pipeline: one job per principle]"
+  }
+ ],
+ "nos": [
+  { "id": "Start", "texto": "Weekly scheduled CI job", "forma": "inicio-fim" },
+  { "id": "Load", "texto": "Load manifest.yml", "forma": "passo" },
+  { "id": "Drift", "texto": "Checksum matches\ndistilled file front matter?", "forma": "decisao" },
+  { "id": "UpToDate", "texto": "Principle is up to date", "forma": "passo" },
+  { "id": "Affected", "texto": "Principle needs an update", "forma": "passo" },
+  { "id": "Generate", "texto": "Generate child pipeline:\none distill job per affected principle", "forma": "passo" },
+  { "id": "Validate", "texto": "Source and baseline\nfiles exist?", "forma": "decisao", "dentro": "child" },
+  { "id": "Fail", "texto": "Fail: missing source path", "forma": "inicio-fim", "dentro": "child" },
+  { "id": "Distill", "texto": "Call GitLab Duo Agent Platform\nWorkflow API", "forma": "passo", "dentro": "child" },
+  { "id": "Assemble", "texto": "Assemble distilled file\nand absolutize links", "forma": "passo", "dentro": "child" },
+  { "id": "Meaningful", "texto": "Content changed?", "forma": "decisao", "dentro": "child" },
+  { "id": "Unchanged", "texto": "Record 'unchanged'\nwith new checksum checkpoint", "forma": "passo", "dentro": "child" },
+  { "id": "Updated", "texto": "Record 'updated'\nwith new checksum front matter", "forma": "passo", "dentro": "child" },
+  { "id": "Collect", "texto": "Collect job: fan in every\nprinciple's artifact", "forma": "passo" },
+  { "id": "AnyUpdated", "texto": "Any updated principles\nor checkpoints?", "forma": "decisao" },
+  { "id": "Done", "texto": "Exit: nothing to publish", "forma": "inicio-fim" },
+  { "id": "MR", "texto": "Open merge requests\ntargeting the default branch", "forma": "passo" },
+  { "id": "Review", "texto": "Human approval and merge", "forma": "inicio-fim" }
+ ],
+ "ligacoes": [
+  { "de": "Start", "para": "Load" },
+  { "de": "Load", "para": "Drift" },
+  { "de": "Drift", "para": "UpToDate", "texto": "Yes" },
+  { "de": "Drift", "para": "Affected", "texto": "No" },
+  { "de": "UpToDate", "para": "Generate" },
+  { "de": "Affected", "para": "Generate" },
+  { "de": "Generate", "para": "Validate" },
+  { "de": "Validate", "para": "Fail", "texto": "No" },
+  { "de": "Validate", "para": "Distill", "texto": "Yes" },
+  { "de": "Distill", "para": "Assemble" },
+  { "de": "Assemble", "para": "Meaningful" },
+  { "de": "Meaningful", "para": "Unchanged", "texto": "No" },
+  { "de": "Meaningful", "para": "Updated", "texto": "Yes" },
+  { "de": "Fail", "para": "Collect" },
+  { "de": "Unchanged", "para": "Collect" },
+  { "de": "Updated", "para": "Collect" },
+  { "de": "Collect", "para": "AnyUpdated" },
+  { "de": "AnyUpdated", "para": "Done", "texto": "No" },
+  { "de": "AnyUpdated", "para": "MR", "texto": "Yes" },
+  { "de": "MR", "para": "Review" }
+ ]
+}

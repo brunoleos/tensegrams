@@ -1,0 +1,33 @@
+{
+ "id": "E3",
+ "familia": "estados",
+ "titulo": "Vida de uma PEP",
+ "fonte": "https://peps.python.org/pep-0001/#pep-review-resolution",
+ "licenca": "domínio público",
+ "gravado": "2026-12-24",
+ "containers": [],
+ "nos": [
+  { "id": "draft", "texto": "Draft" },
+  { "id": "accepted", "texto": "Accepted" },
+  { "id": "final", "texto": "Final" },
+  { "id": "provisional", "texto": "Provisional" },
+  { "id": "rejected", "texto": "Rejected" },
+  { "id": "withdrawn", "texto": "Withdrawn" },
+  { "id": "deferred", "texto": "Deferred" },
+  { "id": "superseded", "texto": "Superseded" },
+  { "id": "active", "texto": "Active" }
+ ],
+ "ligacoes": [
+  { "de": "draft", "para": "accepted" },
+  { "de": "accepted", "para": "final" },
+  { "de": "draft", "para": "provisional" },
+  { "de": "provisional", "para": "final" },
+  { "de": "provisional", "para": "rejected" },
+  { "de": "provisional", "para": "withdrawn" },
+  { "de": "draft", "para": "rejected" },
+  { "de": "draft", "para": "withdrawn" },
+  { "de": "draft", "para": "deferred" },
+  { "de": "deferred", "para": "draft" },
+  { "de": "final", "para": "superseded" }
+ ]
+}

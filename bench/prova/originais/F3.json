@@ -1,0 +1,41 @@
+{
+ "id": "F3",
+ "familia": "fluxograma",
+ "titulo": "Revisão de uma API nova no .NET",
+ "fonte": "https://github.com/dotnet/aspnetcore/blob/main/docs/APIReviewProcess.md",
+ "licenca": "MIT",
+ "gravado": "2026-12-24",
+ "containers": [],
+ "nos": [
+  { "id": "identify", "texto": "Identify an API change or addition", "forma": "passo" },
+  { "id": "implementation", "texto": "Implementation work may begin", "forma": "passo" },
+  { "id": "open", "texto": "Open the implementation PR", "forma": "passo" },
+  { "id": "proposal", "texto": "Use the api-review skill to file a separate API proposal issue", "forma": "passo" },
+  { "id": "merge", "texto": "The implementation PR may become ready or merge", "forma": "passo" },
+  { "id": "ready", "texto": "Apply the api-ready-for-review label and notify the review team", "forma": "passo" },
+  { "id": "review", "texto": "Review the proposal", "forma": "passo" },
+  { "id": "approved", "texto": "Is the proposal approved?", "forma": "decisao" },
+  { "id": "label", "texto": "Apply the api-approved label", "forma": "passo" },
+  { "id": "final", "texto": "Does the approved proposal match the final implementation?", "forma": "decisao" },
+  { "id": "verify", "texto": "Verify the proposal issue has the api-approved label", "forma": "passo" },
+  { "id": "rtm", "texto": "The API may be included in an RTM release", "forma": "passo" }
+ ],
+ "ligacoes": [
+  { "de": "identify", "para": "implementation" },
+  { "de": "implementation", "para": "open" },
+  { "de": "identify", "para": "proposal", "texto": "The proposal may be filed earlier" },
+  { "de": "proposal", "para": "implementation", "texto": "Implementation may begin after proposal development" },
+  { "de": "open", "para": "proposal" },
+  { "de": "open", "para": "merge" },
+  { "de": "merge", "para": "final" },
+  { "de": "proposal", "para": "ready" },
+  { "de": "ready", "para": "review" },
+  { "de": "review", "para": "approved" },
+  { "de": "approved", "para": "proposal", "texto": "No" },
+  { "de": "approved", "para": "label", "texto": "Yes" },
+  { "de": "label", "para": "final" },
+  { "de": "final", "para": "proposal", "texto": "No" },
+  { "de": "final", "para": "verify", "texto": "Yes" },
+  { "de": "verify", "para": "rtm" }
+ ]
+}

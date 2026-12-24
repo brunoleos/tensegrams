@@ -4,13 +4,11 @@ Lista única, em ordem de prioridade. Pergunta respondida vira decisão num chan
 
 ## Espera o autor
 
-1. **Escolher os doze diagramas da coleção**, quando os candidatos estiverem reunidos (`colecao-de-prova`, tarefa 1.2).
-2. **Aprovar o que quebra em `legivel-primeiro`**, com três propostas do agente: folga de 1,5 linha, texto do laço como corpo, e tamanho de container automático que não se cita de fora.
-3. **Desenho dos nós compostos**, para a classe UML. O autor disse que vai propor. Pergunta que ele precisa responder: o compartimento é um nó, que recebe aresta, ou só texto dividido? Recomendação: só texto na primeira versão.
-4. **Na prova, julgar com a configuração padrão e no estilo ortogonal?** Recomendação: sim.
-5. **Fechar a pergunta do público do pacote de depuração?** Recomendação: fechar. A parte de produto está congelada.
-6. **Confirmar o orçamento do deslizamento das pontas?** Já está no app: quando o quadro estoura 12 ms, as pontas só deslizam depois que o motor assenta. Recomendação: sim.
-7. **O que é erro e o que é aviso?** Recomendação: erro quando um trecho ficou fora do desenho; aviso quando ele vale com outro valor.
+1. **Aprovar o que quebra em `legivel-primeiro`**, com três propostas do agente: folga de 1,5 linha, texto do laço como corpo, e tamanho de container automático que não se cita de fora.
+2. **Desenho dos nós compostos**, para a classe UML. O autor disse que vai propor. Pergunta que ele precisa responder: o compartimento é um nó, que recebe aresta, ou só texto dividido? Recomendação: só texto na primeira versão.
+3. **Fechar a pergunta do público do pacote de depuração?** Recomendação: fechar. A parte de produto está congelada.
+4. **Confirmar o orçamento do deslizamento das pontas?** Já está no app: quando o quadro estoura 12 ms, as pontas só deslizam depois que o motor assenta. Recomendação: sim.
+5. **O que é erro e o que é aviso?** Recomendação: erro quando um trecho ficou fora do desenho; aviso quando ele vale com outro valor.
 
 ## Próximos changes, em ordem
 

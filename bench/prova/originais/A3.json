@@ -1,0 +1,48 @@
+{
+ "id": "A3",
+ "familia": "arquitetura",
+ "titulo": "Airflow distribuído",
+ "fonte": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/overview.html",
+ "licenca": "Apache-2.0",
+ "gravado": "2026-12-24",
+ "containers": [
+  { "id": "exec", "texto": "Parsing, Scheduling & Executing" },
+  { "id": "ui", "texto": "UI" }
+ ],
+ "nos": [
+  { "id": "autor", "texto": "Dag Author" },
+  { "id": "implanta", "texto": "Deployment Manager" },
+  { "id": "opera", "texto": "Operations User" },
+  { "id": "bundle", "texto": "Dag bundle" },
+  { "id": "proc", "texto": "Dag processor(s)", "dentro": "exec" },
+  { "id": "sched", "texto": "Scheduler(s)", "dentro": "exec" },
+  { "id": "workers", "texto": "Worker(s)", "dentro": "exec" },
+  { "id": "trig", "texto": "Triggerer(s)", "dentro": "exec" },
+  { "id": "db", "texto": "Metadata DB" },
+  { "id": "plugins", "texto": "Plugin folder\n& installed packages" },
+  { "id": "web", "texto": "API Server(s)", "dentro": "ui" }
+ ],
+ "ligacoes": [
+  { "de": "autor", "para": "bundle", "texto": "author" },
+  {
+   "de": "sched",
+   "para": "workers",
+   "texto": "[Executor]",
+   "setas": "nenhuma"
+  },
+  { "de": "proc", "para": "db", "setas": "duas" },
+  { "de": "sched", "para": "db", "setas": "duas" },
+  { "de": "implanta", "para": "plugins", "texto": "install" },
+  { "de": "trig", "para": "db", "setas": "duas" },
+  { "de": "web", "para": "opera", "texto": "operate", "setas": "duas" },
+  { "de": "db", "para": "web", "setas": "duas" },
+  { "de": "workers", "para": "web", "texto": "Execution API", "setas": "duas" },
+  { "de": "bundle", "para": "workers", "texto": "sync" },
+  { "de": "bundle", "para": "proc", "texto": "sync" },
+  { "de": "plugins", "para": "workers", "texto": "install" },
+  { "de": "plugins", "para": "sched", "texto": "install" },
+  { "de": "plugins", "para": "trig", "texto": "install" },
+  { "de": "plugins", "para": "web", "texto": "install" },
+  { "de": "plugins", "para": "proc", "texto": "install" }
+ ]
+}

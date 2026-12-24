@@ -1,0 +1,38 @@
+{
+ "id": "E2",
+ "familia": "estados",
+ "titulo": "Cliente DHCP",
+ "fonte": "https://www.rfc-editor.org/rfc/rfc2131.html#page-35",
+ "licenca": "IETF Trust (fatos citados)",
+ "gravado": "2026-12-24",
+ "containers": [],
+ "nos": [
+  { "id": "initreboot", "texto": "INIT-REBOOT" },
+  { "id": "rebooting", "texto": "REBOOTING" },
+  { "id": "init", "texto": "INIT" },
+  { "id": "selecting", "texto": "SELECTING" },
+  { "id": "requesting", "texto": "REQUESTING" },
+  { "id": "bound", "texto": "BOUND" },
+  { "id": "renewing", "texto": "RENEWING" },
+  { "id": "rebinding", "texto": "REBINDING" }
+ ],
+ "ligacoes": [
+  { "de": "init", "para": "selecting", "texto": "-/Send DHCPDISCOVER" },
+  { "de": "initreboot", "para": "rebooting", "texto": "-/Send DHCPREQUEST" },
+  { "de": "rebooting", "para": "init", "texto": "DHCPNAK/Restart" },
+  { "de": "rebooting", "para": "bound", "texto": "DHCPACK/Record lease,\nset timers T1, T2" },
+  { "de": "selecting", "para": "selecting", "texto": "DHCPOFFER/Collect replies" },
+  { "de": "selecting", "para": "requesting", "texto": "Select offer\nsend DHCPREQUEST" },
+  { "de": "requesting", "para": "init", "texto": "DHCPNAK/Discard offer" },
+  { "de": "requesting", "para": "init", "texto": "DHCPACK (not accept.)/\nSend DHCPDECLINE" },
+  { "de": "requesting", "para": "requesting", "texto": "DHCPOFFER/Discard" },
+  { "de": "requesting", "para": "bound", "texto": "DHCPACK/Record lease,\nset timers T1, T2" },
+  { "de": "bound", "para": "bound", "texto": "DHCPOFFER, DHCPACK,\nDHCPNAK/Discard" },
+  { "de": "bound", "para": "renewing", "texto": "T1 expires\nSend DHCPREQUEST\nto leasing server" },
+  { "de": "renewing", "para": "bound", "texto": "DHCPACK/Record lease,\nset timers T1, T2" },
+  { "de": "renewing", "para": "rebinding", "texto": "T2 expires\nBroadcast DHCPREQUEST" },
+  { "de": "renewing", "para": "init", "texto": "DHCPNAK\nHalt network" },
+  { "de": "rebinding", "para": "bound", "texto": "DHCPACK/Record lease,\nset timers T1, T2" },
+  { "de": "rebinding", "para": "init", "texto": "DHCPNAK, Lease expired\nHalt network" }
+ ]
+}

@@ -1,0 +1,40 @@
+{
+ "id": "A2",
+ "familia": "arquitetura",
+ "titulo": "Componentes da API de um banco (exemplo do modelo C4)",
+ "fonte": "https://github.com/structurizr/structurizr/blob/main/structurizr-dsl/src/test/resources/dsl/big-bank-plc.dsl",
+ "licenca": "Apache-2.0",
+ "gravado": "2026-12-24",
+ "containers": [
+  { "id": "sistema", "texto": "Internet Banking System" },
+  { "id": "api", "texto": "API Application", "dentro": "sistema" }
+ ],
+ "nos": [
+  { "id": "spa", "texto": "Single-Page Application", "dentro": "sistema" },
+  { "id": "mobile", "texto": "Mobile App", "dentro": "sistema" },
+  { "id": "db", "texto": "Database", "dentro": "sistema" },
+  { "id": "signin", "texto": "Sign In Controller", "dentro": "api" },
+  { "id": "accounts", "texto": "Accounts Summary Controller", "dentro": "api" },
+  { "id": "reset", "texto": "Reset Password Controller", "dentro": "api" },
+  { "id": "security", "texto": "Security Component", "dentro": "api" },
+  { "id": "facade", "texto": "Mainframe Banking System Facade", "dentro": "api" },
+  { "id": "emailc", "texto": "E-mail Component", "dentro": "api" },
+  { "id": "mainframe", "texto": "Mainframe Banking System" },
+  { "id": "email", "texto": "E-mail System" }
+ ],
+ "ligacoes": [
+  { "de": "spa", "para": "signin", "texto": "Makes API calls to" },
+  { "de": "spa", "para": "accounts", "texto": "Makes API calls to" },
+  { "de": "spa", "para": "reset", "texto": "Makes API calls to" },
+  { "de": "mobile", "para": "signin", "texto": "Makes API calls to" },
+  { "de": "mobile", "para": "accounts", "texto": "Makes API calls to" },
+  { "de": "mobile", "para": "reset", "texto": "Makes API calls to" },
+  { "de": "signin", "para": "security", "texto": "Uses" },
+  { "de": "accounts", "para": "facade", "texto": "Uses" },
+  { "de": "reset", "para": "security", "texto": "Uses" },
+  { "de": "reset", "para": "emailc", "texto": "Uses" },
+  { "de": "security", "para": "db", "texto": "Reads from and writes to" },
+  { "de": "facade", "para": "mainframe", "texto": "Makes API calls to" },
+  { "de": "emailc", "para": "email", "texto": "Sends e-mail using" }
+ ]
+}

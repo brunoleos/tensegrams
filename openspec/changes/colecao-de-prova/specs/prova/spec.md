@@ -22,9 +22,9 @@ Fonte: autor, 2026-12-24.
 - Teste: sem teste
 
 ### Requirement: Julga-se o primeiro desenho
-Cada diagrama SHALL ser julgado como sai do zero, com a configuração padrão e sem arrasto.
+Cada diagrama SHALL ser julgado como sai do zero, com a configuração padrão, no estilo ortogonal e sem arrasto.
 
-Fonte: autor, 2026-12-24; configuração padrão, proposta do agente a confirmar.
+Fonte: autor, 2026-12-24; configuração padrão e estilo ortogonal, proposta do agente aceita.
 
 #### Scenario: Rodar a prova
 - **WHEN** a prova roda sobre uma descrição
@@ -59,7 +59,7 @@ Fonte: autor, 2026-12-24.
 ### Requirement: O custo da descrição fica à vista
 Uma descrição pode usar qualquer relação da linguagem. O resultado SHALL mostrar quantas relações ela tem além de nós, ligações, textos e containers, e quantos números foram escolhidos para acertar o desenho.
 
-Fonte: autor, 2026-12-24; a contagem em duas partes, proposta do agente a confirmar.
+Fonte: autor, 2026-12-24; a contagem em duas partes, proposta do agente aceita.
 
 #### Scenario: Fluxograma com ordem
 - **WHEN** um fluxograma usa uma região ordenada com dez nós

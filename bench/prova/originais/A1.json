@@ -1,0 +1,48 @@
+{
+ "id": "A1",
+ "familia": "arquitetura",
+ "titulo": "Componentes de um cluster Kubernetes",
+ "fonte": "https://kubernetes.io/docs/concepts/architecture/",
+ "licenca": "CC BY 4.0",
+ "gravado": "2026-12-24",
+ "nota": "Na figura, a seta do cloud-controller-manager para na borda do cluster, em frente à nuvem; o texto da página diz que ele fala com a API do provedor.",
+ "containers": [
+  { "id": "cluster", "texto": "Cluster" },
+  { "id": "plano", "texto": "Control plane", "dentro": "cluster" },
+  { "id": "node1", "texto": "Node 1", "dentro": "cluster" },
+  { "id": "node2", "texto": "Node 2", "dentro": "cluster" },
+  { "id": "cri1", "texto": "CRI", "dentro": "node1" },
+  { "id": "cri2", "texto": "CRI", "dentro": "node2" }
+ ],
+ "nos": [
+  { "id": "ccm", "texto": "cloud-controller-manager", "dentro": "plano" },
+  { "id": "etcd", "texto": "etcd", "dentro": "plano" },
+  { "id": "api", "texto": "kube-api-server", "dentro": "plano" },
+  { "id": "sched", "texto": "scheduler", "dentro": "plano" },
+  { "id": "cm", "texto": "controller manager", "dentro": "plano" },
+  { "id": "nuvem", "texto": "Cloud provider API" },
+  { "id": "kubelet1", "texto": "kubelet", "dentro": "node1" },
+  { "id": "proxy1", "texto": "kube-proxy", "dentro": "node1" },
+  { "id": "pod1a", "texto": "pod", "dentro": "cri1" },
+  { "id": "pod1b", "texto": "pod", "dentro": "cri1" },
+  { "id": "pod1c", "texto": "pod", "dentro": "cri1" },
+  { "id": "kubelet2", "texto": "kubelet", "dentro": "node2" },
+  { "id": "proxy2", "texto": "kube-proxy", "dentro": "node2" },
+  { "id": "pod2a", "texto": "pod", "dentro": "cri2" }
+ ],
+ "ligacoes": [
+  { "de": "ccm", "para": "api", "setas": "duas" },
+  { "de": "api", "para": "etcd" },
+  { "de": "sched", "para": "api" },
+  { "de": "cm", "para": "api" },
+  { "de": "ccm", "para": "nuvem" },
+  { "de": "kubelet1", "para": "api" },
+  { "de": "proxy1", "para": "api" },
+  { "de": "kubelet2", "para": "api" },
+  { "de": "proxy2", "para": "api" },
+  { "de": "kubelet1", "para": "cri1" },
+  { "de": "proxy1", "para": "cri1" },
+  { "de": "kubelet2", "para": "cri2" },
+  { "de": "proxy2", "para": "cri2" }
+ ]
+}
