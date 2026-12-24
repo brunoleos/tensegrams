@@ -13,7 +13,7 @@
 //   orthogonal → axis-aligned (A* output already is)
 //   curved     → becomes `kind:'spline'`; renderer threads the polyline.
 
-import { LINE } from '../dsl/text-metrics.js';
+import { LINE, NODE_GAP } from '../dsl/text-metrics.js';
 import { faceOf, simplifyStairsAndExcursions } from './anchor-utils.js';
 
 // Sub-pixel A* turn penalty — see hananRoute.
@@ -23,7 +23,7 @@ export function applyObstacleRouting(ir, routedEdges, rects, resolver, opts = {}
   if (!routedEdges || routedEdges.size === 0) return routedEdges;
   if (!resolver || resolver.edgesWithObstacles.size === 0) return routedEdges;
 
-  const nodePad0 = opts.nodePad ?? 0.75 * LINE;
+  const nodePad0 = opts.nodePad ?? NODE_GAP;
   const orthogonal = !!opts.orthogonal;
   // Escala aninhada (spec containers): as folgas e o toco valem na escala do subdiagrama
   // em que a aresta vive (`opts.scaleOf(edge)`; 1 sem escala aninhada).

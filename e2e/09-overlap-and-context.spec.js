@@ -10,7 +10,7 @@ test.describe('config placeholder', () => {
     expect(ph).toContain('live:');
     expect(ph).toContain('damping');
     expect(ph).toContain('collision:');
-    expect(ph).toContain('nodePad: 0.75 * line');
+    expect(ph).toContain('nodePad: 1.5 * line');
   });
 });
 

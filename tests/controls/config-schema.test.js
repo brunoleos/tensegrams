@@ -39,7 +39,7 @@ describe('defaultForChild — placeholder values', () => {
   });
 
   test('collision pad leaves return their schema defaults', () => {
-    assert.equal(defaultForChild(['collision'], 'nodePad'), '0.75 * line');
+    assert.equal(defaultForChild(['collision'], 'nodePad'), '1.5 * line');
   });
 
   test('intermediate returns empty object', () => {

@@ -102,7 +102,7 @@ test.describe('structured config editor', () => {
     await page.locator('.cfg-add-inline', { hasText: '+ nodePad' }).click();
     await page.click('#cfg-mode-text');
     const txt = await page.locator('#config-editor').inputValue();
-    expect(parseYaml(txt).collision.nodePad).toBe('0.75 * line');
+    expect(parseYaml(txt).collision.nodePad).toBe('1.5 * line');
   });
 
   test('+ chip for intermediate object creates {} ready for further drilling', async ({ page }) => {

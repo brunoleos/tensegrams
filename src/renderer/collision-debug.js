@@ -4,7 +4,7 @@
 // Endpoints (1ª/última perna da aresta) NÃO têm BBox próprio.
 
 
-import { LINE } from '../dsl/text-metrics.js';
+import { LINE, NODE_GAP } from '../dsl/text-metrics.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -92,7 +92,7 @@ export function renderCollisionDebugOverlay(parent, ir, currentLayout, mergedOpt
   clearCollisionDebugOverlay(parent);
   const debugGroup = ensureGroup(parent, 'collision-debug');
 
-  const nodePad = mergedOpts.collision?.nodePad ?? 0.75 * LINE;
+  const nodePad = mergedOpts.collision?.nodePad ?? NODE_GAP;
   const edgePad = EDGE_BOX; // meia-largura da caixa desenhada em volta de cada segmento
 
   // "/" marks: one per overlap layer (spec sobreposicao), slots built

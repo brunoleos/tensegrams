@@ -428,7 +428,7 @@ Os knobs globais ficam no config:
 
 ```yaml
 collision:
-  nodePad: 0.75 * line
+  nodePad: 1.5 * line
   weight: 0.5        # peso de quem não declara
   avoidNodes: true   # arestas desviam de nós
 ```
@@ -571,12 +571,12 @@ live:
   collision: true
   interactionMode: frozen
 collision:
-  nodePad: 0.75 * line
+  nodePad: 1.5 * line
 router:
   cornerRadius: 0.5 * line
 ```
 
-`center` (atrator central: força por unidade de distância até `centerReach`, depois constante) e `damping` controlam o *feel* da animação; `collision: false` desliga a separação. Os comprimentos da config (`centerReach`, `nodePad`, `cornerRadius`) seguem a regra das medidas: são escritos em `line` (`0.75 * line`); número solto dá aviso e vale o padrão. No modo estruturado, o editor desses campos é o coeficiente de `line`. Chaves desconhecidas são preservadas (forward-compat).
+`center` (atrator central: força por unidade de distância até `centerReach`, depois constante) e `damping` controlam o *feel* da animação; `collision: false` desliga a separação. Os comprimentos da config (`centerReach`, `nodePad`, `cornerRadius`) seguem a regra das medidas: são escritos em `line` (`1.5 * line`); número solto dá aviso e vale o padrão. No modo estruturado, o editor desses campos é o coeficiente de `line`. Chaves desconhecidas são preservadas (forward-compat).
 
 ### Arrasto
 

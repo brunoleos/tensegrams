@@ -375,13 +375,13 @@ describe('padrão do app (avoidAllNodes): aresta desvia de nó que não é ponta
   const run = (orthogonal) => applyObstacleRouting(ir, new Map([['e', re]]), rects,
     resolverOf(ir), { orthogonal }).get('e').points;
 
-  test('reto/curvo: a rota contorna m, com a folga padrão de 0,75 linha', () => {
+  test('reto/curvo: a rota contorna m, com a folga padrão de 1,5 linha', () => {
     const pts = run(false);
     assert.ok(pts.length > 2);
     const m = rects.get('m');
     assert.equal(pathEntersInterior(pts, m), false, JSON.stringify(pts));
-    const grown = { x: m.x - 12, y: m.y - 12, width: m.width + 24, height: m.height + 24 };
-    assert.equal(pathEntersInterior(pts, grown), false, `folga < 12 px: ${JSON.stringify(pts)}`);
+    const grown = { x: m.x - 24, y: m.y - 24, width: m.width + 48, height: m.height + 48 };
+    assert.equal(pathEntersInterior(pts, grown), false, `folga < 24: ${JSON.stringify(pts)}`);
   });
 
   test('ortogonal: a rota contorna m', () => {

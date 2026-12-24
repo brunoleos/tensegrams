@@ -75,7 +75,7 @@ export const SCHEMA = [
     help: 'Ortogonal: stub = toco na normal do contato (dentro do ângulo); rigid = a ponta segue a orientação da aresta.' },
 
   // ----- collision -----
-  { path: ['collision', 'nodePad'], type: 'length', min: 0, max: 4, step: 0.125, default: '0.75 * line',
+  { path: ['collision', 'nodePad'], type: 'length', min: 0, max: 4, step: 0.125, default: '1.5 * line',
     help: 'Folga entre nós na resolução de colisão, em linhas de texto.' },
   { path: ['collision', 'avoidNodes'], type: 'boolean', default: true,
     help: 'Arestas desviam de todo nó que não é sua ponta, salvo os de uma camada de sobreposição da aresta (overlap).' },

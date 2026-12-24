@@ -20,6 +20,10 @@ export const NODE_PAD = LINE;  // margem do texto à borda do nó, de cada lado
 // Tamanho mínimo do nó automático: rótulos curtos dão nós iguais.
 export const NODE_MIN = { width: 9 * LINE, height: 3 * LINE };
 
+// Folga padrão de cada lado do nó (`collision.nodePad`): no vão entre dois
+// nós cabem a dobra da aresta, um trecho de linha e a seta (spec nos).
+export const NODE_GAP = 1.5 * LINE;
+
 const NARROW = new Set("iljI.,:;'|!".split(''));
 const SEMI = new Set('ftr()[]{}- "/\\*'.split(''));
 const WIDE = new Set('mwMW@%'.split(''));

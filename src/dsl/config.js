@@ -13,7 +13,7 @@
 //
 // Comprimentos da config (P8, a mesma regra da descrição): `live.centerReach`,
 // `router.cornerRadius` e `collision.nodePad` se escrevem em `line`
-// (`0.75 * line`); o número solto seria um pixel. Viram número aqui, para o
+// (`1.5 * line`); o número solto seria um pixel. Viram número aqui, para o
 // motor; um valor que não é comprimento avisa e cai no padrão.
 //
 // Overlap layers and node weights are declared inline in the DSL
@@ -35,7 +35,7 @@ function resolveLength(raw) {
   const d = dimensionOf(t, refDim);
   if (d !== null && d !== 1) {
     throw new Error(d === 0
-      ? 'comprimento sem referência: um número solto seria um pixel; escreva em line (ex. 0.75 * line)'
+      ? 'comprimento sem referência: um número solto seria um pixel; escreva em line (ex. 1.5 * line)'
       : 'a conta não dá um comprimento; multiplique um número por line');
   }
   const v = evaluate(t, () => LINE);
@@ -102,6 +102,6 @@ export const CONFIG_PLACEHOLDER = `live:
   damping: 0.82
   collision: true
 collision:
-  nodePad: 0.75 * line
+  nodePad: 1.5 * line
 router:
   cornerRadius: 0.5 * line`;

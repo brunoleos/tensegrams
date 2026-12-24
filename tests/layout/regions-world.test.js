@@ -132,7 +132,7 @@ a: {}
       const [hx, hy] = center(s, 'hub'), [x, y] = center(s, 'a');
       return Math.hypot(x - hx, y - hy);
     };
-    assert.ok(near(6) > near(0) + 50, `k 6: ${near(6)}; k 0: ${near(0)}`);
+    assert.ok(near(6) > near(0) + 1.5 * LINE, `k 6: ${near(6)}; k 0: ${near(0)}`);
   });
 });
 

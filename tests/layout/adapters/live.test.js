@@ -1,4 +1,4 @@
-import { LINE, NODE_MIN } from '../../../src/dsl/text-metrics.js';
+import { LINE, NODE_MIN, NODE_GAP } from '../../../src/dsl/text-metrics.js';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { adapter } from '../../../src/layout/adapters/live/index.js';
@@ -343,7 +343,7 @@ hub: { label: Hub, overlap: [o] }   # @70,24
 a: { label: A, overlap: [o] }
 b: { label: B }
 `);
-    const session = startPinned(adapter.start, ir, {});
+    const session = startPinned(adapter.start, ir, { collision: { nodePad: 12 } });
     runUntilSettled(session);
     const P = session.positions;
     assert.equal(overlaps(P.get('a'), P.get('hub')), true, 'a e hub compartilham a camada');
@@ -390,7 +390,7 @@ b: { label: B }
     runUntilSettled(session);
     const a = session.positions.get('a');
     const b = session.positions.get('b');
-    const pad = 12; // default cfg.collisionPadding
+    const pad = NODE_GAP;
     const inflate = (r) => ({ x: r.x - pad, y: r.y - pad, width: r.width + 2 * pad, height: r.height + 2 * pad });
     const ia = inflate(a), ib = inflate(b);
     const gapX = Math.max(ib.x - (ia.x + ia.width), ia.x - (ib.x + ib.width));

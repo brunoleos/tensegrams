@@ -41,7 +41,7 @@ import {
 } from './region-engine.js';
 import { zoneRef } from '../dsl/regions-ir.js';
 import { findConflicts } from './conflicts.js';
-import { LINE, CONTAINER_PADDING } from '../dsl/text-metrics.js';
+import { LINE, NODE_GAP, CONTAINER_PADDING } from '../dsl/text-metrics.js';
 
 const DEFAULTS = {
   // Atrator central = região interna: ponto no CENTRO DA CENA (média dos
@@ -61,7 +61,7 @@ const DEFAULTS = {
   // máxima média de 0,7 px, contra 0,16 com Ki) e assenta limpo; Kp 0,9 com 1
   // sub-passo vibra. Medição: bench/layout, ex:+syn:30+syn:100 × 5 seeds (R04).
   collisionK: 0.9,        // Kp do contato de colisão
-  collisionPadding: 0.75 * LINE,
+  collisionPadding: NODE_GAP,
   alphaDecay: 0.012,
   alphaMin: 0.003,
   alphaKick: 0.5,   // reaquecimento de drag/release
