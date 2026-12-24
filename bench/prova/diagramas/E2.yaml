@@ -1,0 +1,65 @@
+# E2: Cliente DHCP
+# Original: https://www.rfc-editor.org/rfc/rfc2131.html#page-35
+
+connections:
+  - [init, selecting]
+  - [initreboot, rebooting]
+  - [rebooting, init]
+  - [rebooting, bound]
+  - [selecting, selecting]
+  - [selecting, requesting]
+  - [requesting, init, 1]
+  - [requesting, init, 2]
+  - [requesting, requesting]
+  - [requesting, bound]
+  - [bound, bound]
+  - [bound, renewing, 1]
+  - [renewing, bound, 2]
+  - [renewing, rebinding]
+  - [renewing, init]
+  - [rebinding, bound]
+  - [rebinding, init]
+
+initreboot: { label: "INIT-REBOOT" }
+rebooting: { label: "REBOOTING" }
+init: { label: "INIT" }
+selecting: { label: "SELECTING" }
+requesting: { label: "REQUESTING" }
+bound: { label: "BOUND" }
+renewing: { label: "RENEWING" }
+rebinding: { label: "REBINDING" }
+
+? [init, selecting]
+: { label: "-/Send DHCPDISCOVER" }
+? [initreboot, rebooting]
+: { label: "-/Send DHCPREQUEST" }
+? [rebooting, init]
+: { label: "DHCPNAK/Restart" }
+? [rebooting, bound]
+: { label: "DHCPACK/Record lease,\nset timers T1, T2" }
+? [selecting, selecting]
+: { label: "DHCPOFFER/Collect replies" }
+? [selecting, requesting]
+: { label: "Select offer\nsend DHCPREQUEST" }
+? [requesting, init, 1]
+: { label: "DHCPNAK/Discard offer" }
+? [requesting, init, 2]
+: { label: "DHCPACK (not accept.)/\nSend DHCPDECLINE" }
+? [requesting, requesting]
+: { label: "DHCPOFFER/Discard" }
+? [requesting, bound]
+: { label: "DHCPACK/Record lease,\nset timers T1, T2" }
+? [bound, bound]
+: { label: "DHCPOFFER, DHCPACK,\nDHCPNAK/Discard" }
+? [bound, renewing, 1]
+: { label: "T1 expires\nSend DHCPREQUEST\nto leasing server" }
+? [renewing, bound, 2]
+: { label: "DHCPACK/Record lease,\nset timers T1, T2" }
+? [renewing, rebinding]
+: { label: "T2 expires\nBroadcast DHCPREQUEST" }
+? [renewing, init]
+: { label: "DHCPNAK\nHalt network" }
+? [rebinding, bound]
+: { label: "DHCPACK/Record lease,\nset timers T1, T2" }
+? [rebinding, init]
+: { label: "DHCPNAK, Lease expired\nHalt network" }

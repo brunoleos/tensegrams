@@ -1,0 +1,25 @@
+# E3: Vida de uma PEP
+# Original: https://peps.python.org/pep-0001/#pep-review-resolution
+
+connections:
+  - [draft, accepted]
+  - [accepted, final]
+  - [draft, provisional]
+  - [provisional, final]
+  - [provisional, rejected]
+  - [provisional, withdrawn]
+  - [draft, rejected]
+  - [draft, withdrawn]
+  - [draft, deferred, 1]
+  - [deferred, draft, 2]
+  - [final, superseded]
+
+draft: { label: "Draft" }
+accepted: { label: "Accepted" }
+final: { label: "Final" }
+provisional: { label: "Provisional" }
+rejected: { label: "Rejected" }
+withdrawn: { label: "Withdrawn" }
+deferred: { label: "Deferred" }
+superseded: { label: "Superseded" }
+active: { label: "Active" }

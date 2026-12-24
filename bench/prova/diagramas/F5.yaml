@@ -1,0 +1,66 @@
+# F5: Execução semanal que atualiza princípios (GitLab)
+# Original: https://docs.gitlab.com/development/agent_principles/distillation_flow/
+
+# Os passos vêm nesta ordem, de cima para baixo.
+regions:
+  fluxo: { shape: line, x: 0, anchor: members, k: 1, order: y }
+  interno: { shape: line, x: 0, anchor: members, k: 1, order: y, parent: child }
+
+connections:
+  - [Start, Load]
+  - [Load, Drift]
+  - [Drift, UpToDate]
+  - [Drift, Affected]
+  - [UpToDate, Generate]
+  - [Affected, Generate]
+  - [Generate, Validate]
+  - [Validate, Fail]
+  - [Validate, Distill]
+  - [Distill, Assemble]
+  - [Assemble, Meaningful]
+  - [Meaningful, Unchanged]
+  - [Meaningful, Updated]
+  - [Fail, Collect]
+  - [Unchanged, Collect]
+  - [Updated, Collect]
+  - [Collect, AnyUpdated]
+  - [AnyUpdated, Done]
+  - [AnyUpdated, MR]
+  - [MR, Review]
+
+child: { label: "Child pipeline: one job per principle", region: fluxo, order: 6 }
+Start: { label: "Weekly scheduled CI job", region: fluxo, order: 1 }
+Load: { label: "Load manifest.yml", region: fluxo, order: 2 }
+Drift: { label: "Checksum matches\ndistilled file front matter?", shape: diamond, region: fluxo, order: 3 }
+UpToDate: { label: "Principle is up to date", region: fluxo, order: 4 }
+Affected: { label: "Principle needs an update", region: fluxo, order: 4 }
+Generate: { label: "Generate child pipeline:\none distill job per affected principle", region: fluxo, order: 5 }
+Validate: { parent: child, label: "Source and baseline\nfiles exist?", shape: diamond, region: interno, order: 1 }
+Fail: { parent: child, label: "Fail: missing source path", region: interno, order: 2 }
+Distill: { parent: child, label: "Call GitLab Duo Agent Platform\nWorkflow API", region: interno, order: 2 }
+Assemble: { parent: child, label: "Assemble distilled file\nand absolutize links", region: interno, order: 3 }
+Meaningful: { parent: child, label: "Content changed?", shape: diamond, region: interno, order: 4 }
+Unchanged: { parent: child, label: "Record 'unchanged'\nwith new checksum checkpoint", region: interno, order: 5 }
+Updated: { parent: child, label: "Record 'updated'\nwith new checksum front matter", region: interno, order: 5 }
+Collect: { label: "Collect job: fan in every\nprinciple's artifact", region: fluxo, order: 7 }
+AnyUpdated: { label: "Any updated principles\nor checkpoints?", shape: diamond, region: fluxo, order: 8 }
+Done: { label: "Exit: nothing to publish", region: fluxo, order: 9 }
+MR: { label: "Open merge requests\ntargeting the default branch", region: fluxo, order: 9 }
+Review: { label: "Human approval and merge", region: fluxo, order: 10 }
+
+? [Drift, UpToDate]
+: { label: "Yes" }
+? [Drift, Affected]
+: { label: "No" }
+? [Validate, Fail]
+: { label: "No" }
+? [Validate, Distill]
+: { label: "Yes" }
+? [Meaningful, Unchanged]
+: { label: "No" }
+? [Meaningful, Updated]
+: { label: "Yes" }
+? [AnyUpdated, Done]
+: { label: "No" }
+? [AnyUpdated, MR]
+: { label: "Yes" }

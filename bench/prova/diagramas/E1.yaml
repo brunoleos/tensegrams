@@ -1,0 +1,77 @@
+# E1: Conexão TCP
+# Original: https://www.rfc-editor.org/rfc/rfc9293.html#figure-5
+
+connections:
+  - [closed, listen, 1]
+  - [listen, closed, 2]
+  - [closed, sent, 1]
+  - [sent, closed, 2]
+  - [rcvd, listen, 1]
+  - [listen, rcvd, 2]
+  - [listen, sent]
+  - [sent, rcvd]
+  - [rcvd, estab]
+  - [sent, estab]
+  - [rcvd, fin1]
+  - [estab, fin1]
+  - [estab, closewait]
+  - [fin1, fin2]
+  - [fin1, closing]
+  - [closewait, lastack]
+  - [fin2, timewait]
+  - [closing, timewait]
+  - [lastack, closed]
+  - [timewait, closed]
+
+closed: { label: "CLOSED" }
+listen: { label: "LISTEN" }
+rcvd: { label: "SYN RCVD" }
+sent: { label: "SYN SENT" }
+estab: { label: "ESTAB" }
+fin1: { label: "FIN WAIT-1" }
+fin2: { label: "FINWAIT-2" }
+closing: { label: "CLOSING" }
+timewait: { label: "TIME-WAIT" }
+closewait: { label: "CLOSE WAIT" }
+lastack: { label: "LAST-ACK" }
+
+? [closed, listen, 1]
+: { label: "passive OPEN\ncreate TCB" }
+? [listen, closed, 2]
+: { label: "CLOSE\ndelete TCB" }
+? [closed, sent, 1]
+: { label: "active OPEN\ncreate TCB, snd SYN" }
+? [sent, closed, 2]
+: { label: "CLOSE\ndelete TCB" }
+? [rcvd, listen, 1]
+: { label: "rcv RST" }
+? [listen, rcvd, 2]
+: { label: "rcv SYN\nsnd SYN,ACK" }
+? [listen, sent]
+: { label: "SEND\nsnd SYN" }
+? [sent, rcvd]
+: { label: "rcv SYN\nsnd SYN,ACK" }
+? [rcvd, estab]
+: { label: "rcv ACK of SYN" }
+? [sent, estab]
+: { label: "rcv SYN,ACK\nsnd ACK" }
+? [rcvd, fin1]
+: { label: "CLOSE\nsnd FIN" }
+? [estab, fin1]
+: { label: "CLOSE\nsnd FIN" }
+? [estab, closewait]
+: { label: "rcv FIN\nsnd ACK" }
+? [fin1, fin2]
+: { label: "rcv ACK of FIN" }
+? [fin1, closing]
+: { label: "rcv FIN\nsnd ACK" }
+? [closewait, lastack]
+: { label: "CLOSE\nsnd FIN" }
+? [fin2, timewait]
+: { label: "rcv FIN\nsnd ACK" }
+? [closing, timewait]
+: { label: "rcv ACK of FIN" }
+? [lastack, closed]
+: { label: "rcv ACK of FIN" }
+? [timewait, closed]
+: { label: "Timeout=2MSL\ndelete TCB" }

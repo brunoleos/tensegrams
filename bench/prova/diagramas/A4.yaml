@@ -1,0 +1,159 @@
+# A4: Loja de demonstração do OpenTelemetry
+# Original: https://opentelemetry.io/docs/demo/architecture/
+
+connections:
+  - [chatbot, agent]
+  - [agent, frontend]
+  - [agent, mcp]
+  - [ad, flagd]
+  - [checkout, flagd]
+  - [product-catalog, flagd]
+  - [email, flagd]
+  - [shipping, flagd]
+  - [agent, flagd]
+  - [load-generator, flagd]
+  - [checkout, currency]
+  - [checkout, cart]
+  - [cart, cache]
+  - [cart, flagd]
+  - [checkout, payment]
+  - [checkout, email]
+  - [checkout, queue]
+  - [checkout, product-catalog]
+  - [checkout, shipping]
+  - [shipping, quote]
+  - [fraud-detection, flagd]
+  - [frontend, ad]
+  - [frontend, cart]
+  - [frontend, currency]
+  - [frontend, checkout]
+  - [frontend, shipping]
+  - [frontend, product-catalog]
+  - [frontend, recommendation]
+  - [frontend-proxy, flagd]
+  - [frontend-proxy, flagd-ui]
+  - [frontend-proxy, image-provider]
+  - [frontend-proxy, frontend]
+  - [frontend-proxy, chatbot]
+  - [mcp, frontend]
+  - [payment, flagd]
+  - [queue, fraud-detection]
+  - [recommendation, product-catalog]
+  - [recommendation, flagd]
+  - [product-catalog, postgresql]
+  - [Internet, frontend-proxy]
+  - [load-generator, frontend-proxy]
+  - [react-native-app, frontend-proxy]
+  - [accounting, postgresql]
+  - [queue, accounting]
+
+Service: { label: "Service Diagram" }
+accounting: { parent: Service, label: "Accounting" }
+ad: { parent: Service, label: "Ad" }
+agent: { parent: Service, label: "Agent" }
+cache: { parent: Service, label: "Cache\nValkey" }
+cart: { parent: Service, label: "Cart" }
+chatbot: { parent: Service, label: "Chatbot" }
+checkout: { parent: Service, label: "Checkout" }
+currency: { parent: Service, label: "Currency" }
+email: { parent: Service, label: "Email" }
+flagd: { parent: Service, label: "Flagd" }
+flagd-ui: { parent: Service, label: "Flagd-ui" }
+fraud-detection: { parent: Service, label: "Fraud Detection" }
+frontend: { parent: Service, label: "Frontend" }
+frontend-proxy: { parent: Service, label: "Frontend Proxy\nEnvoy" }
+image-provider: { parent: Service, label: "Image Provider\nnginx" }
+load-generator: { parent: Service, label: "Load Generator" }
+mcp: { parent: Service, label: "MCP" }
+payment: { parent: Service, label: "Payment" }
+product-catalog: { parent: Service, label: "Product Catalog" }
+quote: { parent: Service, label: "Quote" }
+recommendation: { parent: Service, label: "Recommendation" }
+shipping: { parent: Service, label: "Shipping" }
+queue: { parent: Service, label: "queue\nKafka" }
+react-native-app: { parent: Service, label: "React Native App" }
+postgresql: { parent: Service, label: "astronomy-db\nPostgreSQL" }
+Internet: { parent: Service, label: "Internet" }
+
+? [chatbot, agent]
+: { label: "HTTP" }
+? [agent, frontend]
+: { label: "HTTP" }
+? [agent, mcp]
+: { label: "HTTP" }
+? [ad, flagd]
+: { label: "gRPC" }
+? [checkout, flagd]
+: { label: "gRPC" }
+? [product-catalog, flagd]
+: { label: "gRPC" }
+? [email, flagd]
+: { label: "gRPC" }
+? [shipping, flagd]
+: { label: "gRPC" }
+? [agent, flagd]
+: { label: "gRPC" }
+? [load-generator, flagd]
+: { label: "HTTP" }
+? [checkout, currency]
+: { label: "gRPC" }
+? [checkout, cart]
+: { label: "gRPC" }
+? [cart, flagd]
+: { label: "gRPC" }
+? [checkout, payment]
+: { label: "gRPC" }
+? [checkout, email]
+: { label: "HTTP" }
+? [checkout, queue]
+: { label: "TCP" }
+? [checkout, product-catalog]
+: { label: "gRPC" }
+? [checkout, shipping]
+: { label: "HTTP" }
+? [shipping, quote]
+: { label: "HTTP" }
+? [fraud-detection, flagd]
+: { label: "gRPC" }
+? [frontend, ad]
+: { label: "gRPC" }
+? [frontend, cart]
+: { label: "gRPC" }
+? [frontend, currency]
+: { label: "gRPC" }
+? [frontend, checkout]
+: { label: "gRPC" }
+? [frontend, shipping]
+: { label: "HTTP" }
+? [frontend, product-catalog]
+: { label: "gRPC" }
+? [frontend, recommendation]
+: { label: "gRPC" }
+? [frontend-proxy, flagd]
+: { label: "gRPC" }
+? [frontend-proxy, flagd-ui]
+: { label: "HTTP" }
+? [frontend-proxy, image-provider]
+: { label: "HTTP" }
+? [frontend-proxy, frontend]
+: { label: "HTTP" }
+? [frontend-proxy, chatbot]
+: { label: "HTTP" }
+? [mcp, frontend]
+: { label: "HTTP" }
+? [payment, flagd]
+: { label: "gRPC" }
+? [queue, fraud-detection]
+: { label: "TCP" }
+? [recommendation, product-catalog]
+: { label: "gRPC" }
+? [recommendation, flagd]
+: { label: "gRPC" }
+? [Internet, frontend-proxy]
+: { label: "HTTP" }
+? [load-generator, frontend-proxy]
+: { label: "HTTP" }
+? [react-native-app, frontend-proxy]
+: { label: "HTTP" }
+? [queue, accounting]
+: { label: "TCP" }

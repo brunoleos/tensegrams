@@ -1,0 +1,67 @@
+# A3: Airflow distribuído
+# Original: https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/overview.html
+
+connections:
+  - [autor, bundle]
+  - [sched, workers]
+  - [proc, db]
+  - [sched, db]
+  - [implanta, plugins]
+  - [trig, db]
+  - [web, opera]
+  - [db, web]
+  - [workers, web]
+  - [bundle, workers]
+  - [bundle, proc]
+  - [plugins, workers]
+  - [plugins, sched]
+  - [plugins, trig]
+  - [plugins, web]
+  - [plugins, proc]
+
+exec: { label: "Parsing, Scheduling & Executing" }
+ui: { label: "UI" }
+autor: { label: "Dag Author" }
+implanta: { label: "Deployment Manager" }
+opera: { label: "Operations User" }
+bundle: { label: "Dag bundle" }
+proc: { parent: exec, label: "Dag processor(s)" }
+sched: { parent: exec, label: "Scheduler(s)" }
+workers: { parent: exec, label: "Worker(s)" }
+trig: { parent: exec, label: "Triggerer(s)" }
+db: { label: "Metadata DB" }
+plugins: { label: "Plugin folder\n& installed packages" }
+web: { parent: ui, label: "API Server(s)" }
+
+? [autor, bundle]
+: { label: "author" }
+? [sched, workers]
+: { label: "[Executor]", end: { style: none } }
+? [proc, db]
+: { start: { style: filledArrow } }
+? [sched, db]
+: { start: { style: filledArrow } }
+? [implanta, plugins]
+: { label: "install" }
+? [trig, db]
+: { start: { style: filledArrow } }
+? [web, opera]
+: { label: "operate", start: { style: filledArrow } }
+? [db, web]
+: { start: { style: filledArrow } }
+? [workers, web]
+: { label: "Execution API", start: { style: filledArrow } }
+? [bundle, workers]
+: { label: "sync" }
+? [bundle, proc]
+: { label: "sync" }
+? [plugins, workers]
+: { label: "install" }
+? [plugins, sched]
+: { label: "install" }
+? [plugins, trig]
+: { label: "install" }
+? [plugins, web]
+: { label: "install" }
+? [plugins, proc]
+: { label: "install" }

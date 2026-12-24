@@ -1,0 +1,58 @@
+# A2: Componentes da API de um banco (exemplo do modelo C4)
+# Original: https://github.com/structurizr/structurizr/blob/main/structurizr-dsl/src/test/resources/dsl/big-bank-plc.dsl
+
+connections:
+  - [spa, signin]
+  - [spa, accounts]
+  - [spa, reset]
+  - [mobile, signin]
+  - [mobile, accounts]
+  - [mobile, reset]
+  - [signin, security]
+  - [accounts, facade]
+  - [reset, security]
+  - [reset, emailc]
+  - [security, db]
+  - [facade, mainframe]
+  - [emailc, email]
+
+sistema: { label: "Internet Banking System" }
+api: { parent: sistema, label: "API Application" }
+spa: { parent: sistema, label: "Single-Page Application" }
+mobile: { parent: sistema, label: "Mobile App" }
+db: { parent: sistema, label: "Database" }
+signin: { parent: api, label: "Sign In Controller" }
+accounts: { parent: api, label: "Accounts Summary Controller" }
+reset: { parent: api, label: "Reset Password Controller" }
+security: { parent: api, label: "Security Component" }
+facade: { parent: api, label: "Mainframe Banking System Facade" }
+emailc: { parent: api, label: "E-mail Component" }
+mainframe: { label: "Mainframe Banking System" }
+email: { label: "E-mail System" }
+
+? [spa, signin]
+: { label: "Makes API calls to" }
+? [spa, accounts]
+: { label: "Makes API calls to" }
+? [spa, reset]
+: { label: "Makes API calls to" }
+? [mobile, signin]
+: { label: "Makes API calls to" }
+? [mobile, accounts]
+: { label: "Makes API calls to" }
+? [mobile, reset]
+: { label: "Makes API calls to" }
+? [signin, security]
+: { label: "Uses" }
+? [accounts, facade]
+: { label: "Uses" }
+? [reset, security]
+: { label: "Uses" }
+? [reset, emailc]
+: { label: "Uses" }
+? [security, db]
+: { label: "Reads from and writes to" }
+? [facade, mainframe]
+: { label: "Makes API calls to" }
+? [emailc, email]
+: { label: "Sends e-mail using" }

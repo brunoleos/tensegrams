@@ -1,0 +1,41 @@
+# A1: Componentes de um cluster Kubernetes
+# Original: https://kubernetes.io/docs/concepts/architecture/
+
+connections:
+  - [ccm, api]
+  - [api, etcd]
+  - [sched, api]
+  - [cm, api]
+  - [ccm, nuvem]
+  - [kubelet1, api]
+  - [proxy1, api]
+  - [kubelet2, api]
+  - [proxy2, api]
+  - [kubelet1, cri1]
+  - [proxy1, cri1]
+  - [kubelet2, cri2]
+  - [proxy2, cri2]
+
+cluster: { label: "Cluster" }
+plano: { parent: cluster, label: "Control plane" }
+node1: { parent: cluster, label: "Node 1" }
+node2: { parent: cluster, label: "Node 2" }
+cri1: { parent: node1, label: "CRI" }
+cri2: { parent: node2, label: "CRI" }
+ccm: { parent: plano, label: "cloud-controller-manager" }
+etcd: { parent: plano, label: "etcd" }
+api: { parent: plano, label: "kube-api-server" }
+sched: { parent: plano, label: "scheduler" }
+cm: { parent: plano, label: "controller manager" }
+nuvem: { label: "Cloud provider API" }
+kubelet1: { parent: node1, label: "kubelet" }
+proxy1: { parent: node1, label: "kube-proxy" }
+pod1a: { parent: cri1, label: "pod" }
+pod1b: { parent: cri1, label: "pod" }
+pod1c: { parent: cri1, label: "pod" }
+kubelet2: { parent: node2, label: "kubelet" }
+proxy2: { parent: node2, label: "kube-proxy" }
+pod2a: { parent: cri2, label: "pod" }
+
+? [ccm, api]
+: { start: { style: filledArrow } }

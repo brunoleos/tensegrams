@@ -53,7 +53,8 @@ const names = (md) => [...md.matchAll(/^### Requirement: (.+)$/gm)].map((m) => m
 
 // Specs citadas num arquivo: «(spec nos)», «; specs a e b», «'spec arrasto'».
 // Fora desse formato, «spec» costuma ser um teste do Playwright.
-const KNOWN = new Set(MAIN.map((f) => f.split('/').at(-2)));
+// O código de um change é escrito antes de ele ser arquivado: vale a spec dele.
+const KNOWN = new Set([...MAIN, ...OPEN].map((f) => f.split('/').at(-2)));
 const ID = '[a-z]+(?:-[a-z]+)*';
 function cited(text) {
   const flat = text.replace(/\n\s*\/\/ ?/g, ' ');

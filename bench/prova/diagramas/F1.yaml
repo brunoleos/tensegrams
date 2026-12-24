@@ -1,0 +1,85 @@
+# F1: Que token usar para acessar a API do GitLab
+# Original: https://docs.gitlab.com/development/access_tokens_for_gitlab_project/
+
+# Os passos vêm nesta ordem, de cima para baixo.
+regions:
+  fluxo: { shape: line, x: 0, anchor: members, k: 1, order: y }
+
+connections:
+  - [A, B]
+  - [B, C]
+  - [C, D]
+  - [C, E]
+  - [E, F]
+  - [E, G]
+  - [B, H]
+  - [H, I]
+  - [I, J]
+  - [I, K]
+  - [H, L]
+  - [L, M]
+  - [M, N]
+  - [M, O]
+  - [O, P]
+  - [O, Q]
+  - [L, R]
+  - [R, S]
+  - [R, T]
+
+A: { label: "Need GitLab API Access?", region: fluxo, order: 1 }
+B: { label: "Running in CI/CD pipeline?", shape: diamond, region: fluxo, order: 2 }
+C: { label: "Need only limited API access?\nGit repos, packages, releases,\nspecific endpoints", shape: diamond, region: fluxo, order: 3 }
+D: { label: "CI Job Token\nAuto-rotates\nNo manual management\nLimited API endpoints only", region: fluxo, order: 4 }
+E: { label: "Access to multiple projects?", shape: diamond, region: fluxo, order: 4 }
+F: { label: "Project Access Token\nSingle project scope\nFull API access\nEmail notifications", region: fluxo, order: 5 }
+G: { label: "Service Account PAT\nAdd to specific projects only\nPrecise permission control\nAPI manageable", region: fluxo, order: 5 }
+H: { label: "Single Project Only?", shape: diamond, region: fluxo, order: 3 }
+I: { label: "Need administrative actions\nlike creating tokens?", shape: diamond, region: fluxo, order: 4 }
+J: { label: "Project Access Token\nScoped to one project\nEmail notifications\nAPI manageable", region: fluxo, order: 5 }
+K: { label: "Service Account PAT\nAdmin permissions possible\nAdd to specific project\nBetter than Group token", region: fluxo, order: 5 }
+L: { label: "Multiple projects needed?", shape: diamond, region: fluxo, order: 4 }
+M: { label: "Large group with many projects\nlike gitlab-org?", shape: diamond, region: fluxo, order: 5 }
+N: { label: "Service Account PAT\nAdd to specific projects only\nAvoid overpermissive group tokens\nGranular control", region: fluxo, order: 6 }
+O: { label: "Small, well-defined group?", shape: diamond, region: fluxo, order: 6 }
+P: { label: "Consider Group Access Token\nOnly for small groups\nHigh privilege risk", region: fluxo, order: 7 }
+Q: { label: "Service Account PAT\nSelective project membership\nBetter security boundary", region: fluxo, order: 7 }
+R: { label: "Can create Service Account?", shape: diamond, region: fluxo, order: 5 }
+S: { label: "Service Account PAT\nAPI manageable\nProper user separation\nPrecise permissions", region: fluxo, order: 6 }
+T: { label: "Bot User PAT\nManual rotation required\nUse shared email for notifications\nLast resort option", region: fluxo, order: 6 }
+
+? [B, C]
+: { label: "Yes" }
+? [C, D]
+: { label: "Yes" }
+? [C, E]
+: { label: "No" }
+? [E, F]
+: { label: "No" }
+? [E, G]
+: { label: "Yes" }
+? [B, H]
+: { label: "No" }
+? [H, I]
+: { label: "Yes" }
+? [I, J]
+: { label: "No" }
+? [I, K]
+: { label: "Yes" }
+? [H, L]
+: { label: "No" }
+? [L, M]
+: { label: "Yes" }
+? [M, N]
+: { label: "Yes" }
+? [M, O]
+: { label: "No" }
+? [O, P]
+: { label: "Yes" }
+? [O, Q]
+: { label: "No" }
+? [L, R]
+: { label: "No" }
+? [R, S]
+: { label: "Yes" }
+? [R, T]
+: { label: "No" }

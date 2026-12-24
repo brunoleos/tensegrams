@@ -1,0 +1,50 @@
+# F3: Revisão de uma API nova no .NET
+# Original: https://github.com/dotnet/aspnetcore/blob/main/docs/APIReviewProcess.md
+
+# Os passos vêm nesta ordem, de cima para baixo.
+regions:
+  fluxo: { shape: line, x: 0, anchor: members, k: 1, order: y }
+
+connections:
+  - [identify, implementation]
+  - [implementation, open]
+  - [identify, proposal]
+  - [proposal, implementation]
+  - [open, proposal]
+  - [open, merge]
+  - [merge, final]
+  - [proposal, ready]
+  - [ready, review]
+  - [review, approved]
+  - [approved, proposal]
+  - [approved, label]
+  - [label, final]
+  - [final, proposal]
+  - [final, verify]
+  - [verify, rtm]
+
+identify: { label: "Identify an API change or addition", region: fluxo, order: 1 }
+implementation: { label: "Implementation work may begin", region: fluxo, order: 2 }
+open: { label: "Open the implementation PR", region: fluxo, order: 3 }
+proposal: { label: "Use the api-review skill to file a separate API proposal issue", region: fluxo, order: 4 }
+merge: { label: "The implementation PR may become ready or merge", region: fluxo, order: 8 }
+ready: { label: "Apply the api-ready-for-review label and notify the review team", region: fluxo, order: 5 }
+review: { label: "Review the proposal", region: fluxo, order: 6 }
+approved: { label: "Is the proposal approved?", shape: diamond, region: fluxo, order: 7 }
+label: { label: "Apply the api-approved label", region: fluxo, order: 8 }
+final: { label: "Does the approved proposal match the final implementation?", shape: diamond, region: fluxo, order: 9 }
+verify: { label: "Verify the proposal issue has the api-approved label", region: fluxo, order: 10 }
+rtm: { label: "The API may be included in an RTM release", region: fluxo, order: 11 }
+
+? [identify, proposal]
+: { label: "The proposal may be filed earlier" }
+? [proposal, implementation]
+: { label: "Implementation may begin after proposal development" }
+? [approved, proposal]
+: { label: "No" }
+? [approved, label]
+: { label: "Yes" }
+? [final, proposal]
+: { label: "No" }
+? [final, verify]
+: { label: "Yes" }

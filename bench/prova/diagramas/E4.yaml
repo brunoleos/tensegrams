@@ -1,0 +1,50 @@
+# E4: Vida de um pull request do Python
+# Original: https://github.com/python/bedevere/blob/main/README.md
+
+connections:
+  - [A_draft, A]
+  - [A, B]
+  - [A, C]
+  - [B, C]
+  - [C, C]
+  - [C, D]
+  - [B, D]
+  - [E, D, 1]
+  - [D, E, 2]
+  - [C, F]
+  - [E, F]
+  - [B, F]
+
+A: { label: "Published PR" }
+A_draft: { label: "New Draft PR" }
+B: { label: "Awaiting review" }
+C: { label: "Awaiting core review" }
+D: { label: "Awaiting changes" }
+E: { label: "Awaiting change review" }
+F: { label: "Awaiting merge" }
+G: { label: "When a review is dismissed\nthe highest remaining state is restored\nbased on the remaining reviews" }
+
+? [A_draft, A]
+: { label: "publish draft by contributor" }
+? [A, B]
+: { label: "by contributor" }
+? [A, C]
+: { label: "by core dev" }
+? [B, C]
+: { label: "new review by\nanother contributor" }
+? [C, C]
+: { label: "new review by\nanother contributor" }
+? [C, D]
+: { label: "new core review\nrequests changes" }
+? [B, D]
+: { label: "new core review\nrequests changes" }
+? [E, D, 1]
+: { label: "new core review\nrequests changes" }
+? [D, E, 2]
+: { label: "changes by contributor" }
+? [C, F]
+: { label: "new core review\napproves" }
+? [E, F]
+: { label: "new core review\napproves" }
+? [B, F]
+: { label: "new core review\napproves" }

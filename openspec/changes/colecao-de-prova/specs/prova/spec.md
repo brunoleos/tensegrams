@@ -19,7 +19,7 @@ Fonte: autor, 2026-12-24.
 #### Scenario: Original registrado antes
 - **WHEN** um diagrama entra na coleção
 - **THEN** ficam gravados o link, os nós, as ligações e os textos do original, antes de existir uma descrição em DSL
-- Teste: sem teste
+- Teste: `tests/bench/prova.test.js`
 
 ### Requirement: Julga-se o primeiro desenho
 Cada diagrama SHALL ser julgado como sai do zero, com a configuração padrão, no estilo ortogonal e sem arrasto.
@@ -39,12 +39,12 @@ Fonte: autor, 2026-12-24.
 #### Scenario: Texto encoberto
 - **WHEN** o texto de uma aresta fica sob um nó
 - **THEN** o diagrama é reprovado sem passar pelo autor, com o motivo
-- Teste: sem teste
+- Teste: `tests/bench/prova.test.js`
 
 #### Scenario: Arestas pela mesma linha
 - **WHEN** duas arestas sem ponta em comum correm pela mesma linha
 - **THEN** o tamanho do trecho aparece ao lado da imagem, e o autor decide
-- Teste: sem teste
+- Teste: `tests/bench/prova.test.js`
 
 ### Requirement: O autor dá o veredito
 Só o autor SHALL aprovar um diagrama. O veredito fica gravado com a data, a versão, a imagem e o motivo.
@@ -64,12 +64,12 @@ Fonte: autor, 2026-12-24; a contagem em duas partes, proposta do agente aceita.
 #### Scenario: Fluxograma com ordem
 - **WHEN** um fluxograma usa uma região ordenada com dez nós
 - **THEN** o custo mostra uma região e dez posições na ordem
-- Teste: sem teste
+- Teste: `tests/bench/prova.test.js`
 
 #### Scenario: Distância escolhida a olho
 - **WHEN** uma região traz `x: 12 * line` só para afastar dois nós
 - **THEN** o 12 conta como número escolhido
-- Teste: sem teste
+- Teste: `tests/bench/prova.test.js`
 
 ### Requirement: Placar por família
 O MVP SHALL fechar quando cada família tiver ao menos três dos quatro diagramas aprovados. A família que não chegar lá depois do concurso de roteamento e de uma rodada de consertos recebe um «não» escrito, com o motivo, e isso também é resultado.

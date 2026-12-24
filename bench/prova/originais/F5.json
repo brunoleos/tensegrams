@@ -8,7 +8,7 @@
  "containers": [
   {
    "id": "child",
-   "texto": "child [Child pipeline: one job per principle]"
+   "texto": "Child pipeline: one job per principle"
   }
  ],
  "nos": [

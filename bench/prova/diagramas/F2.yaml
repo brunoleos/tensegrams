@@ -1,0 +1,63 @@
+# F2: Perguntas sobre tabagismo numa avaliação de risco de pulmão (NHS)
+# Original: https://github.com/NHSDigital/prototype-lung-health-check/blob/main/app/views/risk-assessment/v4_2/docs/question-flow.md
+
+# Os passos vêm nesta ordem, de cima para baixo.
+regions:
+  fluxo: { shape: line, x: 0, anchor: members, k: 1, order: y }
+
+connections:
+  - [selectedType, formerSmokerDecision]
+  - [formerSmokerDecision, status]
+  - [formerSmokerDecision, tobaccoSmoking]
+  - [status, tobaccoSmoking]
+  - [tobaccoSmoking, isShisha]
+  - [isShisha, moreTypes]
+  - [isShisha, changed]
+  - [changed, changedDecision]
+  - [changedDecision, moreTypes]
+  - [changedDecision, moreChange]
+  - [moreChange, fewerSelected]
+  - [changedDecision, fewerChange]
+  - [fewerSelected, fewerChange]
+  - [fewerSelected, moreTypes]
+  - [fewerChange, moreTypes]
+  - [moreTypes, nextType]
+  - [nextType, selectedType]
+  - [moreTypes, cya]
+
+selectedType: { label: "Selected tobacco type", region: fluxo, order: 1 }
+formerSmokerDecision: { label: "Former smoker?", shape: diamond, region: fluxo, order: 2 }
+status: { label: "Smoking status", region: fluxo, order: 3 }
+tobaccoSmoking: { label: "Tobacco smoking\nFrequency and quantity", region: fluxo, order: 4 }
+isShisha: { label: "Is the selected type\nshisha?", shape: diamond, region: fluxo, order: 5 }
+changed: { label: "Smoking changed\nover time?", region: fluxo, order: 6 }
+changedDecision: { label: "Change selected?", shape: diamond, region: fluxo, order: 7 }
+moreChange: { label: "Tobacco smoking change\nMore: frequency, quantity and years", region: fluxo, order: 8 }
+fewerSelected: { label: "Fewer also selected?", shape: diamond, region: fluxo, order: 9 }
+fewerChange: { label: "Tobacco smoking change\nFewer: frequency, quantity and years", region: fluxo, order: 10 }
+moreTypes: { label: "More selected\ntobacco types?", shape: diamond, region: fluxo, order: 11 }
+nextType: { label: "Next type", region: fluxo, order: 12 }
+cya: { label: "Check your answers", region: fluxo, order: 12 }
+
+? [formerSmokerDecision, status]
+: { label: "No, currently smokes" }
+? [formerSmokerDecision, tobaccoSmoking]
+: { label: "Yes" }
+? [isShisha, moreTypes]
+: { label: "Yes" }
+? [isShisha, changed]
+: { label: "No" }
+? [changedDecision, moreTypes]
+: { label: "No change selected" }
+? [changedDecision, moreChange]
+: { label: "More selected" }
+? [changedDecision, fewerChange]
+: { label: "Only fewer selected" }
+? [fewerSelected, fewerChange]
+: { label: "Yes" }
+? [fewerSelected, moreTypes]
+: { label: "No" }
+? [moreTypes, nextType]
+: { label: "Yes" }
+? [moreTypes, cya]
+: { label: "No" }
