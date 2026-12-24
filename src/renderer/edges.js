@@ -14,6 +14,7 @@ export function renderEdges(group, ir, routedEdges, opts = {}) {
   const scaleOf = typeof opts.scaleOf === 'function' ? opts.scaleOf : null;
   const zoom = Number.isFinite(opts.zoom) ? opts.zoom : 1;
   const alive = new Set();
+  const texts = [];
   for (const e of ir.edges) {
     const re = routedEdges.get(e.id);
     if (!re) continue;
@@ -29,7 +30,8 @@ export function renderEdges(group, ir, routedEdges, opts = {}) {
     // Espessura declarada (`thickness`, em unidades); sem ela vale o tema
     // (1,5). Num subdiagrama, na escala dele.
     setStrokeWidth(path, k === 1 ? e.thickness : (e.thickness ?? DEFAULT_THICKNESS) * k);
-    el.classList.toggle('lod-far', zoom * k < FAR_EDGE_LABEL);
+    const far = zoom * k < FAR_EDGE_LABEL;
+    el.classList.toggle('lod-far', far);
     // startStyle attaches at the `from` endpoint (source); endStyle at
     // `to` (target). Both fall back to safe defaults applied by the IR
     // builder so we never see undefined here.
@@ -47,25 +49,13 @@ export function renderEdges(group, ir, routedEdges, opts = {}) {
     sizeMask(mask, maskFill, geometryPoints(re));
     if (e.label) {
       const mid = midPoint(re.points);
-      label.setAttribute('x', mid.x);
-      label.setAttribute('y', mid.y - 4 * k);
+      const x = mid.x, y = mid.y - 4 * k;
+      label.setAttribute('x', x);
+      label.setAttribute('y', y);
       if (label.style) label.style.fontSize = k === 1 ? '' : `${LABEL_FONT * k}px`;
-      label.textContent = e.label;
+      if (label.textContent !== e.label) label.textContent = e.label;
       label.style.display = '';
-      // Após o paint o text está laid out — medir uma vez e usar pra
-      // recortar a aresta SOB o label via <mask> (occlusion layer: o
-      // rect preto perfura o path).
-      if (typeof label.getBBox === 'function') {
-        const bbox = label.getBBox();
-        const padX = 4, padY = 1;
-        occlusion.setAttribute('x', bbox.x - padX);
-        occlusion.setAttribute('y', bbox.y - padY);
-        occlusion.setAttribute('width',  bbox.width  + padX * 2);
-        occlusion.setAttribute('height', bbox.height + padY * 2);
-        occlusion.style.display = '';
-      } else {
-        occlusion.style.display = 'none';
-      }
+      texts.push({ label, occlusion, text: e.label, x, y, k, far });
     } else {
       label.style.display = 'none';
       // Sem label → occlusion oculto; mask é pass-through (só o
@@ -73,9 +63,36 @@ export function renderEdges(group, ir, routedEdges, opts = {}) {
       occlusion.style.display = 'none';
     }
   }
+  // O texto perfura a aresta por baixo dele: o rect preto da <mask>. Primeiro
+  // se medem todos, depois se escreve: intercalar refaz o layout a cada um.
+  const boxes = texts.map(labelBox);
+  texts.forEach(({ occlusion, x, y, k }, i) => {
+    const box = boxes[i], padX = 4, padY = 1;
+    occlusion.style.display = box ? '' : 'none';
+    if (!box) return;
+    occlusion.setAttribute('x', x + box.x * k - padX);
+    occlusion.setAttribute('y', y + box.y * k - padY);
+    occlusion.setAttribute('width',  box.width  * k + padX * 2);
+    occlusion.setAttribute('height', box.height * k + padY * 2);
+  });
   for (const child of Array.from(group.children)) {
     if (!alive.has(child.dataset.id)) child.remove();
   }
+}
+
+// Caixa do texto em relação à sua âncora, na escala 1. Medida uma vez por
+// texto: `getBBox` obriga o navegador a refazer o layout da página, e medir
+// cada texto a cada quadro derrubava um diagrama de 11 nós para 10 quadros por
+// segundo. Texto escondido, longe demais, não tem o que medir.
+const labelBoxes = new WeakMap();
+function labelBox({ label, text, x, y, k, far }) {
+  const known = labelBoxes.get(label);
+  if (known && known.text === text) return known;
+  if (far || typeof label.getBBox !== 'function') return null;
+  const b = label.getBBox();
+  const box = { text, x: (b.x - x) / k, y: (b.y - y) / k, width: b.width / k, height: b.height / k };
+  labelBoxes.set(label, box);
+  return box;
 }
 
 function ensureEdgeEl(group, edge) {
