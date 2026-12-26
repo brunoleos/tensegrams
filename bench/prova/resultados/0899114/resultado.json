@@ -1,0 +1,332 @@
+[
+ {
+  "id": "A1",
+  "familia": "arquitetura",
+  "titulo": "Componentes de um cluster Kubernetes",
+  "versao": "0899114",
+  "descricaoInfiel": [],
+  "barrado": [],
+  "medidas": {
+   "trechoComum": 0,
+   "tronco": 95,
+   "cruzamentos": 0,
+   "menorAngulo": null,
+   "atrasDoProprioNo": 0,
+   "textosRiscados": 0,
+   "textosEscondidos": 0,
+   "menorEscala": 1
+  },
+  "custo": {
+   "regioes": 0,
+   "entradas": 0,
+   "posicoes": 0,
+   "outras": 0,
+   "numeros": 0,
+   "relacoes": 0
+  },
+  "segundos": 10.8
+ },
+ {
+  "id": "A2",
+  "familia": "arquitetura",
+  "titulo": "Componentes da API de um banco (exemplo do modelo C4)",
+  "versao": "0899114",
+  "descricaoInfiel": [],
+  "barrado": [],
+  "medidas": {
+   "trechoComum": 814,
+   "tronco": 186,
+   "cruzamentos": 7,
+   "menorAngulo": 6,
+   "atrasDoProprioNo": 0,
+   "textosRiscados": 0,
+   "textosEscondidos": 0,
+   "menorEscala": 1
+  },
+  "custo": {
+   "regioes": 0,
+   "entradas": 0,
+   "posicoes": 0,
+   "outras": 0,
+   "numeros": 0,
+   "relacoes": 0
+  },
+  "segundos": 7.4
+ },
+ {
+  "id": "A3",
+  "familia": "arquitetura",
+  "titulo": "Airflow distribuído",
+  "versao": "0899114",
+  "descricaoInfiel": [],
+  "barrado": [],
+  "medidas": {
+   "trechoComum": 200,
+   "tronco": 705,
+   "cruzamentos": 11,
+   "menorAngulo": 90,
+   "atrasDoProprioNo": 0,
+   "textosRiscados": 0,
+   "textosEscondidos": 0,
+   "menorEscala": 1
+  },
+  "custo": {
+   "regioes": 0,
+   "entradas": 0,
+   "posicoes": 0,
+   "outras": 0,
+   "numeros": 0,
+   "relacoes": 0
+  },
+  "segundos": 9.3
+ },
+ {
+  "id": "A4",
+  "familia": "arquitetura",
+  "titulo": "Loja de demonstração do OpenTelemetry",
+  "versao": "0899114",
+  "descricaoInfiel": [],
+  "barrado": [
+   "não assentou em 25 s"
+  ],
+  "medidas": {
+   "trechoComum": 3627,
+   "tronco": 5535,
+   "cruzamentos": 45,
+   "menorAngulo": 2,
+   "atrasDoProprioNo": 0,
+   "textosRiscados": 1,
+   "textosEscondidos": 0,
+   "menorEscala": 1
+  },
+  "custo": {
+   "regioes": 0,
+   "entradas": 0,
+   "posicoes": 0,
+   "outras": 0,
+   "numeros": 0,
+   "relacoes": 0
+  },
+  "segundos": 25.2
+ },
+ {
+  "id": "E1",
+  "familia": "estados",
+  "titulo": "Conexão TCP",
+  "versao": "0899114",
+  "descricaoInfiel": [],
+  "barrado": [],
+  "medidas": {
+   "trechoComum": 16,
+   "tronco": 100,
+   "cruzamentos": 3,
+   "menorAngulo": 90,
+   "atrasDoProprioNo": 0,
+   "textosRiscados": 0,
+   "textosEscondidos": 0,
+   "menorEscala": 1
+  },
+  "custo": {
+   "regioes": 0,
+   "entradas": 0,
+   "posicoes": 0,
+   "outras": 0,
+   "numeros": 0,
+   "relacoes": 0
+  },
+  "segundos": 7.5
+ },
+ {
+  "id": "E2",
+  "familia": "estados",
+  "titulo": "Cliente DHCP",
+  "versao": "0899114",
+  "descricaoInfiel": [],
+  "barrado": [
+   "nó sobre nó: init e bound",
+   "texto encoberto: «DHCPOFFER, DHCPACK, DHCPNAK/Discard» (bound – bound) sob init",
+   "aresta sobre nó: bound – bound sobre init"
+  ],
+  "medidas": {
+   "trechoComum": 0,
+   "tronco": 450,
+   "cruzamentos": 5,
+   "menorAngulo": 90,
+   "atrasDoProprioNo": 0,
+   "textosRiscados": 0,
+   "textosEscondidos": 0,
+   "menorEscala": 1
+  },
+  "custo": {
+   "regioes": 0,
+   "entradas": 0,
+   "posicoes": 0,
+   "outras": 0,
+   "numeros": 0,
+   "relacoes": 0
+  },
+  "segundos": 10
+ },
+ {
+  "id": "E3",
+  "familia": "estados",
+  "titulo": "Vida de uma PEP",
+  "versao": "0899114",
+  "descricaoInfiel": [],
+  "barrado": [],
+  "medidas": {
+   "trechoComum": 0,
+   "tronco": 92,
+   "cruzamentos": 0,
+   "menorAngulo": null,
+   "atrasDoProprioNo": 0,
+   "textosRiscados": 0,
+   "textosEscondidos": 0,
+   "menorEscala": 1
+  },
+  "custo": {
+   "regioes": 0,
+   "entradas": 0,
+   "posicoes": 0,
+   "outras": 0,
+   "numeros": 0,
+   "relacoes": 0
+  },
+  "segundos": 3.3
+ },
+ {
+  "id": "E4",
+  "familia": "estados",
+  "titulo": "Vida de um pull request do Python",
+  "versao": "0899114",
+  "descricaoInfiel": [],
+  "barrado": [],
+  "medidas": {
+   "trechoComum": 20,
+   "tronco": 16,
+   "cruzamentos": 0,
+   "menorAngulo": null,
+   "atrasDoProprioNo": 0,
+   "textosRiscados": 0,
+   "textosEscondidos": 0,
+   "menorEscala": 1
+  },
+  "custo": {
+   "regioes": 0,
+   "entradas": 0,
+   "posicoes": 0,
+   "outras": 0,
+   "numeros": 0,
+   "relacoes": 0
+  },
+  "segundos": 4.6
+ },
+ {
+  "id": "F1",
+  "familia": "fluxograma",
+  "titulo": "Que token usar para acessar a API do GitLab",
+  "versao": "0899114",
+  "descricaoInfiel": [],
+  "barrado": [],
+  "medidas": {
+   "trechoComum": 21,
+   "tronco": 17,
+   "cruzamentos": 3,
+   "menorAngulo": 90,
+   "atrasDoProprioNo": 0,
+   "textosRiscados": 0,
+   "textosEscondidos": 0,
+   "menorEscala": 1
+  },
+  "custo": {
+   "regioes": 1,
+   "entradas": 20,
+   "posicoes": 20,
+   "outras": 0,
+   "numeros": 1,
+   "relacoes": 41
+  },
+  "segundos": 14.4
+ },
+ {
+  "id": "F2",
+  "familia": "fluxograma",
+  "titulo": "Perguntas sobre tabagismo numa avaliação de risco de pulmão (NHS)",
+  "versao": "0899114",
+  "descricaoInfiel": [],
+  "barrado": [],
+  "medidas": {
+   "trechoComum": 12,
+   "tronco": 470,
+   "cruzamentos": 2,
+   "menorAngulo": 13,
+   "atrasDoProprioNo": 0,
+   "textosRiscados": 0,
+   "textosEscondidos": 0,
+   "menorEscala": 1
+  },
+  "custo": {
+   "regioes": 1,
+   "entradas": 13,
+   "posicoes": 13,
+   "outras": 0,
+   "numeros": 1,
+   "relacoes": 27
+  },
+  "segundos": 8.9
+ },
+ {
+  "id": "F3",
+  "familia": "fluxograma",
+  "titulo": "Revisão de uma API nova no .NET",
+  "versao": "0899114",
+  "descricaoInfiel": [],
+  "barrado": [],
+  "medidas": {
+   "trechoComum": 0,
+   "tronco": 254,
+   "cruzamentos": 1,
+   "menorAngulo": 90,
+   "atrasDoProprioNo": 0,
+   "textosRiscados": 0,
+   "textosEscondidos": 0,
+   "menorEscala": 1
+  },
+  "custo": {
+   "regioes": 1,
+   "entradas": 12,
+   "posicoes": 12,
+   "outras": 0,
+   "numeros": 1,
+   "relacoes": 25
+  },
+  "segundos": 4.9
+ },
+ {
+  "id": "F5",
+  "familia": "fluxograma",
+  "titulo": "Execução semanal que atualiza princípios (GitLab)",
+  "versao": "0899114",
+  "descricaoInfiel": [],
+  "barrado": [],
+  "medidas": {
+   "trechoComum": 0,
+   "tronco": 40,
+   "cruzamentos": 2,
+   "menorAngulo": 90,
+   "atrasDoProprioNo": 0,
+   "textosRiscados": 1,
+   "textosEscondidos": 0,
+   "menorEscala": 1
+  },
+  "custo": {
+   "regioes": 2,
+   "entradas": 19,
+   "posicoes": 19,
+   "outras": 0,
+   "numeros": 2,
+   "relacoes": 40
+  },
+  "segundos": 6.3
+ }
+]

@@ -31,6 +31,7 @@ Detalhe e reprodução em [docs/audits/2026-12-24](../docs/audits/2026-12-24/REA
 
 | Defeito | Spec |
 | :--- | :--- |
+| Na cena E2 da prova, `init` e `bound` assentam um sobre o outro, com o texto do laço no meio | `sobreposicao` |
 | Aresta passa sobre nó alheio quando não há caminho com folga (concurso de roteamento) | `desvio-de-nos` |
 | No texto da Config, a barra de espaço não funciona, e `f`, `+` e `-` mexem na câmera | `interface` |
 | Com o YAML da Config quebrado, `+ chave` no painel apaga a configuração | `configuracao` |

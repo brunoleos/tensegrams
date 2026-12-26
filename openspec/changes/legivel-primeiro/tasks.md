@@ -26,7 +26,7 @@
 
 ## 5. Prova
 
-- [ ] 5.1 Rodar a coleção de prova e a bancada, comparar com a linha de base e levar as imagens ao autor  <!-- prova instável sob carga (~15 de load/2 núcleos); refazer com a máquina quieta -->
+- [x] 5.1 Rodar a coleção de prova e a bancada, comparar com a linha de base e levar as imagens ao autor  <!-- 0899114 -->
 
 ## 6. Push
 

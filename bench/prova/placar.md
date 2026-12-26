@@ -2,20 +2,20 @@
 
 As máquinas barram o que é objetivo; só o autor aprova. Um diagrama barrado não chega a ele. A família responde «sim» com três dos quatro aprovados na mesma versão.
 
-| | Diagrama | Linha de base, `a9e95eb` | `cb57055` | `89b92f1` | Textos que somem | Custo: relações e números | Veredito do autor |
-| :--- | :--- | :--- | :--- | :--- | ---: | ---: | :--- |
-| [A1](resultados/cb57055/A1.png) | Componentes de um cluster Kubernetes | 4 arestas sobre nó | 4 arestas sobre nó | 4 arestas → 15 textos que não aparecem | 15 | 0 e 0 |  |
-| [A2](resultados/cb57055/A2.png) | Componentes da API de um banco (exemplo do modelo C4) | 7 textos encobertos, 7 arestas sobre nó | 6 textos encobertos, 10 arestas sobre nó | 20 textos que não aparecem | 10 | 0 e 0 |  |
-| [A3](resultados/cb57055/A3.png) | Airflow distribuído | 3 textos encobertos, 1 aresta sobre nó | 3 textos encobertos, 1 aresta sobre nó | **vai ao autor** (15 → 8 cruzamentos) | – | 0 e 0 |  |
-| [A4](resultados/cb57055/A4.png) | Loja de demonstração do OpenTelemetry | 38 textos encobertos, 29 arestas sobre nó | 35 textos encobertos, 29 arestas sobre nó | 67 textos que não aparecem (cruzamentos caem, 53 → ~10–54, ver nota) | – | 0 e 0 |  |
-| [E1](resultados/cb57055/E1.png) | Conexão TCP | 15 textos encobertos | 16 textos encobertos | **vai ao autor** | – | 0 e 0 |  |
-| [E2](resultados/cb57055/E2.png) | Cliente DHCP | 14 textos encobertos, 2 arestas sobre nó | 16 textos encobertos, 2 arestas sobre nó | nó sobre nó: init e bound (14 → 5 cruzamentos) | – | 0 e 0 |  |
-| [E3](resultados/cb57055/E3.png) | Vida de uma PEP | **passou** | **passou** | **vai ao autor** | – | 0 e 0 | **Reprovado** ¹ |
-| [E4](resultados/cb57055/E4.png) | Vida de um pull request do Python | 8 textos encobertos, 1 aresta sobre nó | 8 textos encobertos, 1 aresta sobre nó | **vai ao autor** | – | 0 e 0 |  |
-| [F1](resultados/cb57055/F1.png) | Que token usar para acessar a API do GitLab | 2 textos encobertos | 1 texto encoberto | **vai ao autor** | – | 41 e 1 |  |
-| [F2](resultados/cb57055/F2.png) | Perguntas sobre tabagismo numa avaliação de risco de pulmão (NHS) | 1 texto encoberto | 1 texto encoberto | **vai ao autor** | – | 27 e 1 |  |
-| [F3](resultados/cb57055/F3.png) | Revisão de uma API nova no .NET | 2 textos encobertos | 1 texto encoberto | **vai ao autor** | – | 25 e 1 |  |
-| [F5](resultados/cb57055/F5.png) | Execução semanal que atualiza princípios (GitLab) | 2 textos encobertos | **passou** | 11 textos que não aparecem | 11 | 40 e 2 | **Reprovado** ² |
+| | Diagrama | Linha de base, `a9e95eb` | `cb57055` | `89b92f1` | `0899114` | Textos que somem | Custo: relações e números | Veredito do autor |
+| :--- | :--- | :--- | :--- | :--- | :--- | ---: | ---: | :--- |
+| [A1](resultados/0899114/A1.png) | Componentes de um cluster Kubernetes | 4 arestas sobre nó | 4 arestas sobre nó | 4 arestas → 15 textos que não aparecem | **passa** | 15 | 0 e 0 |  |
+| [A2](resultados/0899114/A2.png) | Componentes da API de um banco (exemplo do modelo C4) | 7 textos encobertos, 7 arestas sobre nó | 6 textos encobertos, 10 arestas sobre nó | 20 textos que não aparecem | **passa** | 10 | 0 e 0 |  |
+| [A3](resultados/0899114/A3.png) | Airflow distribuído | 3 textos encobertos, 1 aresta sobre nó | 3 textos encobertos, 1 aresta sobre nó | **vai ao autor** (15 → 8 cruzamentos) | **passa** | – | 0 e 0 |  |
+| [A4](resultados/0899114/A4.png) | Loja de demonstração do OpenTelemetry | 38 textos encobertos, 29 arestas sobre nó | 35 textos encobertos, 29 arestas sobre nó | 67 textos que não aparecem (cruzamentos caem, 53 → ~10–54, ver nota) | não assentou em 25 s | – | 0 e 0 |  |
+| [E1](resultados/0899114/E1.png) | Conexão TCP | 15 textos encobertos | 16 textos encobertos | **vai ao autor** | **passa** | – | 0 e 0 |  |
+| [E2](resultados/0899114/E2.png) | Cliente DHCP | 14 textos encobertos, 2 arestas sobre nó | 16 textos encobertos, 2 arestas sobre nó | nó sobre nó: init e bound (14 → 5 cruzamentos) | nó sobre nó: init e bound; texto encoberto: «DHCPOFFER, DHCPACK, DHCPNAK/Discard» (bound – bound) sob init; aresta sobre nó: bound – bound sobre init | – | 0 e 0 |  |
+| [E3](resultados/0899114/E3.png) | Vida de uma PEP | **passou** | **passou** | **vai ao autor** | **passa** | – | 0 e 0 | **Reprovado** ¹ |
+| [E4](resultados/0899114/E4.png) | Vida de um pull request do Python | 8 textos encobertos, 1 aresta sobre nó | 8 textos encobertos, 1 aresta sobre nó | **vai ao autor** | **passa** | – | 0 e 0 |  |
+| [F1](resultados/0899114/F1.png) | Que token usar para acessar a API do GitLab | 2 textos encobertos | 1 texto encoberto | **vai ao autor** | **passa** | – | 41 e 1 |  |
+| [F2](resultados/0899114/F2.png) | Perguntas sobre tabagismo numa avaliação de risco de pulmão (NHS) | 1 texto encoberto | 1 texto encoberto | **vai ao autor** | **passa** | – | 27 e 1 |  |
+| [F3](resultados/0899114/F3.png) | Revisão de uma API nova no .NET | 2 textos encobertos | 1 texto encoberto | **vai ao autor** | **passa** | – | 25 e 1 |  |
+| [F5](resultados/0899114/F5.png) | Execução semanal que atualiza princípios (GitLab) | 2 textos encobertos | **passou** | 11 textos que não aparecem | **passa** | 11 | 40 e 2 | **Reprovado** ² |
 
 Vereditos do autor, sobre `cb57055`:
 
@@ -29,3 +29,4 @@ Vereditos do autor, sobre `cb57055`:
 - **O que faltou à linguagem:** não há forma de cilindro nem de cápsula; bancos de dados e terminais saíram como retângulo.
 
 O veredito se escreve na tabela com a data, a versão e as palavras do autor.
+- **Em `0899114`** os containers têm tamanho natural, e nenhuma das doze cenas esconde texto. A4 assentou logo depois do limite de 25 s, com a máquina carregada; sem navegador, assenta em 449 passos. Os vereditos de E3 e F5 valem para `cb57055` e esperam nova leitura.
