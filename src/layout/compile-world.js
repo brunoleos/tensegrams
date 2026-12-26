@@ -185,7 +185,7 @@ export function startLayoutV2(ir, opts = {}) {
     neighbors.get(e.target).push(e.source);
   }
   const warmRestart = !!seeds && bodyNodes.some((n) => seeds.has(n.id));
-  const sizeOf = (n) => [n.hasChildren ? Math.max(120, n.width) : n.width, n.hasChildren ? Math.max(60, n.height) : n.height];
+  const sizeOf = (n) => [n.width, n.height];
 
   // 1ª passada: corpos com posição conhecida (fixado na sessão ou semente).
   const center = new Map();
@@ -685,6 +685,21 @@ export function startLayoutV2(ir, opts = {}) {
     update(patch) {
       if (!patch) return;
       const d = world.data;
+      // Caixas que mudaram de tamanho (container automático, layout/nested.js):
+      // [{ id, width, height, dx, dy }], com o quanto o centro anda. `heat` é o
+      // calor para os vizinhos se rearranjarem.
+      if (patch.resize) {
+        for (const r of patch.resize) {
+          const slot = idToSlot.get(r.id);
+          if (slot === undefined) continue;
+          const o = slot * STRIDE;
+          d[o + HALF_W] = r.width / 2; d[o + HALF_H] = r.height / 2;
+          if (d[o + INV_MASS] !== 0) { d[o + X] += r.dx || 0; d[o + Y] += r.dy || 0; }
+        }
+        kick(patch.heat ?? cfg.warmKick);
+        endEmitted = false;
+        commit();
+      }
       if (patch.drag) {
         const drags = Array.isArray(patch.drag) ? patch.drag : [patch.drag];
         const active = new Set();
@@ -692,10 +707,7 @@ export function startLayoutV2(ir, opts = {}) {
           const slot = idToSlot.get(dd.id);
           if (slot === undefined) continue;
           const o = slot * STRIDE;
-          const n = slotToNode.get(slot);
-          const w = n.hasChildren ? Math.max(120, n.width) : n.width;
-          const h = n.hasChildren ? Math.max(60, n.height) : n.height;
-          d[o + X] = dd.x + w / 2; d[o + Y] = dd.y + h / 2;
+          d[o + X] = dd.x + d[o + HALF_W]; d[o + Y] = dd.y + d[o + HALF_H];
           d[o + VX] = 0; d[o + VY] = 0;
           d[o + INV_MASS] = 0; // fixo no cursor durante o drag
           active.add(slot);

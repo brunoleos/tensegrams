@@ -3,14 +3,15 @@
 //
 //   - Cada nível (a raiz e cada container com filhos) é resolvido pelo motor
 //     (compile-world.js) num mundo só dele, onde seus filhos diretos são
-//     corpos simples. Um filho que é container entra como um corpo do tamanho
-//     que o nível decide (o `size` dele, ou o automático).
-//   - O conteúdo de um container é desenhado dentro dele, reduzido por um
-//     fator f ≤ 1 para caber no interior (contorno menos cabeçalho e folga) e
-//     centrado. Escalas compõem: um nó a dois níveis de profundidade está na
-//     escala f1·f2.
-//   - Editar ou arrastar dentro de um container não move nada fora dele: o
-//     tamanho do container no nível de cima não depende do conteúdo.
+//     corpos simples. Um filho que é container entra como um corpo.
+//   - A dimensão que o container não declara sai do conteúdo, em tamanho
+//     natural, com cabeçalho e folga (autor, 2026-12-24). No primeiro desenho a
+//     caixa acompanha o conteúdo, e o nível de cima só esfria depois que o de
+//     dentro assenta. Numa edição ou num arrasto a caixa fica como está e se
+//     ajusta quando o conteúdo assenta: só então o que está fora pode andar.
+//   - Só `size` declarado reduz o conteúdo, por um fator f ≤ 1, para caber no
+//     interior (contorno menos cabeçalho e folga), centrado. Escalas compõem: um
+//     nó a dois níveis de profundidade está na escala f1·f2.
 //
 // Para o resto do app a sessão é a mesma de sempre (layout/adapter.js), com
 // posições já na escala da raiz, mais:
@@ -19,6 +20,8 @@
 //   seeds     Map<id, rect LOCAL> — o que o pipeline devolve em
 //             `live.seedPositions` na próxima sessão (warm start por nível)
 //   labels    Map<id da aresta, caixa do texto>; textSeeds, o centro LOCAL
+//   frames    Map<container, [x, y]>: o ponto LOCAL do conteúdo no centro da
+//             caixa automática (volta em `live.frames` numa edição)
 //   userPins  Map<id, {x, y} LOCAL>; sceneCenter  Map<nível, [x, y]>
 //
 // `drag` chega em coordenadas da raiz e é convertido para o nível do nó.
@@ -26,11 +29,13 @@
 // (senão o conteúdo se reescalaria debaixo do cursor).
 
 import { startLayoutV2 } from './compile-world.js';
-import { CONTAINER_HEADER, CONTAINER_PADDING, edgeTextSize } from '../dsl/text-metrics.js';
+import { CONTAINER_HEADER, CONTAINER_PADDING, containerTitleSize, edgeTextSize } from '../dsl/text-metrics.js';
+import { DEFAULT_REFLOW_KICK } from './restart-alpha.js';
 
 export const HEADER = CONTAINER_HEADER; // altura do cabeçalho do container (unidades do nível dele)
 export const DEFAULT_PADDING = CONTAINER_PADDING;
 const ROOT = '';
+const SAME = 0.5; // diferença de tamanho que não vale mover os vizinhos
 
 // Zona (já no mundo local do nível) → coordenadas da raiz.
 function zoneToRoot(z, t) {
@@ -64,6 +69,10 @@ export function startNested(ir, opts = {}) {
   })(ROOT);
   const levelSet = new Set(levels);
 
+  const seedsIn = cfg.seedPositions instanceof Map ? cfg.seedPositions : null;
+  // Containers em que ao menos uma dimensão sai do conteúdo.
+  const grows = (key) => { const n = byId.get(key); return !!n && levelSet.has(key) && !!n.fromContent && (n.fromContent.width || n.fromContent.height); };
+
   // Ancestral-ou-o-próprio de `id` que é filho direto do nível `key`.
   function unitAt(id, key) {
     let n = byId.get(id);
@@ -80,7 +89,12 @@ export function startNested(ir, opts = {}) {
   const levelOfRegion = (r) => (r.parent && byId.has(r.parent) ? r.parent : ROOT);
 
   function levelIR(key) {
-    const nodes = (childrenOf.get(key) || []).map((n) => ({ ...n, parent: null, hasChildren: false }));
+    // A caixa automática começa do tamanho que tinha; do zero, o conteúdo dá o
+    // tamanho antes do primeiro quadro (settleBoxes).
+    const nodes = (childrenOf.get(key) || []).map((n) => {
+      const was = grows(n.id) && seedsIn?.get(n.id);
+      return { ...n, parent: null, hasChildren: false, ...(was ? { width: was.width, height: was.height } : {}) };
+    });
     const seen = new Set();
     const edges = [];
     for (const e of ir.edges) {
@@ -114,7 +128,6 @@ export function startNested(ir, opts = {}) {
   }
 
   // ---- uma sessão do motor por nível ----
-  const seedsIn = cfg.seedPositions instanceof Map ? cfg.seedPositions : null;
   const pinsIn = cfg.userPins instanceof Map ? cfg.userPins : null;
   const centerIn = cfg.sceneCenter;
   const subs = new Map();
@@ -170,15 +183,56 @@ export function startNested(ir, opts = {}) {
     return sub.positions.get(id) || sub.containers.get(id);
   };
 
+  // ---- caixa automática: do conteúdo para fora ----
+  const boxes = new Map();          // container → { cx, cy }: o ponto do conteúdo no centro da caixa
+  const fresh = new Set();          // containers no primeiro desenho: a caixa acompanha o conteúdo
+  // Níveis que partem do zero: só esfriam depois que os containers deles assentam.
+  const cold = new Set(levels.filter((key) => !(childrenOf.get(key) || []).some((n) => seedsIn?.has(n.id))));
+  const framesIn = cfg.frames instanceof Map ? cfg.frames : null;
+  for (const key of levels) {
+    if (!grows(key)) continue;
+    const known = seedsIn?.has(key) && !cold.has(key);
+    const b = subs.get(key).bounds, at = known && framesIn?.get(key);
+    boxes.set(key, at ? { cx: at[0], cy: at[1] } : { cx: b.x + b.width / 2, cy: b.y + b.height / 2 });
+    if (!known) fresh.add(key);
+  }
+  // Quanto o conteúdo é reduzido: só pelas dimensões declaradas.
+  function shrinkOf(key, width, height) {
+    const n = byId.get(key), b = subs.get(key).bounds, pad = n.padding ?? DEFAULT_PADDING, free = n.fromContent || {};
+    const iw = Math.max(1e-6, width - 2 * pad), ih = Math.max(1e-6, height - 2 * pad - HEADER);
+    return Math.min(1, !free.width && b.width > 0 ? iw / b.width : 1, !free.height && b.height > 0 ? ih / b.height : 1);
+  }
+  // De dentro para fora: cada caixa pega o tamanho do conteúdo, no primeiro
+  // desenho a cada passo, e depois só quando ele assenta.
+  function settleBoxes() {
+    for (let i = levels.length - 1; i > 0; i--) {
+      const key = levels[i];
+      if (!grows(key) || dragging.has(key)) continue;
+      const sub = subs.get(key), first = fresh.has(key);
+      if (!first && !sub.settled) continue;
+      const n = byId.get(key), up = levelOf(n), r = localRect(up, key), at = boxes.get(key), b = sub.bounds;
+      const pad = n.padding ?? DEFAULT_PADDING, f = shrinkOf(key, r.width, r.height);
+      const width = n.fromContent.width ? Math.max(b.width * f + 2 * pad, containerTitleSize(n.label).width) : r.width;
+      const height = n.fromContent.height ? b.height * f + 2 * pad + HEADER : r.height;
+      const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+      if (first && sub.settled) fresh.delete(key);
+      const moved = Math.max(Math.abs(width - r.width), Math.abs(height - r.height), Math.abs(cx - at.cx), Math.abs(cy - at.cy));
+      if (moved > (first ? SAME / 100 : SAME)) {
+        // o centro da caixa anda com o do conteúdo: quem está dentro não pula
+        subs.get(up).update({ resize: [{ id: key, width, height, dx: first ? 0 : (cx - at.cx) * f, dy: first ? 0 : (cy - at.cy) * f }], heat: first && cold.has(up) ? 1 : DEFAULT_REFLOW_KICK });
+        at.cx = cx; at.cy = cy;
+      } else if (first && cold.has(up)) subs.get(up).update({ resize: [], heat: 1 });
+    }
+  }
+
   function fit(key, g, node, parentScale) {
     const pad = (node.padding ?? DEFAULT_PADDING) * parentScale;
     const head = HEADER * parentScale;
-    const iw = Math.max(1e-6, g.width - 2 * pad), ih = Math.max(1e-6, g.height - 2 * pad - head);
+    const ih = Math.max(1e-6, g.height - 2 * pad - head);
     let fr = frozen.get(key);
     if (!fr) {
-      const b = subs.get(key).bounds;
-      const f = Math.min(1, b.width > 0 ? iw / b.width : 1, b.height > 0 ? ih / b.height : 1);
-      fr = { f, cx: b.x + b.width / 2, cy: b.y + b.height / 2 };
+      const b = subs.get(key).bounds, at = boxes.get(key);
+      fr = { f: shrinkOf(key, g.width / parentScale, g.height / parentScale), cx: at ? at.cx : b.x + b.width / 2, cy: at ? at.cy : b.y + b.height / 2 };
     }
     return { s: parentScale * fr.f, ox: g.x + g.width / 2, oy: g.y + head + pad + ih / 2, cx: fr.cx, cy: fr.cy, f: fr.f };
   }
@@ -222,6 +276,7 @@ export function startNested(ir, opts = {}) {
   function stepOnce() {
     if (stopped) return;
     for (const s of subs.values()) if (!s.settled) s.tick();
+    settleBoxes();
     commit();
     emit('tick');
     if (allSettled()) {
@@ -295,6 +350,7 @@ export function startNested(ir, opts = {}) {
     // Estado de sessão para a próxima (edição da DSL): tudo em coordenadas
     // LOCAIS do nível de cada nó.
     get seeds() { return merged((s) => [...s.positions, ...s.containers]); },
+    get frames() { return new Map([...boxes].map(([key, b]) => [key, [b.cx, b.cy]])); },
     get textSeeds() { return merged((s) => s.textSeeds); },
     get userPins() { return merged((s) => s.userPins); },
     get sceneCenter() { return new Map([...subs].map(([key, s]) => [key, s.sceneCenter])); },
@@ -318,6 +374,7 @@ export function startNested(ir, opts = {}) {
     frameOf(key = ROOT) { const t = T.get(key); return t ? { ...t } : null; },
   };
 
+  settleBoxes();
   commit();
   if (allSettled()) {
     queueMicrotask(() => { if (stopped) return; emit('tick'); endEmitted = true; emit('end'); });

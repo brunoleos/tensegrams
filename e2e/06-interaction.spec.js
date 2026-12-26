@@ -107,9 +107,9 @@ worker: { parent: backend, label: Worker }
     // tela: enquadra antes de mirar.
     await fitAndWait(page, 'backend');
     const r = await page.locator('g.node[data-id="backend"] .node-rect').boundingBox();
-    // Folga esquerda, acima do meio: longe dos filhos e do botão de ações
-    // que o primeiro toque abre no canto de baixo (celular).
-    await page.mouse.dblclick(r.x + r.width * 0.05, r.y + r.height * 0.3);
+    // Folga direita: longe dos filhos e do botão de ações que o primeiro toque
+    // abre à esquerda (celular).
+    await page.mouse.dblclick(r.x + r.width * 0.97, r.y + r.height * 0.6);
     await expect(page.locator('#breadcrumb')).toContainText('backend');
     // Subtree shows only auth + worker.
     await expect(page.locator('g.node[data-kind="leaf"]')).toHaveCount(2);
@@ -146,9 +146,9 @@ worker: { parent: backend, label: Worker }
     // tela: enquadra antes de mirar.
     await fitAndWait(page, 'backend');
     const r = await page.locator('g.node[data-id="backend"] .node-rect').boundingBox();
-    // Folga esquerda, acima do meio: longe dos filhos e do botão de ações
-    // que o primeiro toque abre no canto de baixo (celular).
-    await page.mouse.dblclick(r.x + r.width * 0.05, r.y + r.height * 0.3);
+    // Folga direita: longe dos filhos e do botão de ações que o primeiro toque
+    // abre à esquerda (celular).
+    await page.mouse.dblclick(r.x + r.width * 0.97, r.y + r.height * 0.6);
     // Breadcrumb shows the drill-in separator + the container label.
     await expect(page.locator('#breadcrumb .crumb-sep')).toHaveCount(1);
     // Drilling removed `backend` from the visible IR, so the auto-GC of

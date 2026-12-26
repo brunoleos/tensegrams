@@ -21,14 +21,13 @@
 //   size ausente ou `auto`   pelo texto (dsl/text-metrics.js), com um mínimo
 //   size: [l, a]             cada um número, expressão ou `auto`
 //
-// Um container com filhos é um subdiagrama (spec containers): no diagrama de cima ele
-// tem o `size` declarado ou um tamanho automático que depende só de quantos
-// filhos tem. O tamanho de um nó não cita o do próprio container (as medidas
-// de dentro estão em outra escala) nem fecha ciclo (a cita b, b cita a): nos
-// dois casos sai aviso e a dimensão fica `auto`.
+// Um container com filhos é um subdiagrama (spec containers): a dimensão que ele
+// não declara sai do conteúdo, no motor, e por isso ninguém a cita. O tamanho de
+// um nó também não cita o do próprio container nem fecha ciclo (a cita b, b cita
+// a): nos três casos sai aviso e a dimensão fica `auto`.
 
 import { toTree, evaluate, dimensionOf } from './expr.js';
-import { LINE, autoNodeSize, autoContainerSize } from './text-metrics.js';
+import { LINE, autoNodeSize, containerTitleSize } from './text-metrics.js';
 
 const BUILTINS = { line: LINE };
 const NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -135,7 +134,7 @@ export function resolveMeasures(parsed, ir) {
   const autoOf = (id) => {
     if (!autos.has(id)) {
       const n = info.get(id);
-      autos.set(id, childCount.has(id) ? autoContainerSize(childCount.get(id), n.label) : autoNodeSize(n.label, n.shape, n.sides));
+      autos.set(id, childCount.has(id) ? containerTitleSize(n.label) : autoNodeSize(n.label, n.shape, n.sides));
     }
     return autos.get(id);
   };
@@ -156,6 +155,11 @@ export function resolveMeasures(parsed, ir) {
     }
     dimTrees.set(id, pair);
   }
+  // Dimensão que sai do conteúdo de um container: não existe antes do layout.
+  const open = (id, prop) => childCount.has(id) && !dimTrees.get(id)[prop === 'width' ? 0 : 1];
+  const citable = (id, prop) => {
+    if (open(id, prop)) throw new Error(`"${id}" é um container de tamanho automático, que sai do conteúdo; declare size nele para citá-lo`);
+  };
   const done = new Map();           // "id.prop" → número
   const stack = [];
   function dim(id, prop) {
@@ -171,6 +175,8 @@ export function resolveMeasures(parsed, ir) {
         v = evaluate(tree, (name, p) => {
           if (!p) return varValue(name);
           if (inside(id, name)) throw new Error(`"${name}" contém "${id}": o tamanho de um nó não cita o do próprio container`);
+          if (!info.has(name)) throw new Error(`"${name}" não é um nó`);
+          citable(name, p);
           return dim(name, p);
         });
         if (!(v > 0)) throw new Error(`deu ${v}; precisa ser maior que zero`);
@@ -182,14 +188,18 @@ export function resolveMeasures(parsed, ir) {
     done.set(key, v);
     return v;
   }
-  for (const id of info.keys()) sizes.set(id, { width: dim(id, 'width'), height: dim(id, 'height') });
+  for (const id of info.keys()) {
+    sizes.set(id, { width: dim(id, 'width'), height: dim(id, 'height') });
+    if (childCount.has(id)) sizes.get(id).fromContent = { width: open(id, 'width'), height: open(id, 'height') };
+  }
 
   // ---- 4. as outras medidas viram número no lugar ----
-  // Fora do tamanho de nó, citar o tamanho de qualquer nó vale (o de um
-  // container é o que ele tem no diagrama de cima: não depende do layout).
+  // Fora do tamanho de nó, vale citar o de qualquer nó, menos o do container
+  // automático.
   const resolve = (name, p) => {
     if (!p) return varValue(name);
     if (!info.has(name)) throw new Error(`"${name}" não é um nó`);
+    citable(name, p);
     return sizes.get(name)[p];
   };
   // Devolve o número, ou undefined (com aviso) se a expressão não vale.

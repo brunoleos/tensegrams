@@ -25,9 +25,9 @@ Fonte: autor, 2026-12-24.
 #### Scenario: Regiões rígidas no mesmo lugar
 - **WHEN** a descrição prende dois nós ao mesmo ponto por regiões rígidas
 - **THEN** eles ficam lado a lado, o mais perto que cabem, e a barra avisa
-- Teste: sem teste
+- Teste: `tests/layout/conflicts.test.js`
 
 #### Scenario: Texto entre dois nós presos perto
 - **WHEN** a descrição prende dois nós ligados a uma distância menor que o texto da aresta
 - **THEN** os nós se afastam até o texto caber, e a barra diz qual regra cedeu
-- Teste: sem teste
+- Teste: `tests/layout/conflicts.test.js`

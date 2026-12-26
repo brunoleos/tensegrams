@@ -10,7 +10,7 @@ Fonte: autor, 2026-12-24.
 #### Scenario: Mais filhos diretos
 - **WHEN** um container automático ganha um filho direto
 - **THEN** ele cresce até o conteúdo caber em tamanho natural
-- Teste: sem teste
+- Teste: `tests/layout/nested.test.js`
 
 #### Scenario: Tamanho declarado
 - **WHEN** o container declara `size`
@@ -75,4 +75,4 @@ Fonte: autor, 2026-12-24.
 #### Scenario: Espaço liberado
 - **WHEN** um container grande é recolhido
 - **THEN** a caixa encolhe para um nó, e os vizinhos se aproximam
-- Teste: sem teste
+- Teste: `tests/layout/nested.test.js`

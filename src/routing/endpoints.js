@@ -96,6 +96,19 @@ export function bestOn(per, A, theta, sCur) {
   return best;
 }
 
+// Um degrau menor que meia unidade some na simplificação e deixa o trecho torto:
+// alinha o ponto seguinte, e quem vem na mesma reta depois dele.
+const STEP = 0.5;
+function straighten(points) {
+  const out = points.map((p) => ({ x: p.x, y: p.y }));
+  for (let i = 1; i < out.length; i++) {
+    const p = out[i - 1], q = out[i], dx = Math.abs(q.x - p.x), dy = Math.abs(q.y - p.y);
+    if (dx > 0 && dx < STEP && dy > dx) q.x = p.x;
+    else if (dy > 0 && dy < STEP && dx > dy) q.y = p.y;
+  }
+  return out;
+}
+
 // routed: Map<id, RoutedEdge>; rects: Map<id, rect> (nós e containers).
 // opts: { router: 'straight'|'curved'|'orthogonal', routerOpts, scaleOf(e),
 //         slide: false pula os deslizamentos (o reto até caber no ângulo e
@@ -441,7 +454,7 @@ export function placeEndpoints(ir, routed, rects, opts = {}) {
         f.d = dd;
       }
     }
-    if (orthogonal && !re.kind) next = simplifyCollinear(next);
+    if (orthogonal && !re.kind) next = straighten(simplifyCollinear(next));
     out.set(id, {
       ...re,
       points: next,

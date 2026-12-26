@@ -172,7 +172,7 @@ describe('placeEndpoints — formas e roteadores', () => {
     for (const dx of [0.3, 2, -4]) {
       const p = run('orthogonal', nodes, { a: R(0, 0), d: R(24 + dx, 200, 96, 96) }, e).get('e').points;
       const [q, z] = p.slice(-2);
-      assert.ok(near(z.x, 72 + dx, 0.5) && near(z.y, 200, 0.5) && near(q.x, z.x, 0.5), `${dx}: ${JSON.stringify(p)}`);
+      assert.ok(near(z.x, 72 + dx, 0.5) && near(z.y, 200, 0.5) && near(q.x, z.x), `${dx}: ${JSON.stringify(p)}`);
     }
   });
 

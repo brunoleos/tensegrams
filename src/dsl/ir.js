@@ -170,7 +170,7 @@ export function buildIR(parsed) {
   // automático pelo texto.
   for (const n of ir.nodes) {
     const sz = measures.sizes.get(n.id);
-    if (sz) { n.width = sz.width; n.height = sz.height; }
+    if (sz) { n.width = sz.width; n.height = sz.height; if (sz.fromContent) n.fromContent = sz.fromContent; }
   }
 
   resolveParents(ir.nodes, ir);

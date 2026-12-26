@@ -4,7 +4,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { parse } from '../../src/dsl/parser.js';
 import { buildIR } from '../../src/dsl/ir.js';
-import { LINE } from '../../src/dsl/text-metrics.js';
+import { LINE, containerTitleSize } from '../../src/dsl/text-metrics.js';
 import { startNested, HEADER, DEFAULT_PADDING } from '../../src/layout/nested.js';
 import { edgeScaleFn } from '../../src/layout/scale-of.js';
 import { applyCollapseFilter } from '../../src/layout/collapse-filter.js';
@@ -36,21 +36,47 @@ interno: { parent: dados }
 i1: { parent: interno }
 i2: { parent: interno }
 `;
+// A mesma cena com os containers de tamanho declarado: só assim o conteúdo encolhe.
+const SMALL = SRC.replace('dados: { label: Dados }', 'dados: { label: Dados, size: [26 * line, 20 * line] }')
+  .replace('interno: { parent: dados }', 'interno: { parent: dados, size: [9 * line, 9 * line] }');
 
 describe('escala aninhada — geometria', () => {
-  test('o container tem no diagrama de cima o tamanho da IR, sejam quais forem os filhos', () => {
-    const g = ir(SRC);
-    const s = settle(startNested(g, {}));
-    const dados = g.nodes.find((n) => n.id === 'dados');
+  test('container com size: mantém o tamanho declarado, sejam quais forem os filhos', () => {
+    const s = settle(startNested(ir(SMALL), {}));
     const c = s.containers.get('dados');
-    assert.equal(c.width, dados.width);
-    assert.equal(c.height, dados.height);
+    assert.deepEqual([c.width, c.height], [26 * LINE, 20 * LINE]);
     assert.equal(s.scales.get('dados'), 1);
     assert.equal(s.scales.get('web'), 1);
   });
 
-  test('o conteúdo cabe no interior (contorno menos cabeçalho e folga), reduzido e centrado', () => {
+  test('container automático: conteúdo em tamanho natural em todos os níveis, com cabeçalho e folga', () => {
     const s = settle(startNested(ir(SRC), {}));
+    assert.ok([...s.scales.values()].every((k) => k === 1), JSON.stringify([...s.scales]));
+    for (const [id, ids] of [['dados', ['db', 'cache', 'fila', 'interno']], ['interno', ['i1', 'i2']]]) {
+      const c = s.containers.get(id), kids = ids.map((k) => rectOf(s, k));
+      const near = (a, b, what) => assert.ok(Math.abs(a - b) < 0.6, `${id} ${what}: ${a} em vez de ${b}`);
+      near(Math.min(...kids.map((r) => r.x)) - c.x, DEFAULT_PADDING, 'esquerda');
+      near(c.x + c.width - Math.max(...kids.map((r) => r.x + r.width)), DEFAULT_PADDING, 'direita');
+      near(Math.min(...kids.map((r) => r.y)) - c.y, DEFAULT_PADDING + HEADER, 'cima');
+      near(c.y + c.height - Math.max(...kids.map((r) => r.y + r.height)), DEFAULT_PADDING, 'baixo');
+    }
+  });
+
+  test('uma dimensão declarada, a outra do conteúdo já reduzido', () => {
+    const s = settle(startNested(ir('g: { size: [9 * line, auto] }\na: { parent: g }\n'), {}));
+    const c = s.containers.get('g'), a = s.positions.get('a'), k = s.scales.get('a');
+    assert.equal(c.width, 9 * LINE);
+    assert.ok(k < 1 && Math.abs(c.height - (a.height + HEADER + 2 * DEFAULT_PADDING)) < 0.6, `${k} ${c.height}`);
+  });
+
+  test('título longo: a caixa não é mais estreita que ele', () => {
+    const label = 'Um título de container bem mais comprido que o conteúdo dele';
+    const s = settle(startNested(ir(`g: { label: "${label}" }\na: { parent: g }\n`), {}));
+    assert.ok(Math.abs(s.containers.get('g').width - containerTitleSize(label).width) < 1e-3);
+  });
+
+  test('o conteúdo cabe no interior (contorno menos cabeçalho e folga), reduzido e centrado', () => {
+    const s = settle(startNested(ir(SMALL), {}));
     const c = s.containers.get('dados');
     const interior = {
       x: c.x + DEFAULT_PADDING, y: c.y + HEADER + DEFAULT_PADDING,
@@ -72,17 +98,17 @@ describe('escala aninhada — geometria', () => {
   });
 
   test('padding declarado no container é a folga do interior', () => {
-    const src = SRC.replace('dados: { label: Dados }', 'dados: { label: Dados, padding: 4 * line }');
+    const src = SMALL.replace('dados: { ', 'dados: { padding: 4 * line, ');
     const s = settle(startNested(ir(src), {}));
     const c = s.containers.get('dados');
     const P = 4 * LINE;
     const interior = { x: c.x + P, y: c.y + HEADER + P, width: c.width - 2 * P, height: c.height - HEADER - 2 * P };
     for (const id of ['db', 'cache', 'fila', 'interno']) assert.ok(inside(rectOf(s, id), interior, 1e-3), `${id} fora do interior`);
-    assert.ok(s.scales.get('db') < settle(startNested(ir(SRC), {})).scales.get('db'), 'folga maior, conteúdo menor');
+    assert.ok(s.scales.get('db') < settle(startNested(ir(SMALL), {})).scales.get('db'), 'folga maior, conteúdo menor');
   });
 
   test('o tamanho desenhado de um filho é o tamanho local vezes a escala do nível', () => {
-    const g = ir(SRC);
+    const g = ir(SMALL);
     const s = settle(startNested(g, {}));
     const db = g.nodes.find((n) => n.id === 'db');
     const f = s.scales.get('db');
@@ -91,7 +117,7 @@ describe('escala aninhada — geometria', () => {
   });
 
   test('escalas compõem: dois níveis para dentro é f1 · f2, e os netos ficam dentro do filho', () => {
-    const s = settle(startNested(ir(SRC), {}));
+    const s = settle(startNested(ir(SMALL), {}));
     const f1 = s.scales.get('interno');
     const f12 = s.scales.get('i1');
     assert.equal(f1, s.scales.get('db'));
@@ -132,8 +158,8 @@ b: { parent: g }
 
 describe('escala aninhada — dentro não move fora', () => {
   test('acrescentar um filho a um container não desloca nada no diagrama de cima', () => {
-    // `interno` com tamanho declarado: o automático cresce com o número de
-    // filhos diretos, e aí os irmãos dele abririam espaço.
+    // `interno` com tamanho declarado: o automático cresceria, e os irmãos dele
+    // abririam espaço.
     const src = SRC.replace('interno: { parent: dados }', 'interno: { parent: dados, size: [18 * line, 12 * line] }');
     const base = settle(startNested(ir(src), {}));
     const more = src + 'novo: { parent: interno }\n';
@@ -147,29 +173,49 @@ describe('escala aninhada — dentro não move fora', () => {
     assert.ok(next.positions.has('novo'));
   });
 
-  test('container de tamanho automático cresce com o número de filhos diretos (e só com ele)', () => {
-    const one = ir('g: {}\na: { parent: g }\n').nodes.find((n) => n.id === 'g');
-    const four = ir('g: {}\na: { parent: g }\nb: { parent: g }\nc: { parent: g }\nd: { parent: g }\n').nodes.find((n) => n.id === 'g');
-    const deep = ir('g: {}\na: { parent: g }\nx: { parent: a }\ny: { parent: a }\nz: { parent: a }\n').nodes.find((n) => n.id === 'g');
-    assert.ok(four.width > one.width && four.height > one.height);
-    assert.deepEqual([deep.width, deep.height], [one.width, one.height], 'netos não contam');
-  });
-
-  test('recolher um container não muda o tamanho nem a posição dele', () => {
-    const g = ir(SRC);
-    const open = settle(startNested(g, {}));
-    const closed = settle(startNested(applyCollapseFilter(g, new Set(['dados'])), {
-      live: { seedPositions: open.seeds, sceneCenter: open.sceneCenter },
+  test('container automático cresce quando ganha um filho, e abre espaço em volta', () => {
+    const base = settle(startNested(ir(SRC), {}));
+    const next = settle(startNested(ir(SRC + 'novo: { parent: interno }\n'), {
+      live: { seedPositions: base.seeds, sceneCenter: base.sceneCenter, frames: base.frames, seedAlpha: 0 },
     }));
-    const a = open.containers.get('dados'), b = closed.containers.get('dados');
-    assert.equal(b.width, a.width);
-    assert.equal(b.height, a.height);
-    assert.ok(Math.hypot(a.x - b.x, a.y - b.y) < 8);
-    assert.equal(closed.positions.has('db'), false);
+    assert.equal(next.scales.get('novo'), 1);
+    const area = (s, id) => { const c = s.containers.get(id); return c.width * c.height; };
+    assert.ok(area(next, 'interno') > area(base, 'interno') * 1.2 && area(next, 'dados') > area(base, 'dados'));
+    for (const id of ['i1', 'i2', 'novo']) assert.ok(inside(rectOf(next, id), next.containers.get('interno')), id);
+    for (const id of ['web', 'api']) assert.ok(!overlaps(rectOf(next, id), next.containers.get('dados')), id);
   });
 
-  test('arrastar um filho não move o container nem os nós de fora', () => {
+  test('recolher: vira um nó do tamanho do título, e os vizinhos ocupam o espaço; expandir desfaz', () => {
+    const g = ir(SRC), live = (s, more = {}) => ({ live: { seedPositions: s.seeds, sceneCenter: s.sceneCenter, frames: s.frames, seedAlpha: 0.1, ...more } });
+    const open = settle(startNested(g, {}));
+    const closed = settle(startNested(applyCollapseFilter(g, new Set(['dados'])), live(open)));
+    const b = closed.containers.get('dados');
+    assert.deepEqual([b.width, b.height], Object.values(containerTitleSize('Dados')));
+    assert.equal(closed.positions.has('db'), false);
+    const area = (s) => s.bounds.width * s.bounds.height;
+    assert.ok(area(closed) < area(open) / 2, `${area(closed)} de ${area(open)}`);
+    const again = settle(startNested(g, live(closed)));
+    assert.equal(again.scales.get('i1'), 1);
+    assert.ok(!overlaps(rectOf(again, 'web'), again.containers.get('dados')) && !overlaps(rectOf(again, 'api'), again.containers.get('dados')));
+  });
+
+  test('container automático: durante o arrasto a caixa não muda; ao soltar, ajusta-se sem o conteúdo pular', () => {
     const s = settle(startNested(ir(SRC), {}));
+    const box = { ...s.containers.get('dados') }, web = { ...rectOf(s, 'web') }, api = { ...rectOf(s, 'api') }, db = { ...rectOf(s, 'db') };
+    for (let i = 0; i < 30; i++) { s.update({ drag: { id: 'db', x: db.x - 500, y: db.y } }); s.tick(); }
+    assert.deepEqual({ ...s.containers.get('dados') }, box);
+    assert.deepEqual([{ ...rectOf(s, 'web') }, { ...rectOf(s, 'api') }], [web, api]);
+    s.update({ release: 'db', pin: true });
+    let last = rectOf(s, 'cache'), jump = 0;
+    for (let t = 0; !s.settled && t < 3000; t++) { s.tick(); const r = rectOf(s, 'cache'); jump = Math.max(jump, Math.hypot(r.x - last.x, r.y - last.y)); last = r; }
+    assert.ok(s.containers.get('dados').width > box.width + 100, 'a caixa cresceu');
+    assert.ok(inside(rectOf(s, 'db'), s.containers.get('dados')));
+    assert.equal(s.scales.get('db'), 1);
+    assert.ok(jump < 40, `o conteúdo pulou ${jump}`);
+  });
+
+  test('arrastar um filho com size não move o container nem os nós de fora', () => {
+    const s = settle(startNested(ir(SMALL), {}));
     const before = new Map(['web', 'api', 'dados'].map((id) => [id, { ...rectOf(s, id) }]));
     const db = s.positions.get('db');
     for (let i = 0; i < 40; i++) { s.update({ drag: { id: 'db', x: db.x + 30, y: db.y + 10 } }); s.tick(); }
@@ -210,7 +256,7 @@ describe('escala aninhada — arrasto', () => {
   });
 
   test('soltar descongela: nó fixado longe faz o conteúdo se reduzir até caber de novo', () => {
-    const s = settle(startNested(ir(SRC), {}));
+    const s = settle(startNested(ir(SMALL), {}));
     const f0 = s.scales.get('db');
     const db = { ...s.positions.get('db') };
     for (let i = 0; i < 5; i++) { s.update({ drag: { id: 'db', x: db.x - 600, y: db.y } }); s.tick(); }
@@ -281,7 +327,7 @@ describe('escala aninhada — estado de sessão', () => {
 
 describe('escala aninhada — arestas e regiões por nível', () => {
   test('edgeScaleFn: a aresta vive na escala do subdiagrama que contém as duas pontas', () => {
-    const g = ir(SRC);
+    const g = ir(SMALL);
     const s = settle(startNested(g, {}));
     const scaleOf = edgeScaleFn(g, s.scales);
     const e = (a, b) => ({ source: a, target: b });
@@ -318,7 +364,7 @@ fora: {}
     const s = settle(startNested(ir(`
 regions:
   tri: { shape: polygon, points: [[0, 0], [12.5 * line, 0], [6 * line, 9.5 * line]], anchor: a, draw: true, parent: g }
-g: {}
+g: { size: [12 * line, 10 * line] }
 a: { parent: g }
 b: { parent: g, region: tri }
 fora: {}

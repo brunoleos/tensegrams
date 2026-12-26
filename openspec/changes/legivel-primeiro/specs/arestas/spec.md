@@ -15,7 +15,7 @@ Fonte: autor, 2026-12-24.
 #### Scenario: Texto mais largo que a distância
 - **WHEN** o texto não cabe entre os dois nós na folga padrão
 - **THEN** os nós livres se afastam até ele caber
-- Teste: sem teste
+- Teste: `tests/layout/edge-texts.test.js`
 
 ## ADDED Requirements
 
@@ -27,9 +27,9 @@ Fonte: autor, 2026-12-24; texto do laço, proposta do agente aceita.
 #### Scenario: Decisão com duas saídas
 - **WHEN** um losango de uma região ordenada de cima para baixo tem as saídas «sim» e «não»
 - **THEN** cada texto fica abaixo do losango e acima do nó a que leva
-- Teste: sem teste
+- Teste: `tests/layout/edge-texts.test.js`
 
 #### Scenario: Laço com texto
 - **WHEN** um nó tem um laço com texto
 - **THEN** o texto fica junto ao arco, e nenhum nó o cobre
-- Teste: sem teste
+- Teste: `tests/layout/edge-texts.test.js`

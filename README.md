@@ -169,8 +169,9 @@ segue a mesma regra (ver Knobs do motor). Uma expressão que começa com `*`,
 `[` ou `{` precisa de aspas no YAML.
 
 O tamanho de um nó não pode citar o do próprio container (as medidas de
-dentro estão em outra escala; ver Escala aninhada) nem fechar um ciclo; nos
-dois casos sai um aviso e a dimensão fica automática. Erro numa medida nunca
+dentro estão em outra escala; ver Escala aninhada) nem fechar um ciclo. A
+dimensão que um container não declara sai do conteúdo dele, e por isso ninguém
+a cita. Nos três casos sai um aviso e a dimensão fica automática. Erro numa medida nunca
 derruba o diagrama.
 
 O tamanho automático tem um mínimo (9 × 3 linhas), para rótulos curtos darem
@@ -208,15 +209,17 @@ nem empurra o nó) nem no desvio de obstáculos.
 
 Containers não são declarados por aninhamento. Um nó vira container quando alguém o referencia em `parent:`.
 
-**Escala aninhada.** Um container com filhos é um **subdiagrama com escala
-própria**. No diagrama de cima ele é um corpo como outro qualquer, com o
-`size` declarado ou um tamanho automático que cresce com o número de filhos
-diretos; o conteúdo é resolvido num mundo só dele e desenhado dentro do
-contorno, reduzido para caber (nunca ampliado). Escalas compõem: um nó dois
-níveis para dentro está na escala dos dois. Consequências:
+**Escala aninhada.** Um container com filhos é um **subdiagrama**, resolvido num
+mundo só dele. No diagrama de cima ele é um corpo como outro qualquer. Sem
+`size`, a caixa tem o tamanho que o conteúdo pede, em tamanho natural, com
+cabeçalho e folga. Com `size` (inteiro ou só numa dimensão), ela mantém o
+declarado, e o conteúdo é reduzido para caber (nunca ampliado). Escalas
+compõem: um nó dois níveis para dentro está na escala dos dois. Consequências:
 
-- o que acontece dentro de um container (arrastar, reorganizar, recolher)
-  não move nada fora dele;
+- o que acontece dentro só move o que está fora quando a caixa muda de tamanho;
+  durante um arrasto ela não muda, e se ajusta ao soltar;
+- recolhido, o container vira um nó do tamanho do título, e os vizinhos ocupam
+  o espaço; expandir desfaz;
 - as medidas de dentro valem na escala de dentro (`size: [9 * line, 3 * line]`
   num filho é 9 × 3 linhas do subdiagrama, menor na tela);
 - uma aresta vive na escala do subdiagrama que contém as duas pontas;

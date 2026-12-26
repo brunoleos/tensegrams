@@ -434,21 +434,21 @@ loose: { label: L }
   });
 
   test('os filhos ficam dentro do container, e ele não sai de onde nasceu', () => {
-    // Escala aninhada (spec containers): o container é um corpo no diagrama de cima; o
-    // que acontece dentro dele não o move.
+    // A caixa cresce com o conteúdo, em volta do centro onde nasceu.
     const ir = pinnedIR(`
 box: { label: box }
 c1: { parent: box, label: C1 }
 c2: { parent: box, label: C2 }
 `);
     const session = startPinned(adapter.start, ir, {});
-    const born = { ...session.containers.get('box') };
+    const mid = (r) => [r.x + r.width / 2, r.y + r.height / 2], born = mid(session.containers.get('box'));
     let ended = false;
     session.on('end', () => { ended = true; });
     for (let t = 0; !ended && t < 3000; t++) session.tick();
     assert.ok(ended, 'assenta');
     const box = session.containers.get('box');
-    assert.ok(Math.hypot(box.x - born.x, box.y - born.y) < 1e-6, `container andou de ${born.x},${born.y} para ${box.x},${box.y}`);
+    const now = mid(box);
+    assert.ok(Math.hypot(now[0] - born[0], now[1] - born[1]) < 1e-3, `container andou de ${born} para ${now}`);
     for (const id of ['c1', 'c2']) {
       const r = session.positions.get(id);
       assert.ok(r.x >= box.x && r.y >= box.y && r.x + r.width <= box.x + box.width && r.y + r.height <= box.y + box.height, `${id} fora do container`);
@@ -568,9 +568,9 @@ c: { label: C }
 });
 
 describe('live adapter — container with all children filtered out still has a rect', () => {
-  test('empty container is committed at its own px/py with default size', () => {
-    // Container recolhido: o filho sai da IR e o container continua com o
-    // tamanho que tinha no diagrama de cima (recolher não mexe em nada fora).
+  test('empty container is committed with the size its title needs', () => {
+    // Container recolhido: o filho sai da IR e o container vira um nó do
+    // tamanho que o título pede, seja qual for o size declarado.
     const full = pinnedIR(`
 empty: { label: empty, size: [5 * line, 2 * line] }
 _e_child: { parent: empty, label: ' ' }
@@ -582,8 +582,7 @@ _e_child: { parent: empty, label: ' ' }
     const rect = session.containers.get('empty');
     assert.ok(rect, 'empty container must be committed');
     assert.equal(session.positions.has('empty'), false);
-    assert.equal(rect.width, 5 * LINE);
-    assert.equal(rect.height, 2 * LINE);
+    assert.deepEqual([rect.width, rect.height], [NODE_MIN.width, NODE_MIN.height]);
   });
 
   test('empty container coexists with sibling leaves', () => {

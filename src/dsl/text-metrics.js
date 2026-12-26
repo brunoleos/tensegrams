@@ -86,20 +86,15 @@ export function edgeTextSize(text) {
   return { width: Math.ceil(textWidth(String(text).replace(/\s+/g, ' '), EDGE_FONT)), height: Math.ceil(EDGE_FONT * 1.25) };
 }
 
-// Tamanho automático de um container com filhos, no diagrama de cima
-// (spec containers): depende só de QUANTOS filhos diretos ele tem, nunca
-// de onde eles estão — o conteúdo é reduzido para caber. Cresce com a raiz
-// do número de filhos, proporção 5:3 mais o cabeçalho, e nunca é mais
-// estreito que o título.
+// Container (spec containers). O automático com filhos tem o tamanho que o
+// conteúdo pede, e quem o sabe é o motor (layout/nested.js). Aqui, a caixa do
+// título: o mínimo de largura dele e o tamanho dele recolhido ou sem nada à
+// vista, quando é um nó como os outros.
 export const CONTAINER_HEADER = 1.5 * LINE;
 export const CONTAINER_PADDING = 1.5 * LINE; // folga interna padrão do container
 export const TITLE_FONT = (11 / 16) * LINE; // fonte do título do container
-export function autoContainerSize(childCount, label = '') {
-  const n = Math.max(1, childCount | 0);
-  const byCount = NODE_MIN.width * (1 + Math.sqrt(n));
-  const byTitle = textWidth(String(label).toUpperCase(), TITLE_FONT) + 2 * NODE_PAD;
-  const width = Math.ceil(Math.max(byCount, byTitle) / 2) * 2;
-  const height = Math.ceil((byCount * 0.6 + CONTAINER_HEADER) / 2) * 2;
-  return { width, height };
+const FOLD_MARK = '\u25b8 '; // o ▸ do container recolhido
+export function containerTitleSize(label = '') {
+  const w = Math.ceil((textWidth(FOLD_MARK + String(label).toUpperCase(), TITLE_FONT) + 2 * NODE_PAD) / 2) * 2;
+  return { width: Math.max(NODE_MIN.width, w), height: NODE_MIN.height };
 }
-

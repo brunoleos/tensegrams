@@ -152,7 +152,7 @@ export function createPipeline(deps) {
     let seedAlpha = 0;
     let userPins = null;
     let sceneCenter = null;
-    let textSeeds = null;
+    let textSeeds = null, frames = null;
     if (currentSession) {
       // Com escala aninhada, as sementes são os retângulos LOCAIS de cada
       // nível (`session.seeds`), não os da tela.
@@ -175,6 +175,7 @@ export function createPipeline(deps) {
       if (currentSession.userPins && currentSession.userPins.size) userPins = currentSession.userPins;
       sceneCenter = currentSession.sceneCenter || null;
       textSeeds = currentSession.textSeeds || null;
+      frames = currentSession.frames || null;
       currentSession.stop();
     }
 
@@ -191,7 +192,7 @@ export function createPipeline(deps) {
 
     const mergedOpts = { ...configResult.options };
     if (seedPositions && seedPositions.size) {
-      mergedOpts.live = { ...(mergedOpts.live || {}), seedPositions, seedAlpha, textSeeds };
+      mergedOpts.live = { ...(mergedOpts.live || {}), seedPositions, seedAlpha, textSeeds, frames };
       if (sceneCenter) mergedOpts.live.sceneCenter = sceneCenter;
     }
     if (userPins) mergedOpts.live = { ...(mergedOpts.live || {}), userPins };

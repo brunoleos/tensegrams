@@ -19,6 +19,8 @@
 // ignored (no-op). Non-container IDs in the set are also ignored —
 // only containers can collapse.
 
+import { containerTitleSize } from '../dsl/text-metrics.js';
+
 export function applyCollapseFilter(ir, collapsedSet) {
   if (!collapsedSet || collapsedSet.size === 0) return ir;
 
@@ -53,7 +55,8 @@ export function applyCollapseFilter(ir, collapsedSet) {
 
   const nodes = ir.nodes
     .filter(n => !hidden.has(n.id))
-    .map(n => effective.has(n.id) ? { ...n, collapsed: true } : n);
+    // Recolhido, ele é um nó do tamanho que o título pede (spec containers).
+    .map(n => effective.has(n.id) ? { ...n, collapsed: true, ...containerTitleSize(n.label) } : n);
 
   const edges = [];
   for (const e of ir.edges) {

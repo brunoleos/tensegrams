@@ -90,8 +90,8 @@ test.describe('container collapse / selection — context menu (desktop)', () =>
     await setup(page);
     await tapBody(page, 'backend', 'right');
     await page.locator('#context-menu .menu-item').filter({ hasText: 'Ocultar' }).click();
-    await page.waitForTimeout(200);
-    // After collapse the container is smaller; right-click anywhere on it.
+    // Recolhido, ele vira um nó do tamanho do título, e a cena se rearranja.
+    await waitSettled(page);
     await tapBody(page, 'backend', 'right');
     await expect(page.locator('#context-menu .menu-item').nth(1)).toHaveText('Mostrar conteúdo');
     await page.locator('#context-menu .menu-item').filter({ hasText: 'Mostrar' }).click();

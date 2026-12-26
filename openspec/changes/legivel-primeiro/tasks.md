@@ -19,10 +19,10 @@
 
 ## 4. Containers
 
-- [ ] 4.1 Dimensionar o container automático pelo conteúdo e conferir escala 1 em todos os níveis sem `size`
-- [ ] 4.2 Congelar a caixa durante o arrasto e ajustar ao soltar, com teste
-- [ ] 4.3 Recolher para um nó, com os vizinhos ocupando o espaço, e reescrever os testes de recolher
-- [ ] 4.4 Avisar quando o tamanho de um container automático é citado de fora, com teste
+- [x] 4.1 Dimensionar o container automático pelo conteúdo e conferir escala 1 em todos os níveis sem `size`
+- [x] 4.2 Congelar a caixa durante o arrasto e ajustar ao soltar, com teste
+- [x] 4.3 Recolher para um nó, com os vizinhos ocupando o espaço, e reescrever os testes de recolher
+- [x] 4.4 Avisar quando o tamanho de um container automático é citado de fora, com teste
 
 ## 5. Prova
 
@@ -30,4 +30,4 @@
 
 ## 6. Push
 
-- [x] 6.1 Suíte unit verde (1207) e diff revisado; depois do push, o CI publica se o E2E passar  <!-- 89b92f1 ainda sem push, à espera do autor -->
+- [ ] 6.1 Suíte unit verde e diff revisado; depois do push, o CI publica se o E2E passar

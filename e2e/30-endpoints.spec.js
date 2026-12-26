@@ -18,7 +18,7 @@ const DESALINHADO = (extra = '') => `
 connections:
   - [a, b]
 regions:
-  rb: { shape: point, x: 12 * line, y: 6 * line, anchor: a, k: rigid }
+  rb: { shape: point, x: 14 * line, y: 7 * line, anchor: a, k: rigid }
 a: { label: A }
 b: { label: B, region: rb }
 ${extra}`;

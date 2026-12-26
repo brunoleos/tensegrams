@@ -25,9 +25,9 @@ Fonte: autor, 2026-12-07 e 2026-12-24.
 #### Scenario: Nó livre e texto de aresta
 - **WHEN** um nó livre começa sobre o texto de uma aresta
 - **THEN** ao assentar, o texto está à vista inteiro
-- Teste: sem teste
+- Teste: `tests/layout/edge-texts.test.js`
 
 #### Scenario: Dois textos
 - **WHEN** duas arestas entre o mesmo par de nós têm texto
 - **THEN** os dois textos ficam à vista, sem se tocar
-- Teste: sem teste
+- Teste: `tests/layout/edge-texts.test.js`
