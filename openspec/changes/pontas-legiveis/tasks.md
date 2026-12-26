@@ -2,7 +2,7 @@
 
 ## 1. Pontas
 
-- [ ] 1.1 Pousar a ponta no vértice do losango, com a seta no eixo, e reescrever os testes de losango
+- [x] 1.1 Deixar a ponta pousar em quina, com a seta reta no vértice do losango, e reescrever os testes
 - [ ] 1.2 Repartir as saídas pelos vértices, com teste para duas, três e cinco saídas
 - [ ] 1.3 Deixar a seta e um trecho de linha no fim de toda aresta, com teste nos três estilos
 

@@ -451,7 +451,9 @@ no ângulo, ganha um **toco** curto na direção permitida. A ponta tem um
 **colisor** circular, do tamanho da seta (cresce com a espessura): colide
 com as outras pontas e com os nós vizinhos, e a ponta **desliza** pelo
 contorno do próprio nó para se livrar — nunca empurra nó. Assim, arestas
-paralelas não correm uma sobre a outra. Quinas não recebem ponta.
+paralelas não correm uma sobre a outra. A ponta pode pousar
+numa quina, e ali a normal é o eixo da quina: num losango, a seta chega reta
+ao vértice.
 
 | Parâmetro | Valores |
 |---|---|

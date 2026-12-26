@@ -4,8 +4,8 @@ Lista única, em ordem de prioridade. Pergunta respondida vira decisão num chan
 
 ## Espera o autor
 
-1. **Aprovar o que quebra em `pontas-legiveis`**: a ponta pousa no vértice do losango, as saídas da decisão vão uma para cada lado, e a seta ganha um trecho de linha atrás dela. A primeira revê «não pousa em quina», de dezembro.
-2. **Nó sem texto e seta escondida barram o diagrama?** A prova já barra, a partir do veredito de F5. Falta o autor confirmar que leu assim.
+1. **Aprovar o resto de `pontas-legiveis`**: as saídas da decisão vão uma para cada vértice do losango, e a seta ganha um trecho de linha atrás dela. A quina que recebe ponta já foi pedida e feita em 2026-12-26.
+2. **Seta escondida atrás de um nó barra o diagrama?** A prova já barra. Recomendação: manter.
 3. **Desenho dos nós compostos**, para a classe UML. O autor disse que vai propor. Pergunta que ele precisa responder: o compartimento é um nó, que recebe aresta, ou só texto dividido? Recomendação: só texto na primeira versão.
 4. **Fechar a pergunta do público do pacote de depuração?** Recomendação: fechar. A parte de produto está congelada.
 5. **Confirmar o orçamento do deslizamento das pontas?** Já está no app: quando o quadro estoura 12 ms, as pontas só deslizam depois que o motor assenta. Recomendação: sim.
@@ -14,11 +14,12 @@ Lista única, em ordem de prioridade. Pergunta respondida vira decisão num chan
 ## Próximos changes, em ordem
 
 1. `legivel-primeiro`: aprovado em 2026-12-24, em andamento.
-2. `pontas-legiveis`: escrito.
+2. `pontas-legiveis`: a quina está feita; o resto espera o autor.
 3. `concurso-de-roteamento`: protótipos fora do produto, julgados pelo autor em imagens lado a lado.
    - Ideias escolhidas pelo autor: Manhattan com pistas; reto com uma dobra livre e ângulo mínimo de cruzamento; curvo com pistas; containers com porta e filhos virados para fora.
    - Também decide se a linha segue passiva, com a folga garantindo o caminho, ou se empurra os nós. O autor pediu pesquisa entre as duas.
    - Do veredito de E3: «setas e arestas se cruzando».
+   - Pedido do autor, 2026-12-26: com duas ligações entre os mesmos nós, o usuário escolhe se as pontas caem no mesmo ponto ou se separam, e se as arestas podem se sobrepor.
    - Ponto de partida: na cena de 20 nós, 3 ou 4 das 26 arestas passam sobre nós. Dobrar a folga não resolve, porque o corredor exigido cresce junto. Com o corredor em 11,5 unidades em vez de 12, os casos caíram de 35 para 1 em 14 cenas.
 4. `arranjo-preservado`: recarregar devolve o arranjo; um botão refaz do zero; a fixação sobrevive a esconder, recolher e entrar num container; entrar e sair não desloca a cena de fora. Aceito pelo autor em 2026-12-24.
 5. `consertos-do-app`: os defeitos abaixo.

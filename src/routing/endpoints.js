@@ -23,7 +23,7 @@
 //
 // Os parâmetros vêm de `router.endpoints` (o padrão comum), de
 // `router.<roteador>.endpoints` e, por ponta, de `start:`/`end:` na aresta.
-// Quinas (vértices em que o contorno vira) não recebem ponta.
+// Numa quina, a normal é o eixo dela: a seta chega reta ao vértice do losango.
 
 import { perimeter } from '../shapes/perimeter.js';
 import { touchOutline } from '../shapes/outline.js';
@@ -71,10 +71,9 @@ function circleRectOverlap(cx, cy, r, rect) {
 }
 
 // Lugar no contorno `per`, o mais perto de `sCur`, em que a perna até o
-// ponto A chega dentro do ângulo `theta` da normal, fora das quinas (margem
-// m). null se não há. Em cada lado: A a d da reta do lado; o trecho que
+// ponto A chega dentro do ângulo `theta` da normal. null se não há. Em cada lado: A a d da reta do lado; o trecho que
 // serve é a projeção de A, ± d·tan(theta).
-export function bestOn(per, A, theta, sCur, m) {
+export function bestOn(per, A, theta, sCur) {
   let best = null, bestD = Infinity;
   const half = (d) => (theta >= Math.PI / 2 - 1e-9 ? Infinity : d * Math.tan(theta));
   for (const g of per.segments) {
@@ -82,8 +81,6 @@ export function bestOn(per, A, theta, sCur, m) {
     if (d <= 1e-9) continue;
     const u0 = (A.x - g.a.x) * g.tx + (A.y - g.a.y) * g.ty;
     let lo = Math.max(0, u0 - half(d)), hi = Math.min(g.L, u0 + half(d));
-    if (per.isCorner(g.s0)) lo = Math.max(lo, m);
-    if (per.isCorner(g.s0 + g.L)) hi = Math.min(hi, g.L - m);
     if (lo > hi + 1e-9) continue;
     const here = per.wrap(sCur) - g.s0;
     for (const u of [lo, hi, Math.max(lo, Math.min(hi, here))]) {
@@ -91,6 +88,10 @@ export function bestOn(per, A, theta, sCur, m) {
       const dd = per.dist(s, sCur);
       if (dd < bestD - 1e-9) { bestD = dd; best = s; }
     }
+  }
+  for (const c of per.corners) {
+    const u = unit(A.x - c.x, A.y - c.y), dd = per.dist(c.s, sCur);
+    if (u && angleBetween({ x: c.nx, y: c.ny }, u) <= theta + 1e-6 && dd < bestD - 1e-9) { bestD = dd; best = c.s; }
   }
   return best;
 }
@@ -167,6 +168,10 @@ export function placeEndpoints(ir, routed, rects, opts = {}) {
       const sh = shapeOf(id);
       if (sh) P = touchOutline(sh.shape, sh.sides, rect, pts[nbr], pts[idx]) || P;
       end.s = end.per.nearest(P);
+      // A menos de meia seta do vértice, pousa nele: ao lado, por uma fração de
+      // unidade de desalinho, a seta entortaria para a normal do lado.
+      const tip = sh && end.per.corners.find((c) => end.per.dist(c.s, end.s) < r);
+      if (tip) end.s = tip.s;
       end.s0 = end.s;
       end.P0 = end.per.at(end.s);
       ends.push(end);
@@ -194,12 +199,21 @@ export function placeEndpoints(ir, routed, rects, opts = {}) {
   const keepsFace = (E) => rigid(E) || (orthogonal && !E.kind && !shapeOf(E.id));
   const maxAngle = (E) => (Math.min(90, Math.max(0, E.prm.angle)) * Math.PI) / 180;
 
+  // A normal em s, para uma perna na direção u: a do lado; numa quina, o eixo
+  // dela, a não ser que a perna já caiba na normal de um dos dois lados. Quem
+  // fica na sua face usa a normal dela até a ponta.
+  const normalAt = (E, s, u) => {
+    const c = keepsFace(E) ? null : E.per.cornerAt(s);
+    const n = c ? (u && c.sides.find((g) => angleBetween({ x: g.nx, y: g.ny }, u) <= maxAngle(E) + 1e-6)) || c
+      : E.per.at(keepsFace(E) ? E.s0 : s);
+    return { x: n.nx, y: n.ny };
+  };
   // Direção em que a ponta sai do contorno (para fora), no ponto s.
   function dirAt(E, s) {
     const at = E.per.at(s);
-    const n = { x: at.nx, y: at.ny };
     const R = neighbour(E);
     const u = unit(R.x - at.x, R.y - at.y);
+    const n = normalAt(E, s, u);
     if (!u) return n;
     if (rigid(E)) return Math.abs(u.x) >= Math.abs(u.y) ? { x: Math.sign(u.x), y: 0 } : { x: 0, y: Math.sign(u.y) };
     return clampToward(n, u, maxAngle(E));
@@ -208,10 +222,8 @@ export function placeEndpoints(ir, routed, rects, opts = {}) {
     const at = E.per.at(s);
     const R = neighbour(E);
     const u = unit(R.x - at.x, R.y - at.y);
-    return !u || angleBetween({ x: at.nx, y: at.ny }, u) <= maxAngle(E) + 1e-6;
+    return !u || angleBetween(normalAt(E, s, u), u) <= maxAngle(E) + 1e-6;
   };
-  const cornerMargin = (E) => Math.min(E.r, E.per.length / 8);
-  const cornerFree = (E, s) => !E.per.nearCorner(s, cornerMargin(E));
 
   // ---- 1. reto: a ponta desliza até a reta caber no ângulo ----
   // Busca conjunta: para cada lugar da ponta de saída (amostras pelo
@@ -221,34 +233,24 @@ export function placeEndpoints(ir, routed, rects, opts = {}) {
     for (const ee of byEdge.values()) {
       const A = ee.start, B = ee.end;
       if (!A || !B || paths.get(A.e.id).length !== 2) continue;
-      if (fits(A, A.s) && fits(B, B.s) && cornerFree(A, A.s) && cornerFree(B, B.s)) continue;
+      if (fits(A, A.s) && fits(B, B.s)) continue;
       const tA = maxAngle(A), tB = maxAngle(B);
-      const mA = cornerMargin(A), mB = cornerMargin(B);
       let best = null;
       const step = Math.max(A.r / 2, A.per.length / 512);
-      const samples = [A.s];
+      // as quinas das duas e, em A, de onde se chega reto a cada quina de B
+      const samples = [A.s, ...A.per.corners.map((c) => c.s), ...B.per.corners.map((c) => bestOn(A.per, c, tA, A.s)).filter((s) => s != null)];
       for (let s = 0; s < A.per.length; s += step) samples.push(s);
       for (const sA of samples) {
-        if (A.per.nearCorner(sA, mA)) continue;
         const PA = A.per.at(sA);
-        const sB = bestOn(B.per, PA, tB, B.s, mB);
+        const sB = bestOn(B.per, PA, tB, B.s);
         if (sB == null) continue;
         const PB = B.per.at(sB);
         const u = unit(PB.x - PA.x, PB.y - PA.y);
-        if (!u || angleBetween({ x: PA.nx, y: PA.ny }, u) > tA + 1e-6) continue;
+        if (!u || angleBetween(normalAt(A, sA, u), u) > tA + 1e-6) continue;
         const cost = A.per.dist(sA, A.s0) + B.per.dist(sB, B.s0);
         if (!best || cost < best.cost - 1e-9) best = { sA, sB, cost };
       }
       if (best) { A.s = best.sA; B.s = best.sB; }
-    }
-  }
-  // Ponta em quina: sai dela para o lado mais perto.
-  for (const E of ends) {
-    if (cornerFree(E, E.s)) continue;
-    const step = E.r / 2;
-    for (let k = 1; k <= 64; k++) {
-      const hit = [E.s + k * step, E.s - k * step].find((s) => cornerFree(E, s) && (!keepsFace(E) || sameFace(E, s)));
-      if (hit != null) { E.s = E.per.wrap(hit); break; }
     }
   }
   function sameFace(E, s) {
@@ -344,7 +346,7 @@ export function placeEndpoints(ir, routed, rects, opts = {}) {
         for (const k of [0.5, 1, 2, 4]) {
           for (const sgn of [1, -1]) {
             const s = E.per.wrap(E.s + sgn * k * E.r);
-            if (!cornerFree(E, s) || (keepsFace(E) && !sameFace(E, s))) continue;
+            if (keepsFace(E) && !sameFace(E, s)) continue;
             const c = cost(E, s) + E.per.dist(s, E.s0) / (100 * E.r);
             if (c < bestCost - EPS) { bestCost = c; best = s; }
           }
@@ -430,8 +432,8 @@ export function placeEndpoints(ir, routed, rects, opts = {}) {
       next[idx] = P;
       // a perna como ficou: cabe no ângulo, ou ganha o toco
       const at = E.per.at(E.s);
-      const nrm = { x: at.nx, y: at.ny };
       const u = unit(next[nbr].x - P.x, next[nbr].y - P.y);
+      const nrm = normalAt(E, E.s, u);
       if (u && angleBetween(nrm, u) > maxAngle(E) + 1e-6) {
         const dd = clampToward(nrm, u, maxAngle(E));
         const Q = { x: P.x + dd.x * 2 * E.r, y: P.y + dd.y * 2 * E.r };

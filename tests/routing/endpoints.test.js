@@ -31,8 +31,14 @@ describe('perimeter', () => {
     eq(p.at(50), { x: 50, y: 0, nx: 0, ny: -1 });
     eq(p.at(125), { x: 100, y: 25, nx: 1, ny: 0 });
     assert.equal(p.nearest({ x: 130, y: 20 }), 120);
-    assert.deepEqual(p.corners, [0, 100, 150, 250]);
-    assert.ok(p.nearCorner(103, 5) && !p.nearCorner(110, 5));
+    assert.deepEqual(p.corners.map((c) => c.s), [0, 100, 150, 250]);
+    assert.equal(p.cornerAt(100).x, 100);
+    assert.equal(p.cornerAt(103), null);
+  });
+  test('losango: a normal da quina é o eixo dela', () => {
+    const p = perimeter('diamond', null, R(0, 0, 200, 60));
+    const axis = p.corners.map((c) => [c.x, c.y, Math.round(c.nx * 1e6) / 1e6 + 0, Math.round(c.ny * 1e6) / 1e6 + 0]);
+    assert.deepEqual(axis.sort((a, b) => a[0] - b[0] || a[1] - b[1]), [[0, 30, -1, 0], [100, 0, 0, -1], [100, 60, 0, 1], [200, 30, 1, 0]]);
   });
   test('elipse: pontos no contorno e normal radial (círculo)', () => {
     const p = perimeter('circle', null, R(0, 0, 100, 100));
@@ -142,12 +148,9 @@ describe('placeEndpoints — colisor', () => {
     assert.ok(Math.hypot(c.x - x, c.y - y) >= c.r - 1e-6, 'colisor fora do vizinho');
   });
 
-  test('ponta não pousa em quina', () => {
-    // a reta do centro de a ao centro de b passa pela quina de a
+  test('a quina recebe ponta: a reta que passa por ela fica onde está', () => {
     const out = run('straight', nodes, { a: R(0, 0, 100, 100), b: R(200, 200, 100, 100) }, [{ id: 'e', source: 'a', target: 'b' }], { endpoints: { angle: 90 } });
-    const P = out.get('e').points[0];
-    const per = perimeter('rect', null, R(0, 0, 100, 100));
-    assert.ok(!per.nearCorner(per.nearest(P), R0 - 1e-6), JSON.stringify(P));
+    assert.deepEqual(out.get('e').points, [{ x: 100, y: 100 }, { x: 200, y: 200 }]);
   });
 });
 
@@ -156,13 +159,41 @@ describe('placeEndpoints — formas e roteadores', () => {
   const rects = { a: R(0, 0), d: R(0, 200, 96, 96) };
   const e = [{ id: 'e', source: 'a', target: 'd' }];
 
-  test('ortogonal, modo stub (padrão): toco na normal do losango, o resto ortogonal', () => {
+  test('ortogonal num losango: a seta chega reta ao vértice', () => {
     const p = run('orthogonal', nodes, rects, e).get('e').points;
-    const last = unit(seg(p[p.length - 2], p[p.length - 1]));
-    assert.ok(near(Math.abs(last.x), Math.SQRT1_2, 1e-6) && near(Math.abs(last.y), Math.SQRT1_2, 1e-6), `toco diagonal: ${JSON.stringify(last)}`);
-    for (let i = 0; i < p.length - 2; i++) {
+    assert.deepEqual(p[p.length - 1], { x: 48, y: 200 }, 'no vértice de cima');
+    assert.ok(near(p[p.length - 2].x, 48), `de pé: ${JSON.stringify(p)}`);
+    for (let i = 0; i < p.length - 1; i++) {
       assert.ok(near(p[i].x, p[i + 1].x) || near(p[i].y, p[i + 1].y), `trecho ${i} não ortogonal: ${JSON.stringify(p)}`);
     }
+  });
+
+  test('ortogonal: um desalinho menor que a seta não a tira do vértice nem a entorta', () => {
+    for (const dx of [0.3, 2, -4]) {
+      const p = run('orthogonal', nodes, { a: R(0, 0), d: R(24 + dx, 200, 96, 96) }, e).get('e').points;
+      const [q, z] = p.slice(-2);
+      assert.ok(near(z.x, 72 + dx, 0.5) && near(z.y, 200, 0.5) && near(q.x, z.x, 0.5), `${dx}: ${JSON.stringify(p)}`);
+    }
+  });
+
+  test('ortogonal num losango bem achatado: o vértice de cima ainda é vértice', () => {
+    const p = run('orthogonal', nodes, { a: R(100, 0), d: R(0, 200, 400, 60) }, e).get('e').points;
+    const [q, z] = p.slice(-2);
+    assert.ok(near(z.x, 200) && near(z.y, 200) && near(q.x, 200), JSON.stringify(p));
+  });
+
+  test('ortogonal, fora do vértice (modo stub): toco na normal do lado, o resto ortogonal', () => {
+    const ir = { nodes, edges: e }, rm = new Map(Object.entries(rects));
+    const routed = new Map([['e', { points: [{ x: 72, y: 48 }, { x: 72, y: 224 }] }]]);
+    const p = placeEndpoints(ir, routed, rm, { router: 'orthogonal' }).get('e').points;
+    const last = unit(seg(p[p.length - 2], p[p.length - 1]));
+    assert.ok(near(Math.abs(last.x), Math.SQRT1_2, 1e-6) && near(Math.abs(last.y), Math.SQRT1_2, 1e-6), `toco diagonal: ${JSON.stringify(last)}`);
+  });
+
+  test('reto: um nó acima do losango, deslocado, liga-se ao vértice por uma vertical', () => {
+    const p = run('straight', nodes, { a: R(0, 0), d: R(7, 200, 96, 96) }, e).get('e').points;
+    assert.equal(p.length, 2, JSON.stringify(p));
+    assert.ok(near(p[0].x, 55) && near(p[1].x, 55) && near(p[1].y, 200), JSON.stringify(p));
   });
 
   test('ortogonal, modo rigid: tudo ortogonal, a ponta segue a aresta', () => {
@@ -179,10 +210,10 @@ describe('placeEndpoints — formas e roteadores', () => {
     assert.ok(Math.abs(Math.hypot(P.x - 48, P.y - 248) - 48) < 0.2, JSON.stringify(P));
   });
 
-  test('curvo: o ponto de controle sai na normal (losango: diagonal)', () => {
+  test('curvo num losango: a curva chega ao vértice pelo eixo dele', () => {
     const p = run('curved', nodes, rects, e).get('e').points;
     const u = unit(seg(p[3], p[2]));
-    assert.ok(near(Math.abs(u.x), Math.SQRT1_2, 1e-6) && near(Math.abs(u.y), Math.SQRT1_2, 1e-6), JSON.stringify(u));
+    assert.ok(near(p[3].x, 48) && near(p[3].y, 200) && near(u.x, 0) && near(u.y, -1), JSON.stringify(p));
   });
 
   test('sobrescrita por ponta vale só naquela ponta', () => {
@@ -191,27 +222,20 @@ describe('placeEndpoints — formas e roteadores', () => {
     assert.equal(p.length, 3, 'só o fim ganha toco');
   });
 
-  test('nenhuma reta cabe fora das quinas: as pontas ficam onde o roteador pôs, com toco', () => {
-    // faces que se encaram só entre y = 40 e 48, e isso fica a menos de uma
-    // seta das quinas das duas
-    // (b abaixo: a quina do fim da face de b; b acima: a do começo)
+  test('faces que se encaram só perto das quinas: a reta cabe ali, sem toco', () => {
     for (const by of [40, -40]) {
-      const ir = { nodes: [{ id: 'a' }, { id: 'b' }], edges: [{ id: 'e', source: 'a', target: 'b' }] };
-      const rm = new Map(Object.entries({ a: R(0, 0), b: R(244, by) }));
-      const raw = straight.route(ir, rm).get('e').points;
-      const p = placeEndpoints(ir, straight.route(ir, rm), rm, { router: 'straight' }).get('e').points;
-      assert.equal(p.length, 4, `b em y = ${by}`);
-      assert.ok(near(p[0].x, raw[0].x, 1e-6) && near(p[0].y, raw[0].y, 1e-6), JSON.stringify([by, p[0], raw[0]]));
-      assert.ok(near(p[3].x, raw[1].x, 1e-6) && near(p[3].y, raw[1].y, 1e-6), JSON.stringify([by, p[3], raw[1]]));
+      const p = run('straight', [{ id: 'a' }, { id: 'b' }], { a: R(0, 0), b: R(244, by) }, [{ id: 'e', source: 'a', target: 'b' }]).get('e').points;
+      assert.equal(p.length, 2, `b em y = ${by}: ${JSON.stringify(p)}`);
+      assert.ok(near(p[0].y, p[1].y));
     }
   });
 
-  test('ponta que o roteador pôs numa quina sai dela', () => {
+  test('ponta que o roteador pôs numa quina fica nela', () => {
     const ir = { nodes: [{ id: 'a' }, { id: 'b' }], edges: [{ id: 'e', source: 'a', target: 'b' }] };
     const rm = new Map(Object.entries({ a: R(0, 0), b: R(300, 276) }));
     const routed = new Map([['e', { kind: 'curve', points: [{ x: 144, y: 0 }, { x: 200, y: 0 }, { x: 250, y: 300 }, { x: 300, y: 300 }] }]]);
     const p = placeEndpoints(ir, routed, rm, { router: 'curved', routerOpts: { endpoints: { collide: false } } }).get('e').points;
-    assert.ok(Math.hypot(p[0].x - 144, p[0].y) >= R0 - 1e-6, JSON.stringify(p[0]));
+    assert.deepEqual(p[0], { x: 144, y: 0 });
   });
 
   test('ortogonal rigid: a ponta desliza só na própria face', () => {

@@ -1,6 +1,6 @@
 // Pontas das arestas (spec pontas-de-aresta): no app, as
 // pontas paralelas não ocupam o mesmo ponto, o ângulo da config e da aresta
-// decide o toco, e o ortogonal em modo stub chega na normal do losango.
+// decide o toco, e a seta ortogonal chega reta ao vértice do losango.
 
 import { test, expect } from '@playwright/test';
 import { gotoFresh, setDSL, setConfig, waitSettled, selectRouter } from './helpers.js';
@@ -69,7 +69,7 @@ test('sobrescrita por ponta: angle: 90 só no fim deixa o toco só no início', 
   expect(axis(p[0], p[1])).toBe(true);
 });
 
-test('ortogonal: stub chega na normal do losango; rigid fica todo ortogonal', async ({ page }) => {
+test('ortogonal: a seta chega reta ao vértice do losango, em stub e em rigid', async ({ page }) => {
   await gotoFresh(page);
   await setDSL(page, `
 connections:
@@ -83,16 +83,11 @@ d: { label: Losango, shape: diamond, region: rd }
   await waitSettled(page);
   const id = await edgeId(page, 'a', 'd');
   let p = await pointsOf(page, id);
-  // a face do losango de caixa w × h tem normal ∝ (h, w)
-  const box = await page.locator('g.node[data-id="d"] > .node-rect').evaluate((el) => {
-    const q = el.getAttribute('points').split(' ').map((t) => t.split(',').map(Number));
-    const xs = q.map((v) => v[0]), ys = q.map((v) => v[1]);
-    return { width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) };
-  });
-  const u = { x: p.at(-1).x - p.at(-2).x, y: p.at(-1).y - p.at(-2).y };
-  const L = Math.hypot(u.x, u.y);
-  expect(Math.abs(Math.abs(u.x / L) - box.height / Math.hypot(box.width, box.height))).toBeLessThan(0.02);
-  for (let i = 0; i < p.length - 2; i++) expect(axis(p[i], p[i + 1])).toBe(true);
+  const rect = await page.evaluate(() => window.__currentLayout__.positions.get('d'));
+  const vertices = [[0.5, 0], [1, 0.5], [0.5, 1], [0, 0.5]].map(([x, y]) => [rect.x + x * rect.width, rect.y + y * rect.height]);
+  const tip = p.at(-1);
+  expect(Math.min(...vertices.map(([x, y]) => Math.hypot(tip.x - x, tip.y - y)))).toBeLessThan(0.6);
+  for (let i = 0; i < p.length - 1; i++) expect(axis(p[i], p[i + 1])).toBe(true);
 
   await setConfig(page, 'router:\n  orthogonal:\n    endpoints: { mode: rigid }\n');
   await waitSettled(page);

@@ -5,15 +5,16 @@
 // Toda forma vira um polígono no mundo — o retângulo com 4 vértices, a
 // elipse com ELLIPSE_SEGMENTS — e `s` ∈ [0, length) é a distância andada a
 // partir do 1º vértice, no sentido em que os vértices vêm. Cada lado tem a
-// sua normal para fora. Quinas (vértice onde o contorno vira mais que
-// CORNER_TURN) não recebem ponta: a normal ali é ambígua.
+// sua normal para fora. Quinas (todo vértice; a elipse não
+// tem) recebem ponta como qualquer lugar; a normal ali é o eixo da
+// quina, a bissetriz das normais dos dois lados: no losango, vertical em cima e
+// embaixo, horizontal dos lados.
 //
 // Módulo puro.
 
 import { outline } from './outline.js';
 
 const ELLIPSE_SEGMENTS = 96;
-const CORNER_TURN = (20 * Math.PI) / 180;
 
 function polygonOf(shape, sides, rect) {
   const o = outline(shape || 'rect', rect.width, rect.height, sides);
@@ -29,9 +30,11 @@ function polygonOf(shape, sides, rect) {
   return pts.map(([x, y]) => ({ x: rect.x + x, y: rect.y + y }));
 }
 
-// → { length, at(s) → { x, y, nx, ny }, nearest(p) → s, corners: [s…],
-//     dist(a, b) → distância ao longo do contorno, nearCorner(s, m),
-//     segments: [{ a, L, s0, tx, ty, nx, ny }], isCorner(s) }
+// → { length, at(s) → { x, y, nx, ny }, nearest(p) → s,
+//     corners: [{ s, x, y, nx, ny, sides }…],
+//     dist(a, b) → distância ao longo do contorno,
+//     cornerAt(s) → a quina em s, ou null,
+//     segments: [{ a, L, s0, tx, ty, nx, ny }] }
 export function perimeter(shape, sides, rect) {
   const pts = polygonOf(shape, sides, rect);
   // sentido: área com sinal (y para baixo) decide para que lado é "fora"
@@ -52,11 +55,13 @@ export function perimeter(shape, sides, rect) {
     segs.push({ a, b, L, s0: length, tx, ty, nx: ty * out, ny: -tx * out });
     length += L;
   }
-  const corners = [];
+  const corners = [], round = shape === 'circle';
   for (let i = 0; i < segs.length; i++) {
     const p = segs[(i + segs.length - 1) % segs.length], q = segs[i];
     const turn = Math.acos(Math.max(-1, Math.min(1, p.tx * q.tx + p.ty * q.ty)));
-    if (turn > CORNER_TURN) corners.push(q.s0);
+    if (round || turn < 1e-6) continue;
+    const x = p.nx + q.nx, y = p.ny + q.ny, l = Math.hypot(x, y) || 1;
+    corners.push({ s: q.s0, x: q.a.x, y: q.a.y, nx: x / l, ny: y / l, sides: [p, q] });
   }
   const wrap = (s) => ((s % length) + length) % length;
   function segAt(s) {
@@ -86,7 +91,6 @@ export function perimeter(shape, sides, rect) {
     const d = Math.abs(wrap(a) - wrap(b));
     return Math.min(d, length - d);
   };
-  const nearCorner = (s, m) => corners.some((c) => dist(s, c) < m);
-  const isCorner = (s) => corners.some((c) => dist(s, c) < 1e-6);
-  return { length, at, nearest, corners, dist, nearCorner, isCorner, wrap, segments: segs };
+  const cornerAt = (s) => corners.find((c) => dist(s, c.s) < 1e-6) || null;
+  return { length, at, nearest, corners, dist, cornerAt, wrap, segments: segs };
 }

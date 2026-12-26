@@ -32,9 +32,9 @@ Fonte: autor, 2026-12-24; configuração padrão e estilo ortogonal, proposta do
 - Teste: sem teste
 
 ### Requirement: As máquinas barram o objetivo
-Um diagrama MUST NOT ir ao autor se houver nó, texto ou seta encoberta, aresta sobre nó alheio, ou texto que não aparece. Trecho em comum entre arestas, cruzamentos e menor ângulo SHALL ser medidos e mostrados, sem barrar.
+Um diagrama MUST NOT ir ao autor se houver nó, texto ou seta encoberta, ou aresta sobre nó alheio. Texto que o zoom esconde por ser pequeno, trecho em comum entre arestas, cruzamentos e menor ângulo SHALL ser medidos e mostrados, sem barrar.
 
-Fonte: autor, 2026-12-24; seta encoberta e texto que não aparece, proposta do agente depois do veredito de F5, a confirmar.
+Fonte: autor, 2026-12-24; texto escondido pelo zoom não barra, autor, 2026-12-26; seta encoberta, proposta do agente, a confirmar.
 
 #### Scenario: Texto encoberto
 - **WHEN** o texto de uma aresta fica sob um nó
@@ -48,7 +48,7 @@ Fonte: autor, 2026-12-24; seta encoberta e texto que não aparece, proposta do a
 
 #### Scenario: Nó sem texto
 - **WHEN** o primeiro desenho esconde um texto por estar pequeno demais
-- **THEN** o diagrama é reprovado sem passar pelo autor, com a contagem
+- **THEN** a contagem aparece ao lado da imagem, e isso não reprova
 - Teste: sem teste
 
 #### Scenario: Arestas pela mesma linha

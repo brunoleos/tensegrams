@@ -24,7 +24,7 @@ Vereditos do autor, sobre `cb57055`:
 
 - **Entre as duas versões** só mudou a escolha da face de saída da aresta (`cb57055`). Na linha de base, linhas e setas passavam por trás do próprio nó.
 - **`89b92f1`** tira a sobreposição depois das regras: entre 18 e 4, em 80 cenas ao acaso, as que fugiam; A3 cai de 15 para 8 cruzamentos. **A prova é sensível à carga da máquina** (o desenho é por quadro, e a máquina compartilhada roda perto de 15 de carga em 2 núcleos): os cruzamentos de A4 variam de 10 a 54 conforme os quadros que cabem nos 25 s, e F1 às vezes estoura o tempo de assentamento. Os números de A4 e F1 nesta coluna são indicativos; a medida firme é a de fuga (sem navegador) e a suíte unit.
-- **Textos que somem** são os que o app esconde no primeiro desenho, por ficarem pequenos demais. Nestas duas versões só contavam; desde o veredito de F5, barram, e seta escondida atrás de um nó também.
+- **Textos que somem** são os que o app esconde no primeiro desenho, por ficarem pequenos demais. Contam e não barram: esconder texto pequeno no zoom é feature (autor, 2026-12-26). Em `89b92f1` ainda barravam, por leitura errada do agente. Seta escondida atrás de um nó barra.
 - **Medidas completas** (trecho em comum, cruzamentos, menor ângulo) em `resultados/<versão>/resultado.json`.
 - **O que faltou à linguagem:** não há forma de cilindro nem de cápsula; bancos de dados e terminais saíram como retângulo.
 

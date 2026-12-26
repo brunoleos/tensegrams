@@ -124,7 +124,7 @@ async function one(id) {
   const missing = d.nodes.filter((n) => !n.drawn).map((n) => `nó não desenhado: ${n.id}`);
   results.push({
     id, familia: original.familia, titulo: original.titulo, versao: version + (dirty ? ' (com mudanças sem commit)' : ''),
-    descricaoInfiel: wrong, barrado: [...(d.settled ? [] : [`não assentou em ${WAIT / 1000} s`]), ...d.errors.map((e) => `erro na página: ${e}`), ...missing, ...(d.hidden ? [`textos que não aparecem: ${d.hidden}`] : []), ...a.barrado],
+    descricaoInfiel: wrong, barrado: [...(d.settled ? [] : [`não assentou em ${WAIT / 1000} s`]), ...d.errors.map((e) => `erro na página: ${e}`), ...missing, ...a.barrado],
     medidas: { ...a.medidas, textosEscondidos: d.hidden, menorEscala: Number(d.minScale.toPrecision(2)) }, custo: cost(parsed), segundos: Math.round(d.seconds * 10) / 10,
   });
 }

@@ -3,9 +3,9 @@
 ## MODIFIED Requirements
 
 ### Requirement: A ponta toca o contorno da forma
-Cada ponta SHALL tocar o contorno da forma do nó, não a caixa. No losango ela pousa num vértice, e a aresta chega nele pelo eixo, na horizontal ou na vertical. Nas outras formas MUST NOT pousar numa quina.
+Cada ponta SHALL tocar o contorno da forma do nó, não a caixa. Ela pode pousar numa quina, e ali a perpendicular é o eixo da quina: no losango, a aresta chega ao vértice na horizontal ou na vertical.
 
-Fonte: autor, 2026-12-15; o vértice do losango, proposta do agente a confirmar.
+Fonte: autor, 2026-12-15; a quina, autor, 2026-12-26; o eixo da quina, proposta do agente a confirmar.
 
 #### Scenario: Nó com forma
 - **WHEN** a aresta chega a um círculo, losango, polígono ou estrela
@@ -15,7 +15,7 @@ Fonte: autor, 2026-12-15; o vértice do losango, proposta do agente a confirmar.
 #### Scenario: Seta num losango
 - **WHEN** uma aresta ortogonal chega por cima de um losango
 - **THEN** a seta fica de pé, com a ponta no vértice de cima
-- Teste: sem teste
+- Teste: `tests/routing/endpoints.test.js`, `e2e/30-endpoints.spec.js`
 
 ## ADDED Requirements
 
