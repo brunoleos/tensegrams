@@ -103,6 +103,8 @@ Tempo de CPU por rota completa, com o código quente, na mesma máquina carregad
 | F2 | 3,0 ms | 22 ms |
 | A4 | 66 ms | 41 ms |
 
+Bancada, antes e depois (os quatro exemplos e 30 nós ao acaso): todas assentam, sem sobreposição e com os mesmos cruzamentos. Na de 30 nós, 3 pares de setas ficam a menos de uma seta um do outro, em lados com mais pontas do que cabem; antes o colisor as espalhava por outras faces.
+
 As cenas de decisão ficam mais caras, porque cada saída compara os vértices livres. Acima de 12 ms, o desvio espera o motor assentar, como já valia.
 
 ### Os nove parâmetros que o painel não mostra
