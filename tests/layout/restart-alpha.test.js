@@ -1,7 +1,8 @@
 // Calor do reinício depois de uma edição (src/layout/restart-alpha.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { restartAlpha, DEFAULT_REFLOW_KICK } from '../../src/layout/restart-alpha.js';
+import { restartAlpha } from '../../src/layout/restart-alpha.js';
+import { DEFAULT_CONFIG } from '../../src/dsl/config.js';
 
 const ids = (...a) => new Set(a);
 
@@ -14,6 +15,6 @@ test('parada, nada saiu (nó novo, atributo): reinicia fria, mesmo com calor sob
 });
 
 test('parada e algum nó saiu: calor de reorganização (padrão ou da config)', () => {
-  assert.equal(restartAlpha({ atRest: true, prevAlpha: 0.003, prevIds: ids('a', 'b'), nextIds: ids('b') }), DEFAULT_REFLOW_KICK);
+  assert.equal(restartAlpha({ atRest: true, prevAlpha: 0.003, prevIds: ids('a', 'b'), nextIds: ids('b') }), DEFAULT_CONFIG.live.reflowKick);
   assert.equal(restartAlpha({ atRest: true, prevAlpha: 0.003, prevIds: ids('a', 'b'), nextIds: ids('b'), reflowKick: 0.3 }), 0.3);
 });

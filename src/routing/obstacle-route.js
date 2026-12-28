@@ -19,7 +19,8 @@
 //   orthogonal → axis-aligned (A* output already is)
 //   curved     → becomes `kind:'spline'`; renderer threads the polyline.
 
-import { LINE, NODE_GAP } from '../dsl/text-metrics.js';
+import { LINE } from '../dsl/text-metrics.js';
+import { DEFAULT_CONFIG } from '../dsl/config.js';
 import { simplifyStairsAndExcursions } from './anchor-utils.js';
 
 // Sub-pixel A* turn penalty — see search().
@@ -28,6 +29,7 @@ const TURN_PENALTY = 0.5;
 // que o motor deixa entre dois nós encostados na folga.
 const CLEARANCES = [1, 0.95, 0.5, 0.2, 0.05];
 // Trecho reto na ponta, antes da primeira dobra: a seta e um pouco de linha.
+const NODE_GAP = DEFAULT_CONFIG.collision.nodePad;
 const STUB = 0.75 * NODE_GAP;
 // O texto de outra aresta também é contornado, com menos folga que um nó.
 const TEXT_PAD = 0.25;

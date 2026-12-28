@@ -40,7 +40,7 @@ Ao explorar o conserto, em 2026-12-26 e 27, o autor separou duas coisas que hoje
   Numa configuração já salva, as chaves antigas avisam e são ignoradas, e as que faltam são completadas.
 - **Exemplos:** todos mudam de desenho. O que usa `end: { angle: 30 }` continua válido.
 - **Bancada:** ela mede as arestas em `straight`, então os números de cruzamento e de aresta sobre nó mudam. Mede-se antes e depois.
-- **Testes:** são reescritos `tests/routing/endpoints.test.js`, `tests/routing/routers/`, `tests/routing/obstacle-route.test.js`, `tests/routing/loops.test.js`, `tests/dsl/config.test.js`, `tests/controls/config-schema.test.js`, `tests/store.test.js`, `e2e/10-structured-config.spec.js` e `e2e/30-endpoints.spec.js`. Os que escolhem o estilo pelo nome `orthogonal` são ajustados.
+- **Testes:** são reescritos `tests/routing/endpoints.test.js`, `tests/routing/routers/`, `tests/routing/obstacle-route.test.js`, `tests/routing/loops.test.js`, `tests/dsl/config.test.js`, `tests/dsl/config-schema.test.js`, `tests/store.test.js`, `e2e/10-structured-config.spec.js` e `e2e/30-endpoints.spec.js`. Os que escolhem o estilo pelo nome `orthogonal` são ajustados.
 - **Comportamento visível:** quase toda aresta muda de lugar, e os cantos passam a ser arredondados. No painel da Config, some o `+ chave`, e o × vira «voltar ao padrão».
 
 ## Origem
@@ -82,9 +82,6 @@ Vem depois de `legivel-primeiro`, que muda o espaço entre os nós. Tira do `con
 
 ## Aprovação
 
-Em parte.
-
 - 2026-12-26, autor: «Desfaça a regra incorreta que diz **«quina não recebe ponta»**». Vale para a tarefa 1.1, feita em `e1b3523`.
-- 2026-12-27, autor: «piecewise é o straight com raio, pode escrever o change». Autoriza escrever este change, não implementá-lo.
-
-Pendente: o sim sobre «O que quebra» e os itens «a confirmar».
+- 2026-12-27, autor: «piecewise é o straight com raio, pode escrever o change».
+- 2026-12-28, autor: «sim, pode implementar o pontas-legiveis com os cinco pontos». Os cinco pontos: desvio do `straight` em qualquer ângulo já neste change; laço com as mesmas regras de ponta; dos parâmetros escondidos, só `textGap` na config; padrões de polígono e círculo, com o 0 grau no topo; `stub: 2 * arrow` e `spacing: 1.5 * arrow`. Com isso, os itens «a confirmar» deste change ficam aceitos.

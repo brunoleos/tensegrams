@@ -396,7 +396,7 @@ textarea#config-editor.editor-input::selection {
 .cfg-chip:hover  { border-color: var(--accent); color: var(--accent); }
 .cfg-chip:focus  { outline: 2px solid var(--accent); outline-offset: 1px; }
 .cfg-chip-readonly { cursor: default; opacity: .6; }
-.cfg-chip-boolean, .cfg-chip-tribool, .cfg-chip-boolean-forbid {
+.cfg-chip-boolean {
   font-weight: 600;
 }
 .cfg-remove {
@@ -408,44 +408,9 @@ textarea#config-editor.editor-input::selection {
   padding: 0 2px;
   margin-left: 2px;
   cursor: pointer;
-  opacity: 0;
-  transition: opacity .15s;
+  opacity: .7;
 }
-.cfg-pre .cfg-remove:hover { color: #e25e5e; }
-.config-form:hover .cfg-remove { opacity: .6; }
-.config-form:hover .cfg-remove:hover { opacity: 1; }
-
-.cfg-adders {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  padding-top: 12px;
-  margin-top: 12px;
-  border-top: 1px solid var(--border);
-}
-.cfg-add {
-  background: var(--panel-soft);
-  border: 1px dashed var(--border);
-  color: var(--muted);
-  padding: 4px 8px;
-  border-radius: 4px;
-  font: inherit;
-  font-size: 11px;
-  cursor: pointer;
-}
-.cfg-add:hover { color: var(--accent); border-color: var(--accent); }
-.cfg-add-row {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin: 2px 0;
-}
-.cfg-add-inline {
-  padding: 1px 8px;
-  font-size: 11px;
-  opacity: .75;
-}
-.cfg-add-inline:hover { opacity: 1; }
+.cfg-remove:hover { color: var(--accent); opacity: 1; }
 
 /* Popover editor */
 .cfg-popover {

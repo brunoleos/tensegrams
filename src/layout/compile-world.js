@@ -43,53 +43,29 @@ import { zoneRef } from '../dsl/regions-ir.js';
 import { createSeparation } from './separation.js';
 import { findConflicts } from './conflicts.js';
 import { textsOf, createTextBetween, createTextOnLoop } from './edge-texts.js';
-import { LINE, NODE_GAP, CONTAINER_PADDING } from '../dsl/text-metrics.js';
+import { LINE, CONTAINER_PADDING } from '../dsl/text-metrics.js';
+import { DEFAULT_CONFIG } from '../dsl/config.js';
 
+// Os parâmetros da config vêm dela (dsl/config-default.js, com os motivos dos
+// valores). Estes são constantes do motor: mexer neles só o desestabiliza. A
+// bancada pode trocá-los direto em `opts.live`; a config do usuário, não.
 const DEFAULTS = {
-  // Atrator central = região interna: ponto no CENTRO DA CENA (média dos
-  // corpos no início da sessão, não a origem do mundo: P7) que atrai todo
-  // corpo, no perfil
-  // linear limitado (spec regioes). `center` é a inclinação
-  // (força por unidade de distância) dentro do alcance `centerReach`; além
-  // dele, satura em center·centerReach. Com 37,5 linhas a cena de 100 nós
-  // ficava frouxa: inserir um nó deslocava a cena 10 linhas em vez de 2
-  // (bancada, syn:100, addNode); com 125 linhas, não.
-  center: 0.012,
-  centerReach: 125 * LINE,
-  damping: 0.82,
-  // Contato P puro (ADR-0011): f = Kp·pen. O termo integral (Ki 0,04) mantinha
-  // ciclo-limite e dobrava o tempo de assentamento; saiu do motor. Kp 0,9 com
-  // 2 sub-passos recupera a folga que o integral fechava (penetração padded
-  // máxima média de 0,7 px, contra 0,16 com Ki) e assenta limpo; Kp 0,9 com 1
-  // sub-passo vibra. Medição: bench/layout, ex:+syn:30+syn:100 × 5 seeds (R04).
-  collisionK: 0.9,        // Kp do contato de colisão
-  collisionPadding: NODE_GAP,
-  // A folga do texto de aresta, em fração da do nó: a do nó já guarda o lugar da
-  // seta, e o texto só precisa não encostar nos outros.
-  textGap: 0.25,
-  alphaDecay: 0.012,
-  alphaMin: 0.003,
-  alphaKick: 0.5,   // reaquecimento de drag/release
-  // Alpha mínimo de um warm restart (edição da DSL). 0,01: com a semente por
-  // stress, 0,05 deslocava o syn:100 em até 35 px ao reabrir a mesma cena
-  // (forças que escalam com alpha mudam o equilíbrio); 0,01 → 5,7 px, sem
-  // mudar cruzamentos nem sobreposição (bancada, 3 seeds).
-  warmKick: 0.01,
+  ...DEFAULT_CONFIG.live,
+  collisionPadding: DEFAULT_CONFIG.collision.nodePad,
+  // O atrator central é uma região interna: um ponto no CENTRO DA CENA (média
+  // dos corpos no início da sessão, não a origem do mundo: P7) que atrai todo
+  // corpo, no perfil linear limitado (spec regioes).
   substeps: 2,
   // Repouso cinético (R04): 'end' quando nenhum corpo móvel anda mais que
-  // restSpeed px/tick por restTicks ticks seguidos. Alpha vira só teto.
+  // restSpeed por passo por restTicks passos seguidos. Alpha vira só teto.
   // restSpeed 0 desliga o critério (só o cronograma de alpha termina).
   restSpeed: 0.1,
   restTicks: 20,
-  // Limite de velocidade por eixo (px/tick). null = 8 com a mola de
-  // conectividade, 32 sem (o mesmo 32 do v1). Sem limite o pico chegava a
-  // 368 px/tick com nós empilhados.
+  // Limite de velocidade por eixo, por passo. null = 8 com a mola de
+  // conectividade, 32 sem. Sem limite o pico chegava a 368 com nós empilhados.
   velocityCap: null,
-  interactionMode: 'frozen',
-  // Mola de conectividade (#opt-in, Fase 3): arestas puxam seus endpoints.
-  // Default OFF preserva o modelo atrator-central. Knobs de baixo nível
-  // (ADR-0007) na config; chaves desconhecidas são forward-compat.
-  seed: 'stress',   // semente de cold start: 'stress' | 'circle'
+  seed: 'stress',   // partida a frio: 'stress' | 'circle'
+  // Mola de conectividade: arestas puxam as suas pontas. Experimento da bancada.
   connectivitySpring: false,
   edgeSpring: 0.05,
   edgeRestLength: 120,

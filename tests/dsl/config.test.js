@@ -1,90 +1,125 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
+import { parseDocument } from 'yaml';
 import { LINE } from '../../src/dsl/text-metrics.js';
-import { parseConfig, CONFIG_PLACEHOLDER } from '../../src/dsl/config.js';
+import { CONFIG_TEXT } from '../../src/dsl/config-default.js';
+import { parseConfig, completeConfig, editConfig, readRaw, DEFAULT_CONFIG, DEFAULT_RAW } from '../../src/dsl/config.js';
 
-describe('parseConfig', () => {
-  test('empty input returns empty options', () => {
-    const r = parseConfig('');
-    assert.deepEqual(r.options, {});
-    assert.deepEqual(r.errors, []);
+const has = (r, re) => assert.ok(r.warnings.some((w) => re.test(w.msg)), JSON.stringify(r.warnings));
+
+describe('parseConfig: os valores em uso', () => {
+  test('texto vazio vale os padrões', () => {
+    for (const t of ['', '   \n  \t ', undefined]) assert.deepEqual(parseConfig(t), { options: DEFAULT_CONFIG, errors: [], warnings: [] });
   });
 
-  test('whitespace-only input returns empty options', () => {
-    const r = parseConfig('   \n  \t ');
-    assert.deepEqual(r.options, {});
+  test('o texto dos padrões não tem erro nem aviso, e dá os padrões', () => {
+    assert.deepEqual(parseConfig(CONFIG_TEXT), { options: DEFAULT_CONFIG, errors: [], warnings: [] });
+    assert.equal(DEFAULT_CONFIG.collision.nodePad, 1.5 * LINE);
   });
 
-  test('parses valid YAML mapping', () => {
-    const r = parseConfig(`live:\n  damping: 0.5\n  collision: false\n`);
-    assert.deepEqual(r.options, { live: { damping: 0.5, collision: false } });
-    assert.deepEqual(r.errors, []);
+  test('o que o usuário escreve troca só aquela chave', () => {
+    const r = parseConfig('live:\n  damping: 0.5\n  collision: false\n');
+    assert.deepEqual(r.options, { ...DEFAULT_CONFIG, live: { ...DEFAULT_CONFIG.live, damping: 0.5, collision: false } });
+    assert.equal(DEFAULT_CONFIG.live.damping, DEFAULT_RAW.live.damping, 'os padrões não mudam junto');
   });
 
-  test('reports YAML syntax error', () => {
-    const r = parseConfig('a: [unclosed');
-    assert.equal(r.options.a, undefined);
-    assert.ok(r.errors.length >= 1);
-    assert.match(r.errors[0].msg, /config inválido/);
+  test('YAML quebrado ou que não é mapa: erro, e valem os padrões', () => {
+    for (const [t, re] of [['a: [unclosed', /config inválido/], ['- 1\n- 2\n', /mapa YAML/], ['null', /mapa YAML/], ['42', /mapa YAML/]]) {
+      const r = parseConfig(t);
+      assert.match(r.errors[0].msg, re);
+      assert.deepEqual(r.options, DEFAULT_CONFIG);
+    }
   });
 
-  test('rejects sequences at the top level', () => {
-    const r = parseConfig('- 1\n- 2\n');
-    assert.ok(r.errors.some(e => /mapa YAML/.test(e.msg)));
+  test('chave que o app não lê avisa e é ignorada; o resto vale', () => {
+    const r = parseConfig('future:\n  x: 1\nlive:\n  dampng: 0.4\n  center: 0.02\n  substeps: 9\n');
+    has(r, /future não existe/);
+    has(r, /live\.dampng não existe \(você quis dizer "damping"\?\)/);
+    has(r, /live\.substeps não existe/);
+    assert.equal(r.warnings.length, 3);
+    assert.deepEqual(r.options, { ...DEFAULT_CONFIG, live: { ...DEFAULT_CONFIG.live, center: 0.02 } });
   });
 
-  test('rejects null', () => {
-    const r = parseConfig('null');
-    assert.ok(r.errors.length >= 1);
+  test('valor de tipo errado ou fora dos limites avisa, e vale o padrão', () => {
+    const r = parseConfig('live: { damping: 3, collision: talvez, interactionMode: gelado, center: "0,9" }\ncollision: 4\n');
+    has(r, /live\.damping: "3" não vale \(número de 0 a 1\)/);
+    has(r, /live\.collision: "talvez" não vale/);
+    has(r, /live\.interactionMode: "gelado" não vale \(frozen \| flow\)/);
+    has(r, /live\.center: "0,9" não vale/);
+    has(r, /collision deve ser um mapa/);
+    assert.deepEqual(r.options, DEFAULT_CONFIG);
   });
 
-  test('rejects scalar primitives', () => {
-    const r = parseConfig('42');
-    assert.ok(r.errors.length >= 1);
+  test('chave sem valor vale o padrão, sem aviso', () => {
+    assert.deepEqual(parseConfig('live:\n  damping:\ncollision:\n'), { options: DEFAULT_CONFIG, errors: [], warnings: [] });
   });
+});
 
-  test('keeps unknown keys (forward-compat)', () => {
-    const r = parseConfig(`future:\n  x: 1\n`);
-    assert.deepEqual(r.options, { future: { x: 1 } });
-  });
-
-  test('placeholder snippet is itself valid YAML', () => {
-    const r = parseConfig(CONFIG_PLACEHOLDER);
-    assert.deepEqual(r.errors, []);
-    assert.ok(r.options.live);
-    assert.equal(typeof r.options.live.damping, 'number');
-  });
-
-  test('comprimentos em line viram número; o resto fica como veio', () => {
-    const r = parseConfig(`collision:\n  nodePad: 1.25 * line\n  weight: 0.3\nrouter:\n  cornerRadius: 0\nlive:\n  centerReach: 100 * line\n`);
-    assert.deepEqual(r.errors, []);
+describe('comprimentos (P8)', () => {
+  test('em line viram número', () => {
+    const r = parseConfig('collision:\n  nodePad: 1.25 * line\nlive:\n  centerReach: 100 * line\n');
     assert.deepEqual(r.warnings, []);
-    assert.deepEqual(r.options.collision, { nodePad: 1.25 * LINE, weight: 0.3 });
-    assert.equal(r.options.router.cornerRadius, 0);
+    assert.equal(r.options.collision.nodePad, 1.25 * LINE);
     assert.equal(r.options.live.centerReach, 100 * LINE);
   });
 
-  test('comprimento com número solto é pixel (P8): aviso, e vale o padrão', () => {
-    const r = parseConfig(`collision:\n  nodePad: 20\n  weight: 0.3\nrouter:\n  cornerRadius: 2 * line + 3\nlive:\n  centerReach: a.width\n`); // p8: de propósito
-    assert.deepEqual(r.options.collision, { weight: 0.3 });
-    assert.ok(!('cornerRadius' in r.options.router));
-    assert.ok(!('centerReach' in r.options.live));
-    assert.ok(r.warnings.some((e) => /collision\.nodePad: comprimento sem referência/.test(e.msg)));
-    assert.ok(r.warnings.some((e) => /router\.cornerRadius: .*mistura comprimento com número solto/.test(e.msg)));
-    assert.ok(r.warnings.some((e) => /live\.centerReach: "a\.width" não existe na config/.test(e.msg)));
+  test('número solto é pixel: aviso, e vale o padrão', () => {
+    const r = parseConfig('collision:\n  nodePad: 20\nlive:\n  centerReach: 2 * line + 3\n'); // p8: de propósito
+    has(r, /collision\.nodePad: comprimento sem referência/);
+    has(r, /live\.centerReach: .*mistura comprimento com número solto/);
+    assert.deepEqual(r.options, DEFAULT_CONFIG);
   });
 
-  test('a config só conhece line: outra referência avisa e vale o padrão', () => {
-    const r = parseConfig(`collision:\n  nodePad: 2 * col\n`);
-    assert.deepEqual(r.options.collision, {});
-    assert.ok(r.warnings.some((e) => /collision\.nodePad: "col" não existe na config \(só line\)/.test(e.msg)), JSON.stringify(r.warnings));
+  test('a config só conhece line: outra referência avisa', () => {
+    const r = parseConfig('collision:\n  nodePad: 2 * col\nlive:\n  centerReach: a.width\n');
+    has(r, /collision\.nodePad: "col" não existe na config \(só line\)/);
+    has(r, /live\.centerReach: "a\.width" não existe na config/);
   });
-  test('router.*.endpoints: valor inválido e chave desconhecida avisam e saem', () => {
-    const r = parseConfig('router:\n  endpoints: { angle: 120, collide: true, foo: 1 }\n  orthogonal:\n    endpoints: { mode: rigid, size: 2 }\n');
-    assert.ok(r.warnings.some((w) => /router\.endpoints\.angle: graus/.test(w.msg)), JSON.stringify(r.warnings));
-    assert.ok(r.warnings.some((w) => /router\.endpoints\.foo: chave desconhecida/.test(w.msg)));
-    assert.deepEqual(r.options.router.endpoints, { collide: true });
-    assert.deepEqual(r.options.router.orthogonal.endpoints, { mode: 'rigid', size: 2 });
-    assert.equal(r.warnings.length, 2);
+});
+
+describe('completeConfig: a config está sempre completa', () => {
+  test('sem texto, é o dos padrões, que a biblioteca escreve igual', () => {
+    assert.equal(completeConfig(''), CONFIG_TEXT);
+    assert.equal(parseDocument(CONFIG_TEXT).toString({ lineWidth: 0 }), CONFIG_TEXT);
+  });
+
+  test('completa: o que o usuário escreveu fica, com comentários e ordem', () => {
+    const t = completeConfig('# minha\nlive:\n  damping: 0.5 # devagar\n  center:\ncollision: { weight: 1 }\n');
+    assert.match(t, /^# minha\nlive:\n  damping: 0\.5 # devagar\n  center: 0\.012\n/);
+    assert.ok(t.indexOf('live:') < t.indexOf('\ncollision:'), t);
+    const r = parseConfig(t);
+    assert.deepEqual(r.warnings, []);
+    assert.deepEqual(r.options, { ...DEFAULT_CONFIG, live: { ...DEFAULT_CONFIG.live, damping: 0.5 }, collision: { ...DEFAULT_CONFIG.collision, weight: 1 } });
+    assert.equal(completeConfig(t), t, 'completar de novo não muda nada');
+  });
+
+  test('completa e do jeito do usuário: o texto não muda um caractere', () => {
+    const t = CONFIG_TEXT.replace('weight: 0.5', 'weight:    0.5   # alinhado à mão');
+    assert.equal(completeConfig(t), t);
+  });
+
+  test('chave que o app não lê fica no texto', () => {
+    assert.match(completeConfig('velha: 1\n'), /^velha: 1\n/);
+  });
+
+  test('YAML quebrado fica como está', () => {
+    for (const t of ['live: {', '- 1\n']) assert.equal(completeConfig(t), t);
+    assert.equal(readRaw('live: {'), null);
+  });
+});
+
+describe('editConfig: uma chave de cada vez', () => {
+  test('troca o valor e deixa o resto igual, com o comentário da linha', () => {
+    const t = editConfig(CONFIG_TEXT, ['collision', 'nodePad'], '2 * line');
+    assert.equal(t, CONFIG_TEXT.replace('nodePad: 1.5 * line', 'nodePad: 2 * line'));
+  });
+
+  test('undefined tira a chave, e o bloco que ficou vazio', () => {
+    const t = editConfig(`${CONFIG_TEXT}velho:\n  bloco:\n    x: 1\n`, ['velho', 'bloco', 'x'], undefined);
+    assert.equal(t, CONFIG_TEXT);
+  });
+
+  test('com o YAML quebrado, não mexe', () => {
+    assert.equal(editConfig('live: {', ['live', 'damping'], 0.5), 'live: {');
   });
 });

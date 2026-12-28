@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { parse as parseYaml } from 'yaml';
+import { CONFIG_TEXT } from '../src/dsl/config-default.js';
+import { SCHEMA } from '../src/dsl/config-schema.js';
 import { gotoFresh, setConfig } from './helpers.js';
 
 test.describe('structured config editor', () => {
@@ -22,113 +24,91 @@ test.describe('structured config editor', () => {
     await expect(page.locator('#config-form')).toBeVisible();
   });
 
-  test('clicking an inline "+ live" adds the section without raw editing', async ({ page }) => {
+  test('sem ter mudado nada, todas as chaves aparecem com o valor padrão', async ({ page }) => {
     await gotoFresh(page);
     await page.click('#tab-config');
-    const liveAdd = page.getByRole('button', { name: '+ live', exact: true });
-    await liveAdd.click();
-    // The form should now have a "live" key — go to text mode and check.
+    const text = await page.locator('#config-form').innerText();
+    for (const { path } of SCHEMA.filter((s) => !s.optional)) expect(text).toContain(`"${path.at(-1)}": `);
+    await expect(page.locator('.cfg-remove')).toHaveCount(0); // nada fora do padrão
     await page.click('#cfg-mode-text');
-    const txt = await page.locator('#config-editor').inputValue();
-    // YAML key indicator: `live:` at column 0 (top-level mapping).
-    expect(txt).toMatch(/(^|\n)live:/);
+    await expect(page.locator('#config-editor')).toHaveValue(CONFIG_TEXT);
   });
 
-  test('boolean field opens popover and applies the new value', async ({ page }) => {
+  test('sim ou não: o valor novo vai para o YAML, e os comentários ficam', async ({ page }) => {
     await gotoFresh(page);
-    // Pre-seed config with a live block so we have a boolean to click.
-    await setConfig(page, `live:\n  collision: true\n`);
-    await page.click('#cfg-mode-form');
-    // Find the chip showing "true" for live.collision.
-    const chip = page.locator('.cfg-chip-boolean', { hasText: 'true' }).first();
-    await expect(chip).toBeVisible();
-    await chip.click();
-    await expect(page.locator('.cfg-popover')).toBeVisible();
+    await page.click('#tab-config');
+    await key(page, 'avoidNodes').click();
     await page.locator('.cfg-popover .cfg-choice', { hasText: 'false' }).click();
     await page.locator('.cfg-popover button.primary').click();
     await expect(page.locator('.cfg-popover')).toHaveCount(0);
-    await expect(page.locator('.cfg-chip-boolean', { hasText: 'false' }).first()).toBeVisible();
+    await expect(key(page, 'avoidNodes')).toHaveText('false');
     await page.click('#cfg-mode-text');
-    const txt = await page.locator('#config-editor').inputValue();
-    expect(parseYaml(txt)).toMatchObject({ live: { collision: false } });
+    await expect(page.locator('#config-editor')).toHaveValue(CONFIG_TEXT.replace('avoidNodes: true', 'avoidNodes: false'));
   });
 
-  test('number editor enforces min/max via input type=number', async ({ page }) => {
+  test('número: o campo tem o mínimo e o máximo', async ({ page }) => {
     await gotoFresh(page);
-    await setConfig(page, `live:\n  damping: 0.82\n`);
-    await page.click('#cfg-mode-form');
-    const chip = page.locator('.cfg-chip-number', { hasText: '0.82' }).first();
-    await chip.click();
+    await page.click('#tab-config');
+    await key(page, 'damping').click();
     const inp = page.locator('.cfg-popover input[type="number"]');
-    await expect(inp).toBeVisible();
     await expect(inp).toHaveAttribute('min', '0');
     await expect(inp).toHaveAttribute('max', '1');
     await inp.fill('0.5');
     await page.locator('.cfg-popover button.primary').click();
     await page.click('#cfg-mode-text');
-    const txt = await page.locator('#config-editor').inputValue();
-    expect(parseYaml(txt)).toMatchObject({ live: { damping: 0.5 } });
+    expect(parseYaml(await page.locator('#config-editor').inputValue()).live.damping).toBe(0.5);
   });
 
   test('comprimento (P8): o editor é o coeficiente de line e grava "n * line"', async ({ page }) => {
     await gotoFresh(page);
     await setConfig(page, `collision:\n  nodePad: 0.75 * line\n`);
     await page.click('#cfg-mode-form');
-    await page.locator('.cfg-chip-length', { hasText: '0.75 * line' }).first().click();
+    await key(page, 'nodePad').click();
     const inp = page.locator('.cfg-popover .cfg-length input[type="number"]');
     await expect(inp).toHaveValue('0.75');
     await expect(page.locator('.cfg-popover .cfg-length')).toContainText('× line');
     await inp.fill('2');
     await page.locator('.cfg-popover button.primary').click();
     await page.click('#cfg-mode-text');
-    const txt = await page.locator('#config-editor').inputValue();
-    expect(parseYaml(txt).collision.nodePad).toBe('2 * line');
+    expect(parseYaml(await page.locator('#config-editor').inputValue()).collision.nodePad).toBe('2 * line');
   });
 
-  test('empty section shows "+ keyName" chips for every known child', async ({ page }) => {
+  test('× devolve a chave ao padrão, e ela continua na config', async ({ page }) => {
     await gotoFresh(page);
-    await setConfig(page, `collision: {}\n`);
+    await setConfig(page, `live:\n  damping: 0.5\n  collisionK: 0.3\n`);
     await page.click('#cfg-mode-form');
-    const labels = await page.locator('.cfg-add-inline').allTextContents();
-    for (const p of ['nodePad', 'avoidNodes', 'weight']) {
-      expect(labels, `missing "+ ${p}" chip`).toContain(`+ ${p}`);
-    }
-  });
-
-  test('clicking "+ keyName" adds the key with the schema default', async ({ page }) => {
-    await gotoFresh(page);
-    await setConfig(page, `collision: {}\n`);
-    await page.click('#cfg-mode-form');
-    await page.locator('.cfg-add-inline', { hasText: '+ nodePad' }).click();
+    await expect(page.locator('.cfg-remove')).toHaveCount(2);
+    await page.locator('.cfg-remove').first().click();
+    await expect(key(page, 'damping')).toHaveText('0.82');
+    await expect(page.locator('.cfg-remove')).toHaveCount(1);
     await page.click('#cfg-mode-text');
-    const txt = await page.locator('#config-editor').inputValue();
-    expect(parseYaml(txt).collision.nodePad).toBe('1.5 * line');
+    expect(parseYaml(await page.locator('#config-editor').inputValue()).live).toMatchObject({ damping: 0.82, collisionK: 0.3 });
   });
 
-  test('+ chip for intermediate object creates {} ready for further drilling', async ({ page }) => {
+  test('chave apagada no YAML: nada muda enquanto se digita; ao sair, volta com o padrão', async ({ page }) => {
     await gotoFresh(page);
-    // Start from an empty config: the root + chip row should show "live",
-    // "collision", etc.
-    await setConfig(page, '');
-    await page.click('#cfg-mode-form');
-    await page.getByRole('button', { name: '+ live', exact: true }).click();
-    // After clicking + live, the live block should appear AND its own + chips
-    // should now be visible.
-    await expect(page.getByRole('button', { name: '+ damping', exact: true })).toBeVisible();
+    const mine = '# minha\nlive:\n  damping: 0.5\n';
+    await setConfig(page, mine);
+    const ta = page.locator('#config-editor');
+    await expect(ta).toHaveValue(mine);
+    await ta.blur();
+    const text = await ta.inputValue();
+    expect(text.startsWith(mine)).toBe(true);
+    expect(parseYaml(text).collision.nodePad).toBe('1.5 * line');
   });
 
-  test('remove (×) button removes a key', async ({ page }) => {
+  test('com o YAML quebrado, o painel não mexe na config', async ({ page }) => {
     await gotoFresh(page);
-    await setConfig(page, `live:\n  damping: 0.82\n  collisionK: 0.3\n`);
+    await setConfig(page, 'live: { broken: [unclosed');
     await page.click('#cfg-mode-form');
-    const damping = page.locator('.cfg-chip-number', { hasText: '0.82' }).first();
-    await damping.hover();
-    const removeBtn = page.locator('.cfg-remove').first();
-    await removeBtn.click();
+    await expect(page.locator('#config-form')).toContainText('tem um erro');
+    await expect(page.locator('.cfg-chip')).toHaveCount(0);
     await page.click('#cfg-mode-text');
-    const txt = await page.locator('#config-editor').inputValue();
-    const parsed = parseYaml(txt);
-    expect(parsed.live.damping).toBeUndefined();
-    expect(parsed.live.collisionK).toBe(0.3);
+    await expect(page.locator('#config-editor')).toHaveValue('live: { broken: [unclosed');
   });
 });
+
+// O botão com o valor da chave `name` (o nome vem no texto logo antes dele).
+function key(page, name) {
+  return page.locator(`xpath=//*[@id="config-form"]//button[contains(@class,"cfg-chip")][preceding-sibling::text()[1][contains(., '"${name}": ')]]`);
+}

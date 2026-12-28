@@ -29,6 +29,6 @@ test.describe('persistence — full state round-trip', () => {
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'sepia');
     await expect(page.locator('#tab-config')).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('#editor')).toHaveValue(DSL);
-    await expect(page.locator('#config-editor')).toHaveValue(CFG);
+    expect((await page.locator('#config-editor').inputValue()).startsWith(CFG)).toBe(true);
   });
 });

@@ -24,7 +24,7 @@ Fonte: herdada, aceita em bloco pelo autor em 2026-12-24.
 #### Scenario: Acrescentar
 - **WHEN** o usuário toca em `+ chave`
 - **THEN** a chave entra com o valor padrão
-- Teste: `e2e/10-structured-config.spec.js`, `tests/controls/config-schema.test.js`
+- Teste: `e2e/10-structured-config.spec.js`, `tests/dsl/config-schema.test.js`
 
 #### Scenario: Remover
 - **WHEN** o usuário toca em ×

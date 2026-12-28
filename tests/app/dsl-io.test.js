@@ -3,6 +3,7 @@
 // stub the same browser globals as download.test.js (isolated per file).
 
 import { test, describe, beforeEach } from 'node:test';
+import { completeConfig } from '../../src/dsl/config.js';
 import assert from 'node:assert/strict';
 
 let anchor = null;
@@ -69,9 +70,11 @@ describe('applyImport', () => {
   });
   test('applies valid config to the store', () => {
     const s = fakeStore();
-    const r = applyImport(s, 'config', 'router:\n  padding: 9\n');
+    const r = applyImport(s, 'config', 'live:\n  damping: 0.5\n');
     assert.equal(r.applied, true);
-    assert.deepEqual(s.calls, [['config', 'router:\n  padding: 9\n']]);
+    assert.equal(s.calls.length, 1);
+    assert.match(s.calls[0][1], /^live:\n  damping: 0\.5\n/);
+    assert.equal(s.calls[0][1], completeConfig('live:\n  damping: 0.5\n'), 'o que falta entra com o padrão');
   });
   test('applies invalid content by default (errors surfaced, store still updated)', () => {
     const s = fakeStore();

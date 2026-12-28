@@ -28,8 +28,9 @@
 import { perimeter } from '../shapes/perimeter.js';
 import { touchOutline } from '../shapes/outline.js';
 import { simplifyCollinear } from './anchor-utils.js';
+import { DEFAULT_CONFIG } from '../dsl/config.js';
 
-export const ENDPOINT_DEFAULTS = { collide: true, angle: 0, size: 1, mode: 'stub' };
+export const ENDPOINT_DEFAULTS = { ...DEFAULT_CONFIG.router.endpoints, mode: 'stub' };
 // A ponta de seta mede 8 espessuras do traço (marker de 8 em strokeWidth).
 export const ARROW_PER_THICKNESS = 8;
 const DEFAULT_THICKNESS = 1.5;

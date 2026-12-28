@@ -1,135 +1,94 @@
-// Structured config editor.
+// O painel da configuração (spec configuracao): todas as chaves, cada uma com o
+// valor em uso num botão que abre um editor do tipo dela (número com limites,
+// sim ou não, lista). O × devolve a chave ao padrão.
 //
-// Renders the parsed config as pretty-printed JSON where every editable
-// LEAF is a clickable chip. Clicking opens a popover with a controlled
-// editor matching the schema entry (number input, toggle, dropdown,
-// …). The text view stays familiar — what changes is HOW you
-// edit values: no free-form typing of invalid JSON, no out-of-range
-// numbers, no typos in enum keys.
-//
-// Unknown paths (no schema entry) render as plain text — readable but
-// not interactive — so unknown future keys don't disappear.
+// O painel não guarda nem escreve o texto: avisa qual chave mudou, e quem chama
+// a troca no YAML, com os comentários no lugar (dsl/config.js, editConfig).
 
-import { stringify as stringifyYaml } from 'yaml';
-import { schemaAt, knownChildrenAt, defaultForChild, helpForChild } from './config-schema.js';
+import { schemaAt, knownChildrenAt } from '../dsl/config-schema.js';
+import { defaultAt } from '../dsl/config.js';
 
 const INDENT = '  ';
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
+// onChange(caminho, valor): `undefined` tira a chave (a opcional e a que o app
+// não conhece).
 export function createStructuredConfigEditor(root, { onChange }) {
   let current = {};
   let popover = null;
 
+  // `obj`: a config completa, como escrita; null se o YAML está quebrado.
   function setValue(obj) {
-    current = obj && typeof obj === 'object' ? clone(obj) : {};
+    current = obj;
     render();
-  }
-
-  function notify() {
-    // Emit YAML — same shape as the textarea, structured editor stays
-    // the source of truth for the parsed object form.
-    onChange(stringifyYaml(current, { lineWidth: 0 }));
   }
 
   function render() {
     root.innerHTML = '';
     const pre = document.createElement('div');
     pre.className = 'cfg-pre';
+    if (!current) {
+      pre.textContent = 'O YAML da config tem um erro. Conserte no modo YAML para editar aqui.';
+      root.appendChild(pre);
+      return;
+    }
     pre.setAttribute('role', 'tree');
-    renderNode(pre, current, [], 0, /* isRoot */ true);
+    renderNode(pre, current, [], 0);
     root.appendChild(pre);
   }
 
-  function renderNode(parent, value, path, indent, isRoot) {
-    if (value === null || typeof value !== 'object' || Array.isArray(value)) {
-      renderLeaf(parent, value, path);
+  function renderNode(parent, value, path, indent) {
+    const schema = schemaAt(path);
+    if (schema || value === null || typeof value !== 'object' || Array.isArray(value)) {
+      renderLeaf(parent, value, path, schema);
       return;
     }
     const keys = Object.keys(value);
-    parent.appendChild(text(isRoot ? '{' : '{'));
+    parent.appendChild(text('{'));
     parent.appendChild(br());
     keys.forEach((k, i) => {
+      const at = [...path, k];
       parent.appendChild(text(repeat(INDENT, indent + 1)));
       parent.appendChild(text(`"${k}": `));
-      renderNode(parent, value[k], [...path, k], indent + 1, false);
-      const isLast = i === keys.length - 1;
-      if (!isLast) parent.appendChild(text(','));
-      // Remove button per key (except for root layout-id keys we want stable).
-      parent.appendChild(removeBtn(path, k));
+      renderNode(parent, value[k], at, indent + 1);
+      if (i < keys.length - 1) parent.appendChild(text(','));
+      const back = backBtn(at, value[k]);
+      if (back) parent.appendChild(back);
       parent.appendChild(br());
     });
-
-    // Discoverability: list "+ keyName" chips for every schema-known child
-    // that ISN'T present yet. Without this, an empty `{}` left the user with
-    // no idea what could go inside (e.g. "what are the valid keys of
-    // collision?").
-    const missing = knownChildrenAt(path).filter(k => !(k in value));
-    if (missing.length) {
-      parent.appendChild(text(repeat(INDENT, indent + 1)));
-      const row = document.createElement('span');
-      row.className = 'cfg-add-row';
-      for (const k of missing) row.appendChild(addChildBtn(path, k));
-      parent.appendChild(row);
-      parent.appendChild(br());
-    }
-
     parent.appendChild(text(repeat(INDENT, indent) + '}'));
   }
 
-  function addChildBtn(parentPath, key) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'cfg-add cfg-add-inline';
-    b.textContent = `+ ${key}`;
-    b.title = helpForChild(parentPath, key);
-    b.addEventListener('click', () => {
-      setAtPath(current, [...parentPath, key], defaultForChild(parentPath, key));
-      notify();
-      render();
-    });
-    return b;
-  }
-
-  function renderLeaf(parent, value, path) {
-    const schema = lookupSchema(path);
+  function renderLeaf(parent, value, path, schema) {
     const chip = document.createElement('button');
     chip.type = 'button';
     chip.className = 'cfg-chip ' + (schema ? `cfg-chip-${schema.type}` : 'cfg-chip-readonly');
     chip.textContent = formatValue(value);
-    chip.title = schema ? schema.help : 'campo livre (sem esquema)';
-    if (schema) {
-      chip.addEventListener('click', (ev) => openPopover(ev.currentTarget, schema, value, (next) => {
-        setAtPath(current, path, next);
-        notify();
-        render();
-      }));
-    } else {
-      chip.disabled = true;
-    }
+    chip.title = schema ? schema.help : 'o app não lê esta chave';
+    if (schema) chip.addEventListener('click', (ev) => openPopover(ev.currentTarget, path, schema, value));
+    else chip.disabled = true;
     parent.appendChild(chip);
   }
 
-  function lookupSchema(path) {
-    return schemaAt(path);
-  }
-
-  function removeBtn(parentPath, key) {
+  // O ×: numa chave fora do padrão, volta a ele; na que o app não lê, a tira.
+  function backBtn(path, value) {
+    const known = schemaAt(path), standard = defaultAt(path);
+    if (known ? same(value, standard) : standard !== undefined || isBlock(path)) return null;
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'cfg-remove';
-    b.title = 'remover este campo';
+    b.title = standard === undefined ? 'tirar esta chave' : `voltar ao padrão (${formatValue(standard)})`;
     b.textContent = '×';
-    b.addEventListener('click', () => {
-      removeAtPath(current, [...parentPath, key]);
-      notify();
-      render();
-    });
+    b.addEventListener('click', () => onChange(path, standard));
     return b;
   }
 
   // ---------- popover editor ----------
 
-  function openPopover(anchor, schema, value, commit) {
+  function openPopover(anchor, path, schema, value) {
     closePopover();
+    const standard = defaultAt(path);
+    const commit = (next) => onChange(path, next);
     const pop = document.createElement('div');
     pop.className = 'cfg-popover';
     pop.setAttribute('role', 'dialog');
@@ -138,9 +97,9 @@ export function createStructuredConfigEditor(root, { onChange }) {
 
     let getValue;
     switch (schema.type) {
-      case 'number':    getValue = numberEditor(pop, schema, value); break;
-      case 'length':    getValue = lengthEditor(pop, schema, value); break;
-      case 'boolean':   getValue = boolEditor(pop, value, false);    break;
+      case 'number':    getValue = numberEditor(pop, schema, value, standard); break;
+      case 'length':    getValue = lengthEditor(pop, schema, value, standard); break;
+      case 'boolean':   getValue = boolEditor(pop, value); break;
       case 'enum':      getValue = enumEditor(pop, schema, value);   break;
       case 'text':      getValue = textEditor(pop, value);           break;
       default:          getValue = () => value;
@@ -151,7 +110,7 @@ export function createStructuredConfigEditor(root, { onChange }) {
     const ok = btn('aplicar', () => { commit(getValue()); closePopover(); });
     ok.classList.add('primary');
     const cancel = btn('cancelar', closePopover);
-    const reset = btn('default', () => { commit(schema.default); closePopover(); });
+    const reset = btn('padrão', () => { commit(standard); closePopover(); });
     actions.append(reset, cancel, ok);
     pop.appendChild(actions);
 
@@ -182,32 +141,31 @@ export function createStructuredConfigEditor(root, { onChange }) {
 
 // ---------- editor flavors ----------
 
-function numberEditor(pop, schema, value) {
+function numberEditor(pop, schema, value, standard) {
   const inp = document.createElement('input');
   inp.type = 'number';
   if (schema.min  != null) inp.min  = schema.min;
   if (schema.max  != null) inp.max  = schema.max;
   if (schema.step != null) inp.step = schema.step;
-  inp.value = value ?? schema.default ?? 0;
+  inp.value = value ?? standard ?? schema.min;
   pop.appendChild(inp);
   setTimeout(() => inp.focus(), 0);
   return () => {
     const n = Number(inp.value);
-    return Number.isFinite(n) ? n : schema.default;
+    return inp.value !== '' && Number.isFinite(n) ? n : value;
   };
 }
 
-// Comprimento (P8): edita o coeficiente de line e devolve `<c> * line`.
-// Um valor que não está nessa forma (uma conta escrita à mão) abre como
-// texto, para não ser reescrito sem querer.
-const LINE_RE = /^\s*(-?\d+(?:\.\d+)?|-?\.\d+)\s*\*\s*line\s*$/;
-export function lineCoefficient(value) {
+// Comprimento (P8): edita o coeficiente da referência (`line`) e devolve
+// `<c> * line`. Um valor que não está nessa forma (uma conta escrita à mão) abre
+// como texto, para não ser reescrito sem querer.
+export function coefficientOf(value, unit) {
   if (value === 0 || value === '0') return 0;
-  const m = LINE_RE.exec(String(value ?? ''));
-  return m ? Number(m[1]) : null;
+  const m = /^\s*(-?\d+(?:\.\d+)?|-?\.\d+)\s*\*\s*(\w+)\s*$/.exec(String(value ?? ''));
+  return m && m[2] === unit ? Number(m[1]) : null;
 }
-function lengthEditor(pop, schema, value) {
-  const c = lineCoefficient(value ?? schema.default);
+function lengthEditor(pop, schema, value, standard) {
+  const c = coefficientOf(value ?? standard, schema.unit);
   if (c === null) return textEditor(pop, value);
   const row = document.createElement('div');
   row.className = 'cfg-length';
@@ -217,12 +175,13 @@ function lengthEditor(pop, schema, value) {
   if (schema.max  != null) inp.max  = schema.max;
   if (schema.step != null) inp.step = schema.step;
   inp.value = c;
-  row.append(inp, document.createTextNode(' × line'));
+  row.append(inp, document.createTextNode(` × ${schema.unit}`));
   pop.appendChild(row);
   setTimeout(() => inp.focus(), 0);
   return () => {
     const n = Number(inp.value);
-    return Number.isFinite(n) ? `${n} * line` : schema.default;
+    if (inp.value === '' || !Number.isFinite(n)) return value;
+    return n === 0 ? 0 : `${n} * ${schema.unit}`;
   };
 }
 
@@ -288,46 +247,8 @@ function formatValue(v) {
   return String(v);
 }
 
-function setAtPath(obj, path, value) {
-  if (path.length === 0) return;
-  let cur = obj;
-  for (let i = 0; i < path.length - 1; i++) {
-    const k = path[i];
-    if (cur[k] === undefined || cur[k] === null || typeof cur[k] !== 'object') cur[k] = {};
-    cur = cur[k];
-  }
-  cur[path[path.length - 1]] = value;
-}
-
-function removeAtPath(obj, path) {
-  if (path.length === 0) return;
-  let cur = obj;
-  for (let i = 0; i < path.length - 1; i++) {
-    cur = cur?.[path[i]];
-    if (cur === undefined) return;
-  }
-  delete cur[path[path.length - 1]];
-  // Clean up now-empty parent objects.
-  for (let i = path.length - 1; i > 0; i--) {
-    let parent = obj;
-    for (let j = 0; j < i - 1; j++) parent = parent[path[j]];
-    const k = path[i - 1];
-    if (parent[k] && typeof parent[k] === 'object' && !Array.isArray(parent[k])
-        && Object.keys(parent[k]).length === 0) {
-      delete parent[k];
-    } else {
-      break;
-    }
-  }
-}
-
-function clone(o) {
-  if (o == null || typeof o !== 'object') return o;
-  if (Array.isArray(o)) return o.map(clone);
-  const out = {};
-  for (const k of Object.keys(o)) out[k] = clone(o[k]);
-  return out;
-}
+// Um bloco que o app conhece (tem chaves dele lá dentro).
+const isBlock = (path) => knownChildrenAt(path).length > 0;
 
 function text(s) { const t = document.createTextNode(s); return t; }
 function br()    { const e = document.createElement('br'); return e; }

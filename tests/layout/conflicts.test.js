@@ -6,8 +6,11 @@ import { buildIR } from '../../src/dsl/ir.js';
 import { startLayoutV2 } from '../../src/layout/compile-world.js';
 import { startNested } from '../../src/layout/nested.js';
 import { conflictMessage } from '../../src/layout/conflicts.js';
-import { LINE, NODE_GAP } from '../../src/dsl/text-metrics.js';
+import { LINE } from '../../src/dsl/text-metrics.js';
+import { DEFAULT_CONFIG } from '../../src/dsl/config.js';
 import { pinnedIR, startPinned } from '../_util/session-pins.js';
+
+const NODE_GAP = DEFAULT_CONFIG.collision.nodePad;
 
 const settle = (s) => {
   let ended = false;

@@ -13,7 +13,7 @@ const FAR_EDGE_LABEL = 0.4;    // abaixo disso na tela (zoom × escala), o texto
 // desvio); 0 = canto vivo.
 // `opts.labels`: a caixa do texto de cada aresta, posta pelo motor.
 export function renderEdges(group, ir, routedEdges, opts = {}) {
-  const cornerRadius = Math.max(0, Number(opts.cornerRadius) || 0);
+  const cornerRadius = opts.cornerRadius;
   // Escala do subdiagrama em que cada aresta vive (spec containers) e zoom da câmera.
   const scaleOf = typeof opts.scaleOf === 'function' ? opts.scaleOf : null;
   const zoom = Number.isFinite(opts.zoom) ? opts.zoom : 1;
@@ -162,7 +162,7 @@ function sizeMask(mask, fill, points) {
   fill.setAttribute('height', h);
 }
 
-function edgeD(re, cornerRadius = 0) {
+function edgeD(re, cornerRadius) {
   const p = re.points;
   // Classic Bezier from the curved router: [start, c1, c2, end].
   if (re.kind === 'curve' && p.length === 4) {

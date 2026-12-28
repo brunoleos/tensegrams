@@ -1,4 +1,6 @@
 import { test, describe, beforeEach } from 'node:test';
+import { CONFIG_TEXT } from '../src/dsl/config-default.js';
+import { parseConfig, DEFAULT_CONFIG } from '../src/dsl/config.js';
 import assert from 'node:assert/strict';
 import { installLocalStorage } from './dom-mock.js';
 
@@ -176,6 +178,15 @@ describe('store — persistence', () => {
     assert.equal(s.state.layoutId, undefined);
     assert.equal(s.state.dsl, 'a: A');
     assert.equal(s.state.routerId, 'curved');
+  });
+
+  test('a config nasce completa, e a salva pela metade é completada (spec configuracao)', () => {
+    assert.equal(createStore().state.config, CONFIG_TEXT);
+    localStorage.setItem('tensegrams:dsl-v2', JSON.stringify({ dsl: 'a: A', config: 'live:\n  damping: 0.5\n' }));
+    const s = createStore();
+    assert.equal(s.state.dsl, 'a: A');
+    assert.match(s.state.config, /^live:\n  damping: 0\.5\n/);
+    assert.deepEqual(parseConfig(s.state.config).options, { ...DEFAULT_CONFIG, live: { ...DEFAULT_CONFIG.live, damping: 0.5 } });
   });
 
   test('survives malformed storage', () => {

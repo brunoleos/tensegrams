@@ -1,3 +1,5 @@
+import { DEFAULT_CONFIG } from '../dsl/config.js';
+
 // Temperatura (alpha) do reinício do motor depois de uma edição, de um filtro
 // de camadas ou de um colapso (spec posicionamento).
 //
@@ -10,9 +12,7 @@
 //   para por repouso cinético é acidental (0,003 ou 0,2, conforme como
 //   parou) e, herdado, fazia uma edição reacender o atrator central e
 //   empurrar a cena (o db andava 61 px ao acrescentar um nó isolado).
-export const DEFAULT_REFLOW_KICK = 0.1;
-
-export function restartAlpha({ atRest, prevAlpha = 0, prevIds, nextIds, reflowKick = DEFAULT_REFLOW_KICK }) {
+export function restartAlpha({ atRest, prevAlpha = 0, prevIds, nextIds, reflowKick = DEFAULT_CONFIG.live.reflowKick }) {
   if (!atRest) return prevAlpha;
   for (const id of prevIds) if (!nextIds.has(id)) return reflowKick;
   return 0;

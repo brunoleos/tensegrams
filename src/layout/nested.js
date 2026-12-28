@@ -30,7 +30,7 @@
 
 import { startLayoutV2 } from './compile-world.js';
 import { CONTAINER_HEADER, CONTAINER_PADDING, containerTitleSize, edgeTextSize } from '../dsl/text-metrics.js';
-import { DEFAULT_REFLOW_KICK } from './restart-alpha.js';
+import { DEFAULT_CONFIG } from '../dsl/config.js';
 
 export const HEADER = CONTAINER_HEADER; // altura do cabeçalho do container (unidades do nível dele)
 export const DEFAULT_PADDING = CONTAINER_PADDING;
@@ -219,7 +219,7 @@ export function startNested(ir, opts = {}) {
       const moved = Math.max(Math.abs(width - r.width), Math.abs(height - r.height), Math.abs(cx - at.cx), Math.abs(cy - at.cy));
       if (moved > (first ? SAME / 100 : SAME)) {
         // o centro da caixa anda com o do conteúdo: quem está dentro não pula
-        subs.get(up).update({ resize: [{ id: key, width, height, dx: first ? 0 : (cx - at.cx) * f, dy: first ? 0 : (cy - at.cy) * f }], heat: first && cold.has(up) ? 1 : DEFAULT_REFLOW_KICK });
+        subs.get(up).update({ resize: [{ id: key, width, height, dx: first ? 0 : (cx - at.cx) * f, dy: first ? 0 : (cy - at.cy) * f }], heat: first && cold.has(up) ? 1 : cfg.reflowKick ?? DEFAULT_CONFIG.live.reflowKick });
         at.cx = cx; at.cy = cy;
       } else if (first && cold.has(up)) subs.get(up).update({ resize: [], heat: 1 });
     }

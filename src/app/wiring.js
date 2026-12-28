@@ -110,7 +110,7 @@ export function createWiring(deps) {
         applyImport(store, kind, text); // persists + emits → pipeline rerenders
         // store→textarea isn't auto-wired (the editor is normally the
         // source), so push the imported text into the visible editor too.
-        if (kind === 'config') configEditor.setValue(text);
+        if (kind === 'config') configEditor.setValue(store.state.config);
         else editor.setValue(text);
         dom.importFile.value = ''; // allow re-importing the same file
       });

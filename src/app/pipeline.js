@@ -6,10 +6,9 @@
 // exposed via `pipeline.state` getter (read-only snapshot of refs).
 // Mutation happens through `rerender()` and `paint()`.
 
-import { parse as parseYaml } from 'yaml';
 import { parse } from '../dsl/parser.js';
 import { buildIR } from '../dsl/ir.js';
-import { parseConfig, CONFIG_PLACEHOLDER } from '../dsl/config.js';
+import { parseConfig, readRaw } from '../dsl/config.js';
 import { getLayoutAdapter } from '../layout/registry.js';
 import { getRouter } from '../routing/registry.js';
 import { buildCollisionResolver } from '../layout/collision.js';
@@ -30,7 +29,7 @@ export function createPipeline(deps) {
     store, viewport, renderer,
     structuredConfig,
     layerControl, drillControl,
-    errorsEl, breadcrumbEl, configEditorEl,
+    errorsEl, breadcrumbEl,
   } = deps;
 
   // Engine state. Updated by `rerender()`; read by gestures via the
@@ -49,16 +48,9 @@ export function createPipeline(deps) {
   let lastGraphSig = '';
   let lastSelected = null;
 
-  function refreshConfigPlaceholder() {
-    configEditorEl.setAttribute('placeholder', CONFIG_PLACEHOLDER);
-  }
-
+  // null com o YAML quebrado: o painel pede para consertá-lo no texto.
   function refreshStructuredConfig() {
-    let parsed = {};
-    try { parsed = parseYaml(store.state.config || '', { schema: 'core' }) || {}; }
-    catch { /* config still being typed */ }
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) parsed = {};
-    structuredConfig.setValue(parsed);
+    structuredConfig.setValue(readRaw(store.state.config));
   }
 
   // Erros e avisos da descrição e da config da última leitura; os avisos de
@@ -138,7 +130,6 @@ export function createPipeline(deps) {
       queueMicrotask(() => store.setSelected(null));
     }
 
-    refreshConfigPlaceholder();
     createBreadcrumb(breadcrumbEl, fullIR, focused, (id) => {
       store.setFocusedContainer(id);
     });
@@ -169,7 +160,7 @@ export function createPipeline(deps) {
         prevAlpha: currentSession.alpha ?? 0,
         prevIds: seedPositions.keys(),
         nextIds: new Set(ir.nodes.map((n) => n.id)),
-        reflowKick: configResult.options?.live?.reflowKick,
+        reflowKick: configResult.options.live.reflowKick,
       });
       // Nós que o usuário fixou ao soltar continuam fixos depois da edição.
       if (currentSession.userPins && currentSession.userPins.size) userPins = currentSession.userPins;
@@ -206,8 +197,8 @@ export function createPipeline(deps) {
     // Collision resolver + ancestry — computed once per session, reused
     // on every tick by obstacle routing and anchor-clipping.
     const collisionResolver = buildCollisionResolver(ir, {
-      avoidAllNodes: mergedOpts.collision?.avoidNodes !== false,
-      defaultWeight: Number.isFinite(mergedOpts.collision?.weight) ? mergedOpts.collision.weight : undefined,
+      avoidAllNodes: mergedOpts.collision.avoidNodes,
+      defaultWeight: mergedOpts.collision.weight,
     });
 
     // Sinal de convergência para testes e ferramentas: `running` enquanto o
@@ -317,7 +308,6 @@ export function createPipeline(deps) {
   return {
     rerender,
     paint,
-    refreshConfigPlaceholder,
     refreshStructuredConfig,
     bindStoreSubscriber,
     // Read-only snapshot of the engine refs. Returns a NEW object on

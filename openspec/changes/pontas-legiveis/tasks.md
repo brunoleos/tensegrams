@@ -6,10 +6,10 @@
 
 ## 2. Config completa
 
-- [ ] 2.1 Pôr todos os padrões num texto só, lido pelo motor, pelo painel e pelo app novo, com um teste que falha se algum padrão existir fora dele
-- [ ] 2.2 Completar a chave que falta ao abrir, importar e sair do editor, com teste de que comentários e ordem ficam
-- [ ] 2.3 Avisar chave desconhecida e valor inválido, e tirar da config os parâmetros que viram constante; ajustar a bancada
-- [ ] 2.4 Trocar `+ chave` e × por «voltar ao padrão» no painel e reescrever `e2e/10-structured-config.spec.js`
+- [x] 2.1 Pôr todos os padrões num texto só, lido pelo motor, pelo painel e pelo app novo, com um teste que falha se algum padrão existir fora dele
+- [x] 2.2 Completar a chave que falta ao abrir, importar e sair do editor, com teste de que comentários e ordem ficam
+- [x] 2.3 Avisar chave desconhecida e valor inválido, e tirar da config os parâmetros que viram constante; ajustar a bancada
+- [x] 2.4 Trocar `+ chave` e × por «voltar ao padrão» no painel e reescrever `e2e/10-structured-config.spec.js`
 
 ## 3. Pontos de contato
 

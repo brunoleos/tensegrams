@@ -1,4 +1,5 @@
-import { LINE, NODE_MIN, NODE_GAP } from '../../../src/dsl/text-metrics.js';
+import { LINE, NODE_MIN } from '../../../src/dsl/text-metrics.js';
+import { DEFAULT_CONFIG } from '../../../src/dsl/config.js';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { adapter } from '../../../src/layout/adapters/live/index.js';
@@ -6,6 +7,8 @@ import { buildIR } from '../../../src/dsl/ir.js';
 import { parse } from '../../../src/dsl/parser.js';
 import { applyCollapseFilter } from '../../../src/layout/collapse-filter.js';
 import { pinnedIR, startPinned } from '../../_util/session-pins.js';
+
+const NODE_GAP = DEFAULT_CONFIG.collision.nodePad;
 
 // In Node (no requestAnimationFrame), the live adapter does NOT auto-tick.
 // Consumer drives it manually via session.tick() — that's what we exercise here.

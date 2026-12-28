@@ -1,29 +1,26 @@
-// Parse + validate the YAML config blob.
-// Returns { options, errors, warnings } where `options` is safe to merge
-// into adapter/router opts, `errors` says the text could not be read, and
-// `warnings` lists keys that were dropped (the UI surfaces both).
+// A configuração (spec configuracao): lida, conferida e sempre completa.
 //
-// Schema (all keys optional, unknown keys preserved verbatim so future
-// adapters can read them without a parser change):
+//   parseConfig(texto)    → { options, errors, warnings }: os valores em uso,
+//                           com o padrão no lugar do que falta ou não vale
+//   completeConfig(texto) → o texto com as chaves que faltam
+//   editConfig(texto, caminho, valor) → o texto com uma chave trocada
 //
-//   live:      { ...knobs do motor físico }
-//   collision: { nodePad: <comprimento>, avoidNodes: <bool>, weight: <0..1> }
-//   router:    { ...router knobs }
+// Os padrões vêm do texto de config-default.js; os tipos e limites, de
+// config-schema.js. Uma chave que o app não lê avisa e é ignorada.
+//
+// Comprimentos (P8, a mesma regra da descrição) citam `line`: `1.5 * line`. O
+// número solto seria um pixel. Aqui viram número, para o motor.
 
-//
-// Comprimentos da config (P8, a mesma regra da descrição): `live.centerReach`,
-// `router.cornerRadius` e `collision.nodePad` se escrevem em `line`
-// (`1.5 * line`); o número solto seria um pixel. Viram número aqui, para o
-// motor; um valor que não é comprimento avisa e cai no padrão.
-//
-// Overlap layers and node weights are declared inline in the DSL
-// (`overlap`, `weight`); only the global knobs live here.
-
-import { parse as parseYaml, LineCounter } from 'yaml';
+import { parse as parseYaml, parseDocument, isMap } from 'yaml';
 import { toTree, evaluate, dimensionOf } from './expr.js';
 import { LINE } from './text-metrics.js';
+import { didYouMean } from './diagnostics.js';
+import { CONFIG_TEXT } from './config-default.js';
+import { SCHEMA, schemaAt, knownChildrenAt } from './config-schema.js';
 
-export const CONFIG_LENGTHS = [['live', 'centerReach'], ['router', 'cornerRadius'], ['collision', 'nodePad']];
+const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const YAML = { schema: 'core' };
+const WRITE = { lineWidth: 0 };
 
 function resolveLength(raw) {
   const t = toTree(raw);
@@ -43,65 +40,113 @@ function resolveLength(raw) {
   return v;
 }
 
-// Endpoints (routing/endpoints.js): o padrão comum em `router.endpoints` e o
-// de cada roteador em `router.<roteador>.endpoints`. Valor inválido avisa e
-// vale o padrão.
-export const ENDPOINT_BLOCKS = [['endpoints'], ['straight', 'endpoints'], ['orthogonal', 'endpoints'], ['curved', 'endpoints']];
-function checkEndpoints(router, warnings) {
-  if (!router || typeof router !== 'object' || Array.isArray(router)) return;
-  for (const path of ENDPOINT_BLOCKS) {
-    let box = router;
-    for (const k of path) box = box && typeof box === 'object' && !Array.isArray(box) ? box[k] : undefined;
-    if (box == null) continue;
-    const where = `router.${path.join('.')}`;
-    if (typeof box !== 'object' || Array.isArray(box)) { warnings.push({ msg: `${where}: deve ser um mapa (collide, angle, size${path[0] === 'orthogonal' ? ', mode' : ''}); vale o padrão` }); continue; }
-    const bad = (k, msg) => { warnings.push({ msg: `${where}.${k}: ${msg}; vale o padrão` }); delete box[k]; };
-    for (const [k, v] of Object.entries(box)) {
-      if (k === 'collide') { if (typeof v !== 'boolean') bad(k, 'true | false'); }
-      else if (k === 'angle') { if (typeof v !== 'number' || !(v >= 0 && v <= 90)) bad(k, 'graus, de 0 (a normal) a 90'); }
-      else if (k === 'size') { if (typeof v !== 'number' || !(v > 0)) bad(k, 'coeficiente do tamanho da ponta, > 0'); }
-      else if (k === 'mode' && path[0] === 'orthogonal') { if (v !== 'stub' && v !== 'rigid') bad(k, 'stub | rigid'); }
-      else bad(k, 'chave desconhecida');
-    }
+// Valor de uma chave, pronto para uso; lança com a explicação se não vale.
+function readValue(schema, raw) {
+  switch (schema.type) {
+    case 'length': return resolveLength(raw);
+    case 'boolean':
+      if (typeof raw !== 'boolean') throw new Error(`"${raw}" não vale (true | false)`);
+      return raw;
+    case 'enum':
+      if (!schema.values.includes(raw)) throw new Error(`"${raw}" não vale (${schema.values.join(' | ')})`);
+      return raw;
+    default:
+      if (typeof raw !== 'number' || !(raw >= schema.min && raw <= schema.max)) {
+        throw new Error(`"${raw}" não vale (número de ${schema.min} a ${schema.max})`);
+      }
+      return raw;
   }
 }
 
+// Põe em `out` o que vale de `raw`; o que não vale avisa e deixa `out` como está.
+function readInto(out, raw, path, warnings) {
+  const known = knownChildrenAt(path);
+  for (const [k, v] of Object.entries(raw)) {
+    const at = [...path, k], name = at.join('.');
+    if (!known.includes(k)) { warnings.push({ msg: `config: ${name} não existe${didYouMean(k, known)}; ignorada` }); continue; }
+    if (v === null) continue; // chave sem valor: vale o padrão
+    const schema = schemaAt(at);
+    if (!schema) {
+      if (isObject(v)) readInto(out[k] ??= {}, v, at, warnings);
+      else warnings.push({ msg: `config: ${name} deve ser um mapa (${knownChildrenAt(at).join(', ')}); vale o padrão` });
+      continue;
+    }
+    try { out[k] = readValue(schema, v); } catch (e) { warnings.push({ msg: `config: ${name}: ${e.message}; vale o padrão` }); }
+  }
+  return out;
+}
+
+// Os padrões, como escritos e prontos para uso.
+export const DEFAULT_RAW = parseYaml(CONFIG_TEXT, YAML);
+export const DEFAULT_CONFIG = readInto({}, DEFAULT_RAW, [], []);
+
+const copy = (v) => (isObject(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, copy(x)])) : v);
+
 export function parseConfig(text) {
-  const out = { options: {}, errors: [], warnings: [] };
+  const out = { options: copy(DEFAULT_CONFIG), errors: [], warnings: [] };
   const trimmed = (text || '').trim();
   if (!trimmed) return out;
   let parsed;
   try {
-    const lc = new LineCounter();
-    parsed = parseYaml(trimmed, { schema: 'core', lineCounter: lc });
+    parsed = parseYaml(trimmed, YAML);
   } catch (err) {
     out.errors.push({ msg: 'config inválido: ' + (err.message || String(err)) });
     return out;
   }
-  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+  if (!isObject(parsed)) {
     out.errors.push({ msg: 'config precisa ser um mapa YAML' });
     return out;
   }
-  for (const path of CONFIG_LENGTHS) {
-    const box = parsed[path[0]];
-    if (!box || typeof box !== 'object' || Array.isArray(box) || !(path[1] in box)) continue;
-    try { box[path[1]] = resolveLength(box[path[1]]); } catch (e) {
-      out.warnings.push({ msg: `${path.join('.')}: ${e.message}; vale o padrão` });
-      delete box[path[1]];
-    }
-  }
-  checkEndpoints(parsed.router, out.warnings);
-  out.options = parsed;
+  readInto(out.options, parsed, [], out.warnings);
   return out;
 }
 
-// Exemplo mostrado como `placeholder` do textarea da config: os knobs do
-// motor físico e as folgas de colisão.
-export const CONFIG_PLACEHOLDER = `live:
-  center: 0.012
-  damping: 0.82
-  collision: true
-collision:
-  nodePad: 1.5 * line
-router:
-  cornerRadius: 0.5 * line`;
+// O texto como documento editável, ou null se não dá para lê-lo.
+function documentOf(text) {
+  const doc = parseDocument(text, YAML);
+  return doc.errors.length || !isMap(doc.contents) ? null : doc;
+}
+
+// O texto completo como mapa, sem conferir valores (o painel), ou null se não dá
+// para lê-lo.
+export function readRaw(text) {
+  try { const v = parseYaml(completeConfig(text), YAML); return isObject(v) ? v : null; } catch { return null; }
+}
+
+// Com o YAML quebrado, devolve o texto como está: quem o escreveu ainda vai
+// consertá-lo. Comentários e ordem ficam.
+export function completeConfig(text) {
+  if (!(text || '').trim()) return CONFIG_TEXT;
+  const doc = documentOf(text);
+  if (!doc) return text;
+  const from = parseDocument(CONFIG_TEXT, YAML);
+  let changed = false;
+  const fill = (map, defaults) => {
+    for (const pair of defaults.items) {
+      const own = map.items.find((p) => String(p.key) === String(pair.key));
+      const empty = own && (own.value === null || own.value.value === null);
+      if (!own || empty) {
+        if (own) own.value = pair.value.clone(); else map.items.push(pair.clone());
+        changed = true;
+      } else if (isMap(own.value) && isMap(pair.value)) fill(own.value, pair.value);
+    }
+  };
+  fill(doc.contents, from.contents);
+  return changed ? doc.toString(WRITE) : text;
+}
+
+// Troca uma chave no texto; `undefined` a tira (as opcionais e as que o app não
+// conhece). Com o YAML quebrado, não mexe.
+export function editConfig(text, path, value) {
+  const doc = documentOf(completeConfig(text));
+  if (!doc) return text;
+  if (value === undefined) {
+    doc.deleteIn(path);
+    for (let p = path.slice(0, -1); p.length && isMap(doc.getIn(p)) && !doc.getIn(p).items.length; p = p.slice(0, -1)) doc.deleteIn(p);
+  } else doc.setIn(path, value);
+  return doc.toString(WRITE);
+}
+
+// O padrão de uma chave, como se escreve; undefined se ela só existe por exceção.
+export const defaultAt = (path) => path.reduce((v, k) => (isObject(v) ? v[k] : undefined), DEFAULT_RAW);
+export const REQUIRED = SCHEMA.filter((s) => !s.optional).map((s) => s.path);

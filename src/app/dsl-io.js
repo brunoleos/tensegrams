@@ -10,7 +10,7 @@
 
 import { downloadTextFile, fileTimestamp } from './download.js';
 import { parse as parseDSL } from '../dsl/parser.js';
-import { parseConfig } from '../dsl/config.js';
+import { parseConfig, completeConfig } from '../dsl/config.js';
 
 const YAML_MIME = 'text/yaml';
 
@@ -45,7 +45,8 @@ export function validateConfig(text) {
 export function applyImport(store, kind, text, { reject = false } = {}) {
   const { ok, errors } = kind === 'config' ? validateConfig(text) : validateDSL(text);
   if (reject && !ok) return { applied: false, errors };
-  if (kind === 'config') store.setConfig(text);
+  // A config importada pode ser parcial: o que falta entra com o padrão.
+  if (kind === 'config') store.setConfig(completeConfig(text));
   else store.setDSL(text);
   return { applied: true, errors: ok ? [] : errors };
 }

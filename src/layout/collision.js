@@ -17,6 +17,7 @@
 // Edges × edges: no rule — edges may cross each other.
 
 import { buildAncestors, endpointAllowedSet } from '../dsl/ancestry.js';
+import { DEFAULT_CONFIG } from '../dsl/config.js';
 
 
 // Split of a node pair from the two weights (ADR-0021): {a, b}, a + b = 1.
@@ -33,7 +34,7 @@ export function shareOverlap(a, b) {
   return false;
 }
 
-export const DEFAULT_WEIGHT = 0.5;
+export const DEFAULT_WEIGHT = DEFAULT_CONFIG.collision.weight;
 
 // `avoidAllNodes` (config `collision.avoidNodes`, on by default in the app).
 // `defaultWeight`: weight of nodes that declare none (config

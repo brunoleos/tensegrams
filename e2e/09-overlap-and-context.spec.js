@@ -1,19 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { gotoFresh, setDSL, setConfig, waitSettled } from './helpers.js';
 
-test.describe('config placeholder', () => {
-  test('mostra os knobs do motor e o bloco de colisão', async ({ page }) => {
-    await gotoFresh(page);
-    await page.click('#tab-config');
-    await page.click('#cfg-mode-text');
-    const ph = await page.locator('#config-editor').getAttribute('placeholder');
-    expect(ph).toContain('live:');
-    expect(ph).toContain('damping');
-    expect(ph).toContain('collision:');
-    expect(ph).toContain('nodePad: 1.5 * line');
-  });
-});
-
 test.describe('comprimento da config sem referência (P8)', () => {
   test('nodePad em número solto avisa (⚠) e vale o padrão, sem virar erro', async ({ page }) => {
     await gotoFresh(page);

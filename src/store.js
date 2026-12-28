@@ -18,6 +18,8 @@
 // `makeSetter(key, { bag })`.
 
 import { EXAMPLES } from './dsl/examples.js';
+import { CONFIG_TEXT } from './dsl/config-default.js';
+import { completeConfig } from './dsl/config.js';
 
 // Bumped to v2 when the DSL/config moved to YAML; the `tensegrams:` prefix
 // replaced the old `whiteboard:` brand. The boot path purges any legacy
@@ -28,14 +30,14 @@ const LEGACY_KEYS = ['tensegrams:dsl-v1', 'whiteboard:dsl-v2', 'whiteboard:dsl-v
 
 const DEFAULT_PERSISTED = {
   dsl: EXAMPLES.quad,
-  config: '',
+  config: CONFIG_TEXT,
   routerId: 'orthogonal',
   viewState: { hiddenLayers: [], focusedContainer: null },
   ui: {
     theme: 'dark',
     editorState: 'expanded',
     activeTab: 'dsl',
-    configMode: 'form',   // 'form' (structured editor) | 'text' (raw JSON)
+    configMode: 'form',   // 'form' (painel) | 'text' (YAML)
     editorWidth: 360,
     editorHeight: 280,
   },
@@ -165,6 +167,7 @@ function mergePersisted(loaded) {
   return {
     ...DEFAULT_PERSISTED,
     ...rest,
+    config: completeConfig(rest.config),
     viewState: { ...DEFAULT_PERSISTED.viewState, ...(loaded.viewState || {}) },
     ui:        { ...DEFAULT_PERSISTED.ui,        ...(loaded.ui        || {}) },
   };

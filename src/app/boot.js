@@ -16,6 +16,7 @@ import { createActionFab } from '../ui/action-fab.js';
 
 import { createPipeline } from './pipeline.js';
 import { EXAMPLES } from '../dsl/examples.js';
+import { completeConfig, editConfig } from '../dsl/config.js';
 import { createGestures } from './gestures.js';
 import { createWiring } from './wiring.js';
 import { installTextMeasurer } from './text-measurer.js';
@@ -39,12 +40,20 @@ export async function boot() {
   configEditor.setValue(store.state.config);
 
   const structuredConfig = createStructuredConfigEditor($('#config-form'), {
-    onChange: (text) => {
-      // Avoid round-trip noise: structured editor emits the canonical
-      // pretty-printed JSON. Push it to the textarea AND the store.
+    onChange: (path, value) => {
+      const text = editConfig(store.state.config, path, value);
       configEditor.setValue(text);
       store.setConfig(text);
     },
+  });
+  // Ao sair do texto, as chaves que faltam voltam com o padrão (spec
+  // configuracao); enquanto se digita, nada muda sob o cursor.
+  $('#config-editor').addEventListener('blur', () => {
+    configEditor.flush();
+    const text = completeConfig(store.state.config);
+    if (text === store.state.config) return;
+    configEditor.setValue(text);
+    store.setConfig(text);
   });
 
   const layerControl = createLayerControl($('#layer-chips'), (_visible, hidden) => {
@@ -70,7 +79,6 @@ export async function boot() {
     breadcrumbEl: $('#breadcrumb'),
     locationEl: $('#view-location'),
     svg,
-    configEditorEl: $('#config-editor'),
   });
   // Context menu and FAB read `pipeline.state.currentIR` via a getter
   // callback — avoids the chicken-and-egg of "pipeline needs FAB, FAB

@@ -25,7 +25,7 @@ import { STRIDE, X, Y, VX, VY, FX, FY, INV_MASS, DOF } from './world.js';
 
 export function integrate(world, opts = {}) {
   const dt = opts.dt ?? 1;
-  const damping = opts.damping ?? 0.85;
+  const damping = opts.damping ?? 1;
   const before = opts.dampingOrder === 'before';
   const cap = opts.velocityCap ?? Infinity;
   const { data, dof, alive, highWater } = world;

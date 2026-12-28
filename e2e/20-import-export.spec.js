@@ -27,14 +27,14 @@ test.describe('import / export DSL and config', () => {
 
   test('exports the active Config tab as a .yaml file', async ({ page }) => {
     await gotoFresh(page);
-    await setConfig(page, 'router:\n  padding: 9\n'); // leaves the Config tab active
+    await setConfig(page, 'live:\n  damping: 0.5\n'); // leaves the Config tab active
 
     const [download] = await Promise.all([
       page.waitForEvent('download'),
       page.locator('#export-btn').click(),
     ]);
     expect(download.suggestedFilename()).toMatch(/^tensegrams-config-.*\.yaml$/);
-    expect(readFileSync(await download.path(), 'utf8')).toContain('padding: 9');
+    expect(readFileSync(await download.path(), 'utf8')).toContain('damping: 0.5');
   });
 
   test('imports a DSL .yaml — store, editor and canvas all update', async ({ page }) => {
@@ -53,14 +53,15 @@ test.describe('import / export DSL and config', () => {
 
   test('imports a config .yaml — store updates and the structured form repopulates', async ({ page }) => {
     await gotoFresh(page);
-    const cfg = 'router:\n  padding: 7\n';
+    const cfg = 'live:\n  damping: 0.7\n';
     const file = join(tmp, 'my-config.yaml');
     writeFileSync(file, cfg);
 
     await page.click('#tab-config'); // structured (form) mode is the default
     await page.setInputFiles('#import-file', file);
 
-    await expect.poll(() => page.evaluate(() => window.__store__.state.config)).toBe(cfg);
+    // o que falta no arquivo entra com o padrão
+    await expect.poll(() => page.evaluate(() => window.__store__.state.config)).toMatch(/^live:\n  damping: 0\.7\n[\s\S]*nodePad: 1\.5 \* line/);
     await expect(page.locator('#config-form')).toContainText('router'); // form repopulated
   });
 

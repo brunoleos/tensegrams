@@ -6,8 +6,11 @@ import { adapter } from '../../src/layout/adapters/live/index.js';
 import { buildCollisionResolver } from '../../src/layout/collision.js';
 import { routeAll } from '../../src/routing/route-all.js';
 import { getRouter } from '../../src/routing/registry.js';
-import { edgeTextSize, NODE_GAP } from '../../src/dsl/text-metrics.js';
+import { edgeTextSize } from '../../src/dsl/text-metrics.js';
+import { DEFAULT_CONFIG } from '../../src/dsl/config.js';
 import { pinnedIR, startPinned } from '../_util/session-pins.js';
+
+const NODE_GAP = DEFAULT_CONFIG.collision.nodePad;
 
 const routers = {};
 for (const id of ['orthogonal', 'straight', 'curved']) routers[id] = await getRouter(id);
