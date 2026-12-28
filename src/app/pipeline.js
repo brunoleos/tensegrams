@@ -200,10 +200,9 @@ export function createPipeline(deps) {
     const root = typeof document !== 'undefined' ? document.documentElement : null;
     const setLayoutState = (v) => { if (root && root.dataset.layout !== v) root.dataset.layout = v; };
     setLayoutState('running');
-    // Desvio de arestas e deslizamento das pontas com orçamento: recalculados
-    // a cada quadro enquanto couberem em ROUTE_BUDGET_MS; acima disso,
-    // durante o movimento as arestas seguem a rota simples, as pontas não
-    // deslizam, e os dois são feitos quando o motor assenta.
+    // Desvio de arestas com orçamento: refeito a cada quadro enquanto cabe em
+    // ROUTE_BUDGET_MS; acima disso, durante o movimento as arestas seguem a rota
+    // simples, e o desvio é feito quando o motor assenta.
     let detourLive = true;
     // Os contatos das arestas, de um passo para o outro: sem isso, uma ponta
     // ficaria pulando entre dois pontos quase equivalentes.

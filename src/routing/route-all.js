@@ -9,7 +9,7 @@
 // (autor, 2026-12-27).
 
 import { endsOf, choose, queue, align, throughText, MEASURE } from './ends.js';
-import { connect, legsOf, absorb } from './connect.js';
+import { connect, legsOf, absorb, SLACK } from './connect.js';
 import { chooseLoops, isLoop, outerCorner, routeLoop } from './loops.js';
 import { cornerRadii, curveOf } from './finish.js';
 import { crosses } from './search.js';
@@ -67,7 +67,7 @@ export function routeAll(ir, scene, { config = DEFAULT_CONFIG, resolver, detour 
     const bodies = [...alien, ...[A, B].filter((E) => !E.inward).map((E) => ({ rect: E.geo.rect, pad: 0 }))];
     const near = bodies.map((o) => grow(o.rect, o.pad * FINISH_PAD));
     let { points } = r;
-    if (mode !== 'manhattan' && !pair.loop) points = absorb(points, A, B, r.a, r.b, (seg) => bodies.some((o) => crosses(seg, grow(o.rect, o.pad * 0.6))));
+    if (mode !== 'manhattan' && !pair.loop) points = absorb(points, A, B, r.a, r.b, (seg) => bodies.some((o) => crosses(seg, grow(o.rect, o.pad * SLACK))));
     const re = { points, sourceAnchor: points[0], targetAnchor: points.at(-1), styles: { start: A.style, end: B.style } };
     if (pair.loop) re.loop = true;
     if (mode === 'curved') re.curve = curveOf(points, r.a.d, r.b.d, [A.stub, B.stub], near);

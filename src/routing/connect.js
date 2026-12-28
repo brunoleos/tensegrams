@@ -17,7 +17,9 @@ import { LINE } from '../dsl/line.js';
 
 // A primeira cobre a fração de unidade que o motor deixa entre dois nós encostados
 // na folga: sem ela, o corredor entre os dois estaria fechado.
-const EASES = [0.95, 0.5, 0.2, 0.05], SLACK = 0.6;
+const EASES = [0.95, 0.5, 0.2, 0.05];
+// Até que fração da folga uma linha simples pode chegar sem ter de desviar.
+export const SLACK = 0.6;
 // Entrar no texto por uma face e sair por outra que não a oposta custa isto.
 const SIDEWAYS = LINE;
 // Passar com a folga apertada, e passar sobre alguém, custam mais que dar a volta.
