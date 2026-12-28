@@ -10,7 +10,7 @@
 // As medidas são frações do próprio nó, então o laço acompanha a escala do
 // subdiagrama (spec containers) sem precisar dela.
 
-import { along, simplify } from './polyline.js';
+import { along, holds, simplify } from './polyline.js';
 import { legsOf } from './connect.js';
 
 // Cantos em ordem fixa de desempate: (sx, sy) = direção do canto a partir
@@ -94,7 +94,7 @@ function cornersByFreedom(id, r, ir, rects, busy) {
   const blocked = (c) => {
     const box = loopBox(r, c, 0);
     for (const [oid, o] of rects) {
-      if (oid === id || contains(o, r)) continue;
+      if (oid === id || holds(o, r)) continue;
       if (box.x0 < o.x + o.width && box.x1 > o.x && box.y0 < o.y + o.height && box.y1 > o.y) return 1;
     }
     return 0;
@@ -103,10 +103,6 @@ function cornersByFreedom(id, r, ir, rects, busy) {
     .map((c, i) => ({ c, i, b: blocked(c), v: busy(c), n: used.get(c.id) }))
     .sort((a, b) => a.b - b.b || a.v - b.v || a.n - b.n || a.i - b.i)
     .map((x) => x.c);
-}
-
-function contains(o, r) {
-  return o.x <= r.x && o.y <= r.y && o.x + o.width >= r.x + r.width && o.y + o.height >= r.y + r.height;
 }
 
 const reachOf = (r, ring) => loopReach(r.width, r.height) * (1 + RING * ring);

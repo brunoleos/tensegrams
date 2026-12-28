@@ -2,7 +2,7 @@
 // espaçamento, iguais nos três modos.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { routesOf, box, crossings } from '../_util/routes.js';
+import { routesOf, box, crossings, enters } from '../_util/routes.js';
 import { spread } from '../../src/routing/ends.js';
 import { MODES } from '../../src/dsl/config-schema.js';
 
@@ -105,6 +105,12 @@ describe('toco', () => {
     const at = (thickness) => routesOf({ nodes: { a: [0, 0], b: [160, 400] }, edges: [['a', 'b', { thickness }]], config: 'router: { mode: straight }\nendpoints: { snap: { angles: [0, 180] } }' })[0].points;
     assert.equal(Math.round(length(at(1.5)[0], at(1.5)[1])), 24);
     assert.equal(Math.round(length(at(3)[0], at(3)[1])), 48);
+  });
+  test('um vizinho perto do nó: o toco para antes dele, e a aresta o contorna', () => {
+    const perto = [180, -30, 100, 108], [re] = routesOf({ nodes: { a: [0, 0], b: [500, 0], perto }, edges: [['a', 'b']], config: 'endpoints: { stub: 5 * arrow, snap: { angles: [90, 270] } }' });
+    assert.deepEqual(first(re), [144, 24]);
+    assert.ok(re.points[1].x < 180, JSON.stringify(re.points));
+    assert.equal(enters(re.points, box(perto)), false, JSON.stringify(re.points));
   });
   test('sem lugar para os dois, encolhem juntos', () => {
     const { points: p } = routesOf({ nodes: { a: [0, 0], b: [100, 78] }, edges: [['a', 'b']], config: 'endpoints: { snap: { angles: [0, 180] } }' })[0];

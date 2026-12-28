@@ -51,6 +51,10 @@ describe('desvio', () => {
       if (m === 'manhattan') assert.ok(axial(re.points));
     });
   }
+  test('straight com ângulo livre: vai direto do nó ao canto que contorna, sem dobra no toco', () => {
+    const { points } = routesOf({ nodes: WALL, edges: [['a', 'b']], config: `${mode('straight')}\nendpoints: { angle: 90 }` })[0];
+    assert.equal(points.length, 4, JSON.stringify(points));
+  });
   test('nós desencontrados, sem vão na horizontal: nada fica atrás dos dois', () => {
     for (const m of MODES) for (const x of [60, 100, 140, -100]) {
       const nodes = { a: [0, 0], b: [x, 200] }, line = drawn(routesOf({ nodes, edges: [['a', 'b']], config: mode(m) })[0]);
@@ -77,6 +81,10 @@ describe('desvio', () => {
     const { points } = routesOf({ nodes, edges: [['a', 'b']] })[0];
     assert.ok(points.some((p) => p.x > 100 && p.x < 120), `não achou o vão: ${JSON.stringify(points)}`);
     for (const id of ['p', 'q']) assert.equal(enters(points, box(nodes[id])), false, JSON.stringify(points));
+  });
+  test('com um nó fixado sobre um container alheio, a aresta ainda contorna os outros', () => {
+    const nodes = { c: [-400, -100, 1000, 700], f: [-380, 500, 60, 40, { parent: 'c' }], ...WALL };
+    for (const m of MODES) assert.equal(enters(drawn(routesOf({ nodes, edges: [['a', 'b']], config: mode(m) })[0]), box(WALL.m)), false, m);
   });
   test('avoidNodes desligado, ou a mesma camada de sobreposição: passa direto', () => {
     const straightDown = [{ x: 72, y: 48 }, { x: 72, y: 300 }], nodes = { ...WALL, b: [0, 300] };

@@ -26,20 +26,17 @@ export function cornerRadii(points, radius, arrows, rects) {
 // tangente. Sai e chega na direção dos tocos (`da`, `db`, para fora dos nós), com
 // ao menos o comprimento deles. Se encostaria num nó, ganha pontos no meio dos
 // trechos e fica mais perto da linha, que já o contorna.
-const TIGHTEN = 3, SAMPLES = 10;
+const TIGHTEN = 4, SAMPLES = 10;
 export function curveOf(points, da, db, stubs, rects) {
   const p = points[0], q = points.at(-1);
   // os fins de toco não são passagem: a curva já sai na direção deles
   let through = points.slice(1, -1).filter((w) => !onStub(w, p, da, stubs[0]) && !onStub(w, q, db, stubs[1]));
-  let best = null;
-  for (let k = 0; k <= TIGHTEN; k++) {
+  for (let k = 0; ; k++) {
     const line = [p, ...through, q], curve = hermite(line, da, db, stubs);
-    best ||= curve;
-    if (!rects.some((r) => crosses(sampled(p, curve), r))) return curve;
+    if (k === TIGHTEN || !rects.some((r) => crosses(sampled(p, curve), r))) return curve;
     const full = k === 0 ? points : line;
     through = full.slice(1).flatMap((w, i) => [{ x: (full[i].x + w.x) / 2, y: (full[i].y + w.y) / 2 }, ...(i + 2 < full.length ? [w] : [])]);
   }
-  return best;
 }
 const onStub = (w, p, d, stub) => { const v = sub(w, p); return Math.abs(cross(d, v)) < 1e-3 && dot(d, v) >= 0 && dot(d, v) <= stub + 1e-3; };
 

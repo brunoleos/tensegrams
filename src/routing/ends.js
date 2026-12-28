@@ -147,7 +147,7 @@ function costsOf(pair, mode, others, was) {
     const kept = before === undefined ? -1 : E.points.findIndex((p) => Math.abs(p.s - before * E.geo.per.length) < 1e-3 * E.geo.per.length);
     // cresce aos poucos, para a escolha não oscilar
     const back = (leg) => BACK * E.k * Math.min(1, Math.max(0, -dot(sub(via || toward, leg.at), leg.d) / (LINE * E.k)));
-    return E.points.map((p, index) => legsOf(E, p, mode, via || toward).map((leg) => ({ ...leg, index, cost: back(leg) + leg.cost + (p.cost || 0) + (kept >= 0 && index !== kept ? KEEP * E.k : 0) })));
+    return E.points.map((p, index) => legsOf(E, p, mode, via || toward, others).map((leg) => ({ ...leg, index, cost: back(leg) + leg.cost + (p.cost || 0) + (kept >= 0 && index !== kept ? KEEP * E.k : 0) })));
   };
   const La = legs(A, centerOf(B.geo.rect), was?.[0]), Lb = legs(B, centerOf(A.geo.rect), was?.[1]);
   const all = [La.flat(), Lb.flat()], memo = new Map();

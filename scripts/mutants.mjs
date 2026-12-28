@@ -288,7 +288,7 @@ export const MUTANTS = [
   M('RT-17', 'src/routing/search.js', "const round = (v) => Math.round(v * 1e4) / 1e4;", "const round = (v) => v;", 'ponta na borda conta como dentro', { tests: ['tests/routing/search.test.js'] }),
   M('RT-18', 'src/routing/finish.js', "j === 0 ? l - arrows[0] : j === last ? l - arrows[1] : l / 2", "j === 0 ? l : j === last ? l : l / 2", 'o arco alcança a seta', { tests: ['tests/routing/finish.test.js'] }),
   M('RT-19', 'src/routing/finish.js', "rects.some((r) => crosses([along(p, a, t), along(p, b, t)], r))", "false", 'o arco encosta no nó', { tests: ['tests/routing/finish.test.js'] }),
-  M('RT-20', 'src/routing/finish.js', "    if (!rects.some((r) => crosses(sampled(p, curve), r))) return curve;", "    return curve;", 'a curva passa por cima do nó', { tests: ['tests/routing/finish.test.js'] }),
+  M('RT-20', 'src/routing/finish.js', "    if (k === TIGHTEN || !rects.some((r) => crosses(sampled(p, curve), r))) return curve;", "    return curve;", 'a curva passa por cima do nó', { tests: ['tests/routing/finish.test.js'] }),
   M('RT-21', 'src/routing/route-all.js', "  const modeOf = (e) => e.mode ?? router.mode;", "  const modeOf = () => router.mode;", 'mode da aresta ignorado', { tests: ['tests/routing/modes.test.js'] }),
   M('RT-22', 'src/routing/route-all.js', "(e.radius ?? router.radius)", "router.radius", 'radius da aresta ignorado', { tests: ['tests/routing/modes.test.js'] }),
   M('RT-23', 'src/routing/loops.js', ".sort((a, b) => a.b - b.b || a.v - b.v", "  .sort((a, b) => a.v - b.v", 'laço no canto que encosta em outro nó', { tests: ['tests/routing/loops.test.js'] }),

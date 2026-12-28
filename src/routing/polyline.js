@@ -18,6 +18,9 @@ export function clampToward(n, u, max) {
 export const centerOf = (r) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
 export const grow = (r, pad) => ({ x: r.x - pad, y: r.y - pad, width: r.width + pad * 2, height: r.height + pad * 2 });
 
+// `r` contém `q` inteiro?
+export const holds = (r, q) => r.x <= q.x && r.y <= q.y && r.x + r.width >= q.x + q.width && r.y + r.height >= q.y + q.height;
+
 // Distância de um ponto a um retângulo (0 dentro dele), pelo maior dos dois eixos:
 // é a folga com que o retângulo pode crescer sem o ponto cair no interior.
 export const gapTo = (p, r) => Math.max(0, r.x - p.x, p.x - r.x - r.width, r.y - p.y, p.y - r.y - r.height);

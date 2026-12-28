@@ -12,7 +12,7 @@
 //   3. sem caminho nenhum, fica a simples.
 
 import { search, crosses, TURN_PENALTY } from './search.js';
-import { along, centerOf, clampToward, angleBetween, cross, dist, dot, gapTo, grow, simplify, sub, unit } from './polyline.js';
+import { along, centerOf, clampToward, angleBetween, cross, dist, dot, gapTo, grow, holds, simplify, sub, unit } from './polyline.js';
 import { LINE } from '../dsl/line.js';
 
 // A primeira cobre a fração de unidade que o motor deixa entre dois nós encostados
@@ -30,8 +30,9 @@ const opposite = (a, b) => dot(a, b) < -0.5;
 
 // As direções em que uma ponta pode sair do contato `pt`, dentro do seu ângulo.
 // Em `manhattan`, os eixos que cabem nele; se nenhum cabe, a mais perto de um
-// eixo. Nos outros modos, a que aponta para `toward`.
-export function legsOf(E, pt, mode, toward) {
+// eixo. Nos outros modos, a que aponta para `toward`. Um toco que entraria em
+// alguém de `others` para no meio do caminho até ele.
+export function legsOf(E, pt, mode, toward, others = []) {
   const n = { x: pt.nx, y: pt.ny };
   let dirs;
   if (mode === 'manhattan') {
@@ -44,8 +45,10 @@ export function legsOf(E, pt, mode, toward) {
     dirs = [u ? clampToward(n, u, Math.min(E.angle, (85 * Math.PI) / 180)) : n];
   }
   return dirs.map((d) => {
-    const long = Math.max(E.stub, E.inward ? 0 : exitOf(pt, d, E.geo.rect));
-    return { pt, p: { x: pt.x, y: pt.y }, n, d, at: along(pt, d, long), dir: DIR(d), cost: long - E.stub };
+    const out = E.inward ? 0 : exitOf(pt, d, E.geo.rect);
+    let long = Math.max(E.stub, out);
+    for (const { rect } of others) { const t = hitAt(pt, d, rect); if (t > out && t < 2 * long) long = Math.max(t / 2, out); }
+    return { pt, p: { x: pt.x, y: pt.y }, n, d, at: along(pt, d, long), dir: DIR(d), cost: Math.max(0, long - E.stub) };
   });
 }
 
@@ -55,6 +58,17 @@ function exitOf(p, d, r) {
   const tx = Math.abs(d.x) < 1e-9 ? Infinity : ((d.x > 0 ? r.x + r.width : r.x) - p.x) / d.x;
   const ty = Math.abs(d.y) < 1e-9 ? Infinity : ((d.y > 0 ? r.y + r.height : r.y) - p.y) / d.y;
   return Math.max(0, Math.min(tx, ty));
+}
+
+// A que distância a semirreta de `p` na direção `d` entra no retângulo, ou Infinity.
+function hitAt(p, d, r) {
+  let t0 = 0, t1 = Infinity;
+  for (const [q, v, lo, hi] of [[p.x, d.x, r.x, r.x + r.width], [p.y, d.y, r.y, r.y + r.height]]) {
+    if (Math.abs(v) < 1e-9) { if (q <= lo || q >= hi) return Infinity; continue; }
+    const a = (lo - q) / v, b = (hi - q) / v;
+    t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b));
+  }
+  return t0 < t1 ? t0 : Infinity;
 }
 
 // ---- custo estimado de um par, sem olhar os outros nós ----------------
@@ -168,7 +182,7 @@ function outside(mode, As, Bs, label, via, obstacles, gap, k) {
 // passa no texto. → { a, b, points, cost, around }: os escolhidos, a linha, da borda
 // de um nó à do outro, quanto ela custa e se contorna alguém. Passar sobre alguém
 // custa mais que qualquer desvio.
-export function connect({ mode, A, B, label, others, via = label && centerOf(label) }, As, Bs) {
+export function connect({ mode, A, B, label, others: all, via = label && centerOf(label) }, As, Bs) {
   const { k } = A, turn = turnOf(A);
   let first = null;
   for (const a of As) for (const b of Bs) {
@@ -185,6 +199,9 @@ export function connect({ mode, A, B, label, others, via = label && centerOf(lab
     const p = Math.min(...legs.map((q) => gapTo(q.at, E.geo.rect)));
     return room(E.geo.rect, p) || E.geo.rect;
   });
+  // Quem cobre um dos dois nós inteiro (um fixado sobre um container alheio) não tem
+  // como ser contornado.
+  const others = all.filter((o) => !holds(o.rect, A.geo.rect) && !holds(o.rect, B.geo.rect));
   const obstacles = (ease) => others.map((o) => room(o.rect, o.pad * ease)).filter(Boolean);
   // A rota simples pode entrar um pouco na folga: só desvia de quem está no
   // caminho dela.

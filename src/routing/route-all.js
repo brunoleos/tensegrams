@@ -63,7 +63,7 @@ export function routeAll(ir, scene, { config = DEFAULT_CONFIG, resolver, detour 
   for (const pair of pairs) {
     const { e, k, A, B, label } = pair, mode = modeOf(e), alien = cached ? cached(pair) : [];
     const via = throughText(A, B, label), same = mode === MEASURE && !A.moved && !B.moved && (!via || dist(via, centerOf(label)) < 1e-6);
-    const r = pair.loop ? routeLoop(pair) : same ? pair.route : connect({ mode, A, B, label, via, others: alien }, legsOf(A, A.pt, mode, via || B.pt), legsOf(B, B.pt, mode, via || A.pt));
+    const r = pair.loop ? routeLoop(pair) : same ? pair.route : connect({ mode, A, B, label, via, others: alien }, legsOf(A, A.pt, mode, via || B.pt, alien), legsOf(B, B.pt, mode, via || A.pt, alien));
     const bodies = [...alien, ...[A, B].filter((E) => !E.inward).map((E) => ({ rect: E.geo.rect, pad: 0 }))];
     const near = bodies.map((o) => grow(o.rect, o.pad * FINISH_PAD));
     let { points } = r;
