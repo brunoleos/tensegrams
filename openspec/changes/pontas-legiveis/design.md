@@ -83,9 +83,10 @@ Os `snap` de cada forma ficam na definição da forma, e não na config, que diz
 
 ### O que a implementação acrescentou
 
-Quatro regras não estavam no desenho aprovado. Vieram das imagens das doze cenas e estão nas specs como «a confirmar»:
+Cinco regras não estavam no desenho aprovado. Vieram das imagens das doze cenas e estão nas specs como «a confirmar»:
 
 - **Uma dobra conta como uma linha de texto.** «A mais curta» ao pé da letra trocava um Z por três dobras para poupar poucas unidades. Com o peso, os cruzamentos caíram de 8 para 5 em A2 e de 3 para 1 em E1, na mesma posição de nós.
+- **O contato se mede sempre pela rota `manhattan`.** Medido pela rota de cada modo, trocar o modo mudava o ponto de contato, contra a separação pedida pelo autor.
 - **O texto pende para o destino.** O motor o deixava no meio dos dois nós, debaixo da decisão, e a saída pelo vértice do lado tinha de voltar para buscá-lo.
 - **Quase alinhados ficam alinhados.** A ponta sai do meio da face até meia seta, para não haver um degrau de poucas unidades.
 - **Sair de costas para o destino custa mais.** A linha faria um gancho junto ao nó. O custo cresce aos poucos, porque de uma vez a ponta oscilava no limite.

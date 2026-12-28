@@ -121,9 +121,11 @@ export function createStructuredConfigEditor(root, { onChange }) {
   }
 
   function placePopover(pop, anchor) {
-    const r = anchor.getBoundingClientRect();
-    pop.style.left = Math.min(window.innerWidth - 240, r.left) + 'px';
-    pop.style.top  = (r.bottom + 6) + 'px';
+    // Embaixo da chave; sem lugar, em cima, sempre dentro da tela.
+    const r = anchor.getBoundingClientRect(), { width, height } = pop.getBoundingClientRect(), gap = 6;
+    const below = r.bottom + gap, top = below + height <= window.innerHeight ? below : r.top - gap - height;
+    pop.style.left = `${Math.max(gap, Math.min(window.innerWidth - width - gap, r.left))}px`;
+    pop.style.top = `${Math.max(gap, Math.min(window.innerHeight - height - gap, top))}px`;
   }
 
   function closePopover() {

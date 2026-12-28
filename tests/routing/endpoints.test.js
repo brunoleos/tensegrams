@@ -34,6 +34,17 @@ describe('contato', () => {
     assert.deepEqual(all[1], all[0]);
     assert.deepEqual(all[2], all[0]);
   });
+  test('nem com vários nós no caminho e filas nos lados: vinte cenas ao acaso', () => {
+    let a = 7;
+    const r = () => { a = (Math.imul(a, 1103515245) + 12345) >>> 0; return a / 4294967296; };
+    for (let k = 0; k < 20; k++) {
+      const nodes = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`n${i}`, [(i % 3) * 260 + r() * 60, Math.floor(i / 3) * 170 + r() * 50, 144, 48, { shape: ['rect', 'diamond', 'circle'][Math.floor(r() * 3)] }]]));
+      const edges = Array.from({ length: 9 }, () => [Math.floor(r() * 8), Math.floor(r() * 8)]).filter(([x, y]) => x !== y).map(([x, y]) => [`n${x}`, `n${y}`]);
+      const [m, s, c] = ['manhattan', 'straight', 'curved'].map((mode) => routesOf({ nodes, edges, config: `router: { mode: ${mode} }` }).map((re) => [first(re), last(re), leaves(re), arrives(re)]));
+      assert.deepEqual(s, m, `cena ${k}`);
+      assert.deepEqual(c, m, `cena ${k}`);
+    }
+  });
   test('any: o lugar do contorno em que a rota fica mais curta', () => {
     // caixas desencontradas que se encaram: uma vertical só, fora do meio das duas
     const [re] = routesOf({ nodes: { a: [0, 0], b: [60, 200] }, edges: [['a', 'b']], config: 'endpoints: { snap: any }' });

@@ -113,14 +113,18 @@ function settleAny({ A, B, label }) {
   A.points ||= [a]; B.points ||= [b];
 }
 
+// Com que traçado se mede a rota, para escolher os contatos. É um só, qualquer que
+// seja o modo da aresta: o modo não muda onde ela toca o nó.
+export const MEASURE = 'manhattan';
+
 // Escolhe os contatos de todas as arestas (menos laços). `othersOf(pair)` dá quem
 // a aresta contorna; `memory` guarda a escolha anterior, para ela não oscilar.
-// Deixa em cada ponta `E.pt`, e no par a rota do par escolhido (`pair.route`).
-export function choose(pairs, rects, { modeOf, othersOf, memory, ancestors }) {
+// Deixa em cada ponta `E.pt`, e no par a rota medida (`pair.route`).
+export function choose(pairs, rects, { othersOf, memory, ancestors }) {
   for (const pair of pairs) {
     settleAny(pair);
     markCovered(pair.A, rects, ancestors); markCovered(pair.B, rects, ancestors);
-    pair.costs = costsOf(pair, modeOf(pair.e), othersOf ? othersOf(pair) : [], memory?.get(pair.e.id));
+    pair.costs = costsOf(pair, MEASURE, othersOf ? othersOf(pair) : [], memory?.get(pair.e.id));
     const { i, j, route } = pair.costs.best();
     pair.A.i = i; pair.B.i = j; pair.route = route;
   }

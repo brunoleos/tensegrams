@@ -8,7 +8,7 @@
 // As pontas vêm antes, e a rota não as move: o modo diz só como a aresta dobra
 // (autor, 2026-12-27).
 
-import { endsOf, choose, queue, align, throughText } from './ends.js';
+import { endsOf, choose, queue, align, throughText, MEASURE } from './ends.js';
 import { connect, legsOf, absorb } from './connect.js';
 import { chooseLoops, isLoop, outerCorner, routeLoop } from './loops.js';
 import { cornerRadii, curveOf } from './finish.js';
@@ -53,7 +53,7 @@ export function routeAll(ir, scene, { config = DEFAULT_CONFIG, resolver, detour 
   const others = new Map();
   const cached = othersOf && ((pair) => { if (!others.has(pair)) others.set(pair, othersOf(pair)); return others.get(pair); });
 
-  choose(between, rects, { modeOf, othersOf: cached, memory, ancestors });
+  choose(between, rects, { othersOf: cached, memory, ancestors });
   chooseLoops(loops, ir, rects, (id) => new Set(between.flatMap(({ A, B }) => [A, B]).filter((E) => E.id === id && E.pt.vertex).map((E) => E.pt.s)));
   for (const { A, B, label } of between) align(A, B, label);
   for (const { A, B, loop } of loops) A.toward = B.toward = outerCorner(A.geo.rect, loop.corner, loop.ring);
@@ -62,7 +62,7 @@ export function routeAll(ir, scene, { config = DEFAULT_CONFIG, resolver, detour 
   const out = new Map();
   for (const pair of pairs) {
     const { e, k, A, B, label } = pair, mode = modeOf(e), alien = cached ? cached(pair) : [];
-    const via = throughText(A, B, label), same = !A.moved && !B.moved && (!via || dist(via, centerOf(label)) < 1e-6);
+    const via = throughText(A, B, label), same = mode === MEASURE && !A.moved && !B.moved && (!via || dist(via, centerOf(label)) < 1e-6);
     const r = pair.loop ? routeLoop(pair) : same ? pair.route : connect({ mode, A, B, label, via, others: alien }, legsOf(A, A.pt, mode, via || B.pt), legsOf(B, B.pt, mode, via || A.pt));
     const bodies = [...alien, ...[A, B].filter((E) => !E.inward).map((E) => ({ rect: E.geo.rect, pad: 0 }))];
     const near = bodies.map((o) => grow(o.rect, o.pad * FINISH_PAD));

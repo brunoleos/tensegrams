@@ -115,9 +115,9 @@ Fonte: autor, 2026-12-26; origem no topo, sentido e esticamento, proposta do age
 - Teste: `tests/dsl/endpoint-params.test.js`
 
 ### Requirement: Escolha do ponto e fila
-A aresta SHALL usar o par de pontos que dá a rota mais curta, em que cada dobra conta como uma linha de texto. No meio de um lado, as pontas formam fila centrada nele, na ordem dos seus destinos. Num vértice não há fila: a ponta procura outro vértice livre, e só divide quando acabam.
+A aresta SHALL usar o par de pontos que dá a rota `manhattan` mais curta, em que cada dobra conta como uma linha de texto, seja qual for o modo dela. No meio de um lado, as pontas formam fila centrada nele, na ordem dos seus destinos. Num vértice não há fila: a ponta procura outro vértice livre, e só divide quando acabam.
 
-Fonte: autor, 2026-12-26 (uma saída por vértice; fila); ordem dos destinos, proposta do agente aceita; peso da dobra, proposta do agente a confirmar.
+Fonte: autor, 2026-12-26 (uma saída por vértice; fila); ordem dos destinos, proposta do agente aceita; peso da dobra e medida única, proposta do agente a confirmar.
 
 #### Scenario: Sim e não
 - **WHEN** um losango tem uma entrada por cima e duas saídas, para nós abaixo dele à esquerda e à direita
