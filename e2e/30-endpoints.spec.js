@@ -84,16 +84,18 @@ d: { label: Losango, shape: diamond, region: rd }
 `);
   await waitSettled(page);
   const id = await edgeId(page, 'a', 'd');
-  const tips = [];
+  // em que vértice a ponta está, em cada modo: o losango pode andar uma fração de
+  // unidade quando a cena reabre
+  const at = [];
   for (const mode of ['manhattan', 'straight', 'curved']) {
     await selectRouter(page, mode);
     await waitSettled(page);
-    tips.push((await pointsOf(page, id)).at(-1));
+    const tip = (await pointsOf(page, id)).at(-1);
+    const rect = await page.evaluate(() => window.__currentLayout__.positions.get('d'));
+    at.push([[0.5, 0], [1, 0.5], [0.5, 1], [0, 0.5]].findIndex(([x, y]) => Math.hypot(tip.x - rect.x - x * rect.width, tip.y - rect.y - y * rect.height) < 0.6));
   }
-  const rect = await page.evaluate(() => window.__currentLayout__.positions.get('d'));
-  const vertices = [[0.5, 0], [1, 0.5], [0.5, 1], [0, 0.5]].map(([x, y]) => [rect.x + x * rect.width, rect.y + y * rect.height]);
-  for (const tip of tips) expect(Math.min(...vertices.map(([x, y]) => Math.hypot(tip.x - x, tip.y - y)))).toBeLessThan(0.6);
-  for (const tip of tips.slice(1)) expect(Math.hypot(tip.x - tips[0].x, tip.y - tips[0].y)).toBeLessThan(0.6);
+  expect(at[0]).toBeGreaterThanOrEqual(0);
+  expect(at).toEqual([at[0], at[0], at[0]]);
 });
 
 test('decisão: as duas saídas usam vértices diferentes', async ({ page }) => {

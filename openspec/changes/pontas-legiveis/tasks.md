@@ -41,7 +41,7 @@
 ## 7. Documentos e prova
 
 - [x] 7.1 Atualizar README e exemplos, com um teste que compara os padrões do README com o texto da config, e a frase do `openspec/config.yaml` que diz onde moram os padrões
-- [ ] 7.2 Medir a bancada e o tempo de rota antes e depois
+- [x] 7.2 Medir a bancada e o tempo de rota antes e depois
 - [ ] 7.3 Rodar a coleção de prova em `manhattan`, gerar as mesmas cenas em `straight` e `curved` e levar as imagens ao autor
 
 ## 8. Push

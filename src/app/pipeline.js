@@ -22,6 +22,7 @@ import { locate, locationText } from './view-location.js';
 
 // Teto do desvio de arestas por quadro (ms); ver route() em rerender.
 const ROUTE_BUDGET_MS = 12;
+const RETRY_FRAMES = 5, MAX_RETRY_FRAMES = 160;
 
 export function createPipeline(deps) {
   const {
@@ -202,8 +203,10 @@ export function createPipeline(deps) {
     setLayoutState('running');
     // Desvio de arestas com orçamento: refeito a cada quadro enquanto cabe em
     // ROUTE_BUDGET_MS; acima disso, durante o movimento as arestas seguem a rota
-    // simples, e o desvio é feito quando o motor assenta.
-    let detourLive = true;
+    // simples, e o desvio é feito quando o motor assenta. Tenta de novo de tempos em
+    // tempos, cada vez mais espaçados: a primeira rota, com o código ainda frio,
+    // estoura o orçamento até numa cena de três nós.
+    let detourLive = true, untilRetry = 0, retryAfter = RETRY_FRAMES;
     // Os contatos das arestas, de um passo para o outro: sem isso, uma ponta
     // ficaria pulando entre dois pontos quase equivalentes.
     const contacts = new Map();
@@ -229,7 +232,7 @@ export function createPipeline(deps) {
         positions: session.positions,
         containers: session.containers,
         labels: session.labels || null,
-        routedEdges: route(detourLive),
+        routedEdges: routeInMotion(),
         bounds: session.bounds,
         regions: session.regions,
         scales: session.scales || null,
@@ -237,10 +240,23 @@ export function createPipeline(deps) {
       paint();
     });
 
+    // Uma tentativa que não coube não aparece: um quadro com desvio entre dois sem
+    // faria as arestas piscarem.
+    function routeInMotion() {
+      if (detourLive) return route(true);
+      if (--untilRetry > 0) return route(false);
+      const tried = route(true);
+      return detourLive ? tried : route(false);
+    }
+
     function route(withDetour) {
       const t0 = performance.now();
       const out = routeAll(ir, session, { config: mergedOpts, resolver: collisionResolver, detour: withDetour, memory: contacts });
-      if (withDetour) detourLive = performance.now() - t0 <= ROUTE_BUDGET_MS;
+      if (withDetour) {
+        detourLive = performance.now() - t0 <= ROUTE_BUDGET_MS;
+        retryAfter = detourLive ? RETRY_FRAMES : Math.min(2 * retryAfter, MAX_RETRY_FRAMES);
+        untilRetry = retryAfter;
+      }
       return out;
     }
   }
