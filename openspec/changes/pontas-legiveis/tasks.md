@@ -13,34 +13,34 @@
 
 ## 3. Pontos de contato
 
-- [ ] 3.1 Declarar os pontos e o padrão de cada forma, com o canto arredondado do retângulo no contorno, e testar cada forma
-- [ ] 3.2 Ler `snap` (tipo, lista, `count`, `angles`, `any`), com teste dos valores inválidos e do tipo ausente
-- [ ] 3.3 Ler o bloco `endpoints` na config e no nó, e as chaves novas em `start:` e `end:`, com teste da ordem config, nó, ponta
-- [ ] 3.4 Aceitar `arrow` nas contas de `stub` e `spacing`, com teste de P8
+- [x] 3.1 Declarar os pontos e o padrão de cada forma, com o canto arredondado do retângulo no contorno, e testar cada forma
+- [x] 3.2 Ler `snap` (tipo, lista, `count`, `angles`, `any`), com teste dos valores inválidos e do tipo ausente
+- [x] 3.3 Ler o bloco `endpoints` na config e no nó, e as chaves novas em `start:` e `end:`, com teste da ordem config, nó, ponta
+- [x] 3.4 Aceitar `arrow` nas contas de `stub` e `spacing`, com teste de P8
 
 ## 4. Ponta antes da rota
 
-- [ ] 4.1 Entregar os pontos à busca como saídas e chegadas, com o toco e o ângulo, e testar uma face inclinada em `manhattan`
-- [ ] 4.2 Escolher vértices diferentes, com teste para duas, três e cinco ligações num losango
-- [ ] 4.3 Montar a fila no lado, na ordem dos destinos, com teste de `spacing: 0`, lado lotado e nó vizinho colado
-- [ ] 4.4 Segurar a escolha com o diagrama em movimento, com teste de arrasto
-- [ ] 4.5 Apagar o deslize e a correção depois da rota, e reescrever `tests/routing/endpoints.test.js` e `e2e/30-endpoints.spec.js`
+- [x] 4.1 Entregar os pontos à busca como saídas e chegadas, com o toco e o ângulo, e testar uma face inclinada em `manhattan`
+- [x] 4.2 Escolher vértices diferentes, com teste para duas, três e cinco ligações num losango
+- [x] 4.3 Montar a fila no lado, na ordem dos destinos, com teste de `spacing: 0`, lado lotado e nó vizinho colado
+- [x] 4.4 Segurar a escolha com o diagrama em movimento, com teste do nó tremendo no limite entre dois pontos
+- [x] 4.5 Apagar o deslize e a correção depois da rota, e reescrever `tests/routing/endpoints.test.js` e `e2e/30-endpoints.spec.js`
 
 ## 5. Modos
 
-- [ ] 5.1 Renomear `orthogonal` para `manhattan`, passar o modo para `router.mode` e ligar o seletor à config
-- [ ] 5.2 Rotear `straight` em qualquer direção, também no desvio e pelo texto da aresta, com teste de rota mínima
-- [ ] 5.3 Traçar `curved` pela guia do reto, sem ondular, com teste contra os nós contornados
-- [ ] 5.4 Aplicar `radius` nos dois modos com vértice, com teste de que o arco não encosta em nó nem na seta
-- [ ] 5.5 Ler `mode` e `radius` na aresta, com teste
+- [x] 5.1 Renomear `orthogonal` para `manhattan`, passar o modo para `router.mode` e ligar o seletor à config
+- [x] 5.2 Rotear `straight` em qualquer direção, também no desvio e pelo texto da aresta, com teste de rota mínima
+- [x] 5.3 Traçar `curved` pela guia do reto, sem ondular, com teste contra os nós contornados
+- [x] 5.4 Aplicar `radius` nos dois modos com vértice, com teste de que o arco não encosta em nó nem na seta
+- [x] 5.5 Ler `mode` e `radius` na aresta, com teste
 
 ## 6. Laço
 
-- [ ] 6.1 Prender o laço a dois pontos de contato vizinhos, nos três modos, e reescrever `tests/routing/loops.test.js`
+- [x] 6.1 Prender o laço a dois pontos de contato vizinhos, nos três modos, e reescrever `tests/routing/loops.test.js`
 
 ## 7. Documentos e prova
 
-- [ ] 7.1 Atualizar README e exemplos, com um teste que compara os padrões do README com o texto da config, e a frase do `openspec/config.yaml` que diz onde moram os padrões
+- [x] 7.1 Atualizar README e exemplos, com um teste que compara os padrões do README com o texto da config, e a frase do `openspec/config.yaml` que diz onde moram os padrões
 - [ ] 7.2 Medir a bancada e o tempo de rota antes e depois
 - [ ] 7.3 Rodar a coleção de prova em `manhattan`, gerar as mesmas cenas em `straight` e `curved` e levar as imagens ao autor
 

@@ -6,22 +6,30 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 export const REPO = process.env.TENSEGRAMS_REPO || fileURLToPath(new URL('../../..', import.meta.url)).replace(/\/$/, '');
 const u = (p) => pathToFileURL(`${REPO}/${p}`).href;
 
-const [parser, ir, examples, live, straight, endpoints] = await Promise.all([
+const [parser, ir, examples, live, routes, collision, config, ends] = await Promise.all([
   import(u('src/dsl/parser.js')),
   import(u('src/dsl/ir.js')),
   import(u('src/dsl/examples.js')),
   import(u('src/layout/adapters/live/index.js')),
-  import(u('src/routing/routers/straight.js')),
-  import(u('src/routing/endpoints.js')),
+  import(u('src/routing/route-all.js')),
+  import(u('src/layout/collision.js')),
+  import(u('src/dsl/config.js')),
+  import(u('src/dsl/endpoint-params.js')),
 ]);
 
 export const parse = parser.parse;
 export const buildIR = ir.buildIR;
 export const EXAMPLES = examples.EXAMPLES;
 export const ADAPTERS = { live: live.adapter };
-export const straightRouter = straight.router;
-export const placeEndpoints = endpoints.placeEndpoints;
-export const ARROW_PER_THICKNESS = endpoints.ARROW_PER_THICKNESS;
+export const ARROW_PER_THICKNESS = ends.ARROW_PER_THICKNESS;
+
+// As rotas do app no modo reto, sem desvio: a bancada mede o arranjo dos nós, e a
+// linha direta entre os dois contatos é o que ele oferece às arestas.
+const straight = config.parseConfig('router: { mode: straight }').options;
+export function straightRoutes(graph, positions, containers) {
+  const resolver = collision.buildCollisionResolver(graph, { avoidAllNodes: true });
+  return routes.routeAll(graph, { positions, containers }, { config: straight, resolver, detour: false });
+}
 
 export function irFromYaml(src) {
   return buildIR(parse(src));

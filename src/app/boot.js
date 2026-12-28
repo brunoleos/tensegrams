@@ -39,13 +39,13 @@ export async function boot() {
   const configEditor = createEditor($('#config-editor'), { onChange: (text) => store.setConfig(text), highlight: true });
   configEditor.setValue(store.state.config);
 
-  const structuredConfig = createStructuredConfigEditor($('#config-form'), {
-    onChange: (path, value) => {
-      const text = editConfig(store.state.config, path, value);
-      configEditor.setValue(text);
-      store.setConfig(text);
-    },
-  });
+  // Troca uma chave da config, no texto e no que o app usa.
+  const changeConfig = (path, value) => {
+    const text = editConfig(store.state.config, path, value);
+    configEditor.setValue(text);
+    store.setConfig(text);
+  };
+  const structuredConfig = createStructuredConfigEditor($('#config-form'), { onChange: changeConfig });
   // Ao sair do texto, as chaves que faltam voltam com o padrão (spec
   // configuracao); enquanto se digita, nada muda sob o cursor.
   $('#config-editor').addEventListener('blur', () => {
@@ -120,7 +120,7 @@ export async function boot() {
 
   const wiring = createWiring({
     store, dom, editor, configEditor, structuredConfig,
-    pipeline, gestures,
+    pipeline, gestures, changeConfig,
   });
 
   // Initial structured-config sync now that the pipeline can populate it.

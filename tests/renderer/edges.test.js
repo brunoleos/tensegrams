@@ -38,19 +38,18 @@ describe('renderEdges', () => {
     assert.match(path.getAttribute('d'), /^M\s*0\s*0\s*L\s*100\s*0/);
   });
 
-  test('emits a Bezier d for curve kind', () => {
+  test('curva: as cúbicas da rota, na ordem', () => {
     const g = makeG();
     const ir = { edges: [{ id: 'e1', source: 'a', target: 'b', label: '', layers: [] }] };
     const routed = new Map([
       ['e1', {
-        kind: 'curve',
-        points: [{ x: 0, y: 0 }, { x: 40, y: 0 }, { x: 60, y: 100 }, { x: 100, y: 100 }],
+        points: [{ x: 0, y: 0 }, { x: 100, y: 100 }],
+        curve: [[{ x: 40, y: 0 }, { x: 60, y: 100 }, { x: 100, y: 100 }]],
         sourceAnchor: {}, targetAnchor: {},
       }],
     ]);
     renderEdges(g, ir, routed);
     const d = g.children[0].querySelector('path').getAttribute('d');
-    // Exato: os 4 pontos do roteador, na ordem (antes só conferia um "C").
     assert.equal(d, 'M 0 0 C 40 0, 60 100, 100 100');
   });
 
@@ -233,14 +232,13 @@ describe('renderEdges', () => {
     assert.equal(g.children.length, 0);
   });
 
-  test('startStyle/endStyle map to marker-start / marker-end', () => {
+  test('o desenho de cada ponta vem da rota: marker-start e marker-end', () => {
     const g = makeG();
     const ir = { edges: [{
       id: 'e1', source: 'a', target: 'b', label: '', layers: [],
-      startStyle: 'crowfoot', endStyle: 'filledArrow',
     }] };
     const routed = new Map([
-      ['e1', { points: [{ x: 0, y: 0 }, { x: 100, y: 0 }], sourceAnchor: {}, targetAnchor: {} }],
+      ['e1', { points: [{ x: 0, y: 0 }, { x: 100, y: 0 }], styles: { start: 'crowfoot', end: 'filledArrow' }, sourceAnchor: {}, targetAnchor: {} }],
     ]);
     renderEdges(g, ir, routed);
     const path = g.children[0].querySelector('path');
@@ -248,14 +246,13 @@ describe('renderEdges', () => {
     assert.match(path.getAttribute('marker-end'),   /filledArrow/);
   });
 
-  test('startStyle="none" omits marker-start attribute', () => {
+  test('none: sem marker', () => {
     const g = makeG();
     const ir = { edges: [{
       id: 'e1', source: 'a', target: 'b', label: '', layers: [],
-      startStyle: 'none', endStyle: 'filledArrow',
     }] };
     const routed = new Map([
-      ['e1', { points: [{ x: 0, y: 0 }, { x: 100, y: 0 }], sourceAnchor: {}, targetAnchor: {} }],
+      ['e1', { points: [{ x: 0, y: 0 }, { x: 100, y: 0 }], styles: { start: 'none', end: 'filledArrow' }, sourceAnchor: {}, targetAnchor: {} }],
     ]);
     renderEdges(g, ir, routed);
     const path = g.children[0].querySelector('path');
@@ -264,101 +261,37 @@ describe('renderEdges', () => {
   });
 });
 
-describe('roundedD — cantos arredondados', () => {
-  test('cada vértice interno vira um arco Q com o raio pedido', () => {
-    const d = roundedD([{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }], 10);
-    assert.equal(d, 'M 0 0 L 90 0 Q 100 0, 100 10 L 100 100');
+describe('roundedD — vértices arredondados', () => {
+  test('cada vértice interno vira um arco do seu raio, tangente aos dois trechos', () => {
+    const pts = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }];
+    assert.equal(roundedD(pts, [10, 20]).replace(/\d+\.\d+/g, (n) => +(+n).toFixed(6)), 'M 0 0 L 90 0 A 10 10 0 0 1 100 10 L 100 80 A 20 20 0 0 1 80 100 L 0 100');
   });
-  test('o raio é limitado à metade dos trechos vizinhos', () => {
-    const d = roundedD([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 100 }], 40);
-    assert.equal(d, 'M 0 0 L 5 0 Q 10 0, 10 5 L 10 100');
-  });
-});
-
-
-describe('roundedD — geometria do canto', () => {
-  test('canto não reto: entrada e saída a r do vértice, cada uma no seu trecho', () => {
-    // trecho 1: 100 px em x; trecho 2: (30, 40), 50 px. r = 10.
-    const d = roundedD([{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 130, y: 40 }], 10);
-    assert.equal(d, 'M 0 0 L 90 0 Q 100 0, 106 8 L 130 40');
-  });
-  test('ponto repetido não gera NaN (trecho de comprimento 0 vira canto vivo)', () => {
-    const d = roundedD([{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 50 }], 10);
-    assert.doesNotMatch(d, /NaN/);
-    assert.match(d, /Q 100 0, 100 10/);
-  });
-});
-
-describe('renderEdges — forma do d por tipo', () => {
-  const render = (re, opts) => {
-    const g = makeG();
-    const ir = { edges: [{ id: 'e1', source: 'a', target: 'b', label: '', layers: [] }] };
-    renderEdges(g, ir, new Map([['e1', { sourceAnchor: {}, targetAnchor: {}, ...re }]]), opts);
-    return g.children[0].querySelector('path').getAttribute('d');
-  };
-  const nums = (d) => d.match(/-?\d+(\.\d+)?(e-?\d+)?/g).map(Number);
-
-  test('cornerRadius > 0 arredonda até uma polilinha de uma dobra só (3 pontos)', () => {
+  test('raio 0 ou ausente: canto vivo', () => {
     const pts = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }];
-    assert.equal(render({ points: pts }, { cornerRadius: 10 }), 'M 0 0 L 90 0 Q 100 0, 100 10 L 100 100');
-    assert.equal(render({ points: pts }, {}), 'M 0 0 L 100 0 L 100 100', 'sem raio: canto vivo');
+    assert.equal(roundedD(pts, [0]), 'M 0 0 L 100 0 L 100 100');
+    assert.equal(roundedD(pts, []), 'M 0 0 L 100 0 L 100 100');
   });
-
-  test('spline (desvio do curvo): passa por todos os pontos, sem quina (tangentes alinhadas)', () => {
-    const pts = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 200, y: 120 }];
-    const d = render({ kind: 'spline', points: pts });
-    const segs = d.split('C').slice(1).map(nums); // [c1x, c1y, c2x, c2y, x, y]
-    assert.equal(segs.length, 3);
-    assert.deepEqual(nums(d.split('C')[0]), [0, 0]);
-    segs.forEach((s, i) => assert.deepEqual([s[4], s[5]], [pts[i + 1].x, pts[i + 1].y], `segmento ${i} termina no ponto ${i + 1}`));
-    for (let i = 0; i + 1 < segs.length; i++) {
-      // em cada ponto interno: c2 do segmento que chega, o ponto e c1 do que
-      // sai são colineares e em lados opostos (G1: a curva não faz quina).
-      const p = pts[i + 1];
-      const a = [p.x - segs[i][2], p.y - segs[i][3]], b = [segs[i + 1][0] - p.x, segs[i + 1][1] - p.y];
-      const cross = a[0] * b[1] - a[1] * b[0], dot = a[0] * b[0] + a[1] * b[1];
-      assert.ok(Math.abs(cross) < 1e-6 * Math.hypot(...a) * Math.hypot(...b) && dot > 0,
-        `quina no ponto ${i + 1}: ${a} | ${b}`);
-    }
+  test('vértice que não é reto: o arco começa a r · tan(giro / 2) dele, e gira para o lado certo', () => {
+    // (3, 4) depois de (1, 0): giro de 53,13 graus à direita na tela; tan(giro / 2) = 0,5
+    const d = roundedD([{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 130, y: 40 }], [10]);
+    const [, sx, , r, , , , sweep, ex, ey] = /L ([\d.]+) ([\d.]+) A ([\d.]+) ([\d.]+) (\d) (\d) (\d) ([\d.]+) ([\d.]+)/.exec(d);
+    assert.equal(r, '10');
+    assert.equal(sweep, '1');
+    for (const [v, w] of [[sx, 95], [ex, 103], [ey, 4]]) assert.ok(Math.abs(v - w) < 1e-9, d);
+    assert.match(roundedD([{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: -50 }], [10]), /A 10 10 0 0 0 /);
   });
-
-  // O caso do print (2026-12-08): desvio do curvo em volta de uma pilha de
-  // nós, com um pé de 6 px antes da dobra. A Catmull-Rom uniforme jogava o
-  // ponto de controle 29 px para o lado (gancho junto ao nó).
-  const DETOUR = [{ x: 272, y: 710 }, { x: 272, y: 716 }, { x: 446, y: 716 }, { x: 446, y: 1173 }, { x: 272, y: 1173 }];
-  const bezierAt = (p0, c1, c2, p1, t) => {
-    const u = 1 - t;
-    return { x: u * u * u * p0.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t * t * t * p1.x,
-             y: u * u * u * p0.y + 3 * u * u * t * c1.y + 3 * u * t * t * c2.y + t * t * t * p1.y };
-  };
-  const sample = (d) => {
-    const segs = d.split('C').slice(1).map(nums);
-    let prev = { x: nums(d.split('C')[0])[0], y: nums(d.split('C')[0])[1] };
-    const out = [];
-    for (const s of segs) {
-      const c1 = { x: s[0], y: s[1] }, c2 = { x: s[2], y: s[3] }, e = { x: s[4], y: s[5] };
-      for (let k = 0; k <= 40; k++) out.push(bezierAt(prev, c1, c2, e, k / 40));
-      prev = e;
-    }
-    return out;
-  };
-
-  test('spline: sem gancho — a curva não sai para o lado oposto ao desvio', () => {
-    const pts = sample(render({ kind: 'spline', points: DETOUR }));
-    const minX = Math.min(...pts.map((p) => p.x));
-    assert.ok(minX > 272 - 4, `a curva vai até x=${minX.toFixed(1)} (gancho à esquerda do nó)`);
+  test('ponto repetido não gera NaN', () => {
+    assert.doesNotMatch(roundedD([{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 50 }], [10, 10]), /NaN/);
   });
+});
 
-  test('máscara cobre a curva inteira, não só os pontos por onde ela passa', () => {
-    const g = makeG();
-    const ir = { edges: [{ id: 'e1', source: 'a', target: 'b', label: '', layers: [] }] };
-    renderEdges(g, ir, new Map([['e1', { kind: 'spline', points: DETOUR, sourceAnchor: {}, targetAnchor: {} }]]));
-    const el = g.children[0];
-    const m = el.querySelector('mask');
-    const [x, y, w, h] = ['x', 'y', 'width', 'height'].map((a) => Number(m.getAttribute(a)));
-    for (const p of sample(el.querySelector('path').getAttribute('d'))) {
-      assert.ok(p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + h,
-        `ponto (${p.x.toFixed(1)}, ${p.y.toFixed(1)}) fora da máscara [${x}, ${y}, ${w}, ${h}]`);
-    }
-  });
+test('a máscara cobre a curva inteira, não só os pontos por onde ela passa', () => {
+  const g = makeG();
+  const ir = { edges: [{ id: 'e1', source: 'a', target: 'b', label: '', layers: [] }] };
+  const curve = [[{ x: 0, y: 90 }, { x: 200, y: 90 }, { x: 200, y: 0 }]];
+  renderEdges(g, ir, new Map([['e1', { points: [{ x: 0, y: 0 }, { x: 200, y: 0 }], curve, sourceAnchor: {}, targetAnchor: {} }]]));
+  const m = g.children[0].querySelector('mask');
+  const [y, h] = ['y', 'height'].map((a) => Number(m.getAttribute(a)));
+  // o meio da curva desce a 3/4 dos pontos de controle
+  assert.ok(y <= 0 && y + h >= 67.5, `máscara de ${y} a ${y + h}`);
 });

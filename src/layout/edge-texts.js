@@ -31,8 +31,9 @@ export function textsOf(ir) {
 
 // Texto entre os nós `a` e `b`. `gap` é a distância mínima entre o texto e cada
 // um; `axis` ('x' | 'y') quando a ordem declarada já decide de que lado cada um
-// fica; `share(a, b, axis, dir, lack)` reparte o afastamento.
-export function createTextBetween({ a, b, t, gap, axis = null, share, push = true }) {
+// fica; `share(a, b, axis, dir, lack)` reparte o afastamento. `near(slot)`: os
+// nós a que cada um se liga.
+export function createTextBetween({ a, b, t, gap, axis = null, share, push = true, near = () => [] }) {
   let current = axis === 'x' ? X : axis === 'y' ? Y : null;
   const H = (P) => (P === X ? HALF_W : HALF_H);
   const A = a * STRIDE, B = b * STRIDE, T = t * STRIDE;
@@ -50,6 +51,13 @@ export function createTextBetween({ a, b, t, gap, axis = null, share, push = tru
     const lo = d[A + P] + s * (d[A + H(P)] + d[T + H(P)] + gap), hi = d[B + P] - s * (d[B + H(P)] + d[T + H(P)] + gap);
     return s * (hi - lo) >= 0 ? [Math.min(lo, hi), Math.max(lo, hi)] : [(lo + hi) / 2, (lo + hi) / 2];
   };
+  // Quantas arestas saem do nó para o lado `s` do eixo.
+  const fan = (d, slot, P, s) => { let k = 0; for (const n of near(slot)) if ((d[n * STRIDE + P] - d[slot * STRIDE + P]) * s > 0) k++; return k; };
+  // Para que nó o texto pende no outro eixo: 0 = alinhado com `a`, 1 = com `b`.
+  const lean = (d, P) => {
+    const s = d[B + P] >= d[A + P] ? 1 : -1, m = fan(d, a, P, s), n = fan(d, b, P, -s);
+    return m > n ? 1 : m < n ? 0 : 0.5;
+  };
   return {
     get axis() { return current; },
     // Quanto falta de vão, mais quanto o texto está fora dele.
@@ -59,14 +67,15 @@ export function createTextBetween({ a, b, t, gap, axis = null, share, push = tru
       const d = world.data, P = current ?? pick(d), h = H(P), s = d[B + P] >= d[A + P] ? 1 : -1, t = d[T + h] + gap;
       return Math.max(0, d[A + h] + t - s * (d[T + P] - d[A + P])) + Math.max(0, d[B + h] + t - s * (d[B + P] - d[T + P]));
     },
-    // Força suave para o meio do vão e, no outro eixo, para entre os dois
-    // centros. Nesse outro eixo não há limite: com o vão cheio de textos, eles
+    // Força suave para o meio do vão e, no outro eixo, para o nó que
+    // tem menos arestas daquele lado: as saídas de uma decisão se abrem, cada texto
+    // junto do seu destino. Nesse outro eixo não há limite: com o vão cheio de textos, eles
     // se põem lado a lado, e a rota vai até eles.
     pull(world, alpha) {
-      const d = world.data, P = pick(d), Q = P === X ? Y : X;
+      const d = world.data, P = pick(d), Q = P === X ? Y : X, to = lean(d, P);
       const [lo, hi] = span(d, P);
       d[T + (P === X ? FX : FY)] += alpha * hold((lo + hi) / 2 - d[T + P]);
-      d[T + (Q === X ? FX : FY)] += alpha * hold((d[A + Q] + d[B + Q]) / 2 - d[T + Q]);
+      d[T + (Q === X ? FX : FY)] += alpha * hold(d[A + Q] * (1 - to) + d[B + Q] * to - d[T + Q]);
     },
     apply(world) {
       const d = world.data, P = pick(d), V = P === X ? VX : VY;

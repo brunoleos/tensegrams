@@ -1,7 +1,7 @@
 // Métricas de qualidade de layout — funções PURAS sobre (graph neutro, layout).
 // Não dependem do motor que gerou as posições: servem para qualquer layout.
 import { ancestorsOf, deriveContainers } from './graph.mjs';
-import { straightRouter, placeEndpoints, ARROW_PER_THICKNESS } from './repo.mjs';
+import { straightRoutes, ARROW_PER_THICKNESS } from './repo.mjs';
 
 const EPS = 0.5; // tolerância em px (Float32 do motor v2 + arredondamentos)
 
@@ -126,36 +126,18 @@ export function computeMetrics(graph, layout) {
   const bw = maxX - minX, bh = maxY - minY;
   const nodeArea = leafIds.reduce((s, id) => s + positions.get(id).width * positions.get(id).height, 0);
 
-  // ---- arestas: comprimento + cruzamentos (router straight do repo) --------
+  // ---- arestas: comprimento + cruzamentos (modo reto do repo) --------
   const rects = new Map(positions);
   for (const [id, r] of containers) rects.set(id, r);
-  // como no app: o roteador e depois as pontas (endpoints com colisor)
-  const raw = straightRouter.route({ edges: graph.edges }, rects);
-  const routed = graph.nodes ? placeEndpoints(graph, raw, rects, { router: 'straight' }) : raw;
-  // colisores de ponta sobrepostos: sem as pontas novas (o colisor na
-  // âncora do roteador, na direção da aresta) e com elas
-  const rawColliders = [];
+  const routed = straightRoutes(graph, positions, containers);
+  // pontas sobrepostas: duas setas no mesmo nó, a menos de uma seta uma da outra
+  const tips = [];
   for (const e of graph.edges) {
-    const re = raw.get(e.id);
-    if (!re || e.source === e.target) continue;
-    const r = (ARROW_PER_THICKNESS * (e.thickness ?? 1.5)) / 2;
-    for (const [P, Q] of [[re.sourceAnchor, re.targetAnchor], [re.targetAnchor, re.sourceAnchor]]) {
-      const L = Math.hypot(Q.x - P.x, Q.y - P.y) || 1;
-      rawColliders.push({ x: P.x + ((Q.x - P.x) / L) * r, y: P.y + ((Q.y - P.y) / L) * r, r });
-    }
+    const re = routed.get(e.id), arrow = ARROW_PER_THICKNESS * (e.thickness ?? 1.5);
+    if (re && e.source !== e.target) tips.push({ id: e.source, p: re.sourceAnchor, arrow }, { id: e.target, p: re.targetAnchor, arrow });
   }
-  const placedColliders = [];
-  for (const e of graph.edges) {
-    const re = routed.get(e.id);
-    if (re && re.colliders && e.source !== e.target) placedColliders.push(...re.colliders);
-  }
-  const overlapsOf = (cs) => {
-    let k = 0;
-    for (let i = 0; i < cs.length; i++) for (let j = i + 1; j < cs.length; j++) {
-      if (Math.hypot(cs[i].x - cs[j].x, cs[i].y - cs[j].y) < cs[i].r + cs[j].r - 0.5) k++;
-    }
-    return k;
-  };
+  let endOv = 0;
+  tips.forEach((t, i) => { for (const u of tips.slice(i + 1)) if (t.id === u.id && Math.hypot(t.p.x - u.p.x, t.p.y - u.p.y) < (t.arrow + u.arrow) / 2 - 0.5) endOv++; });
   const segs = [];
   let lenSum = 0, ccSum = 0, nLen = 0;
   for (const e of graph.edges) {
@@ -208,13 +190,12 @@ export function computeMetrics(graph, layout) {
     aspect: +(Math.max(bw, bh) / Math.max(1e-9, Math.min(bw, bh))).toFixed(2),
     // densidade = área dos nós / área do bbox (1 = empacotado; ~0 = esparso)
     density: +(nodeArea / Math.max(1, bw * bh)).toFixed(3),
-    edgeLen: nLen ? Math.round(lenSum / nLen) : 0,            // âncora→âncora (router straight)
+    edgeLen: nLen ? Math.round(lenSum / nLen) : 0,            // âncora→âncora (modo reto)
     edgeLenCC: nLen ? Math.round(ccSum / nLen) : 0,           // centro→centro
     edgeLenNorm: nLen ? +((ccSum / nLen) / meanDiag).toFixed(2) : 0, // em diagonais de nó
     crossings,
     edgeThruNode,
-    endOv0: overlapsOf(rawColliders),     // pontas sobrepostas sem o colisor
-    endOv: overlapsOf(placedColliders),   // pontas sobrepostas com o colisor
+    endOv,                                // pontas sobrepostas no mesmo nó
   };
 }
 

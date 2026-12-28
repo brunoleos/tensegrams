@@ -20,7 +20,7 @@ Fonte: autor, 2026-12-15; a quina, autor, 2026-12-26; o eixo da quina, proposta 
 #### Scenario: Canto de um retângulo
 - **WHEN** um retângulo usa `snap: outerVertex`
 - **THEN** a seta encosta no arco do canto, sem vão
-- Teste: sem teste
+- Teste: `tests/shapes/snap-points.test.js`
 
 ### Requirement: Ângulo de chegada
 A ponta SHALL chegar a no máximo `angle` graus da perpendicular do contorno: `0`, o padrão, é a própria perpendicular, e `90` aceita qualquer chegada. O ângulo vale igual nos três modos, mesmo que o toco fique inclinado numa rota `manhattan`.
@@ -35,17 +35,17 @@ Fonte: autor, 2026-12-15; igual em todos os modos, autor, 2026-12-27.
 #### Scenario: Manhattan numa face inclinada
 - **WHEN** uma aresta `manhattan` chega ao meio de uma face inclinada de um hexágono com `angle: 0`
 - **THEN** o toco é perpendicular à face, e o resto da rota é horizontal e vertical
-- Teste: sem teste
+- Teste: `tests/routing/endpoints.test.js`
 
 #### Scenario: Qualquer ângulo
 - **WHEN** a mesma ponta usa `angle: 90`
 - **THEN** a rota chega na horizontal ou na vertical, sem toco inclinado
-- Teste: sem teste
+- Teste: `tests/routing/endpoints.test.js`
 
 #### Scenario: Troca de modo
 - **WHEN** o usuário troca `router.mode`
 - **THEN** cada ponta continua dentro do seu `angle`
-- Teste: sem teste
+- Teste: `tests/routing/endpoints.test.js`
 
 ### Requirement: Sem lugar livre, a sobreposição é aceita
 Quando a fila não cabe no lado, as pontas SHALL se apertar por igual dentro dele, e a sobreposição é aceita, sem aviso.
@@ -55,7 +55,7 @@ Fonte: proposta do agente, aceita pelo autor em 2026-12-15; o aperto por igual, 
 #### Scenario: Contorno lotado
 - **WHEN** há mais pontas do que cabem num lado com o `spacing` pedido
 - **THEN** elas se distribuem pelo lado, na mesma ordem, e nenhum aviso aparece
-- Teste: sem teste
+- Teste: `tests/routing/endpoints.test.js`
 
 ## ADDED Requirements
 
@@ -67,17 +67,17 @@ Fonte: autor, 2026-12-26; os nomes `snap`, `shape` e `any`, proposta do agente a
 #### Scenario: Lista de tipos
 - **WHEN** um hexágono usa `snap: [midpoint, outerVertex]`
 - **THEN** as pontas pousam em qualquer dos doze pontos
-- Teste: sem teste
+- Teste: `tests/shapes/snap-points.test.js`
 
 #### Scenario: Qualquer lugar
 - **WHEN** um círculo usa `snap: any`
 - **THEN** a ponta pousa onde a rota fica mais curta
-- Teste: sem teste
+- Teste: `tests/routing/endpoints.test.js`
 
 #### Scenario: Valor inválido
 - **WHEN** `snap` traz um tipo que não existe
 - **THEN** sai um aviso e vale o padrão
-- Teste: sem teste
+- Teste: `tests/dsl/endpoint-params.test.js`
 
 ### Requirement: Contato padrão de cada forma
 O padrão SHALL ser `midpoint` no retângulo e no container, `outerVertex` no losango e na estrela, os dois no polígono e quatro pontos em cruz no círculo. O tipo que a forma não tem é ignorado; se não sobra nenhum, vale o padrão dela.
@@ -87,12 +87,12 @@ Fonte: autor, 2026-12-26 (cada forma tem o seu; estrela, retângulo e losango); 
 #### Scenario: Config comum a todas
 - **WHEN** a config usa `snap: outerVertex` e há um círculo
 - **THEN** o círculo usa os seus quatro pontos, sem aviso
-- Teste: sem teste
+- Teste: `tests/shapes/snap-points.test.js`
 
 #### Scenario: Tipo ausente escrito no nó
 - **WHEN** um retângulo declara `snap: innerVertex`
 - **THEN** sai um aviso e vale `midpoint`
-- Teste: sem teste
+- Teste: `tests/dsl/ir.test.js`
 
 ### Requirement: Pontos por ângulo
 `snap` SHALL aceitar `{ count, from }`, com `count` pontos igualmente espaçados a partir do ângulo `from` (0, se faltar), e `{ angles: [...] }`, com cada ângulo de 0 a 359. O 0 é o topo, o sentido é horário, e o ângulo estica junto com a forma.
@@ -102,37 +102,47 @@ Fonte: autor, 2026-12-26; origem no topo, sentido e esticamento, proposta do age
 #### Scenario: Igualmente espaçados
 - **WHEN** um círculo usa `snap: { count: 3 }`
 - **THEN** há um ponto no topo e dois embaixo, a 120 graus um do outro
-- Teste: sem teste
+- Teste: `tests/dsl/endpoint-params.test.js`, `tests/shapes/snap-points.test.js`
 
 #### Scenario: Cantos de um retângulo largo
 - **WHEN** um retângulo usa `snap: { count: 4, from: 45 }`
 - **THEN** os pontos são os quatro cantos, seja qual for a proporção
-- Teste: sem teste
+- Teste: `tests/shapes/snap-points.test.js`
 
 #### Scenario: Ângulo fora do intervalo
 - **WHEN** a lista traz `400`
 - **THEN** sai um aviso e esse ângulo é ignorado
-- Teste: sem teste
+- Teste: `tests/dsl/endpoint-params.test.js`
 
 ### Requirement: Escolha do ponto e fila
-A aresta SHALL usar o par de pontos que dá a rota mais curta. No meio de um lado, as pontas formam fila centrada nele, na ordem dos seus destinos. Num vértice não há fila: a ponta procura outro vértice livre, e só divide quando acabam.
+A aresta SHALL usar o par de pontos que dá a rota mais curta, em que cada dobra conta como uma linha de texto. No meio de um lado, as pontas formam fila centrada nele, na ordem dos seus destinos. Num vértice não há fila: a ponta procura outro vértice livre, e só divide quando acabam.
 
-Fonte: autor, 2026-12-26 (uma saída por vértice; fila); ordem dos destinos, proposta do agente a confirmar.
+Fonte: autor, 2026-12-26 (uma saída por vértice; fila); ordem dos destinos, proposta do agente aceita; peso da dobra, proposta do agente a confirmar.
 
 #### Scenario: Sim e não
 - **WHEN** um losango tem uma entrada por cima e duas saídas, para nós abaixo dele à esquerda e à direita
 - **THEN** as três pontas usam vértices diferentes, e as saídas não se cruzam
-- Teste: sem teste
+- Teste: `tests/routing/endpoints.test.js`
 
 #### Scenario: Três pontas na mesma face
 - **WHEN** três arestas chegam por cima ao mesmo retângulo
 - **THEN** a do meio usa o meio da face, as outras ficam uma de cada lado, e as três não se cruzam
-- Teste: sem teste
+- Teste: `tests/routing/endpoints.test.js`
 
 #### Scenario: Mais ligações que vértices
 - **WHEN** um losango tem cinco ligações
 - **THEN** quatro usam vértices diferentes, e a quinta divide um deles
-- Teste: sem teste
+- Teste: `tests/routing/endpoints.test.js`
+
+### Requirement: Sem degraus à toa
+Quando os dois pontos se encaram com um desalinho de até meia seta de cada lado, as pontas SHALL sair do meio para a linha ficar inteira. Num vértice, a ponta não sai do lugar.
+
+Fonte: proposta do agente, a confirmar.
+
+#### Scenario: Nós quase alinhados
+- **WHEN** dois retângulos, um acima do outro, têm os centros a menos de uma seta de distância na horizontal
+- **THEN** a aresta é uma vertical só
+- Teste: `tests/routing/endpoints.test.js`
 
 ### Requirement: Toco
 Toda aresta SHALL sair e chegar por um trecho reto de comprimento `stub`, `2 * arrow` por padrão, em que cabem a seta e um pouco de linha. `arrow` é o tamanho da seta daquela aresta. Se os dois tocos não cabem entre os nós, encolhem juntos. O arredondamento MUST NOT alcançar a seta.
@@ -142,17 +152,17 @@ Fonte: autor, 2026-12-24; chave, medida `arrow` e valor padrão, proposta do age
 #### Scenario: Dobra perto do nó
 - **WHEN** a aresta dobra antes de chegar ao nó
 - **THEN** a dobra fica antes da base da seta, com linha à vista entre as duas
-- Teste: sem teste
+- Teste: `tests/routing/endpoints.test.js`, `tests/routing/finish.test.js`
 
 #### Scenario: Aresta grossa
 - **WHEN** a aresta tem o dobro da espessura
 - **THEN** a seta e o toco têm o dobro do tamanho
-- Teste: sem teste
+- Teste: `tests/routing/endpoints.test.js`
 
 #### Scenario: Comprimento sem referência
 - **WHEN** `stub` é escrito só com um número maior que zero
 - **THEN** sai um aviso e vale o padrão
-- Teste: sem teste
+- Teste: `tests/dsl/endpoint-params.test.js`
 
 ### Requirement: Espaçamento entre pontas
 Pontas no mesmo lado SHALL ficar a `spacing` uma da outra, `1.5 * arrow` por padrão; se os valores diferem, vale a média. Com `spacing: 0`, caem no mesmo ponto. Uma ponta que cairia sob um nó vizinho usa outro lugar, e nenhum nó se move por causa de uma ponta.
@@ -167,7 +177,7 @@ Fonte: autor, 2026-12-15 e 2026-12-26 (o usuário escolhe se as pontas se separa
 #### Scenario: Mesmo ponto
 - **WHEN** o nó declara `endpoints: { spacing: 0 }`
 - **THEN** as pontas daquela face pousam no mesmo ponto
-- Teste: sem teste
+- Teste: `tests/routing/endpoints.test.js`
 
 #### Scenario: Nó vizinho colado
 - **WHEN** uma ponta cairia sob um nó vizinho
@@ -182,7 +192,7 @@ Fonte: autor, 2026-12-26 e 2026-12-27; o bloco igual nos dois lugares, proposta 
 #### Scenario: Exceção num nó
 - **WHEN** a config usa `angle: 0` e um nó declara `endpoints: { angle: 90 }`
 - **THEN** só as pontas que tocam aquele nó chegam em qualquer ângulo
-- Teste: sem teste
+- Teste: `tests/routing/endpoints.test.js`, `tests/dsl/endpoint-params.test.js`
 
 #### Scenario: Sobrescrita numa ponta
 - **WHEN** a aresta declara `end: { angle: 90 }`

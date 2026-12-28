@@ -25,7 +25,7 @@ context: |
 
   Onde cada coisa mora: o que vale, em openspec/specs; o que se propõe, em openspec/changes; pergunta ao autor, defeito e
   prioridade, em openspec/PENDENCIAS.md; motivos e medidas do que já foi decidido, no design.md de cada change em
-  openspec/changes/archive. A sintaxe da DSL e os padrões das chaves estão no README, que é a referência deles.
+  openspec/changes/archive. A sintaxe da DSL está no README; os padrões da configuração, em src/dsl/config-default.js.
   Escreva sempre «camada de visão» (viewLayers) ou «camada de sobreposição» (overlap), nunca só «camada».
 
 rules:

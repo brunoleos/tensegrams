@@ -2,18 +2,17 @@ import { ensureEl, createSvgEl, setStrokeWidth } from './ensure-el.js';
 import { markerUrl } from './edge-end-styles.js';
 import { midPoint } from '../routing/geometry.js';
 import { edgeTextSize } from '../dsl/text-metrics.js';
+import { DEFAULT_THICKNESS } from '../dsl/attr-set.js';
 
-const DEFAULT_THICKNESS = 1.5; // o mesmo de `.edge-path` no style.css
 const LABEL_FONT = 11;         // o mesmo de `.edge-label`
 const BASELINE = 0.35 * LABEL_FONT; // do centro do texto à linha de base
 const PAD_X = 4, PAD_Y = 1;    // entre o texto e o recorte da linha
 const FAR_EDGE_LABEL = 0.4;    // abaixo disso na tela (zoom × escala), o texto some
 
-// `opts.cornerRadius`: raio dos cantos de polilinhas (ortogonal/reta com
-// desvio); 0 = canto vivo.
+// `routedEdges`: a rota de cada aresta (routing/route-all.js), com o raio de cada
+// vértice ou a curva já decididos, e o desenho das duas pontas.
 // `opts.labels`: a caixa do texto de cada aresta, posta pelo motor.
 export function renderEdges(group, ir, routedEdges, opts = {}) {
-  const cornerRadius = opts.cornerRadius;
   // Escala do subdiagrama em que cada aresta vive (spec containers) e zoom da câmera.
   const scaleOf = typeof opts.scaleOf === 'function' ? opts.scaleOf : null;
   const zoom = Number.isFinite(opts.zoom) ? opts.zoom : 1;
@@ -29,17 +28,14 @@ export function renderEdges(group, ir, routedEdges, opts = {}) {
 
     const path = el.querySelector('path.edge-path');
     const k = scaleOf ? scaleOf(e) : 1;
-    path.setAttribute('d', edgeD(re, cornerRadius * k));
+    path.setAttribute('d', edgeD(re));
     // Espessura declarada (`thickness`, em unidades); sem ela vale o tema
     // (1,5). Num subdiagrama, na escala dele.
     setStrokeWidth(path, k === 1 ? e.thickness : (e.thickness ?? DEFAULT_THICKNESS) * k);
     const far = zoom * k < FAR_EDGE_LABEL;
     el.classList.toggle('lod-far', far);
-    // startStyle attaches at the `from` endpoint (source); endStyle at
-    // `to` (target). Both fall back to safe defaults applied by the IR
-    // builder so we never see undefined here.
-    setMarker(path, 'marker-start', markerUrl(e.startStyle));
-    setMarker(path, 'marker-end',   markerUrl(e.endStyle));
+    setMarker(path, 'marker-start', markerUrl(re.styles?.start));
+    setMarker(path, 'marker-end',   markerUrl(re.styles?.end));
 
     const label = el.querySelector('text.edge-label');
     const mask = el.querySelector('mask.edge-mask');
@@ -162,92 +158,30 @@ function sizeMask(mask, fill, points) {
   fill.setAttribute('height', h);
 }
 
-function edgeD(re, cornerRadius) {
-  const p = re.points;
-  // Classic Bezier from the curved router: [start, c1, c2, end].
-  if (re.kind === 'curve' && p.length === 4) {
-    return `M ${p[0].x} ${p[0].y} C ${p[1].x} ${p[1].y}, ${p[2].x} ${p[2].y}, ${p[3].x} ${p[3].y}`;
-  }
-  // Obstacle-routed curved edge: a polyline of pass-through points
-  // smoothed into a Catmull-Rom spline.
-  if (re.kind === 'spline') return splineD(p);
-  if (cornerRadius > 0 && p.length > 2) return roundedD(p, cornerRadius);
-  let d = `M ${p[0].x} ${p[0].y}`;
-  for (let i = 1; i < p.length; i++) d += ` L ${p[i].x} ${p[i].y}`;
-  return d;
+function edgeD(re) {
+  const p = re.points, at = (q) => `${q.x} ${q.y}`;
+  if (re.curve) return `M ${at(p[0])}${re.curve.map(([a, b, c]) => ` C ${at(a)}, ${at(b)}, ${at(c)}`).join('')}`;
+  return roundedD(p, re.radii || []);
 }
 
-// Polilinha com cantos arredondados: cada vértice interno vira um arco
-// quadrático com raio r, limitado à metade dos trechos vizinhos (dois cantos
-// seguidos nunca se sobrepõem).
-export function roundedD(p, r) {
+// Linha com os vértices arredondados: cada vértice interno vira um arco do seu
+// raio (`radii[i]`; 0 ou ausente = canto vivo), tangente aos dois trechos.
+export function roundedD(p, radii) {
   let d = `M ${p[0].x} ${p[0].y}`;
   for (let i = 1; i < p.length - 1; i++) {
-    const a = p[i - 1], b = p[i], c = p[i + 1];
+    const a = p[i - 1], b = p[i], c = p[i + 1], r = radii[i - 1] || 0;
     const l1 = Math.hypot(b.x - a.x, b.y - a.y), l2 = Math.hypot(c.x - b.x, c.y - b.y);
-    const k = Math.min(r, l1 / 2, l2 / 2);
-    if (k <= 0) { d += ` L ${b.x} ${b.y}`; continue; }
-    const inX = b.x + ((a.x - b.x) / l1) * k, inY = b.y + ((a.y - b.y) / l1) * k;
-    const outX = b.x + ((c.x - b.x) / l2) * k, outY = b.y + ((c.y - b.y) / l2) * k;
-    d += ` L ${inX} ${inY} Q ${b.x} ${b.y}, ${outX} ${outY}`;
+    const u = { x: (b.x - a.x) / l1, y: (b.y - a.y) / l1 }, v = { x: (c.x - b.x) / l2, y: (c.y - b.y) / l2 };
+    const turn = Math.atan2(u.x * v.y - u.y * v.x, u.x * v.x + u.y * v.y), t = r * Math.tan(Math.abs(turn) / 2);
+    if (!(t > 1e-3)) { d += ` L ${b.x} ${b.y}`; continue; }
+    d += ` L ${b.x - u.x * t} ${b.y - u.y * t} A ${r} ${r} 0 0 ${turn > 0 ? 1 : 0} ${b.x + v.x * t} ${b.y + v.y * t}`;
   }
   const z = p[p.length - 1];
   return d + ` L ${z.x} ${z.y}`;
 }
 
-// Pontos que contêm a geometria desenhada: uma Bezier cúbica fica sempre
-// dentro do envoltório dos seus pontos de controle.
+// Pontos que contêm a geometria desenhada: uma Bezier cúbica fica sempre dentro
+// do envoltório dos seus pontos de controle, e um arco, dentro do canto dele.
 export function geometryPoints(re) {
-  const p = re.points || [];
-  if (re.kind === 'spline' && p.length >= 3) {
-    const out = [p[0]];
-    for (const [c1, c2, end] of splineSegments(p)) out.push(c1, c2, end);
-    return out;
-  }
-  return p; // reta/ortogonal: os vértices; 'curve': [início, c1, c2, fim]
-}
-
-// Catmull-Rom CENTRÍPETA (α = 0,5) por todos os pontos, como cúbicas
-// encadeadas [c1, c2, fim]. A uniforme dava laço quando um trecho curto
-// (o pé do desvio, 6 px) vem antes de uma dobra fechada: o ponto de controle
-// ia 29 px para o lado e a aresta fazia um gancho junto ao nó. A centrípeta
-// pondera pelo tamanho dos trechos e não faz laço nem cúspide. Pontas
-// duplicadas: a curva começa e termina nelas. Conversão de Barry–Goldman
-// para Bezier (Yuksel et al., 2011).
-export function splineSegments(points) {
-  const last = points.length - 1;
-  const segs = [];
-  const knot = (a, b) => Math.sqrt(Math.hypot(b.x - a.x, b.y - a.y));
-  const EPS = 1e-9;
-  for (let i = 0; i < last; i++) {
-    const p0 = points[i - 1] || points[0];
-    const p1 = points[i];
-    const p2 = points[i + 1];
-    const p3 = points[i + 2] || points[last];
-    const d1 = knot(p0, p1), d2 = knot(p1, p2), d3 = knot(p2, p3);
-    let c1, c2;
-    if (d1 < EPS || d2 < EPS) c1 = { x: p1.x + (p2.x - p1.x) / 3, y: p1.y + (p2.y - p1.y) / 3 };
-    else {
-      const k = 3 * d1 * (d1 + d2), a = d1 * d1, b = d2 * d2, m = 2 * a + 3 * d1 * d2 + b;
-      c1 = { x: (a * p2.x - b * p0.x + m * p1.x) / k, y: (a * p2.y - b * p0.y + m * p1.y) / k };
-    }
-    if (d3 < EPS || d2 < EPS) c2 = { x: p2.x + (p1.x - p2.x) / 3, y: p2.y + (p1.y - p2.y) / 3 };
-    else {
-      const k = 3 * d3 * (d3 + d2), a = d3 * d3, b = d2 * d2, m = 2 * a + 3 * d3 * d2 + b;
-      c2 = { x: (a * p1.x - b * p3.x + m * p2.x) / k, y: (a * p1.y - b * p3.y + m * p2.y) / k };
-    }
-    segs.push([c1, c2, p2]);
-  }
-  return segs;
-}
-
-function splineD(points) {
-  if (!points || points.length < 3) {
-    let d = `M ${points[0].x} ${points[0].y}`;
-    for (let i = 1; i < points.length; i++) d += ` L ${points[i].x} ${points[i].y}`;
-    return d;
-  }
-  let d = `M ${points[0].x} ${points[0].y}`;
-  for (const [c1, c2, e] of splineSegments(points)) d += ` C ${c1.x} ${c1.y}, ${c2.x} ${c2.y}, ${e.x} ${e.y}`;
-  return d;
+  return re.curve ? [re.points[0], ...re.curve.flat()] : re.points || [];
 }

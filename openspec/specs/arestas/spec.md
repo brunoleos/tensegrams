@@ -24,7 +24,7 @@ Fonte: especificação aprovada em 2026-12-07.
 #### Scenario: Nós desencontrados
 - **WHEN** um nó está abaixo do outro, deslocado para o lado, sem vão na horizontal
 - **THEN** a aresta sai por baixo e chega por cima, sem trecho nem ponta atrás dos dois
-- Teste: `tests/routing/routers/orthogonal.test.js`, `tests/routing/routers/curved.test.js`
+- Teste: `tests/routing/modes.test.js`
 
 ### Requirement: Aresta não tem direção
 `[a, b]` e `[b, a]` SHALL ser a mesma ligação. A ordem só diz qual ponta é `start:` e qual é `end:`.
@@ -94,7 +94,7 @@ Fonte: autor, 2026-12-05 (modelo de arestas do MVP).
 #### Scenario: Ortogonal com desvio
 - **WHEN** uma aresta ortogonal desvia de um nó
 - **THEN** todos os trechos são horizontais ou verticais, menos o toco da ponta
-- Teste: `tests/routing/obstacle-route.test.js`
+- Teste: `tests/routing/modes.test.js`
 
 ### Requirement: Curva com tangentes para fora
 Com `curved`, a aresta SHALL sair e chegar com as tangentes para fora, na direção que o ângulo da ponta permite (perpendicular, por padrão), e o desvio SHALL ser uma curva sem quinas.
@@ -104,7 +104,7 @@ Fonte: herdada, aceita em bloco pelo autor em 2026-12-24.
 #### Scenario: Nós desalinhados
 - **WHEN** dois nós desalinhados são ligados com `curved`
 - **THEN** a aresta é uma curva, não uma reta
-- Teste: `e2e/05-layouts-and-routers.spec.js`, `tests/routing/routers/curved.test.js`
+- Teste: `e2e/05-layouts-and-routers.spec.js`, `tests/routing/modes.test.js`
 
 #### Scenario: Curva desviada
 - **WHEN** uma curva contorna um nó

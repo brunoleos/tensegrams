@@ -15,4 +15,4 @@ Fonte: herdada, aceita em bloco pelo autor em 2026-12-24; o modo na configuraç�
 #### Scenario: Configuração de antes deste change
 - **WHEN** a configuração salva tem chaves que saíram
 - **THEN** a descrição abre inteira, e a barra avisa quais chaves não valem mais
-- Teste: sem teste
+- Teste: `tests/store.test.js`, `tests/dsl/config.test.js`

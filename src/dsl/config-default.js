@@ -19,11 +19,15 @@
 //                linhas; com 0,01, um terço de linha.
 export const CONFIG_TEXT = `# Padrões do desenho e do motor. A exceção de um nó ou de uma aresta vai no diagrama.
 router:
-  cornerRadius: 0.5 * line # 0 = canto vivo
-  endpoints:
-    collide: true
-    angle: 0
-    size: 1
+  mode: manhattan # straight | manhattan | curved
+  radius: 0.5 * line # 0 = canto vivo
+endpoints:
+  snap: shape # o padrão de cada forma
+  angle: 0 # 0 = perpendicular ao nó, 90 = livre
+  stub: 2 * arrow # trecho reto junto ao nó
+  spacing: 1.5 * arrow # 0 = todas no mesmo ponto
+  start: { style: none }
+  end: { style: filledArrow }
 collision:
   nodePad: 1.5 * line # folga de cada lado do nó
   avoidNodes: true

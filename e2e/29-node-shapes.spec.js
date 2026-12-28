@@ -34,7 +34,7 @@ test('cada forma é desenhada como declarada', async ({ page }) => {
   await expect(page.locator('g.node[data-id="s"]')).toHaveAttribute('data-shape', 'star');
 });
 
-for (const router of ['straight', 'orthogonal', 'curved']) {
+for (const router of ['straight', 'manhattan', 'curved']) {
   test(`as pontas tocam o contorno, não a caixa (${router})`, async ({ page }) => {
     await gotoFresh(page);
     await setDSL(page, DSL);

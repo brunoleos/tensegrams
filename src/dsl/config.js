@@ -9,7 +9,8 @@
 // config-schema.js. Uma chave que o app não lê avisa e é ignorada.
 //
 // Comprimentos (P8, a mesma regra da descrição) citam `line`: `1.5 * line`. O
-// número solto seria um pixel. Aqui viram número, para o motor.
+// número solto seria um pixel. Aqui viram número, para o motor; os das pontas,
+// que dependem da seta de cada aresta, viram conta (endpoint-params.js).
 
 import { parse as parseYaml, parseDocument, isMap } from 'yaml';
 import { toTree, evaluate, dimensionOf } from './expr.js';
@@ -17,6 +18,7 @@ import { LINE } from './text-metrics.js';
 import { didYouMean } from './diagnostics.js';
 import { CONFIG_TEXT } from './config-default.js';
 import { SCHEMA, schemaAt, knownChildrenAt } from './config-schema.js';
+import { readEndParam } from './endpoint-params.js';
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const YAML = { schema: 'core' };
@@ -41,7 +43,8 @@ function resolveLength(raw) {
 }
 
 // Valor de uma chave, pronto para uso; lança com a explicação se não vale.
-function readValue(schema, raw) {
+function readValue(schema, raw, warn) {
+  if (schema.path[0] === 'endpoints') return readEndParam(schema.path.at(-1), raw, warn);
   switch (schema.type) {
     case 'length': return resolveLength(raw);
     case 'boolean':
@@ -71,7 +74,7 @@ function readInto(out, raw, path, warnings) {
       else warnings.push({ msg: `config: ${name} deve ser um mapa (${knownChildrenAt(at).join(', ')}); vale o padrão` });
       continue;
     }
-    try { out[k] = readValue(schema, v); } catch (e) { warnings.push({ msg: `config: ${name}: ${e.message}; vale o padrão` }); }
+    try { out[k] = readValue(schema, v, (m) => warnings.push({ msg: `config: ${name}: ${m}` })); } catch (e) { warnings.push({ msg: `config: ${name}: ${e.message}; vale o padrão` }); }
   }
   return out;
 }

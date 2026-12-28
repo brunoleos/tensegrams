@@ -1,7 +1,7 @@
 // Contorno do nó (spec nos).
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { outline, fitScale, touchOutline, SHAPES } from '../../src/shapes/outline.js';
+import { outline, fitScale, rayAt, SHAPES } from '../../src/shapes/outline.js';
 
 const near = (a, b, eps = 1e-6) => Math.abs(a - b) < eps;
 const bbox = (pts) => {
@@ -51,50 +51,16 @@ describe('fitScale — quanto a caixa cresce para o texto caber na forma', () =>
   });
 });
 
-describe('touchOutline — onde a aresta toca a forma', () => {
-  const rect = { x: 100, y: 100, width: 200, height: 100 };
-  test('retângulo: nada a fazer', () => {
-    assert.equal(touchOutline('rect', undefined, rect, { x: 0, y: 150 }, { x: 100, y: 150 }), null);
+describe('rayAt — um ângulo na forma', () => {
+  const at = (shape, sides, deg) => { const r = rayAt(shape, sides, 200, 100, deg), k = 1 / Math.max(Math.abs(r.dx) / 100, Math.abs(r.dy) / 50); return [r.x + r.dx * k, r.y + r.dy * k]; };
+  test('0 é o topo, em sentido horário, e o ângulo estica com a forma: a 45 graus, o canto', () => {
+    for (const [deg, x, y] of [[0, 100, 0], [90, 200, 50], [180, 100, 100], [270, 0, 50], [45, 200, 0], [225, 0, 100]]) {
+      const [px, py] = at('rect', undefined, deg);
+      assert.ok(near(px, x) && near(py, y), `${deg}: ${px}, ${py}`);
+    }
   });
-  test('elipse: chegando pela esquerda no meio, a face já toca; pela diagonal, entra até a elipse', () => {
-    const p = touchOutline('circle', undefined, rect, { x: 0, y: 150 }, { x: 100, y: 150 });
-    assert.ok(near(p.x, 100) && near(p.y, 150), JSON.stringify(p));
-    // perna vertical que chega no topo da caixa a 40 do canto esquerdo
-    const q = touchOutline('circle', undefined, rect, { x: 140, y: 0 }, { x: 140, y: 100 });
-    assert.ok(near(q.x, 140), JSON.stringify(q));
-    const u = (q.x - 200) / 100, v = (q.y - 150) / 50;
-    assert.ok(near(u * u + v * v, 1, 1e-9), `fora da elipse: ${JSON.stringify(q)}`);
-    assert.ok(q.y > 100, 'entrou na caixa');
-  });
-  test('losango: perna vertical a 50 do canto entra até a aresta do losango', () => {
-    const q = touchOutline('diamond', undefined, rect, { x: 150, y: 0 }, { x: 150, y: 100 });
-    // aresta (100,150)–(200,100): em x 150, y 125
-    assert.ok(near(q.x, 150) && near(q.y, 125), JSON.stringify(q));
-  });
-  test('perna rente ao vértice ainda acha o contorno', () => {
-    // perna vertical quase no lado esquerdo da caixa: cruza só a ponta fina
-    // do losango
-    const q = touchOutline('diamond', undefined, rect, { x: 100.5, y: 0 }, { x: 100.5, y: 100 });
-    assert.ok(q, 'achou o contorno');
-    const inside = Math.abs(q.x - 200) / 100 + Math.abs(q.y - 150) / 50;
-    assert.ok(near(inside, 1, 1e-6), JSON.stringify(q));
-  });
-  test('perna que não cruza a forma vai na direção do centro', () => {
-    // a perna aponta para fora da caixa: não cruza a forma
-    const q = touchOutline('circle', undefined, rect, { x: 140, y: 120 }, { x: 140, y: 100 });
-    assert.ok(q, 'achou o contorno');
-    const u = (q.x - 200) / 100, v = (q.y - 150) / 50;
-    assert.ok(near(u * u + v * v, 1, 1e-9), JSON.stringify(q));
-    // na linha do ponto ao centro
-    const cross = (q.x - 140) * (150 - 100) - (q.y - 100) * (200 - 140);
-    assert.ok(Math.abs(cross) < 1e-6, JSON.stringify(q));
-  });
-  test('ponta que já está dentro da elipse fica onde está', () => {
-    const q = touchOutline('circle', undefined, rect, { x: 200, y: 0 }, { x: 200, y: 120 });
-    assert.deepEqual(q, { x: 200, y: 120 });
-  });
-  test('estrela: a ponta de cima é tocada no meio do topo', () => {
-    const q = touchOutline('star', undefined, rect, { x: 200, y: 0 }, { x: 200, y: 100 });
-    assert.ok(near(q.x, 200) && near(q.y, 100), JSON.stringify(q));
+  test('o centro é o da forma, e não o da caixa, no triângulo', () => {
+    // triângulo de vértice para cima: o centro fica a 2/3 da altura
+    assert.ok(near(rayAt('polygon', 3, 90, 90, 0).y, 60));
   });
 });

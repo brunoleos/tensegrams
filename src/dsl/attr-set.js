@@ -21,6 +21,7 @@ export const NODE_ATTRS = new Set([
   'order',       // posição numa região ordenável
   'shape',       // 'rect' (default) | 'circle' | 'diamond' | 'polygon' | 'star' (spec nos)
   'sides',       // lados do polygon (6) ou pontas da star (5)
+  'endpoints',   // as pontas que tocam este nó: { snap, angle, stub, spacing, style, start, end }
 ]);
 
 export const EDGE_ATTRS = new Set([
@@ -28,15 +29,12 @@ export const EDGE_ATTRS = new Set([
   'viewLayers',
   'overlap',     // a aresta pode passar sobre os nós dessas camadas
   'onHidden',
-  'start',       // a ponta do início: { style, angle, collide, size, mode }
+  'mode',        // como esta aresta dobra: manhattan | straight | curved
+  'radius',      // raio dos vértices desta aresta (comprimento)
+  'start',       // a ponta do início: { snap, angle, stub, spacing, style }
   'end',         // a ponta do fim, idem
   'thickness',   // espessura do traço, em bordas (1 = a mais fina)
 ]);
-
-// Chaves de uma ponta (`start:`/`end:` na aresta). Fora `style`, sobrescrevem
-// os padrões de `router.endpoints` da config (routing/endpoints.js).
-export const END_KEYS = new Set(['style', 'angle', 'collide', 'size', 'mode']);
-export const END_MODES = ['stub', 'rigid'];
 
 export const RESERVED_TOP_KEYS = new Set([
   'options',
@@ -56,10 +54,9 @@ export const EDGE_STYLE_PRESETS = [
   'circle',
 ];
 
-// Default end-styles when the edge declares neither:
-//   start = no decoration ; end = filled arrow (matches the legacy
-//   "always draw an arrow at the to-end" behaviour).
-export const DEFAULT_EDGE_STYLE = { startStyle: 'none', endStyle: 'filledArrow' };
+// Espessura do traço de uma aresta que não a declara, em bordas (a mesma de
+// `.edge-path` no style.css).
+export const DEFAULT_THICKNESS = 1.5;
 
 // onHidden: a aresta com ponta escondida sobe ao container visível ou some.
 export const ON_HIDDEN_VALUES = new Set(['promote', 'omit']);

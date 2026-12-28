@@ -25,7 +25,6 @@ test.describe('debug export button', () => {
     expect(pack.schema).toBe('tensegrams-debug-pack/1');
     expect(pack.inputs.dsl).toContain('[a, b]');
     expect(pack.inputs.config).toContain('damping: 0.8');
-    expect(pack.selection.layoutId).toBeTruthy();
     expect(pack.ir).toBeTruthy();
     expect(pack.layout).toBeTruthy();
     expect(pack.layout.positions.__type).toBe('Map'); // Map round-trip envelope

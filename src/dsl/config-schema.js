@@ -3,31 +3,39 @@
 // padrão não mora aqui, e sim no texto de config-default.js.
 //
 // path:         caminho da chave, desde a raiz
-// type:         'number' | 'length' | 'boolean' | 'enum'
+// type:         'number' | 'length' | 'boolean' | 'enum' | 'snap'
 //               'length' é um comprimento (P8), escrito com uma referência de
 //               tamanho; o painel edita o coeficiente dela (`unit`)
 // min/max/step: limites do número ou do coeficiente
 // optional:     chave que só existe quando alguém a escreve: sem ela, vale a
 //               chave comum de que ela é a exceção
 
-const STYLE_ENDS = (style, name) => [
-  { path: ['router', style, 'endpoints', 'collide'], type: 'boolean', optional: true, help: `Só no ${name}: o colisor da ponta colide.` },
-  { path: ['router', style, 'endpoints', 'angle'], type: 'number', min: 0, max: 90, step: 5, optional: true, help: `Só no ${name}: desvio máximo da perpendicular, em graus.` },
-  { path: ['router', style, 'endpoints', 'size'], type: 'number', min: 0.25, max: 4, step: 0.25, optional: true, help: `Só no ${name}: tamanho do colisor, em tamanhos da ponta.` },
+import { EDGE_STYLE_PRESETS } from './attr-set.js';
+
+export const MODES = ['manhattan', 'straight', 'curved'];
+
+const SNAP_HELP = 'shape (o padrão da forma), any (qualquer lugar), midpoint, outerVertex, innerVertex, uma lista deles, { count, from } ou { angles }.';
+// As chaves de uma ponta, comuns às duas ou só de uma.
+const end = (at, who, optional) => [
+  { path: [...at, 'snap'], type: 'snap', optional, help: `${who}: em que ponto do nó tocam. ${SNAP_HELP}` },
+  { path: [...at, 'angle'], type: 'number', min: 0, max: 90, step: 5, optional,
+    help: `${who}: quanto a chegada pode se afastar da perpendicular do contorno, em graus.` },
+  { path: [...at, 'stub'], type: 'length', unit: 'arrow', min: 0, max: 8, step: 0.25, optional,
+    help: `${who}: comprimento do trecho reto junto ao nó, em tamanhos da seta.` },
+  { path: [...at, 'spacing'], type: 'length', unit: 'arrow', min: 0, max: 8, step: 0.25, optional,
+    help: `${who}: distância entre pontas vizinhas no mesmo lado, em tamanhos da seta (0 = todas no mesmo ponto).` },
 ];
 
 export const SCHEMA = [
-  { path: ['router', 'cornerRadius'], type: 'length', unit: 'line', min: 0, max: 3, step: 0.125,
-    help: 'Raio dos cantos das arestas com dobras, em linhas de texto (0 = canto vivo).' },
-  { path: ['router', 'endpoints', 'collide'], type: 'boolean',
-    help: 'Pontas de todas as arestas: o colisor da ponta colide com as outras pontas e com os nós vizinhos.' },
-  { path: ['router', 'endpoints', 'angle'], type: 'number', min: 0, max: 90, step: 5,
-    help: 'Pontas de todas as arestas: desvio máximo da chegada em relação à perpendicular do contorno, em graus.' },
-  { path: ['router', 'endpoints', 'size'], type: 'number', min: 0.25, max: 4, step: 0.25,
-    help: 'Pontas de todas as arestas: tamanho do colisor, em tamanhos da ponta.' },
-  ...STYLE_ENDS('straight', 'reto'), ...STYLE_ENDS('orthogonal', 'ortogonal'), ...STYLE_ENDS('curved', 'curvo'),
-  { path: ['router', 'orthogonal', 'endpoints', 'mode'], type: 'enum', values: ['stub', 'rigid'], optional: true,
-    help: 'Ortogonal: stub = toco na normal do contato (dentro do ângulo); rigid = a ponta segue a orientação da aresta.' },
+  { path: ['router', 'mode'], type: 'enum', values: MODES,
+    help: 'Como a aresta dobra: manhattan (só na horizontal e na vertical), straight (retas em qualquer ângulo) ou curved.' },
+  { path: ['router', 'radius'], type: 'length', unit: 'line', min: 0, max: 8, step: 0.125,
+    help: 'Raio dos vértices em straight e manhattan, em linhas de texto (0 = canto vivo).' },
+  ...end(['endpoints'], 'Todas as pontas', false),
+  { path: ['endpoints', 'start', 'style'], type: 'enum', values: EDGE_STYLE_PRESETS, help: 'O desenho da ponta do início.' },
+  { path: ['endpoints', 'end', 'style'], type: 'enum', values: EDGE_STYLE_PRESETS, help: 'O desenho da ponta do fim.' },
+  ...end(['endpoints', 'start'], 'Só as pontas do início', true),
+  ...end(['endpoints', 'end'], 'Só as pontas do fim', true),
 
   { path: ['collision', 'nodePad'], type: 'length', unit: 'line', min: 0, max: 4, step: 0.125,
     help: 'Folga de cada lado do nó, em linhas de texto: na separação e no desvio das arestas.' },

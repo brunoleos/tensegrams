@@ -14,12 +14,12 @@ Fonte: autor, 2026-12-05 (critério 4 do MVP).
 #### Scenario: Nó no caminho
 - **WHEN** um nó está entre as duas pontas de uma aresta
 - **THEN** a aresta o contorna
-- Teste: `e2e/18-foreign-node-detour.spec.js`, `e2e/22-mvp-edit-and-detour.spec.js`, `tests/routing/obstacle-route.test.js`
+- Teste: `e2e/18-foreign-node-detour.spec.js`, `e2e/22-mvp-edit-and-detour.spec.js`, `tests/routing/modes.test.js`
 
 #### Scenario: Desvio desligado
 - **WHEN** a configuração usa `collision.avoidNodes: false`
 - **THEN** nenhuma aresta desvia
-- Teste: `tests/layout/collision.test.js`, `tests/routing/obstacle-route.test.js`
+- Teste: `tests/layout/collision.test.js`, `tests/routing/modes.test.js`
 
 ### Requirement: Camada de sobreposição libera a aresta
 Uma aresta com `overlap` SHALL poder passar por cima dos nós dessa camada, e continua desviando dos outros.
@@ -39,7 +39,7 @@ Fonte: herdada, aceita em bloco pelo autor em 2026-12-24.
 #### Scenario: Vários obstáculos
 - **WHEN** há muitos nós entre as pontas
 - **THEN** a rota tem o comprimento mínimo e não atravessa nenhum
-- Teste: `tests/routing/obstacle-route.test.js`
+- Teste: `tests/routing/modes.test.js`
 
 ### Requirement: O desvio acompanha o movimento
 As arestas SHALL ser refeitas a cada passo, a partir da posição dos nós naquele passo. Quando o desvio não cabe no orçamento do quadro (12 ms), ele SHALL ser refeito assim que o motor assenta.

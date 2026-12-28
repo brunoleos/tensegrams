@@ -66,7 +66,7 @@ cb: { parent: b, label: child B }
   });
 
   test('container endpoints survive every router', async ({ page }) => {
-    for (const id of ['straight', 'orthogonal', 'curved']) {
+    for (const id of ['straight', 'manhattan', 'curved']) {
       await gotoFresh(page);
       await setDSL(page, `
 connections:
@@ -110,7 +110,7 @@ out: { label: Out }
 box: { label: Box }
 inner: { parent: box, label: I }
 `);
-    // Custom layout (default) + orthogonal routing (default).
+    // Custom layout (default) + manhattan routing (default).
     await expect(page.locator('g.edges .edge-path')).toHaveCount(1);
     // Both endpoints — and the container's child — are positioned.
     const positioned = await page.evaluate(() =>

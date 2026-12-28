@@ -1,6 +1,6 @@
 import { test, describe, beforeEach } from 'node:test';
 import { CONFIG_TEXT } from '../src/dsl/config-default.js';
-import { parseConfig, DEFAULT_CONFIG } from '../src/dsl/config.js';
+import { parseConfig, editConfig, DEFAULT_CONFIG } from '../src/dsl/config.js';
 import assert from 'node:assert/strict';
 import { installLocalStorage } from './dom-mock.js';
 
@@ -15,7 +15,6 @@ describe('store — defaults', () => {
     const s = createStore();
     assert.ok(s.state.dsl.length > 0);
     assert.equal(s.state.layoutId, undefined, 'há um motor só; não há escolha de layout');
-    assert.equal(s.state.routerId, 'orthogonal');
   });
 
   test('default DSL é EXAMPLES.quad (fixture canônica)', () => {
@@ -41,12 +40,6 @@ describe('store — mutations notify subscribers', () => {
     s.subscribe(() => calls++);
     s.setDSL(s.state.dsl);
     assert.equal(calls, 0);
-  });
-
-  test('setRouter updates state', () => {
-    const s = createStore();
-    s.setRouter('straight');
-    assert.equal(s.state.routerId, 'straight');
   });
 
   test('estado salvo com `options` (nunca escrito pelo app) abre sem ele', () => {
@@ -165,19 +158,20 @@ describe('store — persistence', () => {
   test('reloads from storage', () => {
     const s1 = createStore();
     s1.setDSL('persistent: P');
-    s1.setRouter('straight');
+    s1.setConfig(editConfig(s1.state.config, ['router', 'mode'], 'straight'));
 
     const s2 = createStore();
     assert.equal(s2.state.dsl, 'persistent: P');
-    assert.equal(s2.state.routerId, 'straight');
+    assert.equal(parseConfig(s2.state.config).options.router.mode, 'straight');
   });
 
-  test('estado salvo com layout custom/off abre sem layoutId (spec persistencia-e-arquivos)', () => {
+  test('estado salvo com layout custom/off e estilo fora da config abre sem os dois (spec persistencia-e-arquivos)', () => {
     localStorage.setItem('tensegrams:dsl-v2', JSON.stringify({ dsl: 'a: A', layoutId: 'custom', routerId: 'curved' }));
     const s = createStore();
     assert.equal(s.state.layoutId, undefined);
     assert.equal(s.state.dsl, 'a: A');
-    assert.equal(s.state.routerId, 'curved');
+    assert.equal(s.state.routerId, undefined);
+    assert.equal(parseConfig(s.state.config).options.router.mode, DEFAULT_CONFIG.router.mode);
   });
 
   test('a config nasce completa, e a salva pela metade é completada (spec configuracao)', () => {
@@ -199,10 +193,9 @@ describe('store — persistence', () => {
   });
 
   test('blob salvo sem dsl de texto é ignorado (defaults)', () => {
-    localStorage.setItem('tensegrams:dsl-v2', JSON.stringify({ routerId: 'curved', ui: { theme: 'sepia' } }));
+    localStorage.setItem('tensegrams:dsl-v2', JSON.stringify({ ui: { theme: 'sepia' } }));
     const s = createStore();
     assert.equal(s.state.dsl, EXAMPLES.quad);
-    assert.equal(s.state.routerId, 'orthogonal');
     assert.equal(s.state.ui.theme, 'dark');
   });
 

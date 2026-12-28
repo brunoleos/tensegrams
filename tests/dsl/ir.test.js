@@ -40,24 +40,6 @@ describe('buildIR — edges are undirected, source/target positional', () => {
     const g = ir(`connections:\n  - [a, b]\n? [b, a]\n: { label: same }\n`);
     assert.equal(g.edges[0].label, 'same');
   });
-
-  test('default styles: startStyle=none, endStyle=filledArrow', () => {
-    const g = ir(`connections:\n  - [a, b]\n`);
-    assert.equal(g.edges[0].startStyle, 'none');
-    assert.equal(g.edges[0].endStyle, 'filledArrow');
-  });
-
-  test('start.style / end.style aceitam os presets', () => {
-    const g = ir(`connections:\n  - [a, b]\n? [a, b]\n: { start: { style: diamond }, end: { style: crowfoot } }\n`);
-    assert.equal(g.edges[0].startStyle, 'diamond');
-    assert.equal(g.edges[0].endStyle, 'crowfoot');
-  });
-
-  test('estilo desconhecido volta ao padrão, com aviso', () => {
-    const g = ir(`connections:\n  - [a, b]\n? [a, b]\n: { end: { style: bogus } }\n`);
-    assert.equal(g.edges[0].endStyle, 'filledArrow');
-    assert.ok(g.warnings.some(w => /end\.style desconhecido/.test(w.msg)));
-  });
 });
 
 describe('buildIR — parallels need a discriminator', () => {
@@ -188,22 +170,52 @@ describe('buildIR — unknown attribute warnings', () => {
   });
 });
 
-describe('buildIR — pontas (start:/end:)', () => {
-  test('sobrescritas por ponta: angle, collide, size, mode', () => {
-    const g = ir(`connections:\n  - [a, b]\n? [a, b]\n: { start: { angle: 30, collide: false }, end: { size: 2, mode: rigid, style: circle } }\n`);
-    assert.deepEqual(g.edges[0].ends, { start: { angle: 30, collide: false }, end: { size: 2, mode: 'rigid' } });
-    assert.equal(g.edges[0].endStyle, 'circle');
+describe('buildIR — pontas', () => {
+  const warned = (g, ...res) => { const m = g.warnings.map((w) => w.msg).join('\n'); for (const re of res) assert.match(m, re); assert.equal(g.warnings.length, res.length, m); };
+
+  test('na aresta, start: e end: dizem só o que muda naquela ponta', () => {
+    const g = ir(`connections:\n  - [a, b]\n  - [b, c]\n? [a, b]\n: { start: { angle: 30, snap: outerVertex }, end: { style: circle } }\n`);
+    assert.deepEqual(g.edges[0].ends, { start: { angle: 30, snap: ['outerVertex'] }, end: { style: 'circle' } });
+    assert.deepEqual(g.edges[1].ends, { start: {}, end: {} }, 'sem nada declarado, vale a config');
     assert.equal(g.warnings.length, 0);
   });
-  test('valor inválido avisa e não entra; chave desconhecida avisa', () => {
-    const g = ir(`connections:\n  - [a, b]\n? [a, b]\n: { start: { angle: 120, size: 0, collide: sim, mode: x, cor: azul } }\n`);
+  test('no nó, o bloco endpoints: aceita também start: e end: lá dentro', () => {
+    const g = ir(`a: { endpoints: { angle: 90, start: { style: diamond }, end: { snap: any } } }\n`);
+    assert.deepEqual(node(g, 'a').endpoints, { angle: 90, start: { style: 'diamond' }, end: { snap: 'any' } });
+    assert.equal(g.warnings.length, 0);
+  });
+  test('chave que saiu, chave desconhecida e valor inválido avisam e não entram', () => {
+    const g = ir(`connections:\n  - [a, b]\n? [a, b]\n: { start: { angle: 120, collide: false, size: 2, mode: rigid, style: bogus } }\na: { endpoints: { angel: 0 } }\n`);
     assert.deepEqual(g.edges[0].ends.start, {});
-    const m = g.warnings.map((w) => w.msg).join('\n');
-    for (const re of [/start em \[a, b\]: angle "120" inválido \(graus, de 0 a 90\)/, /size "0" inválido/, /collide "sim" inválido/, /mode "x" inválido \(stub \| rigid\)/, /chave desconhecida "cor"/]) assert.match(m, re);
+    assert.deepEqual(node(g, 'a').endpoints, {});
+    warned(g, /endpoints em "a": chave desconhecida "angel" \(você quis dizer "angle"\?\)/, /start em \[a, b\]: angle: "120" não vale \(graus, de 0 a 90\)/,
+      /chave desconhecida "collide"/, /chave desconhecida "size"/, /chave desconhecida "mode"/, /style: "bogus" não existe/);
   });
   test('ponta que não é mapa avisa', () => {
-    const g = ir(`connections:\n  - [a, b]\n? [a, b]\n: { end: filledArrow }\n`);
-    assert.match(g.warnings.map((w) => w.msg).join('\n'), /end em \[a, b\]: deve ser um mapa/);
+    warned(ir(`connections:\n  - [a, b]\n? [a, b]\n: { end: filledArrow }\n`), /end em \[a, b\]: deve ser um mapa/);
+  });
+  test('tipo de contato que a forma do nó não tem avisa, com a linha', () => {
+    const g = ir(`connections:\n  - [a, b]\n? [a, b]\n: { end: { snap: midpoint } }\na: { endpoints: { snap: innerVertex } }\nb: { shape: circle }\n`);
+    warned(g, /snap em "a": rect não tem innerVertex; vale o padrão da forma/, /snap em end de \[a, b\]: circle não tem midpoint/);
+    assert.ok(g.warnings.every((w) => w.line > 0), JSON.stringify(g.warnings));
+  });
+});
+
+describe('buildIR — modo e raio de uma aresta', () => {
+  test('mode e radius valem só nela; o raio é um comprimento', () => {
+    const g = ir(`vars: { r: 2 * line }\nconnections:\n  - [a, b]\n  - [b, c]\n? [a, b]\n: { mode: curved, radius: r }\n`);
+    assert.equal(g.edges[0].mode, 'curved');
+    assert.equal(g.edges[0].radius, 32);
+    assert.equal(g.edges[1].mode, undefined);
+    assert.equal(g.warnings.length, 0);
+  });
+  test('modo que não existe e raio em número solto avisam, e vale o da config', () => {
+    const g = ir(`connections:\n  - [a, b]\n? [a, b]\n: { mode: orthogonal, radius: 8 }\n`); // p8: de propósito
+    assert.equal(g.edges[0].mode, undefined);
+    assert.equal(g.edges[0].radius, undefined);
+    const m = g.warnings.map((w) => w.msg).join('\n');
+    assert.match(m, /mode em \[a, b\]: "orthogonal" não existe \(manhattan \| straight \| curved\)/);
+    assert.match(m, /radius: comprimento sem referência/);
   });
 });
 

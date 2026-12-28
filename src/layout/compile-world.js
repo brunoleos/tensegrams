@@ -43,7 +43,7 @@ import { zoneRef } from '../dsl/regions-ir.js';
 import { createSeparation } from './separation.js';
 import { findConflicts } from './conflicts.js';
 import { textsOf, createTextBetween, createTextOnLoop } from './edge-texts.js';
-import { LINE, CONTAINER_PADDING } from '../dsl/text-metrics.js';
+import { CONTAINER_PADDING } from '../dsl/text-metrics.js';
 import { DEFAULT_CONFIG } from '../dsl/config.js';
 
 // Os parâmetros da config vêm dela (dsl/config-default.js, com os motivos dos
@@ -475,6 +475,7 @@ export function startLayoutV2(ir, opts = {}) {
       return null;
     };
     const taken = new Map();        // nó → cantos com laço
+    const near = new Map([...neighbors].map(([id, list]) => [idToSlot.get(id), list.map((n) => idToSlot.get(n)).filter((n) => n !== undefined)]));
     for (const t of texts) {
       const a = idToSlot.get(t.a), b = idToSlot.get(t.b);
       let hold;
@@ -490,7 +491,7 @@ export function startLayoutV2(ir, opts = {}) {
           return false;
         } });
       } else {
-        hold = createTextBetween({ a, b, t: t.slot, gap: cfg.collisionPadding + textPad, axis: orderedAxis(a, b), share: moveShare, push: cfg.collision !== false });
+        hold = createTextBetween({ a, b, t: t.slot, gap: cfg.collisionPadding + textPad, axis: orderedAxis(a, b), share: moveShare, push: cfg.collision !== false, near: (s) => near.get(s) || [] });
       }
       holds.set(t.slot, hold);
       constraints.push(hold);

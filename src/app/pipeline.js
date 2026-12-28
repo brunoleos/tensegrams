@@ -10,7 +10,6 @@ import { parse } from '../dsl/parser.js';
 import { buildIR } from '../dsl/ir.js';
 import { parseConfig, readRaw } from '../dsl/config.js';
 import { getLayoutAdapter } from '../layout/registry.js';
-import { getRouter } from '../routing/registry.js';
 import { buildCollisionResolver } from '../layout/collision.js';
 import { restartAlpha } from '../layout/restart-alpha.js';
 import { applyLayerFilter, chipLayers } from '../layout/layer-filter.js';
@@ -41,7 +40,6 @@ export function createPipeline(deps) {
   let currentSessionAtRest = false;
   let currentLayout = null;
   let currentAdapter = null;
-  let currentRouter = null;
   let currentMergedOpts = null;
 
   // Subscriber bookkeeping.
@@ -170,12 +168,9 @@ export function createPipeline(deps) {
       currentSession.stop();
     }
 
-    let adapter, router;
+    let adapter;
     try {
-      [adapter, router] = await Promise.all([
-        getLayoutAdapter(),
-        getRouter(store.state.routerId),
-      ]);
+      adapter = await getLayoutAdapter();
     } catch (err) {
       showErrors([{ msg: String(err.message || err) }]);
       return;
@@ -191,7 +186,6 @@ export function createPipeline(deps) {
     currentSession = session;
     currentSessionAtRest = false;
     currentAdapter = adapter;
-    currentRouter = router;
     currentMergedOpts = mergedOpts;
 
     // Collision resolver + ancestry — computed once per session, reused
@@ -211,6 +205,9 @@ export function createPipeline(deps) {
     // durante o movimento as arestas seguem a rota simples, as pontas não
     // deslizam, e os dois são feitos quando o motor assenta.
     let detourLive = true;
+    // Os contatos das arestas, de um passo para o outro: sem isso, uma ponta
+    // ficaria pulando entre dois pontos quase equivalentes.
+    const contacts = new Map();
 
     session.on('end', () => {
       if (session !== currentSession) return;
@@ -243,7 +240,7 @@ export function createPipeline(deps) {
 
     function route(withDetour) {
       const t0 = performance.now();
-      const out = routeAll(ir, session, { router, config: mergedOpts, resolver: collisionResolver, detour: withDetour });
+      const out = routeAll(ir, session, { config: mergedOpts, resolver: collisionResolver, detour: withDetour, memory: contacts });
       if (withDetour) detourLive = performance.now() - t0 <= ROUTE_BUDGET_MS;
       return out;
     }
@@ -283,7 +280,7 @@ export function createPipeline(deps) {
   // IR, rebuilds edges, and re-runs the layout. In live mode that's
   // a reflow animation for the remaining nodes.
   function graphSig(s) {
-    return s.dsl + '' + s.config + '' + s.routerId + ''
+    return s.dsl + '' + s.config + ''
          + JSON.stringify(s.viewState)
          + '' + JSON.stringify(s.collapsedContainers) + '' + (s.debugBBoxes ? '1' : '0');
   }
@@ -317,7 +314,7 @@ export function createPipeline(deps) {
     get state() {
       return {
         currentIR, currentFullIR, currentLayout,
-        currentSession, currentAdapter, currentRouter,
+        currentSession, currentAdapter,
       };
     },
   };

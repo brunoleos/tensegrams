@@ -1,6 +1,6 @@
 // Laço (spec arestas): uma aresta de um nó para
 // ele mesmo é desenhada no app como um arco por fora do nó, nos três
-// roteadores, com rótulo e ponta.
+// modos, com rótulo e ponta.
 
 import { test, expect } from '@playwright/test';
 import { gotoFresh, setDSL, waitSettled, selectRouter } from './helpers.js';
@@ -13,8 +13,8 @@ const DSL = [
   ': { label: de novo }',
 ].join('\n');
 
-for (const r of ['orthogonal', 'straight', 'curved']) {
-  test(`laço com o roteador ${r}: arco fora do nó, pontas no contorno, rótulo e ponta desenhados`, async ({ page }) => {
+for (const r of ['manhattan', 'straight', 'curved']) {
+  test(`laço no modo ${r}: arco fora do nó, pontas no contorno, rótulo e ponta desenhados`, async ({ page }) => {
     await gotoFresh(page);
     await setDSL(page, DSL);
     await selectRouter(page, r);

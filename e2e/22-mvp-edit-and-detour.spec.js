@@ -65,9 +65,9 @@ test.describe('arestas desviam de nós, por padrão', () => {
     expect(hit, JSON.stringify(hit)).toBeNull();
   });
 
-  // Regressão: enforcePerpendicularLegs desfazia o desvio do A* no ortogonal
+  // Regressão: uma correção depois da rota desfazia o desvio no manhattan
   // e a aresta atravessava m.
-  test('roteador ortogonal (padrão): a aresta a–b contorna m', async ({ page }) => {
+  test('modo manhattan (padrão): a aresta a–b contorna m', async ({ page }) => {
     await gotoFresh(page);
     await setDSL(page, ALIGNED);
     await waitSettled(page);

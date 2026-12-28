@@ -5,16 +5,15 @@ import assert from 'node:assert/strict';
 import { adapter } from '../../src/layout/adapters/live/index.js';
 import { buildCollisionResolver } from '../../src/layout/collision.js';
 import { routeAll } from '../../src/routing/route-all.js';
-import { getRouter } from '../../src/routing/registry.js';
 import { edgeTextSize } from '../../src/dsl/text-metrics.js';
-import { DEFAULT_CONFIG } from '../../src/dsl/config.js';
+import { DEFAULT_CONFIG, parseConfig } from '../../src/dsl/config.js';
+import { MODES } from '../../src/dsl/config-schema.js';
+import { sampled } from '../../src/routing/finish.js';
 import { pinnedIR, startPinned } from '../_util/session-pins.js';
 
 const NODE_GAP = DEFAULT_CONFIG.collision.nodePad;
 
-const routers = {};
-for (const id of ['orthogonal', 'straight', 'curved']) routers[id] = await getRouter(id);
-const route = (s, id, config = {}) => routeAll(s.ir, s, { router: routers[id], config, resolver: buildCollisionResolver(s.ir, { avoidAllNodes: true }) });
+const route = (s, mode) => routeAll(s.ir, s, { config: parseConfig(`router: { mode: ${mode} }`).options, resolver: buildCollisionResolver(s.ir, { avoidAllNodes: true }) });
 
 function run(src, opts = {}) {
   const ir = pinnedIR(src), s = startPinned(adapter.start, ir, opts);
@@ -114,7 +113,7 @@ c: {}
 `);
     assertLegible(s);
     const t = textOf(s, 'repete'), [x, y] = mid(t), a = rectOf(s, 'a');
-    const points = route(s, 'orthogonal').get(s.ir.edges.find((e) => e.label === 'repete').id).points;
+    const points = route(s, 'manhattan').get(s.ir.edges.find((e) => e.label === 'repete').id).points;
     const xs = points.map((p) => p.x), ys = points.map((p) => p.y);
     assert.ok(!cover(t, a));
     assert.ok(x >= Math.min(...xs) - 1 && x <= Math.max(...xs) + 1 && y >= Math.min(...ys) - 1 && y <= Math.max(...ys) + 1, 'o texto está no arco');
@@ -154,18 +153,36 @@ b: { parent: c }
   });
 });
 
+describe('para que lado o texto pende', () => {
+  const s = () => run(`
+connections:
+  - [d, x]
+  - [d, y]
+? [d, x]
+: { label: "Sim" }
+? [d, y]
+: { label: "Não" }
+d: { shape: diamond }   # @0,0
+x: {}   # @-150,150
+y: {}   # @150,150
+`);
+  test('as saídas de uma decisão se abrem: cada texto fica junto do seu destino', () => {
+    const r = s(), [dx] = mid(rectOf(r, 'd'));
+    for (const [label, id] of [['Sim', 'x'], ['Não', 'y']]) {
+      const [t] = mid(textOf(r, label)), [to] = mid(rectOf(r, id));
+      assert.ok(Math.abs(t - to) < Math.abs(t - dx), `${label}: texto em ${t}, destino em ${to}, decisão em ${dx}`);
+    }
+  });
+});
+
 describe('a aresta passa pelo seu texto', () => {
   // A linha desenhada passa pelo miolo do texto (a metade central da caixa)?
   const through = (points, t) => points.slice(1).some((q, i) => {
     for (let k = 0; k <= 40; k++) {
       const x = points[i].x + ((q.x - points[i].x) * k) / 40, y = points[i].y + ((q.y - points[i].y) * k) / 40;
-      if (Math.abs(x - mid(t)[0]) <= t.width / 4 && Math.abs(y - mid(t)[1]) <= t.height / 4) return true;
+      if (Math.abs(x - mid(t)[0]) <= t.width / 4 + 1e-6 && Math.abs(y - mid(t)[1]) <= t.height / 4 + 1e-6) return true;
     }
     return false;
-  });
-  const bezier = ([a, b, c, d]) => Array.from({ length: 33 }, (_, i) => {
-    const t = i / 32, u = 1 - t, at = (k) => u ** 3 * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * c[k] + t ** 3 * d[k];
-    return { x: at('x'), y: at('y') };
   });
   const src = `
 connections:
@@ -187,13 +204,13 @@ b: {}
 c: {}
 d: { shape: diamond, label: "D" }
 `;
-  for (const id of ['orthogonal', 'straight', 'curved']) {
-    test(`estilo ${id}`, () => {
+  for (const id of MODES) {
+    test(`modo ${id}`, () => {
       const s = run(src), routed = route(s, id);
       for (const e of s.ir.edges) {
         if (!e.label) continue;
         const re = routed.get(e.id), t = s.labels.get(e.id);
-        const line = re.kind === 'curve' ? bezier(re.points) : re.points;
+        const line = re.curve ? sampled(re.points[0], re.curve, 32) : re.points;
         assert.ok(through(line, t), `${e.label}: ${JSON.stringify([re.points, t])}`);
       }
     });
@@ -209,7 +226,7 @@ a: {}   # @0,0
 m: {}   # @0,150
 b: {}   # @0,400
 `);
-    const [e] = s.ir.edges, { points } = route(s, 'orthogonal').get(e.id), m = rectOf(s, 'm');
+    const [e] = s.ir.edges, { points } = route(s, 'manhattan').get(e.id), m = rectOf(s, 'm');
     assert.ok(through(points, s.labels.get(e.id)), JSON.stringify(points));
     for (let i = 1; i < points.length; i++) {
       const [p, q] = [points[i - 1], points[i]];

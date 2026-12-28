@@ -1,114 +1,67 @@
-// Laço (spec arestas): aresta de um nó para ele
-// mesmo sai e volta ao contorno do nó por fora, e vários laços se espalham.
+// Laço (spec arestas): a aresta de um nó para ele mesmo sai e volta por dois
+// contatos vizinhos, por fora, e vários laços se espalham.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { routeLoops, isLoop } from '../../src/routing/loops.js';
-import { geometryPoints, splineSegments } from '../../src/renderer/edges.js';
+import { isLoop } from '../../src/routing/loops.js';
+import { sampled } from '../../src/routing/finish.js';
+import { MODES } from '../../src/dsl/config-schema.js';
+import { routesOf, box, enters } from '../_util/routes.js';
 
-const R = { x: 0, y: 0, width: 140, height: 48 };
-const mkIr = (edges) => ({ nodes: [], edges: edges.map(([source, target], i) => ({ id: `e${i}`, source, target })) });
-const onPerimeter = (p, r) => {
-  const inX = p.x >= r.x - 1e-9 && p.x <= r.x + r.width + 1e-9;
-  const inY = p.y >= r.y - 1e-9 && p.y <= r.y + r.height + 1e-9;
-  const onV = Math.abs(p.x - r.x) < 1e-9 || Math.abs(p.x - r.x - r.width) < 1e-9;
-  const onH = Math.abs(p.y - r.y) < 1e-9 || Math.abs(p.y - r.y - r.height) < 1e-9;
-  return inX && inY && (onV || onH);
-};
-const inside = (p, r) => p.x > r.x + 1e-6 && p.x < r.x + r.width - 1e-6 && p.y > r.y + 1e-6 && p.y < r.y + r.height - 1e-6;
-// Amostra a curva desenhada (spline: cúbicas pelos pontos; polilinha: os trechos).
-function samples(re) {
-  const pts = re.points, out = [];
-  if (re.kind === 'spline') {
-    let a = pts[0];
-    for (const [c1, c2, b] of splineSegments(pts)) {
-      for (let t = 0; t <= 1; t += 0.05) {
-        const u = 1 - t;
-        out.push({
-          x: u * u * u * a.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t * t * t * b.x,
-          y: u * u * u * a.y + 3 * u * u * t * c1.y + 3 * u * t * t * c2.y + t * t * t * b.y,
-        });
-      }
-      a = b;
-    }
-  } else {
-    for (let i = 0; i + 1 < pts.length; i++) {
-      for (let t = 0; t <= 1; t += 0.05) out.push({ x: pts[i].x + (pts[i + 1].x - pts[i].x) * t, y: pts[i].y + (pts[i + 1].y - pts[i].y) * t });
-    }
-  }
-  return out;
-}
+const A = [0, 0, 140, 48], R = box(A);
+const loops = (n, extra = {}) => routesOf({ nodes: { a: A }, edges: Array.from({ length: n }, () => ['a', 'a']), ...extra });
+const drawn = (re) => (re.curve ? sampled(re.points[0], re.curve, 40) : re.points);
+// o ponto do laço mais longe do centro do nó
+const outer = (re) => re.points.reduce((m, p) => (Math.hypot(p.x - 70, p.y - 24) > Math.hypot(m.x - 70, m.y - 24) ? p : m));
+const corner = (re) => { const p = outer(re); return `${Math.sign(p.x - 70)},${Math.sign(p.y - 24)}`; };
+const ends = (re) => [re.points[0], re.points.at(-1)].map((p) => [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10]);
 
-describe('laço', () => {
-  test('isLoop: só quando as duas pontas são o mesmo nó', () => {
-    assert.equal(isLoop({ source: 'a', target: 'a' }), true);
-    assert.equal(isLoop({ source: 'a', target: 'b' }), false);
-  });
+test('isLoop: só quando as duas pontas são o mesmo nó', () => {
+  assert.equal(isLoop({ source: 'a', target: 'a' }), true);
+  assert.equal(isLoop({ source: 'a', target: 'b' }), false);
+});
 
-  for (const orthogonal of [false, true]) {
-    test(`sai e volta ao contorno do nó, por fora, sem cruzá-lo (${orthogonal ? 'ortogonal' : 'curvo'})`, () => {
-      const out = routeLoops(mkIr([['a', 'a']]), new Map([['a', R]]), { orthogonal });
-      const re = out.get('e0');
-      assert.ok(re && re.loop);
-      assert.ok(onPerimeter(re.sourceAnchor, R) && onPerimeter(re.targetAnchor, R));
-      assert.notDeepEqual(re.sourceAnchor, re.targetAnchor);
-      assert.deepEqual(re.points[0], re.sourceAnchor);
-      assert.deepEqual(re.points[re.points.length - 1], re.targetAnchor);
-      for (const p of samples(re)) assert.equal(inside(p, R), false, `ponto ${JSON.stringify(p)} dentro do nó`);
-      // a curva vai de fato para fora (não é degenerada)
-      const far = Math.max(...samples(re).map((p) => Math.max(R.x - p.x, p.x - R.x - R.width, R.y - p.y, p.y - R.y - R.height)));
-      assert.ok(far > 10, `o laço só se afasta ${far}`);
-      if (orthogonal) {
-        assert.equal(re.kind, undefined);
-        for (let i = 0; i + 1 < re.points.length; i++) {
-          const a = re.points[i], b = re.points[i + 1];
-          assert.ok(a.x === b.x || a.y === b.y, `trecho ${i} não é reto`);
-        }
-      } else assert.equal(re.kind, 'spline');
-      // o desenho cabe nos pontos da geometria (máscara do rótulo)
-      assert.ok(geometryPoints(re).length >= re.points.length);
+describe('um laço', () => {
+  for (const mode of MODES) {
+    test(`${mode}: sai do meio de uma face e volta pelo da vizinha, por fora do nó`, () => {
+      const [re] = loops(1, { config: `router: { mode: ${mode} }` });
+      assert.ok(re.loop);
+      assert.deepEqual(ends(re), [[70, 0], [140, 24]]);
+      assert.equal(enters(drawn(re), R), false);
+      assert.ok(Math.max(...drawn(re).map((p) => Math.max(p.x - 140, -p.y))) > 10, 'afasta-se do nó');
+      assert.equal(!!re.curve, mode === 'curved');
+      if (mode === 'manhattan') assert.ok(re.points.slice(1).every((q, i) => Math.abs(q.x - re.points[i].x) < 1e-9 || Math.abs(q.y - re.points[i].y) < 1e-9));
     });
   }
-
-  test('o primeiro laço vai para o canto sem vizinhos', () => {
-    // vizinho à direita e acima: o canto livre é o de baixo à esquerda
-    const rects = new Map([['a', R], ['b', { x: 400, y: -300, width: 140, height: 48 }]]);
-    const re = routeLoops(mkIr([['a', 'b'], ['a', 'a']]), rects).get('e1');
-    const mid = re.points[2];
-    assert.ok(mid.x < R.x && mid.y > R.y + R.height, `canto ${JSON.stringify(mid)}`);
+  test('num losango, as duas pontas tocam vértices vizinhos', () => {
+    const [re] = routesOf({ nodes: { a: [0, 0, 160, 80, { shape: 'diamond' }] }, edges: [['a', 'a']] });
+    assert.deepEqual(ends(re), [[80, 0], [160, 40]]);
   });
-
-  test('evita o canto em que encostaria em outro nó, mesmo sem aresta para ele', () => {
-    // D logo acima de C, encostado: os cantos de cima ficam bloqueados
-    const C = { x: 0, y: 100, width: 140, height: 48 }, D = { x: 0, y: 40, width: 140, height: 48 };
-    const box = { x: -50, y: 0, width: 300, height: 220 }; // container dos dois
-    const rects = new Map([['caixa', box], ['d', D], ['c', C]]);
-    const re = routeLoops(mkIr([['c', 'c']]), rects).get('e0');
-    const ys = re.points.map((p) => p.y), xs = re.points.map((p) => p.x);
-    const touchesD = Math.min(...xs) < D.x + D.width && Math.max(...xs) > D.x && Math.min(...ys) < D.y + D.height && Math.max(...ys) > D.y;
-    assert.equal(touchesD, false, `o laço encosta em D: ${JSON.stringify(re.points)}`);
+  test('as pontas entram na fila com as das outras arestas', () => {
+    const [up, loop] = routesOf({ nodes: { a: A, b: [0, -200, 140, 48] }, edges: [['b', 'a'], ['a', 'a', { }]], texts: { 1: [160, -40, 30, 14] } });
+    assert.ok(Math.abs(Math.abs(up.points.at(-1).x - loop.points[0].x) - 18) < 1e-6, JSON.stringify([up.points, loop.points]));
   });
-
-  test('vários laços no mesmo nó se espalham por cantos diferentes e, depois do quarto, crescem', () => {
-    const edges = Array.from({ length: 5 }, () => ['a', 'a']);
-    const out = routeLoops(mkIr(edges), new Map([['a', R]]));
-    const corner = (re) => `${Math.sign(re.points[2].x - (R.x + R.width / 2))},${Math.sign(re.points[2].y - (R.y + R.height / 2))}`;
-    const first4 = [0, 1, 2, 3].map((i) => corner(out.get(`e${i}`)));
-    assert.equal(new Set(first4).size, 4, `cantos: ${first4}`);
-    const reach = (re) => Math.hypot(re.points[2].x - re.points[0].x, re.points[2].y - re.points[0].y);
-    assert.equal(corner(out.get('e4')), first4[0]);
-    assert.ok(reach(out.get('e4')) > reach(out.get('e0')) * 1.3, 'o quinto laço deveria ficar por fora do primeiro');
+  test('acompanha o tamanho do nó', () => {
+    const far = (h) => { const [re] = routesOf({ nodes: { a: [0, 0, 400, h] }, edges: [['a', 'a']] }); return -Math.min(...re.points.map((p) => p.y)); };
+    assert.ok(Math.abs(far(200) / far(100) - 2) < 1e-6);
   });
+});
 
-  test('ignora arestas comuns e nós sem retângulo', () => {
-    const out = routeLoops(mkIr([['a', 'b'], ['z', 'z']]), new Map([['a', R], ['b', R]]));
-    assert.equal(out.size, 0);
+describe('que canto', () => {
+  test('o do texto, quando o laço tem um', () => {
+    assert.equal(corner(loops(1, { texts: { 0: [-60, 70, 30, 14] } })[0]), '-1,1');
   });
-
-  test('acompanha o tamanho do nó (escala do subdiagrama)', () => {
-    const small = { x: 0, y: 0, width: 14, height: 4.8 };
-    const a = routeLoops(mkIr([['a', 'a']]), new Map([['a', R]])).get('e0');
-    const b = routeLoops(mkIr([['a', 'a']]), new Map([['a', small]])).get('e0');
-    const span = (re) => Math.hypot(re.points[2].x - re.points[0].x, re.points[2].y - re.points[0].y);
-    assert.ok(Math.abs(span(b) / span(a) - 0.1) < 1e-9);
+  test('sem texto, o que não encosta em outro nó, mesmo sem aresta para ele', () => {
+    const [re] = routesOf({ nodes: { a: A, d: [0, -60, 140, 48] }, edges: [['a', 'a']] });
+    assert.equal(corner(re).split(',')[1], '1', JSON.stringify(re.points));
+  });
+  test('e o que não tem vizinhos', () => {
+    const [, re] = routesOf({ nodes: { a: A, b: [400, -300, 140, 48] }, edges: [['a', 'b'], ['a', 'a']] });
+    assert.equal(corner(re), '-1,1');
+  });
+  test('vários laços: um canto para cada um dos quatro primeiros; os seguintes crescem em volta', () => {
+    const all = loops(5), reach = (re) => Math.hypot(outer(re).x - 70, outer(re).y - 24);
+    assert.equal(new Set(all.slice(0, 4).map(corner)).size, 4);
+    assert.equal(corner(all[4]), corner(all[0]));
+    assert.ok(reach(all[4]) > reach(all[0]) + 10);
   });
 });

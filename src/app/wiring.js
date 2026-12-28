@@ -3,20 +3,28 @@
 // store state onto the DOM (theme, drawer, tab visibility, panel
 // sizes). Knows about DOM ids; everything else is delegated.
 
-import { listRouters } from '../routing/registry.js';
+import { MODES } from '../dsl/config-schema.js';
+import { parseConfig } from '../dsl/config.js';
 import { exportDebugPack } from './debug-export.js';
 import { exportDSL, exportConfig, applyImport } from './dsl-io.js';
+
+const MODE_LABELS = { manhattan: 'Manhattan', straight: 'Reto', curved: 'Curvo' };
 
 export function createWiring(deps) {
   const {
     store, dom, editor, configEditor, structuredConfig,
-    pipeline, gestures,
+    pipeline, gestures, changeConfig,
   } = deps;
+
+  function showMode(state) {
+    dom.routerSelect.value = parseConfig(state.config).options.router.mode;
+  }
 
   function applyUI(state) {
     document.documentElement.dataset.theme = state.ui.theme;
     document.body.dataset.editorState = state.ui.editorState;
     if (dom.themeSelect.value !== state.ui.theme) dom.themeSelect.value = state.ui.theme;
+    showMode(state);
     dom.editorToggle.setAttribute('aria-expanded', state.ui.editorState === 'expanded' ? 'true' : 'false');
     dom.editorToggle.textContent = state.ui.editorState === 'expanded' ? '▾' : '▸';
 
@@ -44,18 +52,21 @@ export function createWiring(deps) {
   }
 
   function populateSelectors() {
-    for (const desc of listRouters()) {
+    for (const id of MODES) {
       const opt = document.createElement('option');
-      opt.value = desc.id;
-      opt.textContent = desc.label;
+      opt.value = id;
+      opt.textContent = MODE_LABELS[id];
       dom.routerSelect.appendChild(opt);
     }
-    dom.routerSelect.value = store.state.routerId;
     dom.themeSelect.value = store.state.ui.theme;
   }
 
   function bindControls() {
-    dom.routerSelect.addEventListener('change', () => store.setRouter(dom.routerSelect.value));
+    // O seletor escreve na config: o modo é um padrão do desenho como os outros.
+    dom.routerSelect.addEventListener('change', () => {
+      changeConfig(['router', 'mode'], dom.routerSelect.value);
+      showMode(store.state);
+    });
     dom.themeSelect.addEventListener('change', () => store.setTheme(dom.themeSelect.value));
 
     dom.editorToggle.addEventListener('click', () => {

@@ -1,8 +1,9 @@
 import { test, expect } from '@playwright/test';
+import { MODES } from '../src/dsl/config-schema.js';
 import { gotoFresh, setDSL, setConfig, waitSettled, selectRouter, nodeBox } from './helpers.js';
 
 test.describe('layouts × routers', () => {
-  test('orthogonal renders an edge path for every edge', async ({ page }) => {
+  test('manhattan renders an edge path for every edge', async ({ page }) => {
     await gotoFresh(page);
     await setDSL(page, `
 connections:
@@ -91,7 +92,7 @@ queue:   { label: Queue }
     expect(overlap).toBeNull();
   });
 
-  for (const routerId of ['straight', 'orthogonal', 'curved']) {
+  for (const routerId of MODES) {
     test(`router ${routerId} produces a path for every edge`, async ({ page }) => {
       await gotoFresh(page);
       await selectRouter(page, routerId);
@@ -115,7 +116,7 @@ c: { label: C }
     });
   }
 
-  test('router.cornerRadius arredonda as dobras do ortogonal (spec arestas)', async ({ page }) => {
+  test('router.radius arredonda as dobras, de meia linha por padrão; 0 deixa o canto vivo (spec arestas)', async ({ page }) => {
     await gotoFresh(page);
     await setDSL(page, `
 connections:
@@ -123,14 +124,12 @@ connections:
 a: { label: A }
 b: { label: B, region: { shape: point, x: 19 * line, y: 10 * line, anchor: a, k: rigid } }
 `);
-    await selectRouter(page, 'orthogonal');
     await waitSettled(page);
-    const d0 = await page.locator('g.edges .edge-path').first().getAttribute('d');
-    expect(d0).not.toContain('Q');
-    await setConfig(page, 'router:\n  cornerRadius: 0.5 * line\n');
+    const d = () => page.locator('g.edges .edge-path').first().getAttribute('d');
+    expect(await d()).toContain('A 8 8 ');
+    await setConfig(page, 'router:\n  radius: 0\n');
     await waitSettled(page);
-    const d1 = await page.locator('g.edges .edge-path').first().getAttribute('d');
-    expect(d1).toContain('Q');
+    expect(await d()).not.toContain('A');
   });
 
   test('o estilo curvo desenha uma curva, não uma reta (spec arestas)', async ({ page }) => {
@@ -143,8 +142,8 @@ b: { label: B, region: { shape: point, x: 19 * line, y: 10 * line, anchor: a, k:
 `);
     await selectRouter(page, 'curved');
     await waitSettled(page);
-    const pts = await page.evaluate(() => window.__currentLayout__.routedEdges.values().next().value.points);
-    const [p0, c1, , p3] = pts;
+    const { points: [p0], curve } = await page.evaluate(() => window.__currentLayout__.routedEdges.values().next().value);
+    const [c1, , p3] = curve[0];
     const cross = (b, c) => (b.x - p0.x) * (c.y - p0.y) - (b.y - p0.y) * (c.x - p0.x);
     expect(Math.abs(cross(p3, c1))).toBeGreaterThan(1);
   });

@@ -1,6 +1,6 @@
 // Pontas das arestas (spec pontas-de-aresta): no app, as
-// pontas paralelas não ocupam o mesmo ponto, o ângulo da config e da aresta
-// decide o toco, e a seta ortogonal chega reta ao vértice do losango.
+// pontas paralelas ficam lado a lado, o ângulo da config, do nó e da aresta decide
+// o toco, e a seta chega reta ao vértice do losango nos três modos.
 
 import { test, expect } from '@playwright/test';
 import { gotoFresh, setDSL, setConfig, waitSettled, selectRouter } from './helpers.js';
@@ -38,9 +38,9 @@ b: { label: B, region: rb }
   await waitSettled(page);
   const p1 = await pointsOf(page, await edgeId(page, 'a', 'b', 1));
   const p2 = await pointsOf(page, await edgeId(page, 'a', 'b', 2));
-  // colisor de raio 6 (seta de 8 × espessura 1,5): centros a ≥ 12 um do outro
-  expect(Math.hypot(p1[0].x - p2[0].x, p1[0].y - p2[0].y)).toBeGreaterThan(11);
-  expect(Math.hypot(p1.at(-1).x - p2.at(-1).x, p1.at(-1).y - p2.at(-1).y)).toBeGreaterThan(11);
+  // 1,5 seta (de 8 × espessura 1,5) uma da outra
+  expect(Math.hypot(p1[0].x - p2[0].x, p1[0].y - p2[0].y)).toBeCloseTo(18, 1);
+  expect(Math.hypot(p1.at(-1).x - p2.at(-1).x, p1.at(-1).y - p2.at(-1).y)).toBeCloseTo(18, 1);
 });
 
 test('reto desalinhado: ângulo 0 dá toco; angle: 90 na config tira o toco', async ({ page }) => {
@@ -54,14 +54,17 @@ test('reto desalinhado: ângulo 0 dá toco; angle: 90 na config tira o toco', as
   expect(axis(p[0], p[1])).toBe(true); // sai de A na normal da face
   expect(axis(p.at(-2), p.at(-1))).toBe(true); // chega em B na normal da face
 
-  await setConfig(page, 'router:\n  straight:\n    endpoints: { angle: 90 }\n');
+  await setConfig(page, 'router: { mode: straight }\nendpoints: { angle: 90 }\n');
   await waitSettled(page);
   expect((await pointsOf(page, id)).length).toBe(2);
 });
 
-test('sobrescrita por ponta: angle: 90 só no fim deixa o toco só no início', async ({ page }) => {
+for (const [quem, dsl] of [
+  ['na ponta da aresta', DESALINHADO('? [a, b]\n: { end: { angle: 90 } }\n')],
+  ['no nó', DESALINHADO().replace('region: rb }', 'region: rb, endpoints: { angle: 90 } }')],
+]) test(`exceção ${quem}: angle: 90 só ali deixa o toco só na outra ponta`, async ({ page }) => {
   await gotoFresh(page);
-  await setDSL(page, DESALINHADO('? [a, b]\n: { end: { angle: 90 } }\n'));
+  await setDSL(page, dsl);
   await selectRouter(page, 'straight');
   await waitSettled(page);
   const p = await pointsOf(page, await edgeId(page, 'a', 'b'));
@@ -69,7 +72,7 @@ test('sobrescrita por ponta: angle: 90 só no fim deixa o toco só no início', 
   expect(axis(p[0], p[1])).toBe(true);
 });
 
-test('ortogonal: a seta chega reta ao vértice do losango, em stub e em rigid', async ({ page }) => {
+test('a seta chega reta ao vértice do losango, e trocar o modo não a move', async ({ page }) => {
   await gotoFresh(page);
   await setDSL(page, `
 connections:
@@ -79,18 +82,38 @@ regions:
 a: { label: A }
 d: { label: Losango, shape: diamond, region: rd }
 `);
-  await selectRouter(page, 'orthogonal');
   await waitSettled(page);
   const id = await edgeId(page, 'a', 'd');
-  let p = await pointsOf(page, id);
+  const tips = [];
+  for (const mode of ['manhattan', 'straight', 'curved']) {
+    await selectRouter(page, mode);
+    await waitSettled(page);
+    tips.push((await pointsOf(page, id)).at(-1));
+  }
   const rect = await page.evaluate(() => window.__currentLayout__.positions.get('d'));
   const vertices = [[0.5, 0], [1, 0.5], [0.5, 1], [0, 0.5]].map(([x, y]) => [rect.x + x * rect.width, rect.y + y * rect.height]);
-  const tip = p.at(-1);
-  expect(Math.min(...vertices.map(([x, y]) => Math.hypot(tip.x - x, tip.y - y)))).toBeLessThan(0.6);
-  for (let i = 0; i < p.length - 1; i++) expect(axis(p[i], p[i + 1])).toBe(true);
+  for (const tip of tips) expect(Math.min(...vertices.map(([x, y]) => Math.hypot(tip.x - x, tip.y - y)))).toBeLessThan(0.6);
+  for (const tip of tips.slice(1)) expect(Math.hypot(tip.x - tips[0].x, tip.y - tips[0].y)).toBeLessThan(0.6);
+});
 
-  await setConfig(page, 'router:\n  orthogonal:\n    endpoints: { mode: rigid }\n');
+test('decisão: as duas saídas usam vértices diferentes', async ({ page }) => {
+  await gotoFresh(page);
+  await setDSL(page, `
+connections:
+  - [d, sim]
+  - [d, nao]
+regions:
+  rs: { shape: point, x: -8 * line, y: 9 * line, anchor: d, k: rigid }
+  rn: { shape: point, x: 8 * line, y: 9 * line, anchor: d, k: rigid }
+d: { label: Tem estoque?, shape: diamond }
+sim: { region: rs }
+nao: { region: rn }
+? [d, sim]
+: { label: Sim }
+? [d, nao]
+: { label: Não }
+`);
   await waitSettled(page);
-  p = await pointsOf(page, id);
-  for (let i = 0; i < p.length - 1; i++) expect(axis(p[i], p[i + 1])).toBe(true);
+  const [p, q] = [(await pointsOf(page, await edgeId(page, 'd', 'sim')))[0], (await pointsOf(page, await edgeId(page, 'd', 'nao')))[0]];
+  expect(Math.hypot(p.x - q.x, p.y - q.y)).toBeGreaterThan(20);
 });

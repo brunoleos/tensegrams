@@ -4,7 +4,7 @@
 //
 //   persisted — written to localStorage on every change. Survives
 //     reloads. Contains source-of-truth content (DSL, config),
-//     user preferences (layout/router id, options), and view-state
+//     user preferences (theme, editor), and view-state
 //     the user has reason to expect back (focused container,
 //     hidden layers, editor geometry, theme).
 //
@@ -31,7 +31,6 @@ const LEGACY_KEYS = ['tensegrams:dsl-v1', 'whiteboard:dsl-v2', 'whiteboard:dsl-v
 const DEFAULT_PERSISTED = {
   dsl: EXAMPLES.quad,
   config: CONFIG_TEXT,
-  routerId: 'orthogonal',
   viewState: { hiddenLayers: [], focusedContainer: null },
   ui: {
     theme: 'dark',
@@ -105,7 +104,6 @@ export function createStore() {
 
     setDSL:        makeSetter(() => persisted.dsl,      (v) => { persisted.dsl = v; },      { persist: true }),
     setConfig:     makeSetter(() => persisted.config,   (v) => { persisted.config = v; },   { persist: true }),
-    setRouter:     makeSetter(() => persisted.routerId, (v) => { persisted.routerId = v; }, { persist: true }),
 
     setTheme:        makeSetter(() => persisted.ui.theme,        (v) => { persisted.ui.theme = v; },        { persist: true }),
     setEditorState:  makeSetter(() => persisted.ui.editorState,  (v) => { persisted.ui.editorState = v; },  { persist: true }),
@@ -160,10 +158,10 @@ export function createStore() {
 
 function mergePersisted(loaded) {
   if (!loaded) return cloneDefaults();
-  // `layoutId` saiu com os motores custom/off (há um motor só) e `options`
-  // (nunca escrito pelo app: o ajuste do motor mora na config); um estado
-  // salvo antigo não pode reintroduzi-los.
-  const { layoutId: _dropped, options: _droppedOptions, ...rest } = loaded;
+  // `layoutId` saiu com os motores custom/off (há um motor só), `options` nunca
+  // foi escrito pelo app, e o modo de roteamento (`routerId`) mora na config; um
+  // estado salvo antigo não pode reintroduzi-los.
+  const { layoutId: _layout, options: _options, routerId: _router, ...rest } = loaded;
   return {
     ...DEFAULT_PERSISTED,
     ...rest,

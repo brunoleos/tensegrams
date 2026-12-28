@@ -179,7 +179,7 @@ cache:
 : { label: grava }
 
 # start / end descrevem cada ponta: o desenho (style) e, se quiser, como ela
-# chega ao nó (angle, collide, size). Edges são não-direcionadas — a ordem
+# toca o nó (snap, angle, stub, spacing). Edges são não-direcionadas — a ordem
 # do par [a, b] em connections só define qual ponta é start (a) e qual é
 # end (b).
 

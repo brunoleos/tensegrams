@@ -1,6 +1,6 @@
 import { ensureEl, createSvgEl, setStrokeWidth } from './ensure-el.js';
 import { LINE, CONTAINER_HEADER, textWidth } from '../dsl/text-metrics.js';
-import { outline } from '../shapes/outline.js';
+import { outline, RECT_ROUND } from '../shapes/outline.js';
 
 // View-state is passed in by the pipeline. The renderer does NOT read
 // it from the IR — keeps the SVG layer agnostic of how selection /
@@ -79,13 +79,13 @@ function ensureNodeEl(group, node) {
 
     const rect = createSvgEl('rect');
     rect.classList.add('node-rect');
-    rect.setAttribute('rx', '6');
+    rect.setAttribute('rx', RECT_ROUND);
     el.appendChild(rect);
 
     if (node.hasChildren) {
       const header = createSvgEl('rect');
       header.classList.add('container-header');
-      header.setAttribute('rx', '6');
+      header.setAttribute('rx', RECT_ROUND);
       el.appendChild(header);
     }
 
@@ -108,7 +108,7 @@ function ensureShapeEl(el, node) {
   if (r && r.tagName.toLowerCase() === kind) return r;
   const next = createSvgEl(kind);
   next.classList.add('node-rect');
-  if (kind === 'rect') next.setAttribute('rx', '6');
+  if (kind === 'rect') next.setAttribute('rx', RECT_ROUND);
   if (r) el.replaceChild(next, r); else el.insertBefore(next, el.firstChild);
   return next;
 }

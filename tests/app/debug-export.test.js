@@ -22,7 +22,6 @@ const fakeStore = {
   state: {
     dsl: 'a:\n  label: A\n',
     config: 'live:\n  damping: 0.8\n',
-    routerId: 'orthogonal',
   },
 };
 
@@ -32,7 +31,6 @@ describe('buildDebugPack', () => {
     assert.equal(pack.schema, 'tensegrams-debug-pack/1');
     assert.equal(pack.inputs.dsl, fakeStore.state.dsl);
     assert.equal(pack.inputs.config, fakeStore.state.config);
-    assert.deepEqual(pack.selection, { layoutId: 'live', routerId: 'orthogonal' });
     assert.equal(pack.build.url, 'http://localhost/?spec=1');
     assert.deepEqual(pack.build.viewport, { w: 800, h: 600 });
     assert.ok(typeof pack.capturedAt === 'string');

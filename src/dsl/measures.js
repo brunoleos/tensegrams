@@ -251,6 +251,7 @@ export function resolveMeasures(parsed, ir) {
   for (const [, def] of parsed.edges || []) {
     const a = def.attrs || {};
     measure(a, 'thickness', def.line, 'aresta', COUNT);
+    measure(a, 'radius', def.line, 'aresta');
   }
 
   return { sizes, vars };

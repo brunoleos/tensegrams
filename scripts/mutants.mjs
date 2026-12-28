@@ -23,10 +23,6 @@ const LC = 'src/layout/collision.js';
 const PC = 'src/physics/collision.js';
 const IN = 'src/physics/integrator.js';
 const SO = 'src/physics/solver.js';
-const OR = 'src/routing/obstacle-route.js';
-const RO = 'src/routing/routers/orthogonal.js';
-const RC = 'src/routing/routers/curved.js';
-const RS = 'src/routing/routers/straight.js';
 const ED = 'src/renderer/edges.js';
 const IR = 'src/dsl/ir.js';
 const PA = 'src/dsl/parser.js';
@@ -35,15 +31,6 @@ const PL = 'src/app/pipeline.js';
 const GE = 'src/app/gestures.js';
 
 export const MUTANTS = [
-  // ---------------- laço (routing/loops.js) ----------------
-  M('LP-01', 'src/routing/loops.js', '  const start = { x: kx - sx * foot, y: ky };', '  const start = { x: kx + sx * foot, y: ky };', 'pé do laço fora do contorno do nó'),
-  M('LP-02', 'src/routing/loops.js', '    { x: start.x, y: ky + sy * reach },', '    { x: start.x, y: ky - sy * reach },', 'laço passa por dentro do nó'),
-  M('LP-03', 'src/routing/loops.js', '      const c = corners[k % corners.length];', '      const c = corners[0];', 'todos os laços no mesmo canto'),
-  M('LP-04', 'src/routing/loops.js', '    .sort((a, b) => a.b - b.b || a.n - b.n || a.i - b.i)', '    .sort((a, b) => a.n - b.n || a.i - b.i)', 'canto escolhido ignora nós encostados'),
-  M('LP-05', 'src/routing/loops.js', '    .sort((a, b) => a.b - b.b || a.n - b.n || a.i - b.i)', '    .sort((a, b) => a.b - b.b || a.i - b.i)', 'canto escolhido ignora vizinhos por aresta'),
-  M('LP-06', 'src/routing/loops.js', '  const grow = 1 + RING * ring;', '  const grow = 1;', 'laços além do quarto não crescem (se sobrepõem)'),
-  M('LP-07', 'src/routing/loops.js', "    ...(orthogonal ? {} : { kind: 'spline' }),", "    kind: 'spline',", 'laço curvo no roteador ortogonal'),
-  M('PL-20', 'src/app/pipeline.js', '        for (const [id, re] of loops) routed.set(id, re);', '        for (const [id, re] of loops) void re;', 'pipeline não desenha os laços', { e2e: ['e2e/27-loop.spec.js'] }),
   // ---------------- compile-world ----------------
   M('CW-03', CW, 'Math.max(cfg.seedAlpha || 0, cfg.warmKick) : 1', '1 : 1', 'warm restart re-explode (alpha0 = 1)'),
   M('CW-04', CW, "if (cfg.interactionMode === 'frozen') {\n          // congela", "if (cfg.interactionMode !== 'frozen') {\n          // congela", 'frozen/flow invertidos no drag'),
@@ -55,7 +42,6 @@ export const MUTANTS = [
   M('CW-12', CW, '    if (d[a * STRIDE + INV_MASS] === 0 || d[b * STRIDE + INV_MASS] === 0) return EVEN;\n', '', 'split por peso mesmo com lado imóvel'),
   M('CW-13', CW, 'v = [sp.a, sp.b];', 'v = [sp.b, sp.a];', 'split por peso invertido'),
   M('CW-14', CW, 'if (d[a * STRIDE + INV_MASS] === 0 || d[b * STRIDE + INV_MASS] === 0) return EVEN;', 'if (d[a * STRIDE + INV_MASS] === 0 && d[b * STRIDE + INV_MASS] === 0) return EVEN;', 'split com um lado imóvel: || → &&'),
-  M('CW-15', CW, 'const sizeOf = (n) => [n.hasChildren ? Math.max(120, n.width) : n.width,', 'const sizeOf = (n) => [n.width,', 'container vazio sem largura mínima 120'),
   M('CW-16', CW, '< (w + mw) / 2 + 2 * pad && Math.abs', '< (w + mw) / 2 + 2 * pad || Math.abs', 'freeSpot: && → ||'),
   M('CW-17', CW, 'if (fits(x, y)) return [x, y];', 'if (!fits(x, y)) return [x, y];', 'freeSpot devolve lugar ocupado'),
   M('CW-18', CW, 'const warmRestart = !!seeds && bodyNodes.some((n) => seeds.has(n.id));', 'const warmRestart = false;', 'nunca warm restart'),
@@ -63,7 +49,6 @@ export const MUTANTS = [
   M('CW-20', CW, 'center.set(n.id, warmRestart ? freeSpot(n, sx, sy) : [sx, sy]);', 'center.set(n.id, [sx, sy]);', 'nó novo sem vizinho nasce em cima de outro'),
   M('CW-21', CW, "if (kind === 'circle') return circle;", "if (kind !== 'circle') return circle;", 'stress nunca usado no cold start'),
   M('CW-23', CW, 'd[o + INV_MASS] = 0; // fixo no cursor', 'd[o + INV_MASS] = 1; // fixo no cursor', 'nó arrastado não fica fixo no cursor'),
-  M('CW-24', CW, 'd[o + X] = dd.x + w / 2; d[o + Y] = dd.y + h / 2;', 'd[o + X] = dd.x; d[o + Y] = dd.y;', 'drag: posição top-left tratada como centro'),
   M('CW-26', CW, '        kick(cfg.alphaKick);\n        ensureRunning();\n      }\n      if (patch.release) {', '        ensureRunning();\n      }\n      if (patch.release) {', 'drag não reaquece'),
   M('CW-27', CW, 'if (r) out.set(id, { x: r.x, y: r.y });', 'if (r) out.set(id, { x: r.x + 1, y: r.y });', 'userPins fora da posição'),
   M('CW-28', CW, 'if (userPinsIn && userPinsIn.has(n.id)) userPinned.add(slot);', ';', 'pin do usuário não sobrevive à edição'),
@@ -76,7 +61,6 @@ export const MUTANTS = [
     { equivalent: 'o círculo só é o ponto de partida do SMACOF (stress), que converge para o mesmo layout até a escala/rotação; a diferença é absorvida pela física (seed: circle só na bancada)' }),
 
   // ---------------- nested (escala aninhada) ----------------
-  M('NS-01', NS, 'const f = Math.min(1, b.width > 0', 'const f = Math.min(Infinity, b.width > 0', 'conteúdo ampliado para encher o container'),
   M('NS-02', NS, 'ih = Math.max(1e-6, g.height - 2 * pad - head);', 'ih = Math.max(1e-6, g.height - 2 * pad);', 'interior ignora o cabeçalho'),
   M('NS-03', NS, 'return { s: parentScale * fr.f,', 'return { s: fr.f,', 'escalas não compõem'),
   M('NS-04', NS, 'oy: g.y + head + pad + ih / 2,', 'oy: g.y + g.height / 2,', 'conteúdo centrado no contorno, não no interior'),
@@ -86,7 +70,6 @@ export const MUTANTS = [
   M('NS-08', NS, 'if (!set.size) { dragging.delete(key); frozen.delete(key); }', 'if (!set.size) { dragging.delete(key); }', 'enquadramento fica congelado depois de soltar'),
   M('NS-09', NS, 'if (!a || !b || a === b) continue;', 'if (!a || !b) continue;', 'aresta interna vira laço no nível de cima',
     { equivalent: 'um laço não entra na semente por stress (i === j é ignorado) e na mola opt-in dá força igual e oposta no mesmo corpo; o filtro só poupa trabalho' }),
-  M('NS-10', NS, 'const nodes = (childrenOf.get(key) || []).map((n) => ({ ...n, parent: null, hasChildren: false }));', 'const nodes = ir.nodes.map((n) => ({ ...n, parent: null, hasChildren: false }));', 'nível recebe todos os nós'),
   M('NS-11', NS, 'width: r.width * t.s, height: r.height * t.s,', 'width: r.width, height: r.height,', 'tamanho desenhado sem a escala do nível'),
   M('NS-12', NS, "subs.get(key).update({ release: ids, pin: patch.pin });", "subs.get(key).update({ release: ids });", 'fixar ao soltar não chega ao nível'),
   M('NS-14', NS, "out.push({ ...r, zone: zoneToRoot(r.zone, t), scale: t.s });", "out.push({ ...r, scale: t.s });", 'região desenhada em coordenadas locais'),
@@ -117,9 +100,7 @@ export const MUTANTS = [
   M('LC-09', LC, '    if (ancestors.get(idA)?.has(idB)) return null;\n', '', 'nodeNodePair: nó×ancestral'),
 
   // ---------------- physics/collision (contato P e split) ----------------
-  M('PC-01', PC, 'const sx = data[oa + HALF_W] + data[ob + HALF_W] + 2 * pad;', 'const sx = data[oa + HALF_W] + data[ob + HALF_W] + pad;', 'padding de um lado só (x)'),
   M('PC-02', PC, 'if (ox <= 0 || oy <= 0) return; // separados', 'if (ox <= 0 && oy <= 0) return; // separados', 'separado: || → &&'),
-  M('PC-03', PC, 'const axisX = ox < oy;', 'const axisX = ox > oy;', 'separa pelo eixo de maior penetração'),
   M('PC-04', PC, 'const f = Kp * (axisX ? ox : oy);', 'const f = Kp;', 'força independe da penetração'),
   M('PC-05', PC, 'fa = 2 * f * sp[0]; fb = 2 * f * sp[1];', 'fa = 2 * f * sp[1]; fb = 2 * f * sp[0];', 'split trocado'),
   M('PC-06', PC, 'const dir = dx >= 0 ? 1 : -1;          // direção a→b', 'const dir = dx >= 0 ? -1 : 1;          // direção a→b', 'empurra para dentro (x)'),
@@ -150,58 +131,8 @@ export const MUTANTS = [
   M('SO-06', SO, 'for (let s = 0; s < substeps; s++) {', 'for (let s = 0; s <= substeps; s++) {', 'um sub-passo a mais'),
   M('SO-07', SO, 'const ctx = { dt, alpha };', 'const ctx = { dt, alpha: 1 };', 'contributors não veem alpha'),
 
-  // ---------------- obstacle-route (hananRoute / applyObstacleRouting) ----------------
-  M('OR-01', OR, "    if (!resolver.edgesWithObstacles.has(edge.id)) { out.set(edge.id, re); continue; }\n", '', 'roteia arestas sem obstáculo declarado', { equivalent: 'para aresta fora de edgesWithObstacles o resolver não devolve obstáculo de nó nem de aresta, então path fica null e a rota original é mantida; a guarda é só um atalho' }),
-  M('OR-02', OR, 'if (obstacles.some(o => segmentHitsRect(re.sourceAnchor, re.targetAnchor, o))) {', 'if (obstacles.length) {', 'desvia mesmo sem obstáculo no caminho'),
-  M('OR-03', OR, 'if (obstacles.length <= LAZY_MIN) return hananRouteOver(S, T, obstacles);', 'if (true) return hananRouteOver(S, T, obstacles);', 'sem obstáculos sob demanda',
-    { equivalent: 'o caminho lazy só aceita uma rota limpa contra TODOS os obstáculos (senão cai na grade completa); trocar pela grade completa dá rota livre igualmente válida — muda só custo' }),
-  M('OR-04', OR, 'if (pathEntersRect(path, obstacles[i])) { used.add(i); added = true; }', 'if (pathEntersRect(path, obstacles[i])) { used.add(i); }', 'lazy aceita rota que atravessa obstáculo distante'),
-  M('OR-05', OR, 'if (ys[y] <= oy0) continue;', 'if (ys[y] < oy0) continue;', 'borda de cima do obstáculo bloqueada'),
-  M('OR-06', OR, 'for (let x = ix0; x < ix1; x++) hBlocked[y * nx + x] = 1;', 'for (let x = ix0; x < ix1 - 1; x++) hBlocked[y * nx + x] = 1;', 'último trecho horizontal dentro do obstáculo livre'),
-  M('OR-07', OR, 'const turn = inDir !== -1 && inDir !== d ? TURN_PENALTY : 0;', 'const turn = 0;', 'sem penalidade de dobra'),
-  M('OR-08', OR, 'const h = (u) => Math.abs(xs[u % nx] - T.x) + Math.abs(ys[(u / nx) | 0] - T.y);', 'const h = (u) => 0;', 'A* vira Dijkstra',
-    { equivalent: 'heurística admissível e consistente: com h = 0 o custo ótimo encontrado é o mesmo; só empates podem trocar de rota' }),
-  M('OR-09', OR, '  if (g[goal] === Infinity) return null;\n', '', 'sem rota devolve caminho degenerado'),
-  M('OR-10', OR, '  if (xi < 0 || yi < 0 || xg < 0 || yg < 0) return null;\n', '', 'sem guarda de índice',
-    { equivalent: 'S.x, S.y, T.x, T.y entram em xs/ys por construção; indexOf nunca dá -1' }),
-  M('OR-11', OR, 'width: r.width + pad * 2, height: r.height + pad * 2 };', 'width: r.width + pad, height: r.height + pad };', 'expandRect assimétrico'),
-  M('OR-12', OR, 'if (p[i] < 0) { if (t > t1) return false; if (t > t0) t0 = t; }', 'if (p[i] < 0) { if (t > t0) t0 = t; }', 'Liang–Barsky sem rejeição de entrada'),
-  M('OR-13', OR, 'let t0 = 0, t1 = 1;', 'let t0 = 0, t1 = Infinity;', 'segmento vira raio'),
-  M('OR-14', OR, '    if (!pts || pts.length < 3) return re;\n', '', 'curva sem desvio vira spline de 2 pontos'),
-  M('OR-15', OR, '  if (!s1 || !t1 || blocked(s1) || blocked(t1)) return hananRoute(S, T, obstacles);', '  if (!s1 || !t1 || blocked(s1) || blocked(t1)) return null;', 'stub bloqueado: desiste do desvio'),
-  M('OR-22', OR, '      path = orthogonal || re.kind === \'curve\'\n        ? routeFromStubs(', '      path = false\n        ? routeFromStubs(', 'ortogonal roteia de âncora a âncora (sem stubs): o desvio colapsa'),
-  M('OR-16', OR, 'if (Math.abs(cross) > 1e-6) out.push(q);', 'out.push(q);', 'sem simplificação colinear'),
-  M('OR-17', OR, '        if (r < v.length && k[r] < k[m]) m = r;\n', '', 'heap quebrado (filho direito)'),
-  M('OR-18', OR, 'if (r) obs.push(expandRect(r, nodePad));', 'if (r) obs.push(expandRect(r, 0));', 'nodePad ignorado nos obstáculos'),
-  M('OR-21', OR, 'const nodePad0 = opts.nodePad ?? 0.75 * LINE;', 'const nodePad0 = opts.nodePad ?? 0;', 'nodePad padrão 0'),
 
-  // ---------------- routers ----------------
-  M('RO-01', RO, 'const horizontalFirst = Math.abs(dx) >= Math.abs(dy);', 'const horizontalFirst = Math.abs(dx) < Math.abs(dy);', 'eixo dominante invertido'),
-  M('RO-02', RO, 'sourceAnchor = { x: dx >= 0 ? s.x + s.width : s.x, y: sC.y };', 'sourceAnchor = { x: dx >= 0 ? s.x : s.x + s.width, y: sC.y };', 'âncora na face de trás'),
-  M('RO-03', RO, 'const midX = (sourceAnchor.x + targetAnchor.x) / 2;', 'const midX = (sC.x + tC.x) / 2;', 'midline pelos centros (U-turn em container largo)'),
-  M('RO-04', RO, 'if (Math.abs(jog) < STRAIGHT_TOL) {', 'if (false) {', 'sem correção de degrau microscópico'),
-  M('RO-05', RO, 'if (horizontalFirst) targetAnchor = { x: targetAnchor.x, y: sourceAnchor.y };', 'if (horizontalFirst) targetAnchor = { x: targetAnchor.x, y: targetAnchor.y };', 'degrau não alinha a âncora (h)'),
-  M('RO-06', RO, 'const STRAIGHT_TOL = 0.5;', 'const STRAIGHT_TOL = 5;', 'tolerância de alinhamento 5 px'),
-  M('RC-01', RC, 'const PULL = 0.5;', 'const PULL = 0;', 'curva sem alavanca (reta)'),
-  M('RC-02', RC, 'c1 = { x: sourceAnchor.x + dir * pull, y: sourceAnchor.y };', 'c1 = { x: sourceAnchor.x - dir * pull, y: sourceAnchor.y };', 'c1 aponta para dentro do nó'),
-  M('RC-03', RC, 'targetAnchor = { x: dir > 0 ? t.x : t.x + t.width, y: tC.y };', 'targetAnchor = { x: tC.x, y: tC.y };', 'âncora de destino no centro'),
-  M('RC-04', RC, 'if (Math.abs(dx) >= Math.abs(dy)) {', 'if (Math.abs(dx) < Math.abs(dy)) {', 'face errada (eixo invertido)'),
-  M('RC-05', RC, "        kind: 'curve',\n", '', 'curva perde o kind'),
-  M('RC-06', RC, 'c2 = { x: targetAnchor.x, y: targetAnchor.y - dir * pull };', 'c2 = { x: targetAnchor.x, y: targetAnchor.y + dir * pull };', 'c2 vertical para dentro do nó'),
-  M('RS-01', RS, 'const sourceAnchor = clipToRect(sRect, tC.x, tC.y);', 'const sourceAnchor = sC;', 'reta sai do centro'),
-  M('RS-02', RS, 'const targetAnchor = clipToRect(tRect, sC.x, sC.y);', 'const targetAnchor = clipToRect(tRect, tC.x, tC.y);', 'reta clipa na direção errada'),
 
-  // ---------------- renderer/edges ----------------
-  M('ED-01', ED, 'const k = Math.min(r, l1 / 2, l2 / 2);', 'const k = Math.min(r, l1, l2);', 'raio não limitado à metade do trecho'),
-  M('ED-02', ED, 'const inX = b.x + ((a.x - b.x) / l1) * k', 'const inX = b.x + ((b.x - a.x) / l1) * k', 'entrada do arco do lado errado'),
-  M('ED-03', ED, 'if (cornerRadius > 0 && p.length > 2) return roundedD(p, cornerRadius);', 'if (cornerRadius > 0 && p.length > 3) return roundedD(p, cornerRadius);', 'L de uma dobra não arredonda'),
-  M('ED-04', ED, 'const cornerRadius = Math.max(0, Number(opts.cornerRadius) || 0);', 'const cornerRadius = Number(opts.cornerRadius) || 0;', 'raio negativo não grampeado',
-    { equivalent: 'edgeD só arredonda com cornerRadius > 0; negativo e 0 desenham igual' }),
-  M('ED-05', ED, "if (re.kind === 'curve' && p.length === 4) {", "if (re.kind === 'curve') {", 'curve sem conferir 4 pontos',
-    { equivalent: "o roteador curvo sempre emite 4 pontos; o reshape do desvio troca o kind para 'spline' (ou devolve o re original)" }),
-  M('ED-06', ED, "    if (k <= 0) { d += ` L ${b.x} ${b.y}`; continue; }\n", '', 'ponto repetido gera NaN'),
-  M('ED-07', 'src/renderer/edges.js', 'const knot = (a, b) => Math.sqrt(Math.hypot(b.x - a.x, b.y - a.y));', 'const knot = (a, b) => (Math.hypot(b.x - a.x, b.y - a.y) > 0 ? 1 : 0);', 'spline volta à Catmull-Rom uniforme (gancho)'),
-  M('ED-08', ED, 'const outX = b.x + ((c.x - b.x) / l2) * k', 'const outX = b.x + ((c.x - b.x) / l1) * k', 'saída do arco normalizada pelo trecho errado'),
 
   // ---------------- dsl/ir ----------------
   M('RG-30', 'src/layout/regions.js', '    if ((ay > y) !== (by > y) && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside;', '    if ((ay > y) !== (by > y)) inside = !inside;', 'polígono: dentro ignora de que lado da aresta o ponto está'),
@@ -211,10 +142,7 @@ export const MUTANTS = [
   M('RG-34', 'src/layout/nested.js', "    case 'polygon': return { ...z, points: z.points.map(([x, y]) => [X(x), Y(y)]) };\n", '', 'polígono de dentro desenhado fora da escala do nível'),
   M('RG-35', 'src/dsl/measures.js', '      if (bad) delete attrs.points; else attrs.points = pts;', '      void pts;', 'vértices do polígono não aceitam medidas'),
   M('RG-36', 'src/app/view-location.js', "      case 'polygon': for (const [x, y] of z.points) add(x, y, x, y); break;\n", '', 'Ajustar ignora o polígono desenhado'),
-  M('OR-30', 'src/routing/obstacle-route.js', "      path = orthogonal || re.kind === 'curve'", '      path = orthogonal', 'desvio curvo chega rente à face (seta de lado)'),
-  M('SH-01', 'src/shapes/outline.js', "    if (t1 >= -EPS) return C <= 0 ? 0 : Math.max(0, t1); // já dentro: fica onde está", '    if (t1 >= -EPS) return Math.max(0, t1);', 'ponta já dentro da elipse vai para o outro lado'),
   M('SH-02', 'src/shapes/outline.js', '    const r = shape === \'star\' && i % 2 ? STAR_INNER : 1;', '    const r = 1;', 'estrela sem vales'),
-  M('SH-03', 'src/shapes/outline.js', '  if (t == null) {\n    dx = rect.width / 2 - lx;', '  if (false) {\n    dx = rect.width / 2 - lx;', 'perna que não cruza a forma deixa a ponta na caixa'),
   M('SH-04', 'src/shapes/outline.js', '    for (const [x, y] of u) if (x > a + EPS && x < b - EPS && y > a + EPS && y < b - EPS) return false;', '    void u;', 'texto da estrela invade as pontas'),
   M('SH-05', 'src/dsl/text-metrics.js', "    if (shape === 'circle') { const d = Math.max(min, even(Math.hypot(w0, h0))); return { width: d, height: d }; }", '', 'círculo automático não é quadrado'),
   M('SH-08', 'src/dsl/ir.js', "    if (n.hasChildren && n.shape && n.shape !== 'rect') {", '    if (false) {', 'container aceita forma'),
@@ -244,13 +172,11 @@ export const MUTANTS = [
   M('PA-03', PA, '  if (errors.length) return emptyOk(errors, warnings);\n', '', 'segue lendo YAML com erro'),
 
   // ---------------- store ----------------
-  M('ST-01', ST, 'const { layoutId: _dropped, options: _droppedOptions, ...rest } = loaded;', 'const { options: _droppedOptions, ...rest } = loaded;', 'layoutId antigo sobrevive'),
   M('ST-02', ST, 'ui:        { ...DEFAULT_PERSISTED.ui,        ...(loaded.ui        || {}) },', 'ui:        { ...(loaded.ui        || {}) },', 'ui salvo parcial perde defaults'),
   M('ST-03', ST, 'viewState: { ...DEFAULT_PERSISTED.viewState, ...(loaded.viewState || {}) },', 'viewState: { ...DEFAULT_PERSISTED.viewState },', 'viewState salvo ignorado'),
   M('ST-04', ST, "if (!parsed || typeof parsed.dsl !== 'string') return null;", 'if (!parsed) return null;', 'blob sem dsl aceito'),
   M('ST-05', ST, 'try { localStorage.removeItem(k); } catch', 'try { void k; } catch', 'blobs legados não são apagados'),
   M('ST-06', ST, '    ui:        { ...DEFAULT_PERSISTED.ui },\n  };\n}', '    ui:        DEFAULT_PERSISTED.ui,\n  };\n}', 'defaults de ui compartilhados entre stores'),
-  M('ST-07', ST, 'const { layoutId: _dropped, options: _droppedOptions, ...rest } = loaded;', 'const { layoutId: _dropped, ...rest } = loaded;', 'options antigas sobrevivem'),
 
   // ---------------- app (E2E) ----------------
   M('PL-01', PL, 'if (read.fatal && currentSession) {', 'if (false) {', 'YAML inválido apaga a cena', { e2e: ['e2e/03-editor-and-tabs.spec.js'] }),
@@ -288,7 +214,6 @@ export const MUTANTS = [
   M('P8-08', 'src/dsl/measures.js', "          if (inside(id, name)) throw new Error(`\"${name}\" contém \"${id}\": o tamanho de um nó não cita o do próprio container`);\n", '', 'tamanho de nó cita o próprio container sem aviso'),
   M('P8-09', 'src/dsl/measures.js', "        if (!(v > 0)) throw new Error(`deu ${v}; precisa ser maior que zero`);\n", '', 'tamanho zero ou negativo passa'),
   M('P8-10', 'src/dsl/measures.js', "    if (visiting.has(name)) throw new Error(`ciclo entre variáveis (${[...visiting, name].join(' → ')})`);\n", "    if (visiting.has(name)) return 0;\n", 'ciclo entre variáveis sem aviso'),
-  M('P8-11', 'src/dsl/ir.js', '    if (sz) { n.width = sz.width; n.height = sz.height; }', '    if (sz) { n.width = sz.width; }', 'altura resolvida não chega ao nó'),
   M('P8-12', 'src/dsl/measures.js', "    for (const k of REGION_MEASURES) measure(attrs, k, line, where);\n", '', 'expressão em região não vira número'),
   M('P8-13', 'src/dsl/measures.js', "      if (out.some((v) => v === undefined)) delete obj[key]; else obj[key] = out;", "      obj[key] = out;", 'par com expressão inválida não é descartado'),
   M('P8-14', 'src/renderer/nodes.js', "  setStrokeWidth(rectEl, node.border);", "  setStrokeWidth(rectEl, null);", 'border não é desenhado', { e2e: ['e2e/24-measures.spec.js'] }),
@@ -323,12 +248,8 @@ export const MUTANTS = [
   M('GE-12', GE, 'const limits = () => zoomLimits(minScale(pipeline.state.currentLayout));', 'const limits = () => zoomLimits(1);', 'não dá para aproximar do subdiagrama', { e2e: ['e2e/26-view.spec.js'] }),
   M('GE-13', GE, '    const sel = selectionFrame(layout, currentIR, store.state.selectedNodeId);', '    const sel = null;', 'Ajustar ignora a seleção', { e2e: ['e2e/26-view.spec.js'] }),
   M('PL-10', PL, '    const text = locationText(currentIR, path);', "    const text = 'Tudo';", 'HUD não mostra o lugar', { e2e: ['e2e/26-view.spec.js'] }),
-  M('PL-02', PL, 'avoidAllNodes: mergedOpts.collision?.avoidNodes !== false,', 'avoidAllNodes: mergedOpts.collision?.avoidNodes === false,', 'arestas não desviam por padrão', { e2e: ['e2e/22-mvp-edit-and-detour.spec.js', 'e2e/13-geometry-invariants.spec.js'] }),
   M('PL-03', PL, '    if (userPins) mergedOpts.live = { ...(mergedOpts.live || {}), userPins };\n', '', 'pin do usuário some na edição', { e2e: ['e2e/21-drag-pin.spec.js'] }),
-  M('PL-04', PL, '      mergedOpts.live = { ...(mergedOpts.live || {}), seedPositions, seedAlpha };\n', '', 'edição re-explode (sem warm start)', { e2e: ['e2e/22-mvp-edit-and-detour.spec.js'] }),
-  M('PL-05', PL, 'detourLive = lastDetourMs + (performance.now() - t1) <= ROUTE_BUDGET_MS;', 'detourLive = false;', 'desvio só ao assentar', { e2e: ['e2e/22-mvp-edit-and-detour.spec.js'] }),
   M('PL-06', PL, "    errorsEl.classList.toggle('has-warnings', !(errors && errors.length) && items.length > 0);\n", '', 'aviso sem marca de aviso', { e2e: ['e2e/03-editor-and-tabs.spec.js'] }),
-  M('PL-07', PL, "orthogonal: store.state.routerId === 'orthogonal',", 'orthogonal: false,', 'desvio ortogonal sem forma axial', { e2e: ['e2e/22-mvp-edit-and-detour.spec.js', 'e2e/13-geometry-invariants.spec.js'] }),
   M('GE-01', GE, 'if (ev.shiftKey) { single.pinOnRelease = true; return; }', 'if (false) { single.pinOnRelease = true; return; }', 'Shift+arrasto não fixa', { e2e: ['e2e/21-drag-pin.spec.js'] }),
   M('GE-02', GE, 'currentSession.update({ release: single.dragId, pin });', 'currentSession.update({ release: single.dragId, pin: false });', 'pin perdido ao soltar leaf', { e2e: ['e2e/21-drag-pin.spec.js'] }),
   M('GE-03', GE, 'const LONG_PRESS_MS = 450;', 'const LONG_PRESS_MS = 45000;', 'toque longo nunca arma o pin', { e2e: ['e2e/21-drag-pin.spec.js'] }),
@@ -340,7 +261,6 @@ export const MUTANTS = [
   M('P8-24', 'src/dsl/expr.js', "    if (t.num != null) return t.num === 0 ? ZERO : 0;", "    if (t.num != null) return 0;", 'zero literal deixa de valer como comprimento'),
   M('P8-25', 'src/dsl/config.js', "  if (d !== null && d !== 1) {", "  if (d !== null && d !== 1 && d !== 0) {", 'config aceita comprimento em número solto'),
   M('P8-26', 'src/dsl/config.js', "    if (name === 'line' && !prop) return 1;", "    if (!prop) return 1;", 'config aceita referência que não é line'),
-  M('P8-27', 'src/controls/config-editor.js', "    return Number.isFinite(n) ? `${n} * line` : schema.default;", "    return Number.isFinite(n) ? n : schema.default;", 'editor de comprimento grava número solto', { e2e: ['e2e/10-structured-config.spec.js'] }),
   // Pertinência: a região é de um container (2026-12-15)
   M('RM-01', 'src/dsl/regions-ir.js', "      if ((n.parent ?? null) !== r.parent) {", "      if (false) {", 'nó de outro container entra na região'),
   M('RM-02', 'src/dsl/regions-ir.js', "    if (r.anchor.node && r.anchor.node !== r.parent && containerOf(r.anchor.node) !== r.parent) {", "    if (false) {", 'âncora fora do container vale'),
@@ -348,29 +268,36 @@ export const MUTANTS = [
   M('RM-04', 'src/dsl/regions-ir.js', "    if (r.inlineOf != null) { r.parent = containerOf(r.inlineOf); continue; }", "    if (r.inlineOf != null) continue;", 'região escrita no nó vai para a raiz'),
   M('RM-05', 'src/layout/nested.js', "  const levelOfRegion = (r) => (r.parent && byId.has(r.parent) ? r.parent : ROOT);", "  const levelOfRegion = () => ROOT;", 'toda região vive na raiz'),
   M('RM-06', 'src/dsl/regions-ir.js', "    if (r.anchor.region && (ir.regions.get(r.anchor.region).parent ?? null) !== r.parent) {", "    if (false) {", 'região-âncora de outro container vale'),
-  // pontas das arestas (endpoints com colisor)
-  M('EP-01', 'src/routing/endpoints.js', '    ...((ro[routerId] && ro[routerId].endpoints) || {}),\n    ...(edgeEnd || {}),', '    ...(edgeEnd || {}),\n    ...((ro[routerId] && ro[routerId].endpoints) || {}),', 'config do roteador vence a ponta da aresta'),
-  M('EP-02', 'src/routing/endpoints.js', '  if (a <= max + 1e-9) return u;', '  if (true) return u;', 'ângulo não limita a direção da ponta'),
-  M('EP-03', 'src/routing/endpoints.js', '      const r = (prm.size * ARROW_PER_THICKNESS * thickness) / 2;', '      const r = (prm.size * ARROW_PER_THICKNESS * 1.5) / 2;', 'colisor não acompanha a espessura'),
-  M('EP-04', 'src/routing/endpoints.js', '      if (sh) P = touchOutline(sh.shape, sh.sides, rect, pts[nbr], pts[idx]) || P;', '      void sh;', 'ponta na caixa, não no contorno da forma'),
-  M('EP-05', 'src/routing/endpoints.js', '    if (per.isCorner(g.s0)) lo = Math.max(lo, m);', '    void m;', 'reta pode chegar na quina'),
-  M('EP-06', 'src/routing/endpoints.js', '      if (best) { A.s = best.sA; B.s = best.sB; }', '      void best;', 'reto não desliza até caber no ângulo'),
-  M('EP-07', 'src/routing/endpoints.js', '      if (hit != null) { E.s = E.per.wrap(hit); break; }', '      if (hit != null) break;', 'ponta fica na quina'),
-  M('EP-08', 'src/routing/endpoints.js', '          if (d < E.r + F.r) sum += E.r + F.r - d;', '          void d;', 'pontas não colidem entre si'),
-  M('EP-09', 'src/routing/endpoints.js', '          sum += circleRectOverlap(c.x, c.y, E.r, rect);', '          void rect;', 'ponta não colide com nó vizinho'),
-  M('EP-10', 'src/routing/endpoints.js', "  const colliding = opts.slide === false ? [] : ends.filter((E) => E.prm.collide);", "  const colliding = opts.slide === false ? [] : ends;", 'collide: false ainda colide'),
-  M('EP-11', 'src/routing/endpoints.js', '            if (!cornerFree(E, s) || (rigid(E) && !sameFace(E, s))) continue;', '            if (!cornerFree(E, s)) continue;', 'rigid deixa a ponta trocar de face'),
-  M('EP-12', 'src/routing/endpoints.js', '        if (!along) next.splice(which === \'start\' ? 1 : n - 1, 0, tip);', '        void tip;', 'ortogonal stub sem o toco na normal'),
-  M('EP-13', 'src/routing/endpoints.js', '        next.splice(which === \'start\' ? 1 : n - 1, 0, Q);\n        f.d = dd;', '        f.d = dd;', 'reto fora do ângulo sem toco'),
-  M('EP-14', 'src/routing/endpoints.js', '        next[nbr] = { x: P.x + d.x * L, y: P.y + d.y * L };', '        void L;', 'curvo: ponto de controle não sai na normal'),
-  M('EP-15', 'src/routing/endpoints.js', '          if (id === E.id || skip.has(id)) continue;', '          if (id === E.id) continue;', 'ponta colide com o próprio container', { equivalent: 'dentro da caixa do container o termo de sobreposição vale sempre r (distância 0 à caixa), igual em todo candidato; o custo do candidato soma a penalidade de afastamento, então nenhum vence o lugar atual e a ponta não anda. Só mudaria com a ponta a menos de r da borda do container, o que o padding (1,5 linha) impede' }),
-  M('EP-16', 'src/routing/endpoints.js', "  const maxAngle = (E) => (Math.min(90, Math.max(0, E.prm.angle)) * Math.PI) / 180;", "  const maxAngle = () => 0;", 'ângulo da config/ponta ignorado'),
-  M('EP-17', 'src/app/pipeline.js', '      const out = placeEndpoints(ir, routed, routingRects, {', '      const out = routed; void placeEndpoints(ir, routed, routingRects, {', 'pipeline sem as pontas novas', { e2e: ['e2e/30-endpoints.spec.js', 'e2e/29-node-shapes.spec.js'] }),
-  M('EP-22', 'src/app/pipeline.js', '        slide: withDetour,', '        slide: true,', 'pontas deslizam todo quadro mesmo fora do orçamento', { equivalent: 'só muda o tempo do quadro em diagrama grande, não a geometria assentada (o último route é sempre com slide); medido na bancada de tempo, não em teste' }),
-  M('EP-23', 'src/app/pipeline.js', '        slide: withDetour,', '        slide: false,', 'pontas nunca deslizam no app', { e2e: ['e2e/30-endpoints.spec.js'] }),
-  M('EP-24', 'src/routing/endpoints.js', "  if (routerId === 'straight' && opts.slide !== false) {", "  if (routerId === 'straight') {", 'reto desliza mesmo com slide: false'),
-  M('EP-18', 'src/dsl/config.js', "      else if (k === 'angle') { if (typeof v !== 'number' || !(v >= 0 && v <= 90)) bad(k, 'graus, de 0 (a normal) a 90'); }", "      else if (k === 'angle') { void v; }", 'config aceita ângulo fora de 0..90'),
-  M('EP-19', 'src/dsl/config.js', "      else bad(k, 'chave desconhecida');", '      else void k;', 'config aceita chave desconhecida em endpoints'),
-  M('EP-20', IR, '      if (typeof raw === \'boolean\' || raw == null || !Number.isFinite(a) || a < 0 || a > 90) warn', '      if (false) warn', 'ponta aceita ângulo fora de 0..90'),
-  M('EP-21', IR, "      if (!END_MODES.includes(String(raw))) warn", "      if (false) warn", 'ponta aceita mode inválido'),
+  // Pontas antes da rota, modos e config completa (2026-12-28)
+  M('RT-01', 'src/routing/ends.js', "  const exclusive = ({ E }) => E.spacing > 0 && E.points[E.i].vertex;", "  const exclusive = () => false;", 'duas pontas no mesmo vértice com outro livre', { tests: ['tests/routing/endpoints.test.js'] }),
+  M('RT-02', 'src/routing/ends.js', "      : Math.abs(a.angle - b.angle) > 1e-6 ? a.angle - b.angle", "      : Math.abs(a.angle - b.angle) > 1e-6 ? b.angle - a.angle", 'fila na ordem inversa dos destinos', { tests: ['tests/routing/endpoints.test.js'] }),
+  M('RT-03', 'src/routing/ends.js', "* (a.t.x + a.t.y * 1e-3 >= 0 ? 1 : -1)", "* 1", 'paralelas trocam de ordem entre os dois nós', { tests: ['tests/routing/endpoints.test.js'] }),
+  M('RT-04', 'src/routing/ends.js', "(x.E.spacing + items[i].E.spacing) / 2", "x.E.spacing", 'spacing de uma ponta só', { tests: ['tests/routing/endpoints.test.js'] }),
+  M('RT-05', 'src/routing/ends.js', "if (E.stub > 0 && k < 1) E.stub", "if (false) E.stub", 'tocos não encolhem sem lugar', { tests: ['tests/routing/endpoints.test.js'] }),
+  M('RT-06', 'src/routing/ends.js', "const COVERED = 1e5", "const COVERED = 0", 'contato sob um nó vizinho', { tests: ['tests/routing/endpoints.test.js'] }),
+  M('RT-07', 'src/routing/ends.js', "(kept >= 0 && index !== kept ? KEEP * E.k : 0)", "0", 'a ponta oscila com o diagrama em movimento', { tests: ['tests/routing/endpoints.test.js'] }),
+  M('RT-08', 'src/routing/ends.js', "const facing = (E, p) => (E.inward ?", "const facing = (E, p) => (false ?", 'aresta para um membro sai pelo lado de fora do container', { tests: ['tests/routing/endpoints.test.js'] }),
+  M('RT-09', 'src/routing/ends.js', "E.shift = move *", "E.shift = 0 *", 'degrau entre nós quase alinhados', { tests: ['tests/routing/endpoints.test.js'] }),
+  M('RT-10', 'src/routing/connect.js', "    dirs = near.filter((a) => angleBetween(a, n) <= E.angle + 1e-6 && dot(a, n) > 0.05);", "    dirs = near;", 'manhattan ignora o ângulo da ponta', { tests: ['tests/routing/endpoints.test.js'] }),
+  M('RT-11', 'src/routing/connect.js', "  const cut = (line, E, leg) => {\n    if (line.length < 3 || E.angle <= 0) return line;", "  const cut = (line, E, leg) => {\n    return line;", 'com ângulo livre, o toco continua uma dobra', { tests: ['tests/routing/endpoints.test.js'] }),
+  M('RT-12', 'src/routing/connect.js', "const EASES = [0.95, 0.5, 0.2, 0.05]", "const EASES = [1.01, 0.5, 0.2, 0.05]", 'corredor de duas folgas fechado', { tests: ['tests/routing/modes.test.js'] }),
+  M('RT-13', 'src/routing/connect.js', "const EASES = [0.95, 0.5, 0.2, 0.05]", "const EASES = [0.95]", 'sem caminho com a folga, passa por cima', { tests: ['tests/routing/modes.test.js'] }),
+  M('RT-14', 'src/routing/connect.js', "    if (!obstacles(SLACK).some((o) => crosses(body, o)))", "    if (true)", 'aresta não desvia', { tests: ['tests/routing/modes.test.js'] }),
+  M('RT-15', 'src/routing/search.js', "export const TURN_PENALTY = LINE;", "export const TURN_PENALTY = 0.5;", 'dobra quase de graça', { tests: ['tests/routing/search.test.js'] }),
+  M('RT-16', 'src/routing/search.js', "      if (!used.has(i) && found.some((r) => crosses(r.path, o))) { used.add(i); added = true; }", "      if (false) { used.add(i); added = true; }", 'a busca ignora os obstáculos', { tests: ['tests/routing/search.test.js'] }),
+  M('RT-17', 'src/routing/search.js', "const round = (v) => Math.round(v * 1e4) / 1e4;", "const round = (v) => v;", 'ponta na borda conta como dentro', { tests: ['tests/routing/search.test.js'] }),
+  M('RT-18', 'src/routing/finish.js', "j === 0 ? l - arrows[0] : j === last ? l - arrows[1] : l / 2", "j === 0 ? l : j === last ? l : l / 2", 'o arco alcança a seta', { tests: ['tests/routing/finish.test.js'] }),
+  M('RT-19', 'src/routing/finish.js', "rects.some((r) => crosses([along(p, a, t), along(p, b, t)], r))", "false", 'o arco encosta no nó', { tests: ['tests/routing/finish.test.js'] }),
+  M('RT-20', 'src/routing/finish.js', "    if (!rects.some((r) => crosses(sampled(p, curve), r))) return curve;", "    return curve;", 'a curva passa por cima do nó', { tests: ['tests/routing/finish.test.js'] }),
+  M('RT-21', 'src/routing/route-all.js', "  const modeOf = (e) => e.mode ?? router.mode;", "  const modeOf = () => router.mode;", 'mode da aresta ignorado', { tests: ['tests/routing/modes.test.js'] }),
+  M('RT-22', 'src/routing/route-all.js', "(e.radius ?? router.radius)", "router.radius", 'radius da aresta ignorado', { tests: ['tests/routing/modes.test.js'] }),
+  M('RT-23', 'src/routing/loops.js', ".sort((a, b) => a.b - b.b || a.v - b.v", "  .sort((a, b) => a.v - b.v", 'laço no canto que encosta em outro nó', { tests: ['tests/routing/loops.test.js'] }),
+  M('RT-24', 'src/shapes/snap-points.js', "  return kinds.length ? { snap: kinds, missing: false } : { snap: own, missing: true };", "  return { snap: kinds, missing: false };", 'tipo ausente deixa a forma sem contato', { tests: ['tests/shapes/snap-points.test.js'] }),
+  M('RT-25', 'src/shapes/outline.js', "  const sx = w / (x1 - x0), sy = h / (y1 - y0);", "  const sx = Math.min(w, h) / (x1 - x0), sy = Math.min(w, h) / (y1 - y0);", 'ângulo não estica com a forma', { tests: ['tests/shapes/snap-points.test.js'] }),
+  M('RT-26', 'src/shapes/perimeter.js', "    const cut = r * (Math.SQRT2 - 1);", "    const cut = 0;", 'a seta fica longe do canto arredondado', { tests: ['tests/shapes/snap-points.test.js'] }),
+  M('RT-27', 'src/dsl/endpoint-params.js', "  return { ...flat(config), ...flat(node), ...edgeEnd };", "  return { ...flat(node), ...flat(config), ...edgeEnd };", 'a config vence o nó', { tests: ['tests/dsl/endpoint-params.test.js'] }),
+  M('RT-28', 'src/dsl/config.js', "      if (!own || empty) {", "      if (!own) {", 'chave sem valor não volta com o padrão', { tests: ['tests/dsl/config.test.js'] }),
+  M('RT-29', 'src/dsl/config.js', "    if (!known.includes(k)) {", "    if (false) {", 'chave desconhecida não avisa', { tests: ['tests/dsl/config.test.js'] }),
+  M('RT-30', 'src/layout/edge-texts.js', "    return m > n ? 1 : m < n ? 0 : 0.5;", "    return 0.5;", 'textos das saídas debaixo da decisão', { tests: ['tests/layout/edge-texts.test.js'] }),
+  M('RT-31', 'src/routing/ends.js', "const BACK = 3 * LINE;", "const BACK = 0;", 'ponta de costas para o destino', { tests: ['tests/routing/endpoints.test.js'] }),
 ];

@@ -1,287 +1,231 @@
-// Pontas das arestas (src/routing/endpoints.js; decisão do autor,
-// 2026-12-15): contorno, ângulo de chegada, toco e colisor.
+// As pontas das arestas (spec pontas-de-aresta): contato, ângulo, toco, fila e
+// espaçamento, iguais nos três modos.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { placeEndpoints, endpointParams, ENDPOINT_DEFAULTS, ARROW_PER_THICKNESS } from '../../src/routing/endpoints.js';
-import { perimeter } from '../../src/shapes/perimeter.js';
-import { router as straight } from '../../src/routing/routers/straight.js';
-import { router as orthogonal } from '../../src/routing/routers/orthogonal.js';
-import { router as curved } from '../../src/routing/routers/curved.js';
+import { routesOf, box, crossings } from '../_util/routes.js';
+import { spread } from '../../src/routing/ends.js';
+import { MODES } from '../../src/dsl/config-schema.js';
 
-const ROUTERS = { straight, orthogonal, curved };
-const R = (x, y, w = 144, h = 48) => ({ x, y, width: w, height: h });
-// raio padrão: metade da seta de uma aresta de espessura 1,5
-const R0 = (ARROW_PER_THICKNESS * 1.5) / 2;
+const ARROW = 12;           // 8 × a espessura padrão, de 1,5
+const r = (p) => [Math.round(p.x * 100) / 100 + 0, Math.round(p.y * 100) / 100 + 0];
+const first = (re) => r(re.points[0]), last = (re) => r(re.points.at(-1));
+const dir = (a, b) => { const x = b.x - a.x, y = b.y - a.y, l = Math.hypot(x, y); return [Math.round((x / l) * 1e4) / 1e4 + 0, Math.round((y / l) * 1e4) / 1e4 + 0]; };
+const length = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
+// a direção em que a aresta sai do início e do fim, para fora do nó
+const leaves = (re) => (re.curve ? dir(re.points[0], re.curve[0][0]) : dir(re.points[0], re.points[1]));
+const arrives = (re) => (re.curve ? dir(re.points.at(-1), re.curve.at(-1)[1]) : dir(re.points.at(-1), re.points.at(-2)));
+const D = { shape: 'diamond' };
 
-function run(routerId, nodes, rects, edges, routerOpts = {}) {
-  const ir = { nodes, edges };
-  const rm = new Map(Object.entries(rects));
-  const routed = ROUTERS[routerId].route(ir, rm);
-  return placeEndpoints(ir, routed, rm, { router: routerId, routerOpts });
-}
-const near = (a, b, tol = 1e-6) => Math.abs(a - b) <= tol;
-const seg = (p, q) => ({ x: q.x - p.x, y: q.y - p.y });
-const unit = (v) => { const L = Math.hypot(v.x, v.y); return { x: v.x / L, y: v.y / L }; };
-
-describe('perimeter', () => {
-  test('retângulo: normais para fora, nearest, quinas nos 4 vértices', () => {
-    const p = perimeter('rect', null, R(0, 0, 100, 50));
-    assert.equal(p.length, 300);
-    const eq = (a, b) => Object.keys(b).forEach((k) => assert.ok(Math.abs(a[k] - b[k]) < 1e-9, `${k}: ${a[k]} ≠ ${b[k]}`));
-    eq(p.at(50), { x: 50, y: 0, nx: 0, ny: -1 });
-    eq(p.at(125), { x: 100, y: 25, nx: 1, ny: 0 });
-    assert.equal(p.nearest({ x: 130, y: 20 }), 120);
-    assert.deepEqual(p.corners.map((c) => c.s), [0, 100, 150, 250]);
-    assert.equal(p.cornerAt(100).x, 100);
-    assert.equal(p.cornerAt(103), null);
+describe('contato', () => {
+  test('retângulos: o meio das faces, e nunca um canto', () => {
+    const [re] = routesOf({ nodes: { a: [0, 0], b: [30, 200] }, edges: [['a', 'b']] });
+    assert.deepEqual([first(re), last(re)], [[72, 48], [102, 200]]);
   });
-  test('losango: a normal da quina é o eixo dela', () => {
-    const p = perimeter('diamond', null, R(0, 0, 200, 60));
-    const axis = p.corners.map((c) => [c.x, c.y, Math.round(c.nx * 1e6) / 1e6 + 0, Math.round(c.ny * 1e6) / 1e6 + 0]);
-    assert.deepEqual(axis.sort((a, b) => a[0] - b[0] || a[1] - b[1]), [[0, 30, -1, 0], [100, 0, 0, -1], [100, 60, 0, 1], [200, 30, 1, 0]]);
-  });
-  test('elipse: pontos no contorno e normal radial (círculo)', () => {
-    const p = perimeter('circle', null, R(0, 0, 100, 100));
-    for (const s of [0, p.length / 3, p.length / 2]) {
-      const a = p.at(s);
-      assert.ok(Math.abs(Math.hypot(a.x - 50, a.y - 50) - 50) < 0.1);
-      const r = unit({ x: a.x - 50, y: a.y - 50 });
-      assert.ok(r.x * a.nx + r.y * a.ny > 0.99, 'normal para fora');
+  test('losango: a seta fica de pé no vértice, nos três modos', () => {
+    for (const mode of MODES) {
+      const [re] = routesOf({ nodes: { a: [0, 0], b: [-28, 200, 200, 80, D] }, edges: [['a', 'b']], config: `router: { mode: ${mode} }` });
+      assert.deepEqual(last(re), [72, 200], mode);
+      assert.deepEqual(arrives(re), [0, -1], mode);
     }
-    assert.deepEqual(p.corners, [], 'círculo não tem quinas');
+  });
+  test('trocar o modo não muda onde nem como a ponta toca o nó', () => {
+    const nodes = { a: [0, 0], b: [260, 170, 120, 100, { shape: 'polygon' }], c: [-250, 190, 100, 100, { shape: 'circle' }], d: [300, -200, 160, 90, { shape: 'star' }] };
+    const all = MODES.map((mode) => routesOf({ nodes, edges: [['a', 'b'], ['a', 'c'], ['d', 'a']], config: `router: { mode: ${mode} }\nendpoints: { snap: { angles: [90, 180, 270] } }` }).map((re) => [first(re), last(re), leaves(re), arrives(re)]));
+    assert.deepEqual(all[1], all[0]);
+    assert.deepEqual(all[2], all[0]);
+  });
+  test('any: o lugar do contorno em que a rota fica mais curta', () => {
+    // caixas desencontradas que se encaram: uma vertical só, fora do meio das duas
+    const [re] = routesOf({ nodes: { a: [0, 0], b: [60, 200] }, edges: [['a', 'b']], config: 'endpoints: { snap: any }' });
+    assert.equal(re.points.length, 2);
+    assert.equal(first(re)[0], last(re)[0]);
+    const [c] = routesOf({ nodes: { a: [0, 0, 100, 100, { shape: 'circle' }], b: [300, 300, 100, 100, { shape: 'circle' }] }, edges: [['a', 'b']], config: 'router: { mode: straight }\nendpoints: { snap: any }' });
+    assert.equal(c.points.length, 2, 'uma reta de centro a centro');
+    assert.ok(Math.abs(c.points[0].x - (50 + 50 * Math.SQRT1_2)) < 0.1);
+  });
+  test('um contato sob um nó vizinho não serve: usa outro', () => {
+    const nodes = { a: [0, 0], b: [0, 300], colado: [40, 50, 60, 40] };
+    for (const avoid of [true, false]) assert.notDeepEqual(first(routesOf({ nodes, edges: [['a', 'b']], avoid })[0]), [72, 48], `avoidNodes: ${avoid}`);
+  });
+  test('de costas para o destino, só se não houver outro: a linha não faz gancho junto ao nó', () => {
+    // a face da direita de b fica mais perto, mas a linha teria de passar dela e voltar
+    const [re] = routesOf({ nodes: { a: [0, 0, 166, 50], b: [-90, 88, 164, 38] }, edges: [['a', 'b']] });
+    assert.deepEqual([first(re), last(re)], [[83, 50], [-8, 88]]);
   });
 });
 
-describe('endpointParams — precedência', () => {
-  test('ponta > roteador > comum > padrão', () => {
-    assert.deepEqual(endpointParams({}, 'straight', null), ENDPOINT_DEFAULTS);
-    const ro = { endpoints: { angle: 10, size: 2 }, straight: { endpoints: { angle: 20 } } };
-    assert.deepEqual(endpointParams(ro, 'straight', { collide: false }), { collide: false, angle: 20, size: 2, mode: 'stub' });
-    assert.deepEqual(endpointParams(ro, 'curved', { angle: 45 }), { collide: true, angle: 45, size: 2, mode: 'stub' });
-    assert.equal(endpointParams(ro, 'straight', { angle: 5 }).angle, 5, 'a ponta vence o roteador na mesma chave');
+describe('ângulo', () => {
+  // o meio da face de cima à esquerda de um hexágono: a perpendicular é inclinada
+  const hex = (config, end) => routesOf({ nodes: { a: [-300, -200], h: [0, 0, 120, 100, { shape: 'polygon' }] }, edges: [['a', 'h', { end }]], config });
+  const FACE = { snap: { angles: [330] } };
+  test('0: um toco perpendicular à face, e o resto da rota manhattan é horizontal e vertical', () => {
+    const [re] = hex('', FACE), pts = re.points;
+    const [nx, ny] = arrives(re);
+    assert.ok(nx < -0.1 && ny < -0.1, `chega por ${nx}, ${ny}`);
+    for (let i = 1; i < pts.length - 1; i++) assert.ok(Math.abs(pts[i].x - pts[i - 1].x) < 1e-6 || Math.abs(pts[i].y - pts[i - 1].y) < 1e-6, JSON.stringify(pts));
+  });
+  test('90: a mesma rota chega pelo eixo, sem toco inclinado', () => {
+    const [re] = hex('', { ...FACE, angle: 90 });
+    assert.ok(arrives(re).includes(0) || arrives(re).includes(-0), String(arrives(re)));
+  });
+  test('no straight, 90 é uma linha só; um valor do meio limita o quanto ela se inclina', () => {
+    const at = (angle) => routesOf({ nodes: { a: [0, 0], b: [160, 200] }, edges: [['a', 'b']], config: `router: { mode: straight }\nendpoints: { angle: ${angle}, snap: { angles: [0, 180] } }` })[0];
+    assert.equal(at(90).points.length, 2);
+    assert.equal(at(0).points.length, 4);
+    const [x, y] = leaves(at(20));
+    assert.ok(Math.abs((Math.atan2(x, y) * 180) / Math.PI - 20) < 0.1, `saiu a ${(Math.atan2(x, y) * 180) / Math.PI}`);
+  });
+  test('config, nó e ponta: vale o mais específico, só onde foi dito', () => {
+    const nodes = (endpoints) => ({ a: [0, 0], b: [160, 200, 144, 48, { endpoints }] }), config = 'router: { mode: straight }\nendpoints: { snap: { angles: [0, 180] } }';
+    const [by] = routesOf({ nodes: nodes({ angle: 90 }), edges: [['a', 'b']], config });
+    assert.deepEqual(leaves(by), [0, 1], 'a outra ponta segue a config');
+    assert.notDeepEqual(arrives(by), [0, -1]);
+    const [end] = routesOf({ nodes: nodes({ angle: 90 }), edges: [['a', 'b', { end: { angle: 0 } }]], config });
+    assert.deepEqual(arrives(end), [0, -1]);
   });
 });
 
-describe('placeEndpoints — reto', () => {
-  const nodes = [{ id: 'a' }, { id: 'b' }];
-  const e = [{ id: 'e', source: 'a', target: 'b' }];
-
-  test('nós alinhados: reta só, perpendicular nas duas pontas', () => {
-    const out = run('straight', nodes, { a: R(0, 0), b: R(300, 0) }, e).get('e');
-    assert.deepEqual(out.points, [{ x: 144, y: 24 }, { x: 300, y: 24 }]);
+describe('toco', () => {
+  test('uma seta e um tanto de linha retos, antes da primeira dobra', () => {
+    const [re] = routesOf({ nodes: { a: [0, 0], b: [200, 300] }, edges: [['a', 'b']], config: 'endpoints: { snap: { angles: [0, 180] } }' });
+    assert.ok(length(re.points[0], re.points[1]) >= 2 * ARROW && length(re.points.at(-2), re.points.at(-1)) >= 2 * ARROW);
   });
-
-  test('a ponta desliza até a reta caber no ângulo (projeções que se cruzam)', () => {
-    const out = run('straight', nodes, { a: R(0, 0), b: R(300, 30) }, e).get('e');
-    assert.equal(out.points.length, 2, 'sem toco');
-    assert.ok(near(out.points[0].y, out.points[1].y), 'reta horizontal: chega na normal');
-    assert.ok(near(out.points[0].x, 144) && near(out.points[1].x, 300));
+  test('cresce com a espessura da aresta', () => {
+    const at = (thickness) => routesOf({ nodes: { a: [0, 0], b: [160, 400] }, edges: [['a', 'b', { thickness }]], config: 'router: { mode: straight }\nendpoints: { snap: { angles: [0, 180] } }' })[0].points;
+    assert.equal(Math.round(length(at(1.5)[0], at(1.5)[1])), 24);
+    assert.equal(Math.round(length(at(3)[0], at(3)[1])), 48);
   });
-
-  test('não cabe: toco na normal, do diâmetro do colisor, nas duas pontas', () => {
-    const out = run('straight', nodes, { a: R(0, 0), b: R(300, 200) }, e).get('e');
-    const p = out.points;
-    assert.equal(p.length, 4);
-    for (const [P, Q] of [[p[0], p[1]], [p[3], p[2]]]) {
-      const L = Math.hypot(Q.x - P.x, Q.y - P.y);
-      assert.ok(near(L, 2 * R0), `toco de ${L}`);
-      const u = unit(seg(P, Q));
-      assert.ok(near(Math.abs(u.x) + Math.abs(u.y), 1), `toco na normal (eixo): ${JSON.stringify(u)}`);
-    }
-  });
-
-  test('angle: 90 aceita qualquer chegada: reta só', () => {
-    const out = run('straight', nodes, { a: R(0, 0), b: R(300, 200) }, e, { endpoints: { angle: 90 } }).get('e');
-    assert.equal(out.points.length, 2);
-  });
-
-  test('angle intermediário: toco desviado no máximo esse ângulo da normal', () => {
-    const out = run('straight', nodes, { a: R(0, 0), b: R(300, 400) }, e, { straight: { endpoints: { angle: 30 } } }).get('e');
-    const [P, Q] = out.points;
-    const n = { x: 0, y: 1 }; // sai pela face de baixo de a
-    const u = unit(seg(P, Q));
-    const deg = (Math.acos(u.x * n.x + u.y * n.y) * 180) / Math.PI;
-    assert.ok(deg <= 30 + 1e-6, `${deg}°`);
-  });
-
-  test('o colisor acompanha a espessura: o toco cresce com ela', () => {
-    const thick = [{ id: 'e', source: 'a', target: 'b', thickness: 3 }];
-    const p = run('straight', nodes, { a: R(0, 0), b: R(300, 200) }, thick).get('e').points;
-    assert.ok(near(Math.hypot(p[1].x - p[0].x, p[1].y - p[0].y), 2 * R0 * 2));
-  });
-
-  test('size é coeficiente do tamanho da ponta', () => {
-    const p = run('straight', nodes, { a: R(0, 0), b: R(300, 200) }, e, { endpoints: { size: 2 } }).get('e').points;
-    assert.ok(near(Math.hypot(p[1].x - p[0].x, p[1].y - p[0].y), 4 * R0));
+  test('sem lugar para os dois, encolhem juntos', () => {
+    const { points: p } = routesOf({ nodes: { a: [0, 0], b: [100, 78] }, edges: [['a', 'b']], config: 'endpoints: { snap: { angles: [0, 180] } }' })[0];
+    assert.deepEqual([p[1].y, p[2].y], [63, 63], JSON.stringify(p));
   });
 });
 
-describe('placeEndpoints — colisor', () => {
-  const nodes = [{ id: 'a' }, { id: 'b' }];
-  const two = [{ id: 'e1', source: 'a', target: 'b' }, { id: 'e2', source: 'a', target: 'b' }];
-  const rects = { a: R(0, 0), b: R(300, 0) };
-
-  for (const id of ['straight', 'orthogonal', 'curved']) {
-    test(`${id}: duas arestas entre o mesmo par não ficam uma sobre a outra`, () => {
-      const out = run(id, nodes, rects, two);
-      for (const end of ['start', 'end']) {
-        const c1 = out.get('e1').colliders.find((c) => c.end === end);
-        const c2 = out.get('e2').colliders.find((c) => c.end === end);
-        const d = Math.hypot(c1.x - c2.x, c1.y - c2.y);
-        assert.ok(d >= c1.r + c2.r - 1e-6, `${end}: colisores a ${d}`);
-      }
-    });
-  }
-
-  test('collide: false — não desliza (as duas ficam no mesmo lugar)', () => {
-    const out = run('straight', nodes, rects, two, { endpoints: { collide: false } });
-    assert.deepEqual(out.get('e1').points, out.get('e2').points);
+describe('vértices', () => {
+  const star = (n) => ({ d: [0, 0, 160, 80, D], ...Object.fromEntries(Array.from({ length: n }, (_, i) => [`n${i}`, [[8, 200], [260, 200], [-260, 200], [8, -200], [300, -200]][i]])) });
+  const used = (n, config) => { const out = routesOf({ nodes: star(n), edges: Array.from({ length: n }, (_, i) => ['d', `n${i}`]), config }); return out.map((re) => String(first(re))); };
+  for (const n of [2, 3, 4]) test(`${n} ligações: um vértice para cada uma`, () => assert.equal(new Set(used(n)).size, n));
+  test('cinco ligações: quatro vértices, e um deles se divide', () => assert.equal(new Set(used(5)).size, 4));
+  test('sim e não: três vértices diferentes, e as saídas não se cruzam', () => {
+    for (const mode of MODES) {
+      const [entra, sim, nao] = routesOf({
+        nodes: { a: [8, -200], d: [0, 0, 160, 80, D], x: [-200, 160], y: [216, 160] }, edges: [['a', 'd'], ['d', 'x'], ['d', 'y']],
+        texts: { 1: [-140, 112, 24, 14], 2: [276, 112, 24, 14] }, config: `router: { mode: ${mode} }`,
+      });
+      assert.equal(new Set([last(entra), first(sim), first(nao)].map(String)).size, 3, mode);
+      assert.equal(crossings(sim.points, nao.points), 0, mode);
+    }
   });
-
-  test('a ponta desliza para fora de um nó vizinho colado', () => {
-    // c encosta no meio da face direita de a, bem onde a ponta pousaria
-    const n3 = [...nodes, { id: 'c' }];
-    const out = run('straight', n3, { a: R(0, 0), b: R(300, 0), c: R(146, 18, 20, 12) }, [{ id: 'e', source: 'a', target: 'b' }]);
-    const c = out.get('e').colliders.find((k) => k.end === 'start');
-    const rect = { x: 146, y: 18, width: 20, height: 12 };
-    const x = Math.max(rect.x, Math.min(c.x, rect.x + rect.width)), y = Math.max(rect.y, Math.min(c.y, rect.y + rect.height));
-    assert.ok(Math.hypot(c.x - x, c.y - y) >= c.r - 1e-6, 'colisor fora do vizinho');
-  });
-
-  test('a quina recebe ponta: a reta que passa por ela fica onde está', () => {
-    const out = run('straight', nodes, { a: R(0, 0, 100, 100), b: R(200, 200, 100, 100) }, [{ id: 'e', source: 'a', target: 'b' }], { endpoints: { angle: 90 } });
-    assert.deepEqual(out.get('e').points, [{ x: 100, y: 100 }, { x: 200, y: 200 }]);
+  test('spacing: 0 deixa duas saídas no mesmo vértice, se for o caminho mais curto', () => {
+    const nodes = { d: [0, 0, 160, 80, D], x: [-60, 200], y: [80, 200] }, out = (config) => new Set(routesOf({ nodes, edges: [['d', 'x'], ['d', 'y']], config }).map((re) => String(first(re)))).size;
+    assert.equal(out(''), 2);
+    assert.equal(out('endpoints: { spacing: 0 }'), 1);
   });
 });
 
-describe('placeEndpoints — formas e roteadores', () => {
-  const nodes = [{ id: 'a' }, { id: 'd', shape: 'diamond' }];
-  const rects = { a: R(0, 0), d: R(0, 200, 96, 96) };
-  const e = [{ id: 'e', source: 'a', target: 'd' }];
-
-  test('ortogonal num losango: a seta chega reta ao vértice', () => {
-    const p = run('orthogonal', nodes, rects, e).get('e').points;
-    assert.deepEqual(p[p.length - 1], { x: 48, y: 200 }, 'no vértice de cima');
-    assert.ok(near(p[p.length - 2].x, 48), `de pé: ${JSON.stringify(p)}`);
-    for (let i = 0; i < p.length - 1; i++) {
-      assert.ok(near(p[i].x, p[i + 1].x) || near(p[i].y, p[i + 1].y), `trecho ${i} não ortogonal: ${JSON.stringify(p)}`);
+describe('fila num lado', () => {
+  const fan = { t: [0, 300], a: [-200, 0], b: [0, 0], c: [200, 0] }, into = [['a', 't'], ['b', 't'], ['c', 't']];
+  const onTop = 'endpoints: { snap: { angles: [0, 180] } }';
+  const xs = (config, edges = into) => routesOf({ nodes: fan, edges, config }).map((re) => last(re)[0]);
+  test('centrada no meio da face, na ordem dos destinos, a spacing uma da outra', () => {
+    assert.deepEqual(xs(onTop), [72 - 1.5 * ARROW, 72, 72 + 1.5 * ARROW]);
+    assert.deepEqual(xs(onTop, [into[2], into[0], into[1]]), [90, 54, 72], 'a ordem da descrição não importa');
+  });
+  test('e as linhas não se cruzam', () => {
+    for (const mode of MODES) {
+      const [a, b, c] = routesOf({ nodes: fan, edges: into, config: `router: { mode: ${mode} }\n${onTop}` }).map((re) => re.points);
+      assert.equal(crossings(a, b) + crossings(b, c) + crossings(a, c), 0, mode);
     }
   });
+  test('spacing: 0, na config ou no nó: todas no mesmo ponto', () => {
+    assert.deepEqual(xs('endpoints: { snap: { angles: [0, 180] }, spacing: 0 }'), [72, 72, 72]);
+    const nodes = { ...fan, t: [0, 300, 144, 48, { endpoints: { spacing: 0 } }] };
+    assert.deepEqual(routesOf({ nodes, edges: into, config: onTop }).map((re) => last(re)[0]), [72, 72, 72]);
+  });
+  test('valores diferentes: vale a média dos dois vizinhos', () => {
+    const got = xs(onTop, [['a', 't', { end: { spacing: 0 } }], ['b', 't'], ['c', 't']]);
+    assert.ok(Math.abs(got[1] - got[0] - 9) < 0.02 && Math.abs(got[2] - got[1] - 18) < 0.02, String(got));
+  });
+  test('sem lugar para o spacing pedido, as pontas se apertam por igual dentro do lado', () => {
+    const many = Array.from({ length: 12 }, (_, i) => i), nodes = { t: [0, 300], ...Object.fromEntries(many.map((i) => [`n${i}`, [i * 170 - 935, 0]])) };
+    const got = routesOf({ nodes, edges: many.map((i) => [`n${i}`, 't']), config: onTop }).map((re) => last(re)[0]);
+    const gaps = got.slice(1).map((x, i) => x - got[i]);
+    assert.ok(got[0] >= 0 && got.at(-1) <= 144 && Math.max(...gaps) - Math.min(...gaps) < 0.05 && gaps[0] > 0 && gaps[0] < 18, String(got));
+  });
+  test('duas arestas paralelas: lado a lado nos dois nós, na mesma ordem', () => {
+    const [p, q] = routesOf({ nodes: { a: [0, 0], b: [0, 200] }, edges: [['a', 'b'], ['a', 'b']] });
+    assert.deepEqual([p, q].map((re) => re.points.length), [2, 2], 'duas verticais');
+    assert.equal(Math.abs(first(p)[0] - first(q)[0]), 18);
+    assert.deepEqual([first(p)[0], first(q)[0]], [last(p)[0], last(q)[0]]);
+  });
+  test('num círculo, a fila segue a curva', () => {
+    const [p, q] = routesOf({ nodes: { c: [0, 0, 100, 100, { shape: 'circle' }], a: [-22, 300], b: [130, 300] }, edges: [['c', 'a'], ['c', 'b']], config: onTop });
+    for (const re of [p, q]) assert.ok(Math.abs(Math.hypot(re.points[0].x - 50, re.points[0].y - 50) - 50) < 1e-6, String(first(re)));
+    assert.ok(Math.abs(length(p.points[0], q.points[0]) - 18) < 0.2);
+  });
+});
 
-  test('ortogonal: um desalinho menor que a seta não a tira do vértice nem a entorta', () => {
-    for (const dx of [0.3, 2, -4]) {
-      const p = run('orthogonal', nodes, { a: R(0, 0), d: R(24 + dx, 200, 96, 96) }, e).get('e').points;
-      const [q, z] = p.slice(-2);
-      assert.ok(near(z.x, 72 + dx, 0.5) && near(z.y, 200, 0.5) && near(q.x, z.x), `${dx}: ${JSON.stringify(p)}`);
+describe('spread: posições em fila', () => {
+  test('cada grupo fica centrado no que queria, e grupos longe não se mexem', () => {
+    assert.deepEqual(spread([10, 10, 50], [4, 4]), [8, 12, 50]);
+    assert.deepEqual(spread([10, 12, 14], [4, 4]), [8, 12, 16]);
+  });
+  test('dentro dos limites; sem lugar, as distâncias se apertam por igual', () => {
+    assert.deepEqual(spread([0, 0, 0], [4, 4], 2, 20), [2, 6, 10]);
+    assert.deepEqual(spread([0, 0, 0], [40, 40], 0, 20), [0, 10, 20]);
+  });
+});
+
+describe('sem degraus à toa', () => {
+  test('caixas quase alinhadas: uma linha só, com a ponta a menos de meia seta do meio', () => {
+    for (const off of [0.3, 5, 11]) {
+      const [re] = routesOf({ nodes: { a: [0, 0], b: [off, 200] }, edges: [['a', 'b']] });
+      assert.equal(re.points.length, 2, `${off}: ${JSON.stringify(re.points)}`);
+      assert.ok(Math.abs(first(re)[0] - 72) <= ARROW / 2 + 0.01);
     }
+    assert.equal(routesOf({ nodes: { a: [0, 0], b: [20, 200] }, edges: [['a', 'b']] })[0].points.length, 4, 'mais que isso é um desvio de verdade');
   });
-
-  test('ortogonal num losango bem achatado: o vértice de cima ainda é vértice', () => {
-    const p = run('orthogonal', nodes, { a: R(100, 0), d: R(0, 200, 400, 60) }, e).get('e').points;
-    const [q, z] = p.slice(-2);
-    assert.ok(near(z.x, 200) && near(z.y, 200) && near(q.x, 200), JSON.stringify(p));
+  test('o vértice não cede: quem se ajeita é o lado', () => {
+    const [re] = routesOf({ nodes: { a: [4, 0], d: [-28, 200, 200, 80, D] }, edges: [['a', 'd']] });
+    assert.deepEqual([first(re), last(re)], [[72, 48], [72, 200]]);
   });
+});
 
-  test('ortogonal, fora do vértice (modo stub): toco na normal do lado, o resto ortogonal', () => {
-    const ir = { nodes, edges: e }, rm = new Map(Object.entries(rects));
-    const routed = new Map([['e', { points: [{ x: 72, y: 48 }, { x: 72, y: 224 }] }]]);
-    const p = placeEndpoints(ir, routed, rm, { router: 'orthogonal' }).get('e').points;
-    const last = unit(seg(p[p.length - 2], p[p.length - 1]));
-    assert.ok(near(Math.abs(last.x), Math.SQRT1_2, 1e-6) && near(Math.abs(last.y), Math.SQRT1_2, 1e-6), `toco diagonal: ${JSON.stringify(last)}`);
+describe('com o diagrama em movimento', () => {
+  test('a ponta não pula entre dois contatos quase iguais, e troca quando vale a pena', () => {
+    const memory = new Map(), scene = (x) => ({ nodes: { a: [0, 0, 100, 100], b: [x, 400 - x, 100, 100] }, edges: [['a', 'b']] });
+    const at = (x) => first(routesOf({ ...scene(x), memory })[0]).join(), fresh = (x) => first(routesOf(scene(x))[0]).join();
+    // o ponto em que a melhor escolha muda, partindo do zero
+    let x = 20;
+    while (fresh(x + 1) === fresh(x)) x++;
+    const shake = Array.from({ length: 24 }, (_, i) => x + [1, 0, 2, -1][i % 4]), changes = (list) => list.filter((v, i) => i && v !== list[i - 1]).length;
+    assert.ok(changes(shake.map(fresh)) > 10, 'sem memória, pularia a cada passo');
+    assert.ok(changes(shake.map(at)) <= 1);
+    assert.notEqual(fresh(0), fresh(400));
+    assert.deepEqual([at(0), at(400), at(0)], [fresh(0), fresh(400), fresh(0)]);
   });
+});
 
-  test('reto: um nó acima do losango, deslocado, liga-se ao vértice por uma vertical', () => {
-    const p = run('straight', nodes, { a: R(0, 0), d: R(7, 200, 96, 96) }, e).get('e').points;
-    assert.equal(p.length, 2, JSON.stringify(p));
-    assert.ok(near(p[0].x, 55) && near(p[1].x, 55) && near(p[1].y, 200), JSON.stringify(p));
+describe('container', () => {
+  test('aresta entre o container e um membro: fica dentro dele, de frente nas duas pontas', () => {
+    const c = box([0, 0, 300, 200]);
+    const [re] = routesOf({ nodes: { c: [0, 0, 300, 200], m: [40, 80, 100, 48, { parent: 'c' }] }, edges: [['c', 'm']] });
+    for (const p of re.points) assert.ok(p.x >= c.x && p.x <= c.width && p.y >= c.y && p.y <= c.height, JSON.stringify(re.points));
+    assert.equal(re.points.length, 2);
   });
-
-  test('ortogonal, modo rigid: tudo ortogonal, a ponta segue a aresta', () => {
-    const p = run('orthogonal', nodes, rects, e, { orthogonal: { endpoints: { mode: 'rigid' } } }).get('e').points;
-    for (let i = 0; i < p.length - 1; i++) {
-      assert.ok(near(p[i].x, p[i + 1].x) || near(p[i].y, p[i + 1].y), `trecho ${i} não ortogonal: ${JSON.stringify(p)}`);
+  test('num subdiagrama reduzido, o mesmo desenho, menor', () => {
+    const at = (k) => {
+      const size = (l) => l.map((v) => v * k), c = (l) => [...size(l), { parent: 'c' }], d = [...size([300, 0, 160, 80]), { parent: 'c', shape: 'diamond' }];
+      const nodes = { c: size([-600, -600, 2000, 2000]), a: c([0, 0, 144, 48]), b: c([190, 300, 144, 48]), m: c([60, 140, 144, 48]), d };
+      return routesOf({ nodes, edges: [['a', 'b'], ['d', 'b'], ['a', 'd'], ['m', 'd']], scales: { a: k, b: k, m: k, d: k, c: 1 } }).map((re) => [re.points, re.radii]);
+    };
+    const flat = (x, k) => JSON.stringify(x, (key, v) => (typeof v === 'number' ? Math.round((v / k) * 100) / 100 + 0 : v));
+    assert.equal(flat(at(0.2), 0.2), flat(at(1), 1));
+  });
+  test('caixa sem área não quebra', () => {
+    for (const mode of MODES) {
+      const [re] = routesOf({ nodes: { a: [0, 0, 0, 0], b: [200, 0] }, edges: [['a', 'b']], config: `router: { mode: ${mode} }` });
+      assert.ok(re.points.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y)), JSON.stringify(re.points));
     }
-  });
-
-  test('a ponta toca o contorno do círculo, não a caixa', () => {
-    const n = [{ id: 'a' }, { id: 'c', shape: 'circle' }];
-    const p = run('straight', n, { a: R(0, 0), c: R(0, 200, 96, 96) }, [{ id: 'e', source: 'a', target: 'c' }]).get('e').points;
-    const P = p[p.length - 1];
-    assert.ok(Math.abs(Math.hypot(P.x - 48, P.y - 248) - 48) < 0.2, JSON.stringify(P));
-  });
-
-  test('curvo num losango: a curva chega ao vértice pelo eixo dele', () => {
-    const p = run('curved', nodes, rects, e).get('e').points;
-    const u = unit(seg(p[3], p[2]));
-    assert.ok(near(p[3].x, 48) && near(p[3].y, 200) && near(u.x, 0) && near(u.y, -1), JSON.stringify(p));
-  });
-
-  test('sobrescrita por ponta vale só naquela ponta', () => {
-    const edges = [{ id: 'e', source: 'a', target: 'b', ends: { start: { angle: 90 }, end: {} } }];
-    const p = run('straight', [{ id: 'a' }, { id: 'b' }], { a: R(0, 0), b: R(300, 200) }, edges).get('e').points;
-    assert.equal(p.length, 3, 'só o fim ganha toco');
-  });
-
-  test('faces que se encaram só perto das quinas: a reta cabe ali, sem toco', () => {
-    for (const by of [40, -40]) {
-      const p = run('straight', [{ id: 'a' }, { id: 'b' }], { a: R(0, 0), b: R(244, by) }, [{ id: 'e', source: 'a', target: 'b' }]).get('e').points;
-      assert.equal(p.length, 2, `b em y = ${by}: ${JSON.stringify(p)}`);
-      assert.ok(near(p[0].y, p[1].y));
-    }
-  });
-
-  test('ponta que o roteador pôs numa quina fica nela', () => {
-    const ir = { nodes: [{ id: 'a' }, { id: 'b' }], edges: [{ id: 'e', source: 'a', target: 'b' }] };
-    const rm = new Map(Object.entries({ a: R(0, 0), b: R(300, 276) }));
-    const routed = new Map([['e', { kind: 'curve', points: [{ x: 144, y: 0 }, { x: 200, y: 0 }, { x: 250, y: 300 }, { x: 300, y: 300 }] }]]);
-    const p = placeEndpoints(ir, routed, rm, { router: 'curved', routerOpts: { endpoints: { collide: false } } }).get('e').points;
-    assert.deepEqual(p[0], { x: 144, y: 0 });
-  });
-
-  test('ortogonal rigid: a ponta desliza só na própria face', () => {
-    // quatro arestas saindo do mesmo ponto, perto da quina de baixo da face
-    // direita: o espaço livre mais perto fica dobrando a quina, e rigid não
-    // deixa ir para lá
-    const edges = [1, 2, 3, 4].map((k) => ({ id: `e${k}`, source: 'a', target: 'b' }));
-    const ir = { nodes: [{ id: 'a' }, { id: 'b' }], edges };
-    const rm = new Map(Object.entries({ a: R(0, 0), b: R(300, 276) }));
-    const routed = new Map(edges.map((e) => [e.id, { points: [{ x: 144, y: 40 }, { x: 200, y: 40 }, { x: 200, y: 300 }, { x: 300, y: 300 }] }]));
-    const out = placeEndpoints(ir, routed, rm, { router: 'orthogonal', routerOpts: { orthogonal: { endpoints: { mode: 'rigid' } } } });
-    for (const e of edges) assert.ok(near(out.get(e.id).points[0].x, 144, 1e-6), `${e.id}: ${JSON.stringify(out.get(e.id).points[0])}`);
-  });
-
-  test('a ponta no círculo fica onde a perna cruza o contorno, não na projeção da caixa', () => {
-    // perna horizontal 18 acima do centro: cruza o círculo em y = 230
-    const ir = { nodes: [{ id: 'a' }, { id: 'c', shape: 'circle' }], edges: [{ id: 'e', source: 'a', target: 'c' }] };
-    const rm = new Map(Object.entries({ a: R(300, 206), c: R(0, 200, 96, 96) }));
-    const routed = new Map([['e', { points: [{ x: 300, y: 230 }, { x: 96, y: 230 }] }]]);
-    const p = placeEndpoints(ir, routed, rm, { router: 'straight', routerOpts: { endpoints: { angle: 90, collide: false } } }).get('e').points;
-    assert.ok(Math.abs(p[p.length - 1].y - 230) < 0.3, JSON.stringify(p));
-  });
-
-  test('slide: false (quadro fora do orçamento): sem deslizar, fica o toco', () => {
-    const ir = { nodes: [{ id: 'a' }, { id: 'b' }], edges: [{ id: 'e1', source: 'a', target: 'b' }, { id: 'e2', source: 'a', target: 'b' }] };
-    const rm = new Map(Object.entries({ a: R(0, 0), b: R(300, 20) }));
-    const routed = straight.route(ir, rm);
-    const out = placeEndpoints(ir, routed, rm, { router: 'straight', slide: false });
-    const p1 = out.get('e1').points, p2 = out.get('e2').points;
-    assert.equal(p1.length, 4, 'não desliza até caber: toco nas duas pontas');
-    assert.ok(near(p1[0].x, p2[0].x) && near(p1[0].y, p2[0].y), 'colisores não deslizam');
-    const full = placeEndpoints(ir, straight.route(ir, rm), rm, { router: 'straight' });
-    assert.equal(full.get('e1').points.length, 2, 'com slide, a reta cabe');
-  });
-
-  test('nó sem área (escala aninhada funda): a ponta fica onde o roteador pôs', () => {
-    const tiny = { x: 10, y: 10, width: 1e-12, height: 1e-12 };
-    const p = run('straight', [{ id: 'a' }, { id: 't' }], { a: R(0, 0), t: tiny }, [{ id: 'e', source: 'a', target: 't' }]).get('e').points;
-    const P = p[p.length - 1];
-    assert.ok(Number.isFinite(P.x) && Number.isFinite(P.y), JSON.stringify(p));
-  });
-
-  test('laço não é mexido', () => {
-    const ir = { nodes: [{ id: 'a' }], edges: [{ id: 'l', source: 'a', target: 'a' }] };
-    const pts = [{ x: 144, y: 10 }, { x: 170, y: 10 }, { x: 170, y: -20 }, { x: 130, y: -20 }, { x: 130, y: 0 }];
-    const out = placeEndpoints(ir, new Map([['l', { points: pts }]]), new Map([['a', R(0, 0)]]), { router: 'orthogonal' });
-    assert.deepEqual(out.get('l').points, pts);
   });
 });

@@ -1,5 +1,5 @@
 // Roda a prova (spec prova): desenha cada descrição da coleção no app, do
-// zero, com a configuração padrão e o estilo ortogonal; guarda a imagem, barra
+// zero, com a configuração padrão; guarda a imagem, barra
 // o que é objetivo, mede o resto e conta o custo. O veredito é do autor, em
 // placar.md.
 //
@@ -66,7 +66,7 @@ async function readDrawing() {
   for (const e of ir.edges) {
     const g = [...document.querySelectorAll('g.edge')].find((x) => x.dataset.id === e.id);
     const path = g && [...g.querySelectorAll('path')].find((p) => p.getAttribute('d') && !p.closest('mask'));
-    edges.push({ id: e.id, source: e.source, target: e.target, points: path ? trace(path, 2 * scaleOf(e)) : [], heads: [e.startStyle !== 'none' && 'start', e.endStyle !== 'none' && 'end'].filter(Boolean), thickness: e.thickness ?? 1.5, scale: scaleOf(e) });
+    edges.push({ id: e.id, source: e.source, target: e.target, points: path ? trace(path, 2 * scaleOf(e)) : [], heads: ['start', 'end'].filter((w) => path?.hasAttribute(`marker-${w}`)), thickness: e.thickness ?? 1.5, scale: scaleOf(e) });
     const text = g?.querySelector('text.edge-label');
     if (e.label && text) labels.push({ edge: e.id, text: e.label.replace(/\s+/g, ' '), rect: rectOf(text) });
   }
@@ -82,7 +82,7 @@ async function draw(browser, dsl, image) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('http://localhost:5179/index.html');
-  await page.evaluate((d) => localStorage.setItem('tensegrams:dsl-v2', JSON.stringify({ dsl: d, routerId: 'orthogonal', ui: { editorState: 'collapsed' } })), dsl);
+  await page.evaluate((d) => localStorage.setItem('tensegrams:dsl-v2', JSON.stringify({ dsl: d, ui: { editorState: 'collapsed' } })), dsl);
   await page.reload();
   const t0 = Date.now();
   // Não assentar é resultado do desenho, e não erro da prova: segue e registra.

@@ -19,13 +19,12 @@ import {
   OPTION_KEYS,
   NODE_ATTRS,
   EDGE_ATTRS,
-  EDGE_STYLE_PRESETS,
-  DEFAULT_EDGE_STYLE,
   ON_HIDDEN_VALUES,
-  END_KEYS,
-  END_MODES,
 } from './attr-set.js';
 import { didYouMean } from './diagnostics.js';
+import { readEndBlock } from './endpoint-params.js';
+import { MODES } from './config-schema.js';
+import { snapFor } from '../shapes/snap-points.js';
 import { parseRegion, parseNodeRegions, resolveNodeRegions } from './regions-ir.js';
 import { resolveMeasures } from './measures.js';
 import { CONTAINER_PADDING } from './text-metrics.js';
@@ -175,6 +174,7 @@ export function buildIR(parsed) {
 
   resolveParents(ir.nodes, ir);
   finalizeContainerFlags(ir.nodes, ir);
+  checkSnaps(ir);
 
   // --- layer set ---
   const layerSet = new Set();
@@ -184,6 +184,7 @@ export function buildIR(parsed) {
 
   // Regiões: âncoras e nomes conferidos.
   resolveNodeRegions(ir);
+  for (const n of ir.nodes) delete n._line;
 
   return ir;
 }
@@ -240,6 +241,7 @@ function applyNodeAttrs(node, attrs, line, ir) {
                               ir.warnings.push({ line, msg: `order em "${node.id}" deve ser um número` });
                             } else node.order = o;
                           } break;
+      case 'endpoints':   node.endpoints = readEndBlock(v, (msg) => ir.warnings.push({ line, msg: `endpoints em "${node.id}": ${msg}` }), { sides: true }); break;
       // Forma desenhada (spec nos; src/shapes/outline.js).
       case 'shape':       if (v != null && SHAPES.includes(String(v))) node.shape = String(v);
                           else ir.warnings.push({ line, msg: `shape em "${node.id}" deve ser ${SHAPES.join(' | ')}` });
@@ -293,8 +295,22 @@ function finalizeContainerFlags(nodes, ir) {
     }
     delete n._isContainerSyntax;
     delete n._hasChildIntent;
-    delete n._line;
     if (n.hasChildren && n.padding == null) n.padding = DEFAULT_CONTAINER_PADDING;
+  }
+}
+
+// Um tipo de contato que a forma do nó não tem: vale o padrão dela, com aviso
+// quando foi escrito para aquele nó ou aquela ponta (na config, não).
+function checkSnaps(ir) {
+  const byId = new Map(ir.nodes.map((n) => [n.id, n]));
+  const check = (snap, node, where, line) => {
+    const shape = (!node.hasChildren && node.shape) || 'rect';
+    if (snap !== undefined && snapFor(shape, snap).missing) ir.warnings.push({ line, msg: `snap em ${where}: ${shape} não tem ${[].concat(snap).join(' nem ')}; vale o padrão da forma` });
+  };
+  for (const n of ir.nodes) for (const box of [n.endpoints, n.endpoints?.start, n.endpoints?.end]) if (box) check(box.snap, n, `"${n.id}"`, n._line);
+  for (const e of ir.edges) {
+    check(e.ends.start.snap, byId.get(e.source), `start de ${edgeName(e)}`, e._line);
+    check(e.ends.end.snap, byId.get(e.target), `end de ${edgeName(e)}`, e._line);
   }
 }
 
@@ -314,9 +330,7 @@ function makeEdge(a, b, key, canonical, line) {
     layers: [],
     overlap: new Set(),         // nós sobre os quais a aresta pode passar (spec desvio-de-nos)
     onHidden: 'omit',
-    startStyle: DEFAULT_EDGE_STYLE.startStyle,
-    endStyle:   DEFAULT_EDGE_STYLE.endStyle,
-    ends: { start: {}, end: {} }, // sobrescritas dos endpoints, por ponta
+    ends: { start: {}, end: {} }, // o que esta aresta diz de cada ponta (dsl/endpoint-params.js)
     _line: line,
   };
 }
@@ -336,7 +350,13 @@ function applyEdgeAttrs(edge, attrs, line, ir) {
       case 'overlap':     edge.overlap = new Set(parseLayerList(v, line, ir, edgeName(edge), 'overlap')); break;
       case 'onHidden':    edge.onHidden = ON_HIDDEN_VALUES.has(String(v)) ? String(v) : 'omit'; break;
       case 'start':
-      case 'end':         parseEnd(edge, k, v, line, ir); break;
+      case 'end':         edge.ends[k] = readEndBlock(v, (msg) => ir.warnings.push({ line, msg: `${k} em ${edgeName(edge)}: ${msg}` })); break;
+      case 'mode':        if (MODES.includes(v)) edge.mode = v;
+                          else ir.warnings.push({ line, msg: `mode em ${edgeName(edge)}: "${v}" não existe (${MODES.join(' | ')})${didYouMean(v, MODES)}; vale o da config` });
+                          break;
+      case 'radius':      if (Number.isFinite(v) && v >= 0) edge.radius = v;
+                          else ir.warnings.push({ line, msg: `radius em ${edgeName(edge)} deve ser um comprimento, zero ou positivo` });
+                          break;
       case 'thickness':   if (v != null && typeof v !== 'boolean' && Number(v) > 0) edge.thickness = Number(v);
                           else ir.warnings.push({ line, msg: `thickness em ${edgeName(edge)} deve ser um número > 0` });
                           break;
@@ -348,52 +368,6 @@ function edgeName(edge) {
   return edge.parallelKey != null
     ? `[${edge.source}, ${edge.target}, ${edge.parallelKey}]`
     : `[${edge.source}, ${edge.target}]`;
-}
-
-function validateStyle(v, line, ir, owner, attrName, label) {
-  const s = String(v ?? '');
-  if (!EDGE_STYLE_PRESETS.includes(s)) {
-    ir.warnings.push({
-      line,
-      msg: `${label} desconhecido em ${owner}: "${s}"${didYouMean(s, EDGE_STYLE_PRESETS)}`,
-    });
-    return DEFAULT_EDGE_STYLE[attrName];
-  }
-  return s;
-}
-
-// `start:` / `end:` — a ponta: estilo do desenho e as sobrescritas dos
-// endpoints (ângulo de chegada, colisor, tamanho, modo do ortogonal).
-function parseEnd(edge, which, v, line, ir) {
-  const owner = edgeName(edge);
-  const warn = (msg) => ir.warnings.push({ line, msg: `${which} em ${owner}: ${msg}` });
-  if (!v || typeof v !== 'object' || Array.isArray(v)) {
-    warn('deve ser um mapa ({ style, angle, collide, size, mode })');
-    return;
-  }
-  const out = {};
-  for (const [k, raw] of Object.entries(v)) {
-    if (!END_KEYS.has(k)) { warn(`chave desconhecida "${k}"${didYouMean(k, [...END_KEYS])}`); continue; }
-    if (k === 'style') {
-      const attr = which === 'start' ? 'startStyle' : 'endStyle';
-      edge[attr] = validateStyle(raw, line, ir, owner, attr, `${which}.style`);
-    } else if (k === 'angle') {
-      const a = Number(raw);
-      if (typeof raw === 'boolean' || raw == null || !Number.isFinite(a) || a < 0 || a > 90) warn(`angle "${raw}" inválido (graus, de 0 a 90)`);
-      else out.angle = a;
-    } else if (k === 'collide') {
-      if (typeof raw !== 'boolean') warn(`collide "${raw}" inválido (true | false)`);
-      else out.collide = raw;
-    } else if (k === 'size') {
-      const s = Number(raw);
-      if (typeof raw === 'boolean' || raw == null || !Number.isFinite(s) || s <= 0) warn(`size "${raw}" inválido (coeficiente do tamanho da ponta, > 0)`);
-      else out.size = s;
-    } else if (k === 'mode') {
-      if (!END_MODES.includes(String(raw))) warn(`mode "${raw}" inválido (${END_MODES.join(' | ')})`);
-      else out.mode = String(raw);
-    }
-  }
-  edge.ends[which] = out;
 }
 
 // ---------- value parsers ----------

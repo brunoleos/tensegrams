@@ -93,7 +93,7 @@ cache:
 - `start:` descreve a ponta **`a`** (primeiro do par)
 - `end:` descreve a ponta **`b`** (segundo)
 
-Estilos (`style`): `none`, `filledArrow`, `outlineArrow`, `crowfoot`, `diamond`, `circle`. Padrão: `start.style: none`, `end.style: filledArrow` ("seta no destino").
+Estilos (`style`): `none`, `filledArrow`, `outlineArrow`, `crowfoot`, `diamond`, `circle`. O padrão vem da config: `none` no início e `filledArrow` no fim ("seta no destino").
 
 ### Atributos de nó
 
@@ -112,6 +112,7 @@ Estilos (`style`): `none`, `filledArrow`, `outlineArrow`, `crowfoot`, `diamond`,
 | `sides` | Lados do `polygon` (6) ou pontas da `star` (5), de 3 a 24 |
 | `region` | Nome de uma região do bloco `regions:`, lista de nomes, ou região anônima inline (ver Regiões) |
 | `order` | Número — posição do nó numa região ordenável |
+| `endpoints` | As pontas que tocam este nó: `{ snap, angle, stub, spacing, style }`, e `start:` ou `end:` para só as que começam ou terminam nele (ver Pontas) |
 
 ### Atributos de aresta
 
@@ -120,8 +121,10 @@ Estilos (`style`): `none`, `filledArrow`, `outlineArrow`, `crowfoot`, `diamond`,
 | `label` | Texto exibido sobre a aresta |
 | `viewLayers` | Lista de tags pra filtro de visibilidade |
 | `overlap` | Lista de camadas: a aresta pode passar sobre os nós dessas camadas (por padrão, desvia de todo nó que não é ponta) |
-| `onHidden` | `omit\|promote` — comportamento quando um endpoint é filtrado |
-| `start`, `end` | A ponta: `{ style, angle, collide, size, mode }`. `style` é o desenho (lista acima); os outros sobrescrevem, só nessa ponta, os padrões de endpoint da config (ver Endpoints) |
+| `onHidden` | `omit\|promote` — comportamento quando uma ponta é filtrada |
+| `mode` | `manhattan`, `straight` ou `curved`, só nesta aresta (ver Modos de roteamento) |
+| `radius` | Raio dos vértices desta aresta (medida) |
+| `start`, `end` | A ponta: `{ snap, angle, stub, spacing, style }`. `style` é o desenho (lista acima); tudo sobrescreve, só nessa ponta, o nó e a config (ver Pontas) |
 | `thickness` | Espessura do traço (medida; padrão 1,5) |
 
 ### Medidas: sem pixels
@@ -276,10 +279,17 @@ A propriedade `hasChildren` é derivada da topologia (existe outro nó cujo `par
 
 **Motor de layout** — um só, físico e vivo (`src/physics/`, compilado da IR por `src/layout/compile-world.js`, exposto pelo adapter `live`). Forças: colisão (todo par se separa, salvo camada de sobreposição; contato proporcional à penetração) e regiões de atração-repulsão (`src/layout/regions.js`, `region-engine.js`), inclusive a interna, o atrator central. Cada container é um mundo próprio (`src/layout/nested.js`). Assenta sozinho: emite `end` quando nenhum nó se move mais que 0,1 unidade/tick por 20 ticks.
 
-**Edge routers** (`src/routing/routers/`)
-- `orthogonal` (padrão) — Manhattan
-- `straight` — linha reta
-- `curved` — Bezier
+**Roteamento** (`src/routing/`) — a ponta vem antes da rota:
+
+```
+nó --[ contato + toco ]--( rota )--[ contato + toco ]-- nó
+```
+
+- `ends.js` escolhe onde cada aresta toca o nó, em que direção, e monta as filas;
+- `connect.js` liga um toco ao outro, no modo da aresta, e `search.js` acha o caminho mais curto quando há alguém no meio;
+- `finish.js` arredonda os vértices ou traça a curva.
+
+O modo não muda as pontas, e nada move uma ponta depois que a rota começa.
 
 O motor implementa o contrato de sessão de `src/layout/adapter.js` — eventos `tick`/`end`, `update` (arrasto), `tick()`, `stop`, `alpha`, `userPins`.
 
@@ -327,16 +337,17 @@ O renderer faz **culling por viewport** (só desenha elementos dentro do retâng
 │   ├── physics/             # world, solver, integrator, collision, spatial-grid,
 │   │                        # contributors/connectivity-spring
 │   ├── routing/
-│   │   ├── {router,registry,geometry,anchor-utils,clip-anchors}.js
-│   │   ├── obstacle-route.js # desvio de nós (A*)
+│   │   ├── route-all.js     # a rota de cada aresta, na ordem dos passos
+│   │   ├── ends.js          # pontas: contato, toco, fila (assign.js reparte os vértices)
+│   │   ├── connect.js       # de um toco ao outro, no modo da aresta
+│   │   ├── search.js        # caminho mais curto por fora dos nós
+│   │   ├── finish.js        # raio dos vértices e curva
 │   │   ├── loops.js         # laço
-│   │   ├── endpoints.js     # pontas: contorno, ângulo, toco, colisor
-│   │   └── routers/{straight,orthogonal,curved}.js
+│   │   └── {polyline,geometry}.js
 │   ├── renderer/{index,nodes,edges,edge-end-styles,collision-debug,ensure-el}.js
-│   ├── shapes/outline.js   # contorno do nó (forma declarada)
-│   ├── shapes/perimeter.js # o contorno percorrido por comprimento (pontas deslizam nele)
+│   ├── shapes/{outline,perimeter,snap-points}.js # a forma, o contorno e os pontos de contato
 │   ├── ui/{action-fab,context-menu,menu-button}.js
-│   └── controls/{layers,abstraction,drill,config-editor,config-schema,yaml-highlight}.js
+│   └── controls/{layers,abstraction,drill,config-editor,yaml-highlight}.js
 ├── scripts/build-dist.js   # monta dist/ (cópia do conjunto deployável, sem bundler)
 ├── tests/                   # node --test (Node 22+) — espelha a árvore de src/
 ├── e2e/                     # Playwright: bootstrap, temas, roteadores, regiões, import/export, …
@@ -446,45 +457,48 @@ collision:
 
 Arestas não têm regra entre si — podem se cruzar.
 
-### Endpoints
+### Modos de roteamento
 
-Cada ponta de aresta toca o contorno da forma do nó e chega dentro de um
-**ângulo** máximo em relação à normal do contorno. Quando a perna não cabe
-no ângulo, ganha um **toco** curto na direção permitida. A ponta tem um
-**colisor** circular, do tamanho da seta (cresce com a espessura): colide
-com as outras pontas e com os nós vizinhos, e a ponta **desliza** pelo
-contorno do próprio nó para se livrar — nunca empurra nó. Assim, arestas
-paralelas não correm uma sobre a outra. A ponta pode pousar
-numa quina, e ali a normal é o eixo da quina: num losango, a seta chega reta
-ao vértice.
+O modo diz como a aresta dobra, e só isso:
 
-| Parâmetro | Valores |
+| `mode` | Traçado |
 |---|---|
-| `collide` | `true` (padrão) / `false` — se o colisor colide |
-| `angle` | graus, de `0` (a normal; padrão) a `90` |
-| `size` | coeficiente do tamanho da ponta (padrão `1`: o diâmetro é o comprimento da seta) |
-| `mode` | só no ortogonal: `stub` (padrão; toco na normal, o resto ortogonal) ou `rigid` (a ponta segue a orientação da aresta; o ângulo não se aplica) |
+| `manhattan` (padrão) | só trechos horizontais e verticais |
+| `straight` | trechos retos em qualquer ângulo, com vértices onde precisa dobrar |
+| `curved` | uma curva, sem vértices |
 
-Por roteador: no **reto**, a ponta primeiro desliza até a reta caber no
-ângulo, senão toco; no **curvo**, o ponto de controle sai na direção
-permitida; no **ortogonal**, conforme `mode`.
+`radius` arredonda os vértices de `manhattan` e `straight`; `0` deixa o canto vivo, e um valor grande faz o `straight` alternar retas e curvas amplas. O seletor da tela troca `router.mode` na config; na descrição, `mode` e `radius` numa aresta valem só para ela.
+
+### Pontas
+
+Como cada aresta encontra o nó, igual em todos os modos:
+
+| Chave | Pergunta | Valores |
+|---|---|---|
+| `snap` | Em que ponto toca? | `shape` (padrão): os da forma · `any`: qualquer lugar do contorno · `midpoint`, `outerVertex`, `innerVertex` ou uma lista deles · `{ count, from }` · `{ angles: [...] }` |
+| `angle` | Quanto pode se afastar da perpendicular? | graus, de `0` (padrão) a `90` (livre) |
+| `stub` | Qual o comprimento do trecho reto junto ao nó? | medida; padrão `2 * arrow` |
+| `spacing` | Qual a distância entre pontas vizinhas? | medida; padrão `1.5 * arrow`; `0` = todas no mesmo ponto |
+| `style` | Que desenho? | os estilos acima |
+
+`arrow` é o tamanho da seta daquela aresta, que cresce com a espessura. `line` também vale.
+
+**Pontos de cada forma** (`snap: shape`): o meio das faces no retângulo e no container; os vértices no losango e na estrela; os dois no polígono; quatro pontos em cruz no círculo. `midpoint` é o meio de um lado, `outerVertex` um vértice saliente, e `innerVertex` um reentrante (o vale da estrela). Um tipo que a forma não tem é ignorado.
+
+**Por ângulo:** `{ count: 3 }` dá três pontos igualmente espaçados a partir do topo; `from` muda o começo. `{ angles: [0, 90, 200] }` é a lista exata. O `0` é o topo, em sentido horário, e o ângulo estica com a forma: `{ count: 4, from: 45 }` são os cantos de qualquer retângulo.
+
+**Quando chegam várias:** no meio de um lado, formam fila centrada nele, na ordem dos destinos. Num vértice não há fila: cada ponta procura outro vértice livre, e por isso as saídas de uma decisão se abrem.
+
+Vale o mais específico: config, depois o nó, depois a ponta da aresta.
 
 ```yaml
-# config
-router:
-  endpoints: { collide: true, angle: 0, size: 1 }   # padrão de todos
-  straight:
-    endpoints: { angle: 30 }                        # só no reto
-  orthogonal:
-    endpoints: { mode: rigid }
-```
-
-```yaml
-# DSL: por ponta
+# DSL
 connections:
-  - [a, b]
-? [a, b]
-: { start: { style: circle, collide: false }, end: { style: filledArrow, angle: 45 } }
+  - [pedido, validar]
+validar: { shape: polygon, endpoints: { snap: midpoint, angle: 90 } }  # as pontas neste nó
+centro: { shape: circle, endpoints: { snap: { count: 3 } } }
+? [pedido, validar]
+: { mode: curved, end: { angle: 0, style: outlineArrow } }             # só esta aresta
 ```
 
 ### Regiões
@@ -572,22 +586,44 @@ Os chips de layer (segunda linha do header do preview) toggle a visibilidade por
 
 **onHidden em aresta**: `omit` (default — aresta some quando endpoint é filtrado) ou `promote` (aresta reconecta no primeiro ancestral visível).
 
-### Knobs do motor
+### Configuração
+
+A config guarda os padrões do desenho e do motor; a exceção de um nó ou de uma aresta vai na descrição. Ela está sempre completa: nasce com o texto abaixo (`src/dsl/config-default.js`, a única fonte dos padrões), e uma chave apagada volta com o seu valor.
 
 ```yaml
+# Padrões do desenho e do motor. A exceção de um nó ou de uma aresta vai no diagrama.
+router:
+  mode: manhattan # straight | manhattan | curved
+  radius: 0.5 * line # 0 = canto vivo
+endpoints:
+  snap: shape # o padrão de cada forma
+  angle: 0 # 0 = perpendicular ao nó, 90 = livre
+  stub: 2 * arrow # trecho reto junto ao nó
+  spacing: 1.5 * arrow # 0 = todas no mesmo ponto
+  start: { style: none }
+  end: { style: filledArrow }
+collision:
+  nodePad: 1.5 * line # folga de cada lado do nó
+  avoidNodes: true
+  weight: 0.5
 live:
   center: 0.012
   centerReach: 125 * line
   damping: 0.82
   collision: true
-  interactionMode: frozen
-collision:
-  nodePad: 1.5 * line
-router:
-  cornerRadius: 0.5 * line
+  collisionK: 0.9
+  textGap: 0.25 # folga do texto da aresta, em fração da folga do nó
+  alphaDecay: 0.012
+  alphaMin: 0.003
+  alphaKick: 0.5
+  reflowKick: 0.1
+  warmKick: 0.01
+  interactionMode: frozen # frozen | flow
 ```
 
-`center` (atrator central: força por unidade de distância até `centerReach`, depois constante) e `damping` controlam o *feel* da animação; `collision: false` desliga a separação. Os comprimentos da config (`centerReach`, `nodePad`, `cornerRadius`) seguem a regra das medidas: são escritos em `line` (`1.5 * line`); número solto dá aviso e vale o padrão. No modo estruturado, o editor desses campos é o coeficiente de `line`. Chaves desconhecidas são preservadas (forward-compat).
+No painel, cada valor abre um editor do seu tipo, e o × o devolve ao padrão. Chave que o app não lê ou valor que não vale dá aviso, e vale o padrão. Os comprimentos seguem a regra das medidas: citam `line` (ou `arrow`, nas pontas); um número solto dá aviso.
+
+`center` é a força do atrator central por unidade de distância, até `centerReach`; dali em diante ela é constante. `damping` é a fração da velocidade que sobrevive a cada passo. `live.collision: false` desliga a separação.
 
 ### Arrasto
 

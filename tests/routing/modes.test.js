@@ -1,0 +1,96 @@
+// Os modos de roteamento e o desvio de nós (specs arestas e desvio-de-nos).
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import { routesOf, box, enters } from '../_util/routes.js';
+import { sampled } from '../../src/routing/finish.js';
+import { MODES } from '../../src/dsl/config-schema.js';
+
+const PAD = 24; // a folga padrão, de 1,5 linha
+const drawn = (re) => (re.curve ? sampled(re.points[0], re.curve, 40) : re.points);
+const axial = (points) => points.slice(1).every((q, i) => Math.abs(q.x - points[i].x) < 1e-6 || Math.abs(q.y - points[i].y) < 1e-6);
+const mode = (m, rest = '') => `router: { mode: ${m}${rest} }`;
+// a acima de b, desalinhados, sem nada entre os dois
+const SKEW = { a: [0, 0], b: [500, 300] };
+// m no meio do caminho de a a b
+const WALL = { a: [0, 0], m: [-20, 150, 200, 48], b: [16, 300] };
+
+describe('o modo diz só como a aresta dobra', () => {
+  test('manhattan: só trechos horizontais e verticais', () => {
+    const [re] = routesOf({ nodes: SKEW, edges: [['a', 'b']] });
+    assert.ok(re.points.length > 2 && axial(re.points), JSON.stringify(re.points));
+  });
+  test('straight: um só trecho, inclinado, liga os dois tocos', () => {
+    const { points } = routesOf({ nodes: SKEW, edges: [['a', 'b']], config: mode('straight') })[0];
+    assert.equal(points.length, 4);
+    assert.ok(!axial(points.slice(1, 3)));
+  });
+  test('curved: uma curva sem vértice', () => {
+    const [re] = routesOf({ nodes: SKEW, edges: [['a', 'b']], config: mode('curved') });
+    assert.equal(re.curve.length, 1);
+    assert.equal(re.radii, undefined);
+  });
+  test('uma aresta com mode e radius próprios: só ela muda', () => {
+    const [p, q, r] = routesOf({ nodes: { ...SKEW, c: [-500, 300] }, edges: [['a', 'b', { mode: 'curved' }], ['a', 'c'], ['a', 'c', { radius: 3 }]] });
+    assert.ok(p.curve && !q.curve && axial(q.points));
+    assert.deepEqual([new Set(q.radii.map(Math.round)), new Set(r.radii.map(Math.round))], [new Set([8]), new Set([3])]);
+  });
+  test('router.radius: o raio de cada vértice, também no straight; 0 é canto vivo', () => {
+    const at = (m, v) => routesOf({ nodes: SKEW, edges: [['a', 'b']], config: mode(m, `, radius: ${v}`) })[0].radii;
+    assert.ok(at('manhattan', '0.5 * line').every((r) => Math.abs(r - 8) < 1e-6));
+    assert.ok(at('straight', '2 * line').every((r) => r > 8));
+    assert.deepEqual(new Set(at('manhattan', 0)), new Set([0]));
+  });
+});
+
+describe('desvio', () => {
+  for (const m of MODES) {
+    test(`${m}: contorna o nó do caminho, com folga, e não passa por trás dos próprios nós`, () => {
+      const [re] = routesOf({ nodes: WALL, edges: [['a', 'b']], config: mode(m) }), line = drawn(re);
+      assert.equal(enters(line, box(WALL.m), m === 'curved' ? 2 : PAD * 0.9), false, JSON.stringify(re.points));
+      for (const id of ['a', 'b']) assert.equal(enters(line, box(WALL[id])), false, id);
+      if (m === 'manhattan') assert.ok(axial(re.points));
+    });
+  }
+  test('nós desencontrados, sem vão na horizontal: nada fica atrás dos dois', () => {
+    for (const m of MODES) for (const x of [60, 100, 140, -100]) {
+      const nodes = { a: [0, 0], b: [x, 200] }, line = drawn(routesOf({ nodes, edges: [['a', 'b']], config: mode(m) })[0]);
+      for (const id of ['a', 'b']) assert.equal(enters(line, box(nodes[id])), false, `${m}, ${x}: ${JSON.stringify(line)}`);
+    }
+  });
+  test('straight contorna em qualquer ângulo, e não em degraus', () => {
+    const { points } = routesOf({ nodes: { a: [0, 0], m: [250, 0], b: [600, 40] }, edges: [['a', 'b']], config: mode('straight') })[0];
+    assert.ok(points.slice(1, -1).some((q, i) => i > 0 && !axial([points[i], q])), JSON.stringify(points));
+  });
+  test('quem não está no caminho não provoca desvio', () => {
+    const alone = routesOf({ nodes: { a: [0, 0], b: [0, 300] }, edges: [['a', 'b']] })[0].points;
+    const beside = routesOf({ nodes: { a: [0, 0], b: [0, 300], c: [200, 150] }, edges: [['a', 'b']] })[0].points;
+    assert.deepEqual(beside, alone);
+  });
+  test('entre dois nós encostados na folga, a aresta passa, mesmo que falte uma fração de unidade', () => {
+    // vão de 47,9 entre p e q: duas folgas de 24 menos o que o motor deixa
+    const nodes = { a: [0, 0], b: [0, 400], p: [-60, 180, 208, 48], q: [195.9, 180, 198, 48] };
+    const { points } = routesOf({ nodes, edges: [['a', 'b']] })[0];
+    assert.ok(points.every((p) => p.x > 0) && points.some((p) => p.x > 148 && p.x < 195.9), `deu a volta por fora: ${JSON.stringify(points)}`);
+  });
+  test('sem caminho com a folga, passa apertada; por cima, nunca', () => {
+    const nodes = { a: [0, 0], b: [0, 400], p: [-2000, 180, 2100, 48], q: [120, 180, 2000, 48] };
+    const { points } = routesOf({ nodes, edges: [['a', 'b']] })[0];
+    assert.ok(points.some((p) => p.x > 100 && p.x < 120), `não achou o vão: ${JSON.stringify(points)}`);
+    for (const id of ['p', 'q']) assert.equal(enters(points, box(nodes[id])), false, JSON.stringify(points));
+  });
+  test('avoidNodes desligado, ou a mesma camada de sobreposição: passa direto', () => {
+    const straightDown = [{ x: 72, y: 48 }, { x: 72, y: 300 }], nodes = { ...WALL, b: [0, 300] };
+    assert.deepEqual(routesOf({ nodes, edges: [['a', 'b']], avoid: false })[0].points, straightDown);
+    const m = [...nodes.m, { overlap: ['fio'] }];
+    assert.deepEqual(routesOf({ nodes: { ...nodes, m }, edges: [['a', 'b', { overlap: ['fio'] }]] })[0].points, straightDown);
+    assert.notDeepEqual(routesOf({ nodes: { ...nodes, m }, edges: [['a', 'b']] })[0].points, straightDown);
+  });
+  test('arestas não se evitam: podem se cruzar', () => {
+    const [h, v] = routesOf({ nodes: { a: [-300, 0], b: [300, 0], c: [0, -200], d: [0, 200] }, edges: [['a', 'b'], ['c', 'd']] });
+    assert.deepEqual([h.points.length, v.points.length], [2, 2]);
+  });
+  test('detour: false (quadro fora do orçamento): a rota simples, com as mesmas pontas', () => {
+    const [re] = routesOf({ nodes: { ...WALL, b: [0, 300] }, edges: [['a', 'b']], detour: false });
+    assert.equal(re.points.length, 2);
+  });
+});

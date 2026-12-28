@@ -163,7 +163,7 @@ export function renderCollisionDebugOverlay(parent, ir, currentLayout, mergedOpt
       const edge = ir.edges?.find(e => e.id === edgeId);
       if (!edge || !routed.points || routed.points.length < 2) continue;
       const pts = routed.points;
-      const straight = routed.kind !== 'curve' && routed.kind !== 'spline';
+      const straight = !routed.curve;
       const ncl = edge.overlap; // overlap layers: nodes this edge may cross
       const hasCol = !!(ncl && ncl.size);
 

@@ -111,7 +111,7 @@ Contrato:
 | contenção | filho (folha ou container) fora do rect do pai (>0,5 px) |
 | área bbox, aspecto, densid. | bbox de tudo; aspecto = lado maior/menor; densidade = Σárea folhas / área bbox (>1 ⇒ empilhamento) |
 | aresta média, aresta/diag | âncora→âncora do router `straight`; e centro→centro em diagonais médias de nó |
-| cruzam. / aresta×nó | cruzamentos entre arestas sem endpoint comum (router straight); aresta atravessando folha que não é endpoint |
+| cruzam. / aresta×nó | cruzamentos entre arestas sem endpoint comum (modo reto, entre os dois contatos); aresta atravessando folha que não é endpoint |
 | determ. | duas execuções idênticas → posições bit-idênticas |
 | reaquec. final / pico | warm restart da MESMA IR (o pipeline faz isso a cada edição): deslocamento médio no estado final / pior deslocamento médio em qualquer frame. Ideal 0/0 |
 | Δ cold / Δ warm final / pico | média sobre 4 perturbações (−aresta, +aresta, +nó, −nó) do deslocamento médio dos nós comuns; cold = do zero; warm = semeado com o layout anterior, como o `src/app/pipeline.js` faz |

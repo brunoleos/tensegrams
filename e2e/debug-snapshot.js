@@ -8,7 +8,7 @@
 //
 // Examples:
 //   node e2e/debug-snapshot.js --example=containers \
-//        --router=orthogonal --assert
+//        --router=manhattan --assert
 //   node e2e/debug-snapshot.js --dsl=fixtures/my.dsl --out=my.svg
 //   node e2e/debug-snapshot.js --url=http://127.0.0.1:5179 --assert
 
@@ -37,7 +37,7 @@ function help() {
   --example=<id>         Load a built-in example (intro|containers|forces)
   --dsl=<path>           Set DSL from file (overrides --example)
   --config=<path>        Set config (raw JSON) from file
-  --router=<id>          straight | orthogonal | curved
+  --router=<id>          straight | manhattan | curved
   --wait=<ms>            Settle time before snapshot (default 2000)
   --out=<path>           Write SVG to file (default stdout)
   --assert               Run geometry invariant checks; exit non-zero on violation

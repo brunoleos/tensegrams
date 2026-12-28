@@ -1,14 +1,12 @@
-// Contorno do nó como caminho fechado, percorrido por comprimento de arco
-// (spec pontas-de-aresta): a ponta de uma aresta desliza
-// sobre ele.
+// Contorno do nó como caminho fechado, percorrido por comprimento de arco: é
+// nele que as pontas das arestas pousam (spec pontas-de-aresta).
 //
-// Toda forma vira um polígono no mundo — o retângulo com 4 vértices, a
-// elipse com ELLIPSE_SEGMENTS — e `s` ∈ [0, length) é a distância andada a
-// partir do 1º vértice, no sentido em que os vértices vêm. Cada lado tem a
-// sua normal para fora. Quinas (todo vértice; a elipse não
-// tem) recebem ponta como qualquer lugar; a normal ali é o eixo da
-// quina, a bissetriz das normais dos dois lados: no losango, vertical em cima e
-// embaixo, horizontal dos lados.
+// Toda forma vira um polígono no mundo (o retângulo com 4 vértices, a elipse
+// com ELLIPSE_SEGMENTS), e `s` ∈ [0, length) é a distância andada a partir do 1º
+// vértice, na ordem deles. Cada lado tem a sua normal para fora. Numa quina, a
+// normal é o eixo dela, a bissetriz das normais dos dois lados: no losango,
+// vertical em cima e embaixo, horizontal dos lados. A elipse não tem quina, e a
+// normal dela é a da curva, e não a do trecho de polígono.
 //
 // Módulo puro.
 
@@ -30,13 +28,15 @@ function polygonOf(shape, sides, rect) {
   return pts.map(([x, y]) => ({ x: rect.x + x, y: rect.y + y }));
 }
 
-// → { length, at(s) → { x, y, nx, ny }, nearest(p) → s,
-//     corners: [{ s, x, y, nx, ny, sides }…],
-//     dist(a, b) → distância ao longo do contorno,
-//     cornerAt(s) → a quina em s, ou null,
-//     segments: [{ a, L, s0, tx, ty, nx, ny }] }
-export function perimeter(shape, sides, rect) {
+// `round`: raio dos cantos do retângulo. O ponto de contato de uma quina fica no
+// meio do arco, onde o desenho está.
+// → { length, round, at(s) → { x, y, nx, ny }, nearest(p) → s, wrap(s),
+//     corners: [{ s, x, y, nx, ny, convex }…],
+//     segments: [{ a, b, L, s0, tx, ty, nx, ny }] }; `ellipse` na elipse
+export function perimeter(shape, sides, rect, round = 0) {
   const pts = polygonOf(shape, sides, rect);
+  const ellipse = shape === 'circle';
+  const r = shape && shape !== 'rect' ? 0 : Math.max(0, Math.min(round, rect.width / 2, rect.height / 2));
   // sentido: área com sinal (y para baixo) decide para que lado é "fora"
   let area = 0;
   for (let i = 0; i < pts.length; i++) {
@@ -55,13 +55,15 @@ export function perimeter(shape, sides, rect) {
     segs.push({ a, b, L, s0: length, tx, ty, nx: ty * out, ny: -tx * out });
     length += L;
   }
-  const corners = [], round = shape === 'circle';
-  for (let i = 0; i < segs.length; i++) {
+  const corners = [];
+  for (let i = 0; i < segs.length && !ellipse; i++) {
     const p = segs[(i + segs.length - 1) % segs.length], q = segs[i];
-    const turn = Math.acos(Math.max(-1, Math.min(1, p.tx * q.tx + p.ty * q.ty)));
-    if (round || turn < 1e-6) continue;
-    const x = p.nx + q.nx, y = p.ny + q.ny, l = Math.hypot(x, y) || 1;
-    corners.push({ s: q.s0, x: q.a.x, y: q.a.y, nx: x / l, ny: y / l, sides: [p, q] });
+    const turn = (p.tx * q.ty - p.ty * q.tx) * out;
+    if (Math.abs(turn) < 1e-6) continue;
+    const x = p.nx + q.nx, y = p.ny + q.ny, l = Math.hypot(x, y) || 1, nx = x / l, ny = y / l;
+    // do vértice ao meio do arco: r·(√2 − 1), pelo eixo da quina (de 90 graus)
+    const cut = r * (Math.SQRT2 - 1);
+    corners.push({ s: q.s0, x: q.a.x - nx * cut, y: q.a.y - ny * cut, nx, ny, convex: turn > 0 });
   }
   const wrap = (s) => ((s % length) + length) % length;
   function segAt(s) {
@@ -72,10 +74,13 @@ export function perimeter(shape, sides, rect) {
     }
     return segs[lo];
   }
+  const cx = rect.x + rect.width / 2, cy = rect.y + rect.height / 2, rx = rect.width / 2, ry = rect.height / 2;
   function at(s) {
-    const g = segAt(wrap(s));
-    const u = wrap(s) - g.s0;
-    return { x: g.a.x + g.tx * u, y: g.a.y + g.ty * u, nx: g.nx, ny: g.ny };
+    const g = segAt(wrap(s)), u = wrap(s) - g.s0;
+    const x = g.a.x + g.tx * u, y = g.a.y + g.ty * u;
+    if (!ellipse) return { x, y, nx: g.nx, ny: g.ny };
+    const t = Math.atan2((y - cy) / ry, (x - cx) / rx), c = Math.cos(t), n = Math.sin(t), l = Math.hypot(c / rx, n / ry);
+    return { x: cx + rx * c, y: cy + ry * n, nx: c / rx / l, ny: n / ry / l };
   }
   function nearest(p) {
     let best = 0, bestD = Infinity;
@@ -87,10 +92,5 @@ export function perimeter(shape, sides, rect) {
     }
     return wrap(best);
   }
-  const dist = (a, b) => {
-    const d = Math.abs(wrap(a) - wrap(b));
-    return Math.min(d, length - d);
-  };
-  const cornerAt = (s) => corners.find((c) => dist(s, c.s) < 1e-6) || null;
-  return { length, at, nearest, corners, dist, cornerAt, wrap, segments: segs };
+  return { length, round: r, ellipse, at, nearest, corners, wrap, segments: segs, sideAt: (s) => segs.indexOf(segAt(wrap(s))) };
 }

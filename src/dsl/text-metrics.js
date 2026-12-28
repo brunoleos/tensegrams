@@ -10,11 +10,10 @@
 // fonte). A tabela é determinística: a mesma descrição dá o mesmo tamanho em
 // qualquer máquina que não instale outro medidor.
 
+import { LINE } from './line.js';
 import { SHAPES, SIDES_RANGE, fitScale } from '../shapes/outline.js';
 
-// A única razão fixa do tema: uma linha de texto vale 16 bordas finas.
-// Todo outro comprimento interno é escrito a partir dela (P8).
-export const LINE = 16;        // altura de uma linha de texto, em bordas
+export { LINE };
 export const FONT = (13 / 16) * LINE; // tamanho da fonte do rótulo
 export const NODE_PAD = LINE;  // margem do texto à borda do nó, de cada lado
 // Tamanho mínimo do nó automático: rótulos curtos dão nós iguais.

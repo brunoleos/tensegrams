@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CONFIG_TEXT } from '../../src/dsl/config-default.js';
 import { SCHEMA, schemaAt, knownChildrenAt } from '../../src/dsl/config-schema.js';
 import { DEFAULT_RAW, REQUIRED, defaultAt } from '../../src/dsl/config.js';
 import { coefficientOf } from '../../src/controls/config-editor.js';
@@ -32,7 +33,7 @@ describe('esquema da config', () => {
   // linha, e o app desenhava canto vivo.
   // (src/physics é o resolvedor, que não conhece a config: lá só há o valor neutro.)
   test('nenhum padrão da config é repetido no código', () => {
-    const keys = [...new Set(REQUIRED.map((p) => p.at(-1)))].filter((k) => !['collision', 'style'].includes(k));
+    const keys = [...new Set(REQUIRED.map((p) => p.at(-1)))].filter((k) => !['collision', 'style', 'mode'].includes(k));
     const again = new RegExp(`(?:^|[\\s{,.(])(?:${keys.join('|')})(?::| =| \\?\\?|\\)? \\|\\|) *(?:-?[\\d.]+|true|'[a-zA-Z]+')(?=[\\s,;)}]|$)`);
     const files = [];
     const walk = (d) => { for (const n of readdirSync(join(ROOT, d))) { const f = `${d}/${n}`; if (statSync(join(ROOT, f)).isDirectory()) walk(f); else if (f.endsWith('.js')) files.push(f); } };
@@ -43,8 +44,13 @@ describe('esquema da config', () => {
   });
 });
 
+test('o README mostra o texto dos padrões como ele é', () => {
+  assert.ok(readFileSync(join(ROOT, 'README.md'), 'utf8').includes('```yaml\n' + CONFIG_TEXT + '```'));
+});
+
 test('knownChildrenAt lista as chaves de um bloco, e nada abaixo de uma folha', () => {
-  assert.deepEqual(knownChildrenAt([]), ['router', 'collision', 'live']);
+  assert.deepEqual(knownChildrenAt([]), ['router', 'endpoints', 'collision', 'live']);
+  assert.deepEqual(knownChildrenAt(['endpoints', 'end']), ['style', 'snap', 'angle', 'stub', 'spacing']);
   assert.deepEqual(knownChildrenAt(['collision']), ['nodePad', 'avoidNodes', 'weight']);
   assert.deepEqual(knownChildrenAt(['live', 'damping']), []);
 });

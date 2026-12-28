@@ -81,6 +81,29 @@ Esse texto, com `live` e `collision`, é exportado por um módulo. O motor lê o
 
 Os `snap` de cada forma ficam na definição da forma, e não na config, que diz `shape`.
 
+### O que a implementação acrescentou
+
+Quatro regras não estavam no desenho aprovado. Vieram das imagens das doze cenas e estão nas specs como «a confirmar»:
+
+- **Uma dobra conta como uma linha de texto.** «A mais curta» ao pé da letra trocava um Z por três dobras para poupar poucas unidades. Com o peso, os cruzamentos caíram de 8 para 5 em A2 e de 3 para 1 em E1, na mesma posição de nós.
+- **O texto pende para o destino.** O motor o deixava no meio dos dois nós, debaixo da decisão, e a saída pelo vértice do lado tinha de voltar para buscá-lo.
+- **Quase alinhados ficam alinhados.** A ponta sai do meio da face até meia seta, para não haver um degrau de poucas unidades.
+- **Sair de costas para o destino custa mais.** A linha faria um gancho junto ao nó. O custo cresce aos poucos, porque de uma vez a ponta oscilava no limite.
+
+Tempo de CPU por rota completa, com o código quente, na mesma máquina carregada (antes, em `67f9b33`):
+
+| Cena | Antes | Depois |
+| :--- | ---: | ---: |
+| E3 | 0,6 ms | 0,7 ms |
+| E1 | 7,5 ms | 7,8 ms |
+| A2 | 3,8 ms | 12 ms |
+| F1 | 8,2 ms | 16 ms |
+| F5 | 6,4 ms | 19 ms |
+| F2 | 3,0 ms | 22 ms |
+| A4 | 66 ms | 41 ms |
+
+As cenas de decisão ficam mais caras, porque cada saída compara os vértices livres. Acima de 12 ms, o desvio espera o motor assentar, como já valia.
+
 ### Os nove parâmetros que o painel não mostra
 
 | Parâmetro | Proposta | Motivo |
@@ -92,7 +115,7 @@ Os `snap` de cada forma ficam na definição da forma, e não na config, que diz
 
 ## Risks / Trade-offs
 
-- [A escolha do ponto oscila com o diagrama em movimento] → a ponta só troca de ponto se o ganho passa de uma linha de comprimento; teste com arrasto.
+- [A escolha do ponto oscila com o diagrama em movimento] → a ponta só troca de ponto se o ganho passa de uma linha de comprimento; teste com o nó tremendo no limite entre dois pontos.
 - [Mais candidatos e grafo de visibilidade custam tempo; A4 já leva cerca de 240 ms por rota] → medir antes e depois, com obstáculos sob demanda, como hoje; acima do orçamento, a rota espera assentar, como já vale.
 - [O laço entre meios de face fica maior que o de hoje] → a prova tem laço em E2 e E4; levar as duas imagens ao autor.
 - [O `curved` corta por dentro da folga] → conferir a curva contra os nós e apertar onde encosta.

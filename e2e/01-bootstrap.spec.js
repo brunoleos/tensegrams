@@ -11,12 +11,12 @@ test.describe('app bootstrap', () => {
     await expect(page.locator('#view-location')).toBeVisible();
   });
 
-  test('controls populate from the registries', async ({ page }) => {
+  test('os seletores vêm preenchidos', async ({ page }) => {
     await gotoFresh(page);
     // Há um motor de layout só: não há seletor de Layout.
     await expect(page.locator('#layout-select')).toHaveCount(0);
     const routerOpts = await page.locator('#router-select option').allTextContents();
-    expect(routerOpts.length).toBeGreaterThanOrEqual(3);
+    expect(routerOpts).toEqual(['Manhattan', 'Reto', 'Curvo']);
     const themeOpts = await page.locator('#theme-select option').allTextContents();
     expect(themeOpts).toEqual(expect.arrayContaining([
       expect.stringMatching(/Escuro/),

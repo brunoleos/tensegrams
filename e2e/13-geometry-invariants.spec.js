@@ -5,10 +5,8 @@
 // We assert geometric properties on the live `routedEdges` map
 // exposed via `window.__currentLayout__`:
 //
-//   1. Orthogonal router never emits a diagonal segment — every
-//      consecutive pair of points shares either x or y. This catches
-//      regressions in clip-anchors / snap-container-anchors that
-//      move an endpoint without realigning its waypoint neighbour.
+//   1. Manhattan never emits a diagonal segment between rectangles — every
+//      consecutive pair of points shares either x or y.
 //
 //   2. Source/target anchors sit on the perimeter of their endpoint
 //      node's bounding rect (not deep inside, not far outside).
@@ -23,7 +21,7 @@ import { test, expect } from '@playwright/test';
 import { gotoFresh, waitSettled, selectRouter } from './helpers.js';
 
 const EXAMPLES = ['intro'];
-const ROUTERS  = ['straight', 'orthogonal', 'curved'];
+const ROUTERS  = ['straight', 'manhattan', 'curved'];
 
 const TOL = 1.0;  // px tolerance for "on perimeter" checks
 
@@ -108,8 +106,8 @@ for (const example of EXAMPLES) {
             );
           }
 
-          // Invariant 2: orthogonal router emits only axis-aligned segments.
-          if (router === 'orthogonal') {
+          // Invariant 2: manhattan emits only axis-aligned segments (só há retângulos nesta cena).
+          if (router === 'manhattan') {
             for (let i = 0; i < pts.length - 1; i++) {
               if (!isOrthogonalSegment(pts[i], pts[i + 1])) {
                 violations.push(

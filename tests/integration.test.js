@@ -4,13 +4,12 @@
 import { NODE_MIN } from '../src/dsl/text-metrics.js';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { parse } from '../src/dsl/parser.js';
-import { buildIR } from '../src/dsl/ir.js';
 import { getLayoutAdapter } from '../src/layout/registry.js';
-import { getRouter } from '../src/routing/registry.js';
 import { projectIR } from '../src/controls/abstraction.js';
 import { buildCollisionResolver } from '../src/layout/collision.js';
-import { applyObstacleRouting } from '../src/routing/obstacle-route.js';
+import { routeAll } from '../src/routing/route-all.js';
+import { parseConfig } from '../src/dsl/config.js';
+import { MODES } from '../src/dsl/config-schema.js';
 import { pinnedIR, startPinned } from './_util/session-pins.js';
 
 // Sem requestAnimationFrame no Node, o motor é dirigido por session.tick()
@@ -22,13 +21,15 @@ function settle(session, maxTicks = 3000) {
   return ended;
 }
 
-async function pipeline(src, { routerId = 'orthogonal', focused = null } = {}) {
+// Como no app: arestas desviam de todo nó que não é ponta (spec desvio-de-nos).
+const route = (ir, session, mode) => routeAll(ir, session, { config: parseConfig(`router: { mode: ${mode} }`).options, resolver: buildCollisionResolver(ir, { avoidAllNodes: true }) });
+
+async function pipeline(src, { mode = 'manhattan', focused = null } = {}) {
   const ir = projectIR(pinnedIR(src), focused);
   const adapter = await getLayoutAdapter();
-  const router = await getRouter(routerId);
   const session = startPinned(adapter.start, ir, {});
   assert.ok(settle(session), 'o motor assenta');
-  const routed = router.route(ir, session.positions);
+  const routed = route(ir, session, mode);
   return { ir, positions: session.positions, containers: session.containers, routed };
 }
 
@@ -67,7 +68,7 @@ worker:
   label: Worker
 `;
 
-describe('pipeline — live + orthogonal', () => {
+describe('pipeline — live + manhattan', () => {
   test('renders all leaf nodes', async () => {
     const r = await pipeline(SRC);
     const leafIds = r.ir.nodes.filter(n => !n.hasChildren).map(n => n.id);
@@ -97,7 +98,7 @@ describe('pipeline — live + straight', () => {
 a:
   label: A
    # @80,44
-`, { routerId: 'straight' });
+`, { mode: 'straight' });
     assert.deepEqual(r.positions.get('a'), { x: 80 - NODE_MIN.width / 2, y: 44 - NODE_MIN.height / 2, width: NODE_MIN.width, height: NODE_MIN.height });
   });
 });
@@ -116,11 +117,11 @@ describe('pipeline — projection (abstraction drill-in)', () => {
   });
 });
 
-describe('pipeline — every router works with the live engine', () => {
-  for (const routerId of ['straight', 'orthogonal', 'curved']) {
-    test(`router ${routerId} produces routed edges`, async () => {
-      const r = await pipeline(SRC, { routerId });
-      assert.ok(r.routed.size > 0);
+describe('pipeline — todo modo funciona com o motor', () => {
+  for (const mode of MODES) {
+    test(`${mode}: toda aresta tem rota`, async () => {
+      const r = await pipeline(SRC, { mode });
+      assert.equal(r.routed.size, r.ir.edges.length);
     });
   }
 });
@@ -143,21 +144,12 @@ blk:
   // Pins put the obstacle (blk) between a and b, so this exercises real
   // obstacle routing. (blk ficava em y −30…18, fora da reta y = 24 entre as
   // âncoras: o teste nunca exercitou um desvio de verdade.)
-  async function routeCOLL(routerId, src = COLL) {
+  async function routeCOLL(mode, src = COLL) {
     const ir = pinnedIR(src);
     const adapter = await getLayoutAdapter();
-    const router = await getRouter(routerId);
     const session = startPinned(adapter.start, ir, {});
     assert.ok(settle(session));
-    const rects = new Map(session.positions);
-    for (const [id, rc] of session.containers) rects.set(id, rc);
-    const raw = router.route(ir, rects);
-    // Como no app: arestas desviam de todo nó que não é ponta (spec desvio-de-nos).
-    const resolver = buildCollisionResolver(ir, { avoidAllNodes: true });
-    const out = applyObstacleRouting(ir, raw, rects, resolver, {
-      orthogonal: routerId === 'orthogonal',
-    });
-    return { re: out.get(ir.edges[0].id), blk: rects.get('blk') };
+    return { re: route(ir, session, mode).get(ir.edges[0].id), blk: session.positions.get('blk') };
   }
   // O desvio de verdade: a rota sai da reta e nenhum trecho passa pelo
   // interior de blk (o teste antigo só conferia que havia um path).
@@ -172,21 +164,12 @@ blk:
       }
     }
   }
-  {
-    for (const routerId of ['straight', 'orthogonal', 'curved']) {
-      test(`live + ${routerId}: collision attrs route cleanly`, async () => {
-        const { re, blk } = await routeCOLL(routerId);
-        assert.ok(re && re.points.length >= 2, 'edge should be routed');
-        if (routerId !== 'orthogonal') assertAvoids(re, blk);
-      });
-    }
+  for (const mode of MODES) {
+    test(`live + ${mode}: a aresta contorna blk`, async () => {
+      const { re, blk } = await routeCOLL(mode);
+      assertAvoids(re, blk);
+    });
   }
-  // Regressão: enforcePerpendicularLegs desfazia o desvio do A* no
-  // ortogonal e a aresta atravessava blk.
-  test('live + orthogonal: a aresta contorna blk', async () => {
-    const { re, blk } = await routeCOLL('orthogonal');
-    assertAvoids(re, blk);
-  });
 
   // Aresta e nó na mesma camada de sobreposição → a aresta passa por cima.
   test('live + straight: aresta e blk na mesma camada de sobreposição → sem desvio', async () => {

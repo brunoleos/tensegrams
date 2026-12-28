@@ -1,0 +1,41 @@
+// Contas de ponto, direção e linha quebrada usadas pelo roteamento.
+
+export const sub = (a, b) => ({ x: a.x - b.x, y: a.y - b.y });
+export const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+export const dot = (a, b) => a.x * b.x + a.y * b.y;
+export const cross = (a, b) => a.x * b.y - a.y * b.x;
+export const along = (p, d, t) => ({ x: p.x + d.x * t, y: p.y + d.y * t });
+export const unit = (v) => { const l = Math.hypot(v.x, v.y); return l < 1e-9 ? null : { x: v.x / l, y: v.y / l }; };
+export const angleBetween = (a, b) => Math.atan2(Math.abs(cross(a, b)), dot(a, b));
+
+// Gira `n` em direção a `u` até no máximo `max` radianos.
+export function clampToward(n, u, max) {
+  if (angleBetween(n, u) <= max + 1e-9) return u;
+  const t = cross(n, u) >= 0 ? max : -max, c = Math.cos(t), s = Math.sin(t);
+  return { x: n.x * c - n.y * s, y: n.x * s + n.y * c };
+}
+
+export const centerOf = (r) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
+export const grow = (r, pad) => ({ x: r.x - pad, y: r.y - pad, width: r.width + pad * 2, height: r.height + pad * 2 });
+
+// Distância de um ponto a um retângulo (0 dentro dele), pelo maior dos dois eixos:
+// é a folga com que o retângulo pode crescer sem o ponto cair no interior.
+export const gapTo = (p, r) => Math.max(0, r.x - p.x, p.x - r.x - r.width, r.y - p.y, p.y - r.y - r.height);
+
+// Abaixo disso, dois pontos são o mesmo.
+const SAME = 0.05;
+
+// Tira pontos repetidos e os que estão na reta entre os vizinhos.
+export function simplify(points) {
+  const out = [];
+  points.forEach((p, i) => {
+    if (out.length && dist(out.at(-1), p) < SAME) { if (i === points.length - 1 && out.length > 1) out[out.length - 1] = p; else if (i === points.length - 1) out.push(p); return; }
+    out.push(p);
+  });
+  for (let i = out.length - 2; i > 0; i--) {
+    const a = out[i - 1], b = out[i], c = out[i + 1];
+    // distância de b à reta a–c, e b entre os dois
+    if (Math.abs(cross(sub(c, a), sub(b, a))) <= 1e-3 * dist(a, c) && dot(sub(b, a), sub(c, b)) >= 0) out.splice(i, 1);
+  }
+  return out;
+}

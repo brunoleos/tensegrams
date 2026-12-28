@@ -15,7 +15,7 @@ Fonte: herdada, aceita em bloco pelo autor em 2026-12-24; nada escondido, propos
 #### Scenario: Chaves oferecidas
 - **WHEN** o painel lista as chaves de um bloco
 - **THEN** só aparecem as que o app lê, e nenhuma falta
-- Teste: sem teste
+- Teste: `tests/dsl/config-schema.test.js`
 
 ### Requirement: Configuração inválida
 Uma configuração que não é um mapa SHALL gerar erro. Uma chave desconhecida ou um valor inválido SHALL gerar aviso, sem impedir o uso das outras chaves.
@@ -30,7 +30,7 @@ Fonte: herdada, aceita em bloco pelo autor em 2026-12-24; o aviso, autor, 2026-1
 #### Scenario: Chave que não existe
 - **WHEN** a configuração traz `router.cornerRadius`
 - **THEN** a barra avisa, e o resto da configuração vale
-- Teste: sem teste
+- Teste: `tests/dsl/config.test.js`
 
 ## ADDED Requirements
 
@@ -42,12 +42,12 @@ Fonte: autor, 2026-12-27 (as configs explícitas); «voltar ao padrão» no luga
 #### Scenario: Primeira vez
 - **WHEN** o usuário abre a aba Config sem ter mudado nada
 - **THEN** todas as chaves aparecem com o valor padrão
-- Teste: sem teste
+- Teste: `e2e/10-structured-config.spec.js`
 
 #### Scenario: Voltar ao padrão
 - **WHEN** o usuário toca em × numa chave mudada
 - **THEN** ela volta ao valor padrão e continua na configuração
-- Teste: sem teste
+- Teste: `e2e/10-structured-config.spec.js`
 
 ### Requirement: Configuração sempre completa
 A configuração SHALL nascer com todas as chaves e seus padrões, escritos no mesmo texto que o motor e o painel leem. Uma chave que falta vale o padrão e volta ao texto quando o app abre, importa ou o usuário sai do editor, sem mexer no resto nem nos comentários.
@@ -57,17 +57,17 @@ Fonte: autor, 2026-12-27; fonte única e volta da chave, proposta do agente a co
 #### Scenario: Primeira visita
 - **WHEN** alguém abre o app pela primeira vez e vai ao YAML da Config
 - **THEN** o texto traz todas as chaves com seus valores
-- Teste: sem teste
+- Teste: `e2e/10-structured-config.spec.js`, `tests/store.test.js`
 
 #### Scenario: Configuração parcial importada
 - **WHEN** o usuário importa um arquivo só com `router: { mode: curved }`
 - **THEN** o modo é o do arquivo, e as outras chaves aparecem com o padrão
-- Teste: sem teste
+- Teste: `tests/app/dsl-io.test.js`, `e2e/20-import-export.spec.js`
 
 #### Scenario: Enquanto se digita
 - **WHEN** o usuário apaga uma chave no YAML e continua digitando
 - **THEN** o texto não muda sob o cursor
-- Teste: sem teste
+- Teste: `e2e/10-structured-config.spec.js`
 
 ### Requirement: Padrão na configuração, exceção na descrição
 Um atributo de desenho que a descrição pode sobrescrever SHALL ter o padrão escrito na configuração. A exceção de um nó ou de uma aresta fica na descrição, e vale o mais específico.
@@ -77,12 +77,12 @@ Fonte: autor, 2026-12-26.
 #### Scenario: Seletor da tela
 - **WHEN** o usuário troca o modo de roteamento no seletor
 - **THEN** `router.mode` muda na configuração
-- Teste: sem teste
+- Teste: `e2e/08-persistence.spec.js`
 
 #### Scenario: Exceção sobrevive ao padrão
 - **WHEN** uma aresta declara `mode: curved` e o usuário troca `router.mode`
 - **THEN** só as outras arestas mudam
-- Teste: sem teste
+- Teste: `tests/routing/modes.test.js`
 
 ## REMOVED Requirements
 
