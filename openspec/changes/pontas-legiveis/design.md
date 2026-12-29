@@ -83,7 +83,7 @@ Os `snap` de cada forma ficam na definição da forma, e não na config, que diz
 
 ### O que a implementação acrescentou
 
-Cinco regras não estavam no desenho aprovado. Vieram das imagens das doze cenas e estão nas specs como «a confirmar»:
+Cinco regras não estavam no desenho aprovado. Vieram das imagens das doze cenas. São **provisórias**, por decisão do autor (2026-12-29): «Mantenha as regras como provisórias. Nao quero endurecer o framework com regras ad hoc. A solução deve ser a mais genérica, simples e elegante possível.» Ficam até um princípio geral as substituir, e o change não é arquivado com elas:
 
 - **Uma dobra conta como uma linha de texto.** «A mais curta» ao pé da letra trocava um Z por três dobras para poupar poucas unidades. Com o peso, os cruzamentos caíram de 8 para 5 em A2 e de 3 para 1 em E1, na mesma posição de nós.
 - **O contato se mede sempre pela rota `manhattan`.** Medido pela rota de cada modo, trocar o modo mudava o ponto de contato, contra a separação pedida pelo autor.

@@ -85,3 +85,4 @@ Vem depois de `legivel-primeiro`, que muda o espaço entre os nós. Tira do `con
 - 2026-12-26, autor: «Desfaça a regra incorreta que diz **«quina não recebe ponta»**». Vale para a tarefa 1.1, feita em `e1b3523`.
 - 2026-12-27, autor: «piecewise é o straight com raio, pode escrever o change».
 - 2026-12-28, autor: «sim, pode implementar o pontas-legiveis com os cinco pontos». Os cinco pontos: desvio do `straight` em qualquer ângulo já neste change; laço com as mesmas regras de ponta; dos parâmetros escondidos, só `textGap` na config; padrões de polígono e círculo, com o 0 grau no topo; `stub: 2 * arrow` e `spacing: 1.5 * arrow`. Com isso, os itens «a confirmar» deste change ficam aceitos.
+- 2026-12-29, autor, sobre as cinco regras que a implementação acrescentou: «Mantenha as regras como provisórias. Nao quero endurecer o framework com regras ad hoc. A solução deve ser a mais genérica, simples e elegante possível.» Sobre o push: «Pode».

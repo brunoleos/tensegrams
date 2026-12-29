@@ -4,8 +4,8 @@ Lista única, em ordem de prioridade. Pergunta respondida vira decisão num chan
 
 ## Espera o autor
 
-1. **Julgar as doze cenas na versão nova**, com `pontas-legiveis` pronto. As imagens estão no [placar](../bench/prova/placar.md); E3 e F5 esperam nova leitura.
-2. **Confirmar o que a implementação de `pontas-legiveis` acrescentou**: uma dobra conta como uma linha de texto na escolha da rota; o texto pende para o destino; quase alinhados ficam alinhados; sair de costas para o destino custa mais; o contato se mede sempre pela rota `manhattan`. Os motivos estão no design do change. Recomendação: sim.
+1. **Julgar as doze cenas, uma a uma.** Em 2026-12-29 o autor viu `bcdfcbe`: «Está ficando muito bom, mas ainda temos um caminho a respeito da legibilidade, roteamento de arestas e posicionamento dos nós». Nenhuma cena foi aprovada ainda. As imagens estão no [placar](../bench/prova/placar.md).
+2. **Trocar as cinco regras provisórias por um princípio geral.** Uma dobra vale uma linha de texto; o texto pende para o destino; quase alinhados ficam alinhados; sair de costas custa mais; o contato se mede pela rota `manhattan`. O autor, em 2026-12-29: «Nao quero endurecer o framework com regras ad hoc. A solução deve ser a mais genérica, simples e elegante possível». Em explore.
 3. **Seta escondida atrás de um nó barra o diagrama?** A prova já barra. Recomendação: manter.
 4. **Desenho dos nós compostos**, para a classe UML. O autor disse que vai propor. Pergunta que ele precisa responder: o compartimento é um nó, que recebe aresta, ou só texto dividido? Recomendação: só texto na primeira versão.
 5. **Fechar a pergunta do público do pacote de depuração?** Recomendação: fechar. A parte de produto está congelada.
@@ -15,7 +15,7 @@ Lista única, em ordem de prioridade. Pergunta respondida vira decisão num chan
 ## Próximos changes, em ordem
 
 1. `legivel-primeiro`: aprovado em 2026-12-24, em andamento.
-2. `pontas-legiveis`: implementado em 2026-12-28; falta o push e o veredito do autor. Inclui os modos de roteamento e a config completa.
+2. `pontas-legiveis`: implementado em 2026-12-28, com cinco regras provisórias; não se arquiva antes de elas saírem ou serem aceitas. Inclui os modos de roteamento e a config completa.
 3. `concurso-de-roteamento`: protótipos fora do produto, julgados pelo autor em imagens lado a lado.
    - Ideias escolhidas pelo autor: Manhattan com pistas; reto com ângulo mínimo de cruzamento (as dobras livres foram para `pontas-legiveis`); curvo com pistas; containers com porta e filhos virados para fora.
    - Também decide se a linha segue passiva, com a folga garantindo o caminho, ou se empurra os nós. O autor pediu pesquisa entre as duas.

@@ -129,7 +129,7 @@ Fonte: autor, 2026-12-07; pontos de contato, proposta do agente a confirmar.
 ### Requirement: Texto junto do destino
 Entre dois nós, o texto SHALL pender para o que tem menos arestas daquele lado. Assim as saídas de uma decisão se abrem, cada texto na linha do seu destino, e não todos debaixo dela.
 
-Fonte: autor, 2026-12-24 («arestas da decisão deveriam sair uma de cada lado»); para que lado o texto pende, proposta do agente a confirmar.
+Fonte: autor, 2026-12-24 («arestas da decisão deveriam sair uma de cada lado»); para que lado o texto pende, regra provisória (autor, 2026-12-29).
 
 #### Scenario: Sim e não sob uma decisão
 - **WHEN** uma decisão tem duas saídas com texto, para nós à esquerda e à direita

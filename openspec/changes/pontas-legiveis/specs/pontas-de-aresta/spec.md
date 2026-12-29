@@ -117,7 +117,7 @@ Fonte: autor, 2026-12-26; origem no topo, sentido e esticamento, proposta do age
 ### Requirement: Escolha do ponto e fila
 A aresta SHALL usar o par de pontos que dá a rota `manhattan` mais curta, em que cada dobra conta como uma linha de texto, seja qual for o modo dela. No meio de um lado, as pontas formam fila centrada nele, na ordem dos seus destinos. Num vértice não há fila: a ponta procura outro vértice livre, e só divide quando acabam.
 
-Fonte: autor, 2026-12-26 (uma saída por vértice; fila); ordem dos destinos, proposta do agente aceita; peso da dobra e medida única, proposta do agente a confirmar.
+Fonte: autor, 2026-12-26 (uma saída por vértice; fila); ordem dos destinos, proposta do agente aceita; peso da dobra e medida única, regras provisórias (autor, 2026-12-29).
 
 #### Scenario: Sim e não
 - **WHEN** um losango tem uma entrada por cima e duas saídas, para nós abaixo dele à esquerda e à direita
@@ -137,7 +137,7 @@ Fonte: autor, 2026-12-26 (uma saída por vértice; fila); ordem dos destinos, pr
 ### Requirement: Sem degraus à toa
 Quando os dois pontos se encaram com um desalinho de até meia seta de cada lado, as pontas SHALL sair do meio para a linha ficar inteira. Num vértice, a ponta não sai do lugar.
 
-Fonte: proposta do agente, a confirmar.
+Fonte: proposta do agente, provisória (autor, 2026-12-29).
 
 #### Scenario: Nós quase alinhados
 - **WHEN** dois retângulos, um acima do outro, têm os centros a menos de uma seta de distância na horizontal
