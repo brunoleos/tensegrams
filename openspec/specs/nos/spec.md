@@ -42,9 +42,9 @@ Fonte: herdada, aceita em bloco pelo autor em 2026-12-24.
 - Teste: `tests/dsl/measures-ir.test.js`
 
 ### Requirement: O nó ocupa a caixa mais a folga
-Para não sobrepor e para o desvio de arestas, o nó SHALL ocupar a caixa envolvente da forma mais a folga `collision.nodePad`.
+Para não sobrepor e para o desvio de arestas, o nó SHALL ocupar a caixa envolvente da forma mais a folga `collision.nodePad`, de 1,5 linha por padrão.
 
-Fonte: especificação aprovada em 2026-12-07.
+Fonte: especificação aprovada em 2026-12-07; valor padrão, proposta do agente aceita.
 
 #### Scenario: Folga entre nós em repouso
 - **WHEN** dois nós que não podem se sobrepor assentam lado a lado

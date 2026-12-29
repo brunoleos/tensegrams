@@ -5,7 +5,7 @@
 ### Requirement: Só o que o motor lê
 O painel SHALL mostrar só as chaves que o app usa, com o mínimo e o máximo de cada número. O app MUST NOT ler da configuração uma chave que o painel não mostra.
 
-Fonte: herdada, aceita em bloco pelo autor em 2026-12-24; nada escondido, proposta do agente a confirmar.
+Fonte: herdada, aceita em bloco pelo autor em 2026-12-24; nada escondido, proposta do agente aceita em 2026-12-28.
 
 #### Scenario: Limites
 - **WHEN** o usuário edita um número no painel
@@ -37,7 +37,7 @@ Fonte: herdada, aceita em bloco pelo autor em 2026-12-24; o aviso, autor, 2026-1
 ### Requirement: Toda chave à vista no painel
 O painel SHALL mostrar todas as chaves, com o valor em uso, e permitir devolver cada uma ao padrão.
 
-Fonte: autor, 2026-12-27 (as configs explícitas); «voltar ao padrão» no lugar de remover, proposta do agente a confirmar.
+Fonte: autor, 2026-12-27 (as configs explícitas); «voltar ao padrão» no lugar de remover, proposta do agente aceita em 2026-12-28.
 
 #### Scenario: Primeira vez
 - **WHEN** o usuário abre a aba Config sem ter mudado nada
@@ -52,7 +52,7 @@ Fonte: autor, 2026-12-27 (as configs explícitas); «voltar ao padrão» no luga
 ### Requirement: Configuração sempre completa
 A configuração SHALL nascer com todas as chaves e seus padrões, escritos no mesmo texto que o motor e o painel leem. Uma chave que falta vale o padrão e volta ao texto quando o app abre, importa ou o usuário sai do editor, sem mexer no resto nem nos comentários.
 
-Fonte: autor, 2026-12-27; fonte única e volta da chave, proposta do agente a confirmar.
+Fonte: autor, 2026-12-27; fonte única e volta da chave, proposta do agente aceita em 2026-12-28.
 
 #### Scenario: Primeira visita
 - **WHEN** alguém abre o app pela primeira vez e vai ao YAML da Config
@@ -90,4 +90,4 @@ Fonte: autor, 2026-12-26.
 **Reason**: com a configuração sempre completa, não há chave a acrescentar nem a remover (autor, 2026-12-27). Substituído por «Toda chave à vista no painel».
 **Migration**: corte seco. O × devolve a chave ao padrão.
 
-Fonte: proposta do agente, a confirmar.
+Fonte: proposta do agente aceita em 2026-12-28.

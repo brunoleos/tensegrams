@@ -11,22 +11,16 @@ Lista única, em ordem de prioridade. Pergunta respondida vira decisão num chan
 5. **Fechar a pergunta do público do pacote de depuração?** Recomendação: fechar. A parte de produto está congelada.
 6. **Pôr na config os outros padrões que só existem no código?** São `thickness`, `shape`, `onHidden` e, nas regiões, `k` e `reach`. A regra «padrão na config, exceção na descrição» (autor, 2026-12-26) pede isso; a spec `descricao` proíbe pôr na config o que muda o significado da descrição. Recomendação: entram `thickness` e `onHidden`, que só mudam o desenho; `k` e `reach` ficam fixos.
 7. **O que é erro e o que é aviso?** Recomendação: erro quando um trecho ficou fora do desenho; aviso quando ele vale com outro valor.
-8. **Uma linha pode passar sobre o título de um container?** Nenhuma spec diz. Hoje acontece seis vezes nas doze cenas. Recomendação: não pode; o título ocupa espaço como um texto.
+8. **Uma linha pode passar sobre o título de um container?** Nenhuma spec diz. Hoje acontece seis vezes nas doze cenas. O autor concorda que não ficou bom (2026-12-29). Recomendação: não pode; o título ocupa espaço como um texto.
 
 ## Próximos changes, em ordem
 
-1. `legivel-primeiro`: aprovado em 2026-12-24, em andamento.
-2. `pontas-legiveis`: implementado em 2026-12-28. As cinco regras provisórias saíram ou viraram consequência do cabo, em `aresta-e-um-cabo`; pode ser arquivado antes dele. Inclui os modos de roteamento e a config completa.
-3. `aresta-e-um-cabo`: aprovado e implementado em 2026-12-29. Tira do concurso abaixo as pistas do Manhattan, a linha passiva ou ativa e a sobreposição.
-4. `concurso-de-roteamento`: protótipos fora do produto, julgados pelo autor em imagens lado a lado.
-   - Ideias escolhidas pelo autor: Manhattan com pistas; reto com ângulo mínimo de cruzamento (as dobras livres foram para `pontas-legiveis`); curvo com pistas; containers com porta e filhos virados para fora.
-   - Também decide se a linha segue passiva, com a folga garantindo o caminho, ou se empurra os nós. O autor pediu pesquisa entre as duas.
-   - Do veredito de E3: «setas e arestas se cruzando».
-   - Pedido do autor, 2026-12-26: com duas ligações entre os mesmos nós, o usuário escolhe se as pontas caem no mesmo ponto ou se separam (`spacing`, em `pontas-legiveis`), e se as arestas podem se sobrepor.
-   - Ponto de partida, em 2026-12-28: nas doze cenas nenhuma aresta passa sobre nó. O que resta é aresta sobre aresta: trechos em comum em A2, A4 e F2, onde várias disputam o mesmo corredor.
-5. `arranjo-preservado`: recarregar devolve o arranjo; um botão refaz do zero; a fixação sobrevive a esconder, recolher e entrar num container; entrar e sair não desloca a cena de fora. Aceito pelo autor em 2026-12-24.
-6. `consertos-do-app`: os defeitos abaixo.
-7. `corta-ancora-no-container`: sai a âncora no próprio container, que usa o centro da cena do nível (P7). Aceito pelo autor em 2026-12-24.
+1. `concurso-de-roteamento`: protótipos fora do produto, julgados pelo autor em imagens lado a lado. As pistas do Manhattan, a linha passiva ou ativa e a sobreposição de arestas foram resolvidas em `aresta-e-um-cabo`, em 2026-12-29.
+   - Ideias escolhidas pelo autor que restam: reto com ângulo mínimo de cruzamento; curvo com pistas; containers com porta e filhos virados para fora.
+   - Do que não ficou bom, com o autor de acordo em 2026-12-29: cruzamentos em A4; linhas sobrepostas em `straight`; o cabo não atravessa a borda de um container.
+2. `arranjo-preservado`: recarregar devolve o arranjo; um botão refaz do zero; a fixação sobrevive a esconder, recolher e entrar num container; entrar e sair não desloca a cena de fora. Aceito pelo autor em 2026-12-24.
+3. `consertos-do-app`: os defeitos abaixo.
+4. `corta-ancora-no-container`: sai a âncora no próprio container, que usa o centro da cena do nível (P7). Aceito pelo autor em 2026-12-24.
 
 ## Onde o app descumpre a spec
 

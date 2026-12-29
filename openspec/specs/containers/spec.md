@@ -32,13 +32,13 @@ Fonte: herdada, aceita em bloco pelo autor em 2026-12-24.
 - Teste: `e2e/11-unified-model.spec.js`, `tests/dsl/unified-model.test.js`
 
 ### Requirement: Tamanho do container
-No diagrama de cima, o container SHALL ter o `size` declarado ou um tamanho automático que cresce com o número de filhos diretos. A posição dos filhos MUST NOT mudar esse tamanho.
+O container automático SHALL ter o tamanho que o conteúdo pede em escala natural, com cabeçalho e folga. Com `size` declarado, ele mantém esse tamanho, e o conteúdo se ajusta.
 
-Fonte: autor, 2026-12-12.
+Fonte: autor, 2026-12-24.
 
 #### Scenario: Mais filhos diretos
 - **WHEN** um container automático ganha um filho direto
-- **THEN** ele cresce; netos não contam
+- **THEN** ele cresce até o conteúdo caber em tamanho natural
 - Teste: `tests/layout/nested.test.js`
 
 #### Scenario: Tamanho declarado
@@ -47,12 +47,12 @@ Fonte: autor, 2026-12-12.
 - Teste: `tests/layout/nested.test.js`
 
 ### Requirement: Conteúdo enquadrado no interior
-O conteúdo SHALL ficar dentro do interior do container (contorno menos cabeçalho e folga), centrado e reduzido por um fator de no máximo 1. As escalas compõem de um nível para o outro.
+O conteúdo SHALL ficar dentro do interior do container (contorno menos cabeçalho e folga), centrado. Só num container com `size` declarado ele é reduzido, por um fator de no máximo 1, e as escalas compõem de um nível para o outro.
 
-Fonte: autor, 2026-12-12.
+Fonte: autor, 2026-12-12 e 2026-12-24.
 
 #### Scenario: Conteúdo maior que o interior
-- **WHEN** os filhos não cabem no tamanho natural
+- **WHEN** os filhos não cabem no `size` declarado
 - **THEN** o conteúdo é reduzido até caber
 - Teste: `tests/layout/nested.test.js`, `e2e/25-nested-scale.spec.js`
 
@@ -62,18 +62,18 @@ Fonte: autor, 2026-12-12.
 - Teste: `tests/layout/nested.test.js`
 
 #### Scenario: Dois níveis
-- **WHEN** há um container dentro de outro
+- **WHEN** há um container com `size` dentro de outro
 - **THEN** o tamanho desenhado do neto é o local vezes o produto das duas escalas
 - Teste: `tests/layout/nested.test.js`
 
 ### Requirement: O que acontece dentro não move fora
-Editar ou arrastar dentro de um container MUST NOT deslocar nada fora dele, com duas exceções: o container automático muda de tamanho com o número de filhos diretos, e a saída de um nó deixa a cena se reorganizar.
+Editar ou arrastar dentro de um container SHALL mover o que está fora só quando o tamanho da caixa muda. Durante o arrasto a caixa não muda; ela se ajusta ao soltar.
 
-Fonte: autor, 2026-12-12.
+Fonte: autor, 2026-12-24 (revê a regra de 2026-12-12).
 
 #### Scenario: Arrastar um filho
 - **WHEN** o usuário arrasta um nó dentro de um container
-- **THEN** nem o container nem os nós de fora se movem
+- **THEN** nem o container nem os nós de fora se movem até ele soltar
 - Teste: `tests/layout/nested.test.js`, `e2e/25-nested-scale.spec.js`
 
 #### Scenario: Acrescentar um filho
@@ -92,9 +92,9 @@ Fonte: especificação aprovada em 2026-12-07; autor, 2026-12-12.
 - Teste: `tests/layout/nested.test.js`, `tests/dsl/regions-ir.test.js`
 
 ### Requirement: Recolher e expandir
-O usuário SHALL poder recolher um container: os membros somem, as arestas deles passam a terminar no container, seja qual for `onHidden`, e o tamanho dele não muda. Expandir desfaz.
+O usuário SHALL poder recolher um container: ele vira um nó do tamanho que o título pede, os membros somem, as arestas deles passam a terminar nele, seja qual for `onHidden`, e os vizinhos ocupam o espaço. Expandir desfaz.
 
-Fonte: especificação aprovada em 2026-12-07; tamanho, herdada, aceita em bloco pelo autor em 2026-12-24.
+Fonte: autor, 2026-12-24.
 
 #### Scenario: Tocar no cabeçalho
 - **WHEN** o usuário toca na barra superior do container
@@ -110,6 +110,11 @@ Fonte: especificação aprovada em 2026-12-07; tamanho, herdada, aceita em bloco
 - **WHEN** o usuário recarrega com um container recolhido
 - **THEN** ele volta expandido
 - Teste: `e2e/12-container-collapse.spec.js`
+
+#### Scenario: Espaço liberado
+- **WHEN** um container grande é recolhido
+- **THEN** a caixa encolhe para um nó, e os vizinhos se aproximam
+- Teste: `tests/layout/nested.test.js`
 
 ### Requirement: Entrar num container
 O usuário SHALL poder entrar num container e ver só o que há nele, e voltar pelo caminho ou com Esc.

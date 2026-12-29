@@ -7,9 +7,9 @@ Dizer qual regra vence quando duas não podem valer juntas, e avisar quando uma 
 ## Requirements
 
 ### Requirement: Ordem de precedência
-Quando duas regras não podem valer juntas, SHALL vencer a primeira desta lista: nó fixado ou arrastado; ordem; região rígida; não sobreposição; aresta desvia de nó; ponta da aresta; forças de região e gerais; qualidade. O membro fica no container por construção.
+Quando duas regras não podem valer juntas, SHALL vencer a primeira desta lista: nó fixado ou arrastado; não sobreposição de nós e textos; texto entre os seus dois nós; ordem; região rígida; aresta desvia de nó; ponta da aresta; forças de região e gerais; compacidade; mexer pouco ao editar. O membro fica no container por construção.
 
-Fonte: especificação aprovada em 2026-12-07; ordem antes de região rígida, autor, 2026-12-24.
+Fonte: autor, 2026-12-24.
 
 #### Scenario: Dois nós fixados no mesmo lugar
 - **WHEN** o usuário fixa dois nós no mesmo ponto
@@ -25,6 +25,16 @@ Fonte: especificação aprovada em 2026-12-07; ordem antes de região rígida, a
 - **WHEN** a ordem declarada contradiz uma região rígida
 - **THEN** vale a ordem, e a barra avisa
 - Teste: `tests/layout/spec-rules.test.js`
+
+#### Scenario: Regiões rígidas no mesmo lugar
+- **WHEN** a descrição prende dois nós ao mesmo ponto por regiões rígidas
+- **THEN** eles ficam lado a lado, o mais perto que cabem, e a barra avisa
+- Teste: `tests/layout/conflicts.test.js`
+
+#### Scenario: Texto entre dois nós presos perto
+- **WHEN** a descrição prende dois nós ligados a uma distância menor que o texto da aresta
+- **THEN** os nós se afastam até o texto caber, e a barra diz qual regra cedeu
+- Teste: `tests/layout/conflicts.test.js`
 
 ### Requirement: A última região rígida vence
 Se duas regiões rígidas de um nó não têm ponto em comum, SHALL valer a última do bloco `regions:`, com aviso; a escrita dentro do nó conta como posterior a todas. A ordem da lista em `region:` não influi.

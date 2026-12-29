@@ -5,7 +5,7 @@
 ### Requirement: A ponta toca o contorno da forma
 Cada ponta SHALL tocar o contorno desenhado do nó, não a caixa, contando os cantos arredondados do retângulo. Ela pode pousar numa quina, e ali a perpendicular é o eixo da quina: no losango, a aresta chega ao vértice na horizontal ou na vertical.
 
-Fonte: autor, 2026-12-15; a quina, autor, 2026-12-26; o eixo da quina, proposta do agente a confirmar.
+Fonte: autor, 2026-12-15; a quina, autor, 2026-12-26; o eixo da quina, proposta do agente aceita em 2026-12-28.
 
 #### Scenario: Nó com forma
 - **WHEN** a aresta chega a um círculo, losango, polígono ou estrela
@@ -50,7 +50,7 @@ Fonte: autor, 2026-12-15; igual em todos os modos, autor, 2026-12-27.
 ### Requirement: Sem lugar livre, a sobreposição é aceita
 Quando a fila não cabe no lado, as pontas SHALL se apertar por igual dentro dele, e a sobreposição é aceita, sem aviso.
 
-Fonte: proposta do agente, aceita pelo autor em 2026-12-15; o aperto por igual, proposta do agente a confirmar.
+Fonte: proposta do agente, aceita pelo autor em 2026-12-15; o aperto por igual, proposta do agente aceita em 2026-12-28.
 
 #### Scenario: Contorno lotado
 - **WHEN** há mais pontas do que cabem num lado com o `spacing` pedido
@@ -62,7 +62,7 @@ Fonte: proposta do agente, aceita pelo autor em 2026-12-15; o aperto por igual, 
 ### Requirement: Pontos de contato
 Toda forma SHALL ter pontos de contato: `midpoint`, o meio de cada lado; `outerVertex`, cada vértice saliente; `innerVertex`, cada vértice reentrante. `snap` diz quais a ponta usa: `shape`, o padrão da forma; um tipo ou uma lista de tipos; pontos por ângulo; ou `any`, qualquer lugar do contorno.
 
-Fonte: autor, 2026-12-26; os nomes `snap`, `shape` e `any`, proposta do agente a confirmar.
+Fonte: autor, 2026-12-26; os nomes `snap`, `shape` e `any`, proposta do agente aceita em 2026-12-28.
 
 #### Scenario: Lista de tipos
 - **WHEN** um hexágono usa `snap: [midpoint, outerVertex]`
@@ -82,7 +82,7 @@ Fonte: autor, 2026-12-26; os nomes `snap`, `shape` e `any`, proposta do agente a
 ### Requirement: Contato padrão de cada forma
 O padrão SHALL ser `midpoint` no retângulo e no container, `outerVertex` no losango e na estrela, os dois no polígono e quatro pontos em cruz no círculo. O tipo que a forma não tem é ignorado; se não sobra nenhum, vale o padrão dela.
 
-Fonte: autor, 2026-12-26 (cada forma tem o seu; estrela, retângulo e losango); polígono, círculo e tipo ausente, proposta do agente a confirmar.
+Fonte: autor, 2026-12-26 (cada forma tem o seu; estrela, retângulo e losango); polígono, círculo e tipo ausente, proposta do agente aceita em 2026-12-28.
 
 #### Scenario: Config comum a todas
 - **WHEN** a config usa `snap: outerVertex` e há um círculo
@@ -97,7 +97,7 @@ Fonte: autor, 2026-12-26 (cada forma tem o seu; estrela, retângulo e losango); 
 ### Requirement: Pontos por ângulo
 `snap` SHALL aceitar `{ count, from }`, com `count` pontos igualmente espaçados a partir do ângulo `from` (0, se faltar), e `{ angles: [...] }`, com cada ângulo de 0 a 359. O 0 é o topo, o sentido é horário, e o ângulo estica junto com a forma.
 
-Fonte: autor, 2026-12-26; origem no topo, sentido e esticamento, proposta do agente a confirmar.
+Fonte: autor, 2026-12-26; origem no topo, sentido e esticamento, proposta do agente aceita em 2026-12-28.
 
 #### Scenario: Igualmente espaçados
 - **WHEN** um círculo usa `snap: { count: 3 }`
@@ -117,7 +117,7 @@ Fonte: autor, 2026-12-26; origem no topo, sentido e esticamento, proposta do age
 ### Requirement: Escolha do ponto e fila
 A aresta SHALL usar o par de pontos que dá a rota `manhattan` mais curta, em que cada dobra conta como uma linha de texto, seja qual for o modo dela. No meio de um lado, as pontas formam fila centrada nele, na ordem dos seus destinos. Num vértice não há fila: a ponta procura outro vértice livre, e só divide quando acabam.
 
-Fonte: autor, 2026-12-26 (uma saída por vértice; fila); ordem dos destinos, proposta do agente aceita; peso da dobra e medida única, regras provisórias (autor, 2026-12-29).
+Fonte: autor, 2026-12-26 (uma saída por vértice; fila); ordem dos destinos, proposta do agente aceita; peso da dobra e medida única, proposta do agente, substituída no change aresta-e-um-cabo.
 
 #### Scenario: Sim e não
 - **WHEN** um losango tem uma entrada por cima e duas saídas, para nós abaixo dele à esquerda e à direita
@@ -137,7 +137,7 @@ Fonte: autor, 2026-12-26 (uma saída por vértice; fila); ordem dos destinos, pr
 ### Requirement: Sem degraus à toa
 Quando os dois pontos se encaram com um desalinho de até meia seta de cada lado, as pontas SHALL sair do meio para a linha ficar inteira. Num vértice, a ponta não sai do lugar.
 
-Fonte: proposta do agente, provisória (autor, 2026-12-29).
+Fonte: proposta do agente, substituída no change aresta-e-um-cabo.
 
 #### Scenario: Nós quase alinhados
 - **WHEN** dois retângulos, um acima do outro, têm os centros a menos de uma seta de distância na horizontal
@@ -147,7 +147,7 @@ Fonte: proposta do agente, provisória (autor, 2026-12-29).
 ### Requirement: Toco
 Toda aresta SHALL sair e chegar por um trecho reto de comprimento `stub`, `2 * arrow` por padrão, em que cabem a seta e um pouco de linha. `arrow` é o tamanho da seta daquela aresta. Se os dois tocos não cabem entre os nós, encolhem juntos. O arredondamento MUST NOT alcançar a seta.
 
-Fonte: autor, 2026-12-24; chave, medida `arrow` e valor padrão, proposta do agente a confirmar.
+Fonte: autor, 2026-12-24; chave, medida `arrow` e valor padrão, proposta do agente aceita em 2026-12-28.
 
 #### Scenario: Dobra perto do nó
 - **WHEN** a aresta dobra antes de chegar ao nó
@@ -167,7 +167,7 @@ Fonte: autor, 2026-12-24; chave, medida `arrow` e valor padrão, proposta do age
 ### Requirement: Espaçamento entre pontas
 Pontas no mesmo lado SHALL ficar a `spacing` uma da outra, `1.5 * arrow` por padrão; se os valores diferem, vale a média. Com `spacing: 0`, caem no mesmo ponto. Uma ponta que cairia sob um nó vizinho usa outro lugar, e nenhum nó se move por causa de uma ponta.
 
-Fonte: autor, 2026-12-15 e 2026-12-26 (o usuário escolhe se as pontas se separam); chave, padrão e média, proposta do agente a confirmar.
+Fonte: autor, 2026-12-15 e 2026-12-26 (o usuário escolhe se as pontas se separam); chave, padrão e média, proposta do agente aceita em 2026-12-28.
 
 #### Scenario: Arestas paralelas
 - **WHEN** duas arestas ligam o mesmo par de retângulos
@@ -187,7 +187,7 @@ Fonte: autor, 2026-12-15 e 2026-12-26 (o usuário escolhe se as pontas se separa
 ### Requirement: Onde se configura a ponta
 O padrão SHALL vir do bloco `endpoints` da config, com `start:` e `end:` para o que difere entre as duas pontas. O nó sobrescreve com um bloco igual, para as pontas que o tocam, e a aresta, em `start:` e `end:`. Vale o mais específico. O bloco MUST NOT depender do modo de roteamento.
 
-Fonte: autor, 2026-12-26 e 2026-12-27; o bloco igual nos dois lugares, proposta do agente a confirmar.
+Fonte: autor, 2026-12-26 e 2026-12-27; o bloco igual nos dois lugares, proposta do agente aceita em 2026-12-28.
 
 #### Scenario: Exceção num nó
 - **WHEN** a config usa `angle: 0` e um nó declara `endpoints: { angle: 90 }`
@@ -216,7 +216,7 @@ Fonte: autor, 2026-12-27.
 **Reason**: o colisor movia a ponta depois da rota pronta e criava ganchos. O espaço entre pontas passa a ser decidido antes, pela fila.
 **Migration**: corte seco. `collide: false` equivale a `spacing: 0`; `size`, a um `spacing` maior.
 
-Fonte: proposta do agente, a confirmar.
+Fonte: proposta do agente aceita em 2026-12-28.
 
 ### Requirement: Configuração da ponta em três níveis
 **Reason**: os níveis por estilo prendiam a ponta ao modo. Substituído por «Onde se configura a ponta».

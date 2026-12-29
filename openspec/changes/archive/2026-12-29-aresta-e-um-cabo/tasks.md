@@ -31,8 +31,8 @@
 - [x] 5.1 Conferir as mesmas cenas em `straight` e `curved`
 - [x] 5.2 Rodar a prova, atualizar o placar e levar as doze cenas ao autor
 - [x] 5.3 Atualizar README e `openspec/PENDENCIAS.md`
-- [ ] 5.4 Arquivar `legivel-primeiro` e `pontas-legiveis` antes deste
+- [x] 5.4 Arquivar `legivel-primeiro` e `pontas-legiveis` antes deste
 
 ## 6. Push
 
-- [ ] 6.1 Suíte unit verde e diff revisado; depois do push, o CI publica se o E2E passar
+- [x] 6.1 Suíte unit verde e diff revisado; depois do push, o CI publica se o E2E passar

@@ -53,7 +53,7 @@ Na versão implementada, sem navegador, em `manhattan`. Primeiro desenho; antes 
 | Cruzamentos, com os escondidos sob outra linha | 137 → 124 | – |
 | Textos ruins | 3 → 1 | 0 → 0 |
 
-Em `straight` e `curved`, que também mudam porque os nós mudam, a nota sobe nos dois grupos. O protótipo está nos [fluxogramas](esbocos/fluxogramas.png), [arquiteturas](esbocos/arquiteturas.png) e [estados](esbocos/estados.png); a versão implementada, no [placar](../../../bench/prova/placar.md).
+Em `straight` e `curved`, que também mudam porque os nós mudam, a nota sobe nos dois grupos. O protótipo está nos [fluxogramas](esbocos/fluxogramas.png), [arquiteturas](esbocos/arquiteturas.png) e [estados](esbocos/estados.png); a versão implementada, no [placar](../../../../bench/prova/placar.md).
 
 **O que piora ou não melhora:**
 - **A4**, a cena mais densa: cruzamentos de 43 para 80, ou de 59 para 80 contando os escondidos. Vêm do lugar dos nós; a separação das linhas não os cria. Ao lado de `flagd`, oito linhas dividem um corredor em que não cabem.

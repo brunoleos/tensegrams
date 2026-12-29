@@ -67,7 +67,7 @@ Fonte: autor, 2026-12-27.
 ### Requirement: Cantos arredondados
 `router.radius` SHALL arredondar os vértices em `straight` e `manhattan`, com `0.5 * line` por padrão; `0` deixa o canto vivo. O raio diminui onde o trecho é curto ou o arco encostaria num nó. Em `curved` não se aplica.
 
-Fonte: autor, 2026-12-05 e 2026-12-27; valor padrão e redução, proposta do agente a confirmar.
+Fonte: autor, 2026-12-05 e 2026-12-27; valor padrão e redução, proposta do agente aceita em 2026-12-28.
 
 #### Scenario: Raio declarado
 - **WHEN** a configuração define `router.radius`
@@ -107,7 +107,7 @@ Fonte: herdada, aceita em bloco pelo autor em 2026-12-24; o padrão na config, a
 ### Requirement: Laço
 Uma aresta de um nó para ele mesmo SHALL sair e voltar por dois pontos de contato vizinhos, por fora, sem cruzar o nó. O traçado segue o modo, e as pontas, as mesmas regras das outras.
 
-Fonte: autor, 2026-12-07; pontos de contato, proposta do agente a confirmar.
+Fonte: autor, 2026-12-07; pontos de contato, proposta do agente aceita em 2026-12-28.
 
 #### Scenario: Um laço
 - **WHEN** a descrição tem `[a, a]`
@@ -129,7 +129,7 @@ Fonte: autor, 2026-12-07; pontos de contato, proposta do agente a confirmar.
 ### Requirement: Texto junto do destino
 Entre dois nós, o texto SHALL pender para o que tem menos arestas daquele lado. Assim as saídas de uma decisão se abrem, cada texto na linha do seu destino, e não todos debaixo dela.
 
-Fonte: autor, 2026-12-24 («arestas da decisão deveriam sair uma de cada lado»); para que lado o texto pende, regra provisória (autor, 2026-12-29).
+Fonte: autor, 2026-12-24 («arestas da decisão deveriam sair uma de cada lado»); para que lado o texto pende, proposta do agente, substituída no change aresta-e-um-cabo.
 
 #### Scenario: Sim e não sob uma decisão
 - **WHEN** uma decisão tem duas saídas com texto, para nós à esquerda e à direita
@@ -139,7 +139,7 @@ Fonte: autor, 2026-12-24 («arestas da decisão deveriam sair uma de cada lado»
 ### Requirement: Modo de uma só aresta
 Uma aresta SHALL poder declarar `mode` e `radius`, que valem só para ela no lugar dos da config.
 
-Fonte: autor, 2026-12-26 (exceção na DSL do diagrama); as chaves, proposta do agente a confirmar.
+Fonte: autor, 2026-12-26 (exceção na DSL do diagrama); as chaves, proposta do agente aceita em 2026-12-28.
 
 #### Scenario: Uma curva entre retas
 - **WHEN** a config usa `mode: manhattan` e uma aresta declara `mode: curved`
