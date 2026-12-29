@@ -22,8 +22,8 @@
 import { simplify } from './polyline.js';
 import { LINE } from '../dsl/line.js';
 
-// Cada dobra conta como uma linha de texto a mais de caminho: sem isso, um Z limpo
-// perdia para três dobras que poupavam poucas unidades.
+// O custo do cabo (spec posicionamento): o comprimento, mais uma linha de texto por
+// dobra. Sem ela, um Z limpo perdia para três dobras que poupavam poucas unidades.
 export const TURN_PENALTY = LINE;
 const ROUNDS = 8;
 
@@ -119,9 +119,11 @@ const STEP = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 // A grade é o produto das bordas dos obstáculos com as pontas. O estado é (célula,
 // direção de chegada): sem a direção, a rota com menos dobras se perderia.
 function gridSearch(from, to, obstacles, all, turn) {
+  // As pontas entram com o meio entre a primeira partida e a primeira chegada: sem voltar
+  // sobre si, duas pontas de frente uma para a outra só se ligam virando entre elas.
   const sorted = (arr) => Float64Array.from(new Set(arr)).sort();
-  const xs = sorted([...from, ...to].map((q) => q.at.x).concat(obstacles.flatMap((o) => [o.x, o.x1])));
-  const ys = sorted([...from, ...to].map((q) => q.at.y).concat(obstacles.flatMap((o) => [o.y, o.y1])));
+  const lines = (k, k1) => sorted([...[...from, ...to].map((q) => q.at[k]), round((from[0].at[k] + to[0].at[k]) / 2), ...obstacles.flatMap((o) => [o[k], o[k1]])]);
+  const xs = lines('x', 'x1'), ys = lines('y', 'y1');
   const nx = xs.length, ny = ys.length;
   const index = (arr, v) => { let a = 0, b = arr.length; while (a < b) { const m = (a + b) >> 1; if (arr[m] < v) a = m + 1; else b = m; } return a; };
 
@@ -162,7 +164,8 @@ function gridSearch(from, to, obstacles, all, turn) {
     closed[u] = 1;
     const c = (u / 5) | 0, d0 = u % 5, x = c % nx, y = (c / nx) | 0;
     for (const q of goals.get(c) || []) {
-      // chegar de lado custa mais uma dobra
+      // a linha não volta sobre si; chegar de lado custa mais uma dobra
+      if (q.dir !== null && d0 === q.dir) continue;
       const cost = g[u] + q.cost + (q.dir !== null && d0 !== 4 && d0 !== (q.dir ^ 1) ? turn : 0);
       if (cost < (found.get(q)?.cost ?? Infinity)) found.set(q, { cost, state: u });
     }

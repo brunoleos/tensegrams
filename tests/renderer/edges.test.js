@@ -12,6 +12,8 @@ function makeG() {
   return g;
 }
 
+const TEXT = { x: 40, y: -7, width: 20, height: 14 };
+
 describe('renderEdges', () => {
   test('thickness declarado vira espessura inline; sem ele volta ao tema (P8)', () => {
     const g = makeG();
@@ -58,7 +60,7 @@ describe('renderEdges', () => {
     const irNoLabel = { edges: [{ id: 'e1', source: 'a', target: 'b', label: '', layers: [] }] };
     const irWithLabel = { edges: [{ id: 'e1', source: 'a', target: 'b', label: 'hello', layers: [] }] };
     const routed = new Map([
-      ['e1', { points: [{ x: 0, y: 0 }, { x: 100, y: 0 }], sourceAnchor: {}, targetAnchor: {} }],
+      ['e1', { points: [{ x: 0, y: 0 }, { x: 100, y: 0 }], text: TEXT, sourceAnchor: {}, targetAnchor: {} }],
     ]);
     renderEdges(g, irNoLabel, routed);
     assert.equal(g.children[0].querySelector('.edge-label').style.display, 'none');
@@ -84,33 +86,18 @@ describe('renderEdges', () => {
     assert.equal(occlusion.getAttribute('fill'), 'black');
   });
 
-  test('o texto fica no centro da caixa que o motor lhe deu, e o recorte a cobre com folga', () => {
+  test('o texto fica no centro da caixa que a rota lhe deu, e o recorte a cobre com folga', () => {
     const g = makeG();
     const ir = { edges: [{ id: 'e1', source: 'a', target: 'b', label: 'AB', layers: [] }] };
-    const routed = new Map([['e1', { points: [{ x: 0, y: 0 }, { x: 100, y: 0 }], sourceAnchor: {}, targetAnchor: {} }]]);
     const box = { x: 40, y: 200, width: 20, height: 14 };
-    renderEdges(g, ir, routed, { labels: new Map([['e1', box]]) });
+    const routed = new Map([['e1', { points: [{ x: 0, y: 0 }, { x: 100, y: 0 }], text: box, sourceAnchor: {}, targetAnchor: {} }]]);
+    renderEdges(g, ir, routed);
     const text = g.children[0].querySelector('text.edge-label'), occlusion = g.children[0].querySelector('rect.edge-label-occlusion');
     const num = (el, ...keys) => keys.map((k) => Number(el.getAttribute(k)));
     assert.equal(num(text, 'x')[0], 50);
     assert.ok(num(text, 'y')[0] > 207 && num(text, 'y')[0] < 214, 'linha de base entre o centro e o pé da caixa');
     assert.deepEqual(num(occlusion, 'x', 'y', 'width', 'height'), [36, 199, 28, 16]);
     assert.notEqual(occlusion.style.display, 'none');
-  });
-
-  test('sem lugar dado pelo motor, o texto fica no meio da linha, na escala dela', () => {
-    const g = makeG();
-    const ir = { edges: [{ id: 'e1', source: 'a', target: 'b', label: 'AB', layers: [] }] };
-    const routed = new Map([['e1', { points: [{ x: 0, y: 50 }, { x: 100, y: 50 }], sourceAnchor: {}, targetAnchor: {} }]]);
-    const size = (k) => {
-      renderEdges(g, ir, routed, { scaleOf: () => k });
-      const o = g.children[0].querySelector('rect.edge-label-occlusion'), [x, y, w, h] = ['x', 'y', 'width', 'height'].map((a) => Number(o.getAttribute(a)));
-      assert.ok(Math.abs(x + w / 2 - 50) < 1e-9 && Math.abs(y + h / 2 - 50) < 1e-9, 'centrado no meio da linha');
-      return [w, h];
-    };
-    const [w, h] = size(1);
-    assert.deepEqual(size(0.5), [w / 2, h / 2]);
-    assert.ok(w > 8 && h > 2);
   });
 
   test('mask cobre o BBox dos pontos da edge + padding', () => {
@@ -161,13 +148,11 @@ describe('renderEdges', () => {
     const g = makeG();
     const ir1 = { edges: [{ id: 'e1', source: 'a', target: 'b', label: 'X', layers: [] }] };
     const ir2 = { edges: [{ id: 'e1', source: 'a', target: 'b', label: 'XXXXX', layers: [] }] };
-    const routed = new Map([
-      ['e1', { points: [{ x: 0, y: 0 }, { x: 100, y: 0 }], sourceAnchor: {}, targetAnchor: {} }],
-    ]);
-    renderEdges(g, ir1, routed);
+    const routed = (width) => new Map([['e1', { points: [{ x: 0, y: 0 }, { x: 100, y: 0 }], text: { ...TEXT, width }, sourceAnchor: {}, targetAnchor: {} }]]);
+    renderEdges(g, ir1, routed(8));
     const occlusion = g.children[0].querySelector('rect.edge-label-occlusion');
     const w1 = Number(occlusion.getAttribute('width'));
-    renderEdges(g, ir2, routed);
+    renderEdges(g, ir2, routed(40));
     const w2 = Number(occlusion.getAttribute('width'));
     assert.ok(w2 > w1, `occlusion width deve crescer (w1=${w1} w2=${w2})`);
   });
@@ -197,7 +182,7 @@ describe('renderEdges', () => {
     const ir2 = { edges: [{ id: 'e1', source: 'a', target: 'b', label: '',   layers: [] }] };
     const ir3 = { edges: [{ id: 'e1', source: 'a', target: 'b', label: 'CD', layers: [] }] };
     const routed = new Map([
-      ['e1', { points: [{ x: 0, y: 0 }, { x: 100, y: 0 }], sourceAnchor: {}, targetAnchor: {} }],
+      ['e1', { points: [{ x: 0, y: 0 }, { x: 100, y: 0 }], text: TEXT, sourceAnchor: {}, targetAnchor: {} }],
     ]);
     renderEdges(g, ir1, routed);
     const occlusion = g.children[0].querySelector('rect.edge-label-occlusion');

@@ -61,7 +61,6 @@ export function createRenderer(svg) {
         nodeView,
       );
       renderEdges(edgesGroup, { edges: culled.edges }, culled.routedEdges, {
-        labels: layout.labels,
         scaleOf: edgeScaleFn(ir, layout.scales),
         zoom: vp.zoom,
       });

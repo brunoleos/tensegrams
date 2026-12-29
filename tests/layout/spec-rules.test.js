@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { parse } from '../../src/dsl/parser.js';
 import { buildIR } from '../../src/dsl/ir.js';
 import { LINE } from '../../src/dsl/text-metrics.js';
+import { DEFAULT_CONFIG } from '../../src/dsl/config.js';
 import { EXAMPLES } from '../../src/dsl/examples.js';
 import { startLayoutV2 } from '../../src/layout/compile-world.js';
 import { startNested } from '../../src/layout/nested.js';
@@ -162,13 +163,32 @@ y: { parent: c2 }
 });
 
 describe('spec posicionamento', () => {
-  test('por padrão, as arestas são passivas: ligar dois nós não muda o arranjo', () => {
-    const seedPositions = new Map([['a', { x: -400, y: 0, width: 144, height: 48 }], ['b', { x: 400, y: 0, width: 144, height: 48 }]]);
-    const end = (src, live = {}) => delta(settle(startLayoutV2(ir(src), { live: { seedPositions, seedAlpha: 1, center: 0, ...live } })), 'a', 'b');
-    const solto = end('a: {}\nb: {}\n');
-    near(end('connections:\n  - [a, b]\na: {}\nb: {}\n'), solto, 1e-6, 'ligado');
-    const mola = end('connections:\n  - [a, b]\na: {}\nb: {}\n', { connectivitySpring: true });
-    assert.ok(Math.abs(mola[0]) < Math.abs(solto[0]) - 10, `a mola, quando ligada, aproxima (${mola[0]})`);
+  const far = (more = {}) => new Map([['a', { x: -400, y: -90, width: 144, height: 48 }], ['b', { x: 400, y: 60, width: 144, height: 48 }], ...Object.entries(more)]);
+  const LINK = 'connections:\n  - [a, b]\na: {}\nb: {}\n';
+  const start = (src, live = {}) => settle(startLayoutV2(ir(src), { live: { seedPositions: far(), seedAlpha: 1, center: 0, ...live } }));
+  const gap = 2 * DEFAULT_CONFIG.collision.nodePad;
+
+  test('dois nós ligados se aproximam até a folga entre eles, e param alinhados', () => {
+    const [dx, dy] = delta(start(LINK), 'a', 'b').map(Math.abs);
+    assert.ok(Math.min(dx, dy) < 0.5, `desalinho ${Math.min(dx, dy)}`);
+    assert.ok(Math.abs(dx - 144 - gap) < 5 || Math.abs(dy - 48 - gap) < 5, `distância ${dx}, ${dy}`);
+  });
+  test('com `tension: 0`, a aresta não puxa ninguém', () => {
+    const free = delta(start('a: {}\nb: {}\n'), 'a', 'b');
+    near(delta(start(LINK, { tension: 0 }), 'a', 'b'), free, 1e-6, 'ligados, sem tração');
+  });
+  test('com três vizinhos parados abaixo, o nó se alinha com o do meio, e não com a média', () => {
+    // uma fila sem vão em que ele caiba; `p` é bem mais largo, e puxa a média para lá
+    const box = (x, y, width = 144) => ({ x, y, width, height: 48 });
+    const src = 'connections:\n  - [n, p]\n  - [n, q]\n  - [n, r]\nn: {}\np: { size: [48 * line, 3 * line] }\nq: {}\nr: {}\n';
+    const at = { p: box(-860, 400, 768), q: box(-80, 400), r: box(80, 400) };
+    const s = start(src, { seedPositions: new Map([['n', box(300, 0)], ...Object.entries(at)]), userPins: new Map(Object.entries(at)) });
+    assert.ok(Math.abs(delta(s, 'q', 'n')[0]) < 1, `a ${delta(s, 'q', 'n')[0]} do meio`);
+  });
+  test('o nó fixado não cede ao cabo: só o outro anda', () => {
+    const pin = { x: -400, y: -90, width: 144, height: 48 }, s = start(LINK, { userPins: new Map([['a', pin]]) }), a = s.positions.get('a');
+    assert.deepEqual([a.x, a.y], [pin.x, pin.y]);
+    assert.ok(s.positions.get('b').x < 0, 'b veio até ele');
   });
 });
 

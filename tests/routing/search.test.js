@@ -92,6 +92,18 @@ describe('em qualquer direção', () => {
 });
 
 describe('várias pontas', () => {
+  test('dois tocos que passam um do outro ainda têm caminho, sem gancho', () => {
+    const r = one('manhattan', P(103, -165, 1), P(105, 2, 0), []);
+    assert.ok(r, 'há caminho');
+    assert.ok(Math.abs(r.path.at(-1).x - r.path.at(-2).x) < 1e-6, JSON.stringify(r.path));
+  });
+  test('a linha não volta sobre si: nenhuma chega ao fim do toco vindo de dentro dele', () => {
+    // O toco sai de (200, 0) para a esquerda até (170, 0), e a parede obriga a descer
+    // entre os dois: chegar por ali seria andar o toco duas vezes.
+    const goal = P(170, 0, 1), r = one('manhattan', P(180, -100, 2), goal, [B(0, -90, 168, 60)]);
+    const [a, b] = r.path.slice(-2);
+    assert.ok(!(Math.abs(a.y - b.y) < 1e-6 && a.x > b.x), JSON.stringify(r.path));
+  });
   for (const mode of ['manhattan', 'straight']) {
     test(`${mode}: a melhor entre as partidas e chegadas, contando o custo de usar cada uma`, () => {
       const near = P(0, 0), far = P(0, 300), a = P(100, 0), b = P(100, 310);

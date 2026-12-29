@@ -77,6 +77,14 @@ describe('comprimentos (P8)', () => {
   });
 });
 
+test('a força do cabo está na config, e não pode ser negativa', () => {
+  assert.match(completeConfig(''), /\nlive:\n  tension: 8 #/);
+  assert.equal(parseConfig('live: { tension: 0 }').options.live.tension, 0);
+  const r = parseConfig('live: { tension: -1 }');
+  assert.equal(r.options.live.tension, DEFAULT_CONFIG.live.tension);
+  has(r, /live\.tension: "-1" não vale/);
+});
+
 describe('completeConfig: a config está sempre completa', () => {
   test('sem texto, é o dos padrões, que a biblioteca escreve igual', () => {
     assert.equal(completeConfig(''), CONFIG_TEXT);
@@ -85,7 +93,7 @@ describe('completeConfig: a config está sempre completa', () => {
 
   test('completa: o que o usuário escreveu fica, com comentários e ordem', () => {
     const t = completeConfig('# minha\nlive:\n  damping: 0.5 # devagar\n  center:\ncollision: { weight: 1 }\n');
-    assert.match(t, /^# minha\nlive:\n  damping: 0\.5 # devagar\n  center: 0\.012\n/);
+    assert.match(t, /^# minha\nlive:\n  damping: 0\.5 # devagar\n  center: 0\.004\n/);
     assert.ok(t.indexOf('live:') < t.indexOf('\ncollision:'), t);
     const r = parseConfig(t);
     assert.deepEqual(r.warnings, []);

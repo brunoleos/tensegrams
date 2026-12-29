@@ -18,7 +18,7 @@ bench/layout/
   lib/repo.mjs            ponte para src/ (parser, IR, adapters, router straight)
   lib/graph.mjs           grafo NEUTRO (interface com layouts externos) + deriveContainers
   lib/scenarios.mjs       exemplos do app + sintéticos (30/100/300) + sondas + perturbações
-  lib/variants.mjs        variantes internas (live, live+spring)
+  lib/variants.mjs        variantes internas (live)
                           e externalVariant(); runner que dirige session.tick()
   lib/metrics.mjs         métricas puras (graph, layout) → números
   lib/evaluate.mjs        orquestra uma (cenário, variante): métricas + determinismo + perturbação
@@ -30,7 +30,7 @@ bench/layout/
 
 ```bash
 npm run bench:layout                                  # tudo
-node bench/layout/run.mjs --scenarios ex:,syn:30 --variants live,live+spring
+node bench/layout/run.mjs --scenarios ex:,syn:30 --variants live
 node bench/layout/run.mjs --scenarios syn:100 --variants live --seeds 1,2,3,4,5
 node bench/layout/run.mjs --scenarios syn:300 --no-stability-big --no-determinism-big
 node bench/layout/run.mjs --external bench/layout/example-external.mjs --only-external

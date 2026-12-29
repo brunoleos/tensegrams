@@ -17,7 +17,7 @@
 //     Massa = 1, ou infinita (invMass 0) para nó arrastado ou fixado na
 //     sessão (Shift + arrasto).
 //   - forças: regiões (declaradas + a interna: o atrator central) + colisão
-//     P; mola de conectividade opt-in.
+//     P + o cabo de cada aresta, que puxa os dois nós (`live.tension`).
 //   - constraints: regiões rígidas e ordem.
 //   - SEM COORDENADA ABSOLUTA (P7, spec premissas): nada no motor se apoia num
 //     ponto do mundo. O atrator central puxa para o centro da própria cena e
@@ -33,7 +33,7 @@ import {
   createWorld, addBody, STRIDE, X, Y, VX, VY, INV_MASS, HALF_W, HALF_H, SHAPE, DOF,
 } from '../physics/world.js';
 import { createSolver } from '../physics/solver.js';
-import { createConnectivitySpring } from '../physics/contributors/connectivity-spring.js';
+import { createCables } from '../physics/contributors/cable.js';
 import { createCollision } from '../physics/collision.js';
 import {
   createRegionForces, createRigidRegion, createOrderConstraint,
@@ -43,7 +43,7 @@ import { zoneRef } from '../dsl/regions-ir.js';
 import { createSeparation } from './separation.js';
 import { findConflicts } from './conflicts.js';
 import { textsOf, createTextBetween, createTextOnLoop } from './edge-texts.js';
-import { CONTAINER_PADDING } from '../dsl/text-metrics.js';
+import { CONTAINER_PADDING, LINE } from '../dsl/text-metrics.js';
 import { DEFAULT_CONFIG } from '../dsl/config.js';
 
 // Os parâmetros da config vêm dela (dsl/config-default.js, com os motivos dos
@@ -61,14 +61,13 @@ const DEFAULTS = {
   // restSpeed 0 desliga o critério (só o cronograma de alpha termina).
   restSpeed: 0.1,
   restTicks: 20,
-  // Limite de velocidade por eixo, por passo. null = 8 com a mola de
-  // conectividade, 32 sem. Sem limite o pico chegava a 368 com nós empilhados.
-  velocityCap: null,
+  // Limite de velocidade por eixo, por passo. Sem limite o pico chegava a 368 com
+  // nós empilhados.
+  velocityCap: 32,
   seed: 'stress',   // partida a frio: 'stress' | 'circle'
-  // Mola de conectividade: arestas puxam as suas pontas. Experimento da bancada.
-  connectivitySpring: false,
-  edgeSpring: 0.05,
-  edgeRestLength: 120,
+  // A que distância do alinhamento o cabo começa a afrouxar. Com uma linha inteira,
+  // os nós paravam quase alinhados, e a aresta ficava com um degrau.
+  cableSlack: LINE / 4,
 };
 
 // Hash FNV-1a (32 bits) do id: direção inicial da busca de lugar livre de um
@@ -413,23 +412,21 @@ export function startLayoutV2(ir, opts = {}) {
       Kp: cfg.collisionK, pad: textSlots.size ? padOf : cfg.collisionPadding, split: pairSplit,
       pairFilter: textSlots.size ? (w, a, b) => !ownText(a, b) && !ownText(b, a) : null,
       axisOf: textSlots.size ? (a, b) => {
-        const p = holds.get(a)?.axis ?? null, q = holds.get(b)?.axis ?? null;
+        // dois textos: um deles, no laço, não anda (axis null)
+        if (!holds.has(a) || !holds.has(b)) return null;
+        const p = holds.get(a).axis ?? holds.get(b).axis, q = holds.get(b).axis ?? p;
         return p === null || p !== q ? null : (p === X ? Y : X);
       } : null,
     }));
   }
   function ownText(t, n) { const x = textSlots.get(t); return !!x && (idToSlot.get(x.a) === n || idToSlot.get(x.b) === n); }
 
-  // Campo opt-in: mola de conectividade (Fase 3) entre as pontas de cada
-  // aresta do nível.
-  if (cfg.connectivitySpring) {
-    const edges = [];
-    for (const e of ir.edges) {
-      const a = idToSlot.get(e.source), b = idToSlot.get(e.target);
-      if (a === undefined || b === undefined) continue;
-      edges.push({ a, b, rest: cfg.edgeRestLength });
-    }
-    if (edges.length) contributors.push(createConnectivitySpring({ k: cfg.edgeSpring, edges }));
+  // O cabo de cada aresta do nível. A mão vence por ser massa infinita; a
+  // sobreposição e as regiões rígidas, por virem depois das forças.
+  if (cfg.tension > 0) {
+    const cables = ir.edges.map((e) => ({ a: idToSlot.get(e.source), b: idToSlot.get(e.target) }))
+      .filter(({ a, b }) => a !== undefined && b !== undefined && a !== b);
+    if (cables.length) contributors.push(createCables({ cables, tension: cfg.tension, slack: cfg.cableSlack }));
   }
 
   // Regras rígidas (k: rigid) por corpo e ordem por região ordenável.
@@ -475,7 +472,6 @@ export function startLayoutV2(ir, opts = {}) {
       return null;
     };
     const taken = new Map();        // nó → cantos com laço
-    const near = new Map([...neighbors].map(([id, list]) => [idToSlot.get(id), list.map((n) => idToSlot.get(n)).filter((n) => n !== undefined)]));
     for (const t of texts) {
       const a = idToSlot.get(t.a), b = idToSlot.get(t.b);
       let hold;
@@ -491,7 +487,7 @@ export function startLayoutV2(ir, opts = {}) {
           return false;
         } });
       } else {
-        hold = createTextBetween({ a, b, t: t.slot, gap: cfg.collisionPadding + textPad, axis: orderedAxis(a, b), share: moveShare, push: cfg.collision !== false, near: (s) => near.get(s) || [] });
+        hold = createTextBetween({ a, b, t: t.slot, gap: cfg.collisionPadding + textPad, axis: orderedAxis(a, b), share: moveShare, push: cfg.collision !== false });
       }
       holds.set(t.slot, hold);
       constraints.push(hold);
@@ -512,7 +508,7 @@ export function startLayoutV2(ir, opts = {}) {
     constraints.push(createSeparation({
       slots: [...slotToNode.keys()], bound, padOf, split: pairSplit,
       skip: (a, b) => ownText(a, b) || ownText(b, a),
-      reach: (cfg.velocityCap ?? 32) / cfg.substeps,
+      reach: cfg.velocityCap / cfg.substeps,
     }));
   }
   // Quem anda quando dois corpos têm de se afastar: só os que podem.
@@ -527,7 +523,7 @@ export function startLayoutV2(ir, opts = {}) {
     {
       integrator: {
         damping: cfg.damping, dampingOrder: 'after',
-        velocityCap: cfg.velocityCap ?? (cfg.connectivitySpring ? 8 : 32),
+        velocityCap: cfg.velocityCap,
       },
       substeps: cfg.substeps,
       // Regras rígidas repartem a correção com a âncora (ação e reação):
@@ -655,7 +651,7 @@ export function startLayoutV2(ir, opts = {}) {
     },
     positions: new Map(),
     containers: new Map(),
-    // Caixa do texto de cada aresta (id da aresta → rect).
+    // Lugar guardado para o texto de cada aresta (id da aresta → rect).
     labels: new Map(),
     bounds: { x: 0, y: 0, width: 0, height: 0 },
     on(ev, cb) { listeners[ev].add(cb); return () => listeners[ev].delete(cb); },

@@ -167,43 +167,6 @@ c: { size: [2.5 * line, 2 * line] }
   });
 });
 
-describe('layout/compile-world — mola de conectividade (Fase 3, opt-in)', () => {
-  const irOf = (src) => pinnedIR(src);
-  function settle(s, n = 800) { let t = 0; while (s.alpha >= 0.005 && t < n) { s.tick(); t++; } }
-  function dist(s, a, b) { const p = s.positions.get(a), q = s.positions.get(b); return Math.hypot((p.x + p.width / 2) - (q.x + q.width / 2), (p.y + p.height / 2) - (q.y + q.height / 2)); }
-
-  const SRC = `
-connections:
-  - [a, b]
-a: { size: [1 * line, 1 * line] }   # @10,10
-b: { size: [1 * line, 1 * line] }
-`;
-
-  test('ligada: aresta puxa o nó livre para perto do pinado', () => {
-    const off = startPinned(startLayoutV2, irOf(SRC), { live: { center: 0 } });
-    settle(off);
-    const dOff = dist(off, 'a', 'b');
-    const on = startPinned(startLayoutV2, irOf(SRC), { live: { center: 0, connectivitySpring: true, edgeRestLength: 40, edgeSpring: 0.08 } });
-    settle(on);
-    const dOn = dist(on, 'a', 'b');
-    assert.ok(dOn < dOff, `mola aproxima (on=${dOn.toFixed(1)} < off=${dOff.toFixed(1)})`);
-    assert.ok(dOn < 120, 'distância converge perto do rest length');
-  });
-
-  test('desligada (default): nenhum contributor de mola é adicionado', () => {
-    // sanity: cena com colisão segue sem overlap (invariante intacto)
-    const g = irOf(`
-connections: [[a, b]]
-a: { size: [2.5 * line, 2 * line] }
-b: { size: [2.5 * line, 2 * line] }
-`);
-    const s = startPinned(startLayoutV2, g, { live: {}, collision: { nodePad: 12 } });
-    settle(s);
-    const A = s.positions.get('a'), B = s.positions.get('b');
-    assert.ok(!(A.x < B.x + B.width && B.x < A.x + A.width && A.y < B.y + B.height && B.y < A.y + A.height), 'sem overlap');
-  });
-});
-
 describe('layout/compile-world — repouso cinético e limite de velocidade (R04)', () => {
   const FREE = `
 connections:
@@ -241,18 +204,14 @@ c: { size: [2.5 * line, 2 * line] }
     assert.ok(ticks >= 480 && ticks <= 482, `ticks=${ticks}`);
   });
 
-  test('a velocidade de nenhum corpo passa do limite (32 sem mola, 8 com mola)', () => {
+  test('a velocidade de nenhum corpo passa do limite, de 32', () => {
     // 12 nós grandes empilhados no mesmo ponto: a colisão empurra forte.
     const nodes = Array.from({ length: 12 }, (_, i) => `n${i}: { size: [12.5 * line, 6.25 * line] }`).join('\n');
     const conns = Array.from({ length: 11 }, (_, i) => `  - [n${i}, n${i + 1}]`).join('\n');
     const src = `connections:\n${conns}\n${nodes}\n`;
-    for (const [opts, cap] of [[{}, 32], [{ connectivitySpring: true }, 8]]) {
-      const s = startPinned(startLayoutV2, ir(src), { live: { ...opts } });
-      const { speeds } = runRecording(s, 300);
-      const vmax = Math.max(...speeds);
-      // cap por eixo (como no v1): a norma fica abaixo de cap·√2
-      assert.ok(vmax <= cap * Math.SQRT2 + 1e-6, `vmax=${vmax} cap=${cap}`);
-    }
+    const { speeds } = runRecording(startPinned(startLayoutV2, ir(src), { live: {} }), 300);
+    // por eixo: a norma fica abaixo de 32·√2
+    assert.ok(Math.max(...speeds) <= 32 * Math.SQRT2 + 1e-6, `vmax=${Math.max(...speeds)}`);
   });
 });
 

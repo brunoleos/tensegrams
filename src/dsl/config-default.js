@@ -10,6 +10,9 @@
 //   centerReach  com 37,5 linhas a cena de 100 nós ficava frouxa: inserir um nó
 //                deslocava a cena 10 linhas em vez de 2 (syn:100, addNode); com
 //                125, não. A força cresce até o alcance e depois é constante.
+//   tension      a força do cabo de cada aresta. Entre 4 e 16, com `center` entre
+//                0,001 e 0,004, a legibilidade quase não muda.
+//   center       com 0,012 ele disputava com o cabo, e menos nós se alinhavam.
 //   collisionK   contato P puro (ADR-0011): f = Kp·pen. O termo integral mantinha
 //                ciclo-limite e dobrava o assentamento. 0,9 com 2 sub-passos
 //                assenta limpo; com 1, vibra (ex:+syn:30+syn:100 × 5 seeds).
@@ -25,7 +28,7 @@ endpoints:
   snap: shape # o padrão de cada forma
   angle: 0 # 0 = perpendicular ao nó, 90 = livre
   stub: 2 * arrow # trecho reto junto ao nó
-  spacing: 1.5 * arrow # 0 = todas no mesmo ponto
+  spacing: 1.5 * arrow # entre pontas e entre linhas vizinhas; 0 = podem se sobrepor
   start: { style: none }
   end: { style: filledArrow }
 collision:
@@ -33,7 +36,8 @@ collision:
   avoidNodes: true
   weight: 0.5
 live:
-  center: 0.012
+  tension: 8 # quanto a aresta puxa os seus dois nós; 0 = não puxa
+  center: 0.004
   centerReach: 125 * line
   damping: 0.82
   collision: true

@@ -1,5 +1,6 @@
 // O texto da aresta é um corpo do motor (specs arestas e sobreposicao): afasta
-// quem o cobriria, fica entre os dois nós da aresta, e a linha passa por ele.
+// quem o cobriria e guarda lugar entre os dois nós da aresta. No desenho, ele
+// desliza na linha (tests/routing/texts.test.js).
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { adapter } from '../../src/layout/adapters/live/index.js';
@@ -153,24 +154,27 @@ b: { parent: c }
   });
 });
 
-describe('para que lado o texto pende', () => {
-  const s = () => run(`
+describe('decisão com duas saídas, no desenho', () => {
+  test('cada texto fica sobre a sua linha, e um não encosta no outro', () => {
+    const s = run(`
+regions:
+  fluxo: { shape: line, x: 0, anchor: members, k: 1, order: y }
 connections:
-  - [d, x]
-  - [d, y]
-? [d, x]
-: { label: "Sim" }
-? [d, y]
-: { label: "Não" }
-d: { shape: diamond }   # @0,0
-x: {}   # @-150,150
-y: {}   # @150,150
+  - [d, a]
+  - [d, b]
+d: { label: "Decide?", shape: diamond, region: fluxo, order: 1 }
+a: { region: fluxo, order: 2 }
+b: { region: fluxo, order: 2 }
+? [d, a]
+: { label: "sim" }
+? [d, b]
+: { label: "não" }
 `);
-  test('as saídas de uma decisão se abrem: cada texto fica junto do seu destino', () => {
-    const r = s(), [dx] = mid(rectOf(r, 'd'));
-    for (const [label, id] of [['Sim', 'x'], ['Não', 'y']]) {
-      const [t] = mid(textOf(r, label)), [to] = mid(rectOf(r, id));
-      assert.ok(Math.abs(t - to) < Math.abs(t - dx), `${label}: texto em ${t}, destino em ${to}, decisão em ${dx}`);
+    const [p, q] = [...route(s, 'manhattan').values()];
+    assert.equal(cover(p.text, q.text), false);
+    for (const re of [p, q]) {
+      const [x, y] = mid(re.text);
+      assert.ok(re.points.slice(1).some((b, i) => { const a = re.points[i]; return x >= Math.min(a.x, b.x) - 0.5 && x <= Math.max(a.x, b.x) + 0.5 && y >= Math.min(a.y, b.y) - 0.5 && y <= Math.max(a.y, b.y) + 0.5; }), JSON.stringify([re.text, re.points]));
     }
   });
 });
@@ -209,7 +213,7 @@ d: { shape: diamond, label: "D" }
       const s = run(src), routed = route(s, id);
       for (const e of s.ir.edges) {
         if (!e.label) continue;
-        const re = routed.get(e.id), t = s.labels.get(e.id);
+        const re = routed.get(e.id), t = re.text;
         const line = re.curve ? sampled(re.points[0], re.curve, 32) : re.points;
         assert.ok(through(line, t), `${e.label}: ${JSON.stringify([re.points, t])}`);
       }
@@ -226,8 +230,8 @@ a: {}   # @0,0
 m: {}   # @0,150
 b: {}   # @0,400
 `);
-    const [e] = s.ir.edges, { points } = route(s, 'manhattan').get(e.id), m = rectOf(s, 'm');
-    assert.ok(through(points, s.labels.get(e.id)), JSON.stringify(points));
+    const [e] = s.ir.edges, { points, text } = route(s, 'manhattan').get(e.id), m = rectOf(s, 'm');
+    assert.ok(through(points, text), JSON.stringify(points));
     for (let i = 1; i < points.length; i++) {
       const [p, q] = [points[i - 1], points[i]];
       const box = { x: Math.min(p.x, q.x), y: Math.min(p.y, q.y), width: Math.abs(p.x - q.x) || 1, height: Math.abs(p.y - q.y) || 1 };

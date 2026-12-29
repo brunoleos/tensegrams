@@ -1,0 +1,326 @@
+[
+ {
+  "id": "A1",
+  "familia": "arquitetura",
+  "titulo": "Componentes de um cluster Kubernetes",
+  "versao": "aresta-e-um-cabo",
+  "descricaoInfiel": [],
+  "barrado": [],
+  "medidas": {
+   "trechoComum": 0,
+   "tronco": 0,
+   "cruzamentos": 0,
+   "menorAngulo": null,
+   "atrasDoProprioNo": 0,
+   "textosRiscados": 0,
+   "textosEscondidos": 0,
+   "menorEscala": 1
+  },
+  "custo": {
+   "regioes": 0,
+   "entradas": 0,
+   "posicoes": 0,
+   "outras": 0,
+   "numeros": 0,
+   "relacoes": 0
+  },
+  "segundos": 21.4
+ },
+ {
+  "id": "A2",
+  "familia": "arquitetura",
+  "titulo": "Componentes da API de um banco (exemplo do modelo C4)",
+  "versao": "aresta-e-um-cabo",
+  "descricaoInfiel": [],
+  "barrado": [],
+  "medidas": {
+   "trechoComum": 0,
+   "tronco": 0,
+   "cruzamentos": 6,
+   "menorAngulo": 90,
+   "atrasDoProprioNo": 0,
+   "textosRiscados": 0,
+   "textosEscondidos": 0,
+   "menorEscala": 1
+  },
+  "custo": {
+   "regioes": 0,
+   "entradas": 0,
+   "posicoes": 0,
+   "outras": 0,
+   "numeros": 0,
+   "relacoes": 0
+  },
+  "segundos": 19.6
+ },
+ {
+  "id": "A3",
+  "familia": "arquitetura",
+  "titulo": "Airflow distribuído",
+  "versao": "aresta-e-um-cabo",
+  "descricaoInfiel": [],
+  "barrado": [],
+  "medidas": {
+   "trechoComum": 0,
+   "tronco": 0,
+   "cruzamentos": 7,
+   "menorAngulo": 90,
+   "atrasDoProprioNo": 0,
+   "textosRiscados": 0,
+   "textosEscondidos": 0,
+   "menorEscala": 1
+  },
+  "custo": {
+   "regioes": 0,
+   "entradas": 0,
+   "posicoes": 0,
+   "outras": 0,
+   "numeros": 0,
+   "relacoes": 0
+  },
+  "segundos": 12.1
+ },
+ {
+  "id": "A4",
+  "familia": "arquitetura",
+  "titulo": "Loja de demonstração do OpenTelemetry",
+  "versao": "aresta-e-um-cabo",
+  "descricaoInfiel": [],
+  "barrado": [],
+  "medidas": {
+   "trechoComum": 486,
+   "tronco": 724,
+   "cruzamentos": 37,
+   "menorAngulo": 49,
+   "atrasDoProprioNo": 0,
+   "textosRiscados": 0,
+   "textosEscondidos": 0,
+   "menorEscala": 1
+  },
+  "custo": {
+   "regioes": 0,
+   "entradas": 0,
+   "posicoes": 0,
+   "outras": 0,
+   "numeros": 0,
+   "relacoes": 0
+  },
+  "segundos": 52.1
+ },
+ {
+  "id": "E1",
+  "familia": "estados",
+  "titulo": "Conexão TCP",
+  "versao": "aresta-e-um-cabo",
+  "descricaoInfiel": [],
+  "barrado": [],
+  "medidas": {
+   "trechoComum": 34,
+   "tronco": 86,
+   "cruzamentos": 1,
+   "menorAngulo": 90,
+   "atrasDoProprioNo": 0,
+   "textosRiscados": 0,
+   "textosEscondidos": 0,
+   "menorEscala": 1
+  },
+  "custo": {
+   "regioes": 0,
+   "entradas": 0,
+   "posicoes": 0,
+   "outras": 0,
+   "numeros": 0,
+   "relacoes": 0
+  },
+  "segundos": 7.5
+ },
+ {
+  "id": "E2",
+  "familia": "estados",
+  "titulo": "Cliente DHCP",
+  "versao": "aresta-e-um-cabo",
+  "descricaoInfiel": [],
+  "barrado": [],
+  "medidas": {
+   "trechoComum": 0,
+   "tronco": 74,
+   "cruzamentos": 3,
+   "menorAngulo": 90,
+   "atrasDoProprioNo": 0,
+   "textosRiscados": 0,
+   "textosEscondidos": 0,
+   "menorEscala": 1
+  },
+  "custo": {
+   "regioes": 0,
+   "entradas": 0,
+   "posicoes": 0,
+   "outras": 0,
+   "numeros": 0,
+   "relacoes": 0
+  },
+  "segundos": 29.7
+ },
+ {
+  "id": "E3",
+  "familia": "estados",
+  "titulo": "Vida de uma PEP",
+  "versao": "aresta-e-um-cabo",
+  "descricaoInfiel": [],
+  "barrado": [],
+  "medidas": {
+   "trechoComum": 0,
+   "tronco": 0,
+   "cruzamentos": 0,
+   "menorAngulo": null,
+   "atrasDoProprioNo": 0,
+   "textosRiscados": 0,
+   "textosEscondidos": 0,
+   "menorEscala": 1
+  },
+  "custo": {
+   "regioes": 0,
+   "entradas": 0,
+   "posicoes": 0,
+   "outras": 0,
+   "numeros": 0,
+   "relacoes": 0
+  },
+  "segundos": 5.9
+ },
+ {
+  "id": "E4",
+  "familia": "estados",
+  "titulo": "Vida de um pull request do Python",
+  "versao": "aresta-e-um-cabo",
+  "descricaoInfiel": [],
+  "barrado": [],
+  "medidas": {
+   "trechoComum": 0,
+   "tronco": 0,
+   "cruzamentos": 1,
+   "menorAngulo": 90,
+   "atrasDoProprioNo": 0,
+   "textosRiscados": 0,
+   "textosEscondidos": 0,
+   "menorEscala": 1
+  },
+  "custo": {
+   "regioes": 0,
+   "entradas": 0,
+   "posicoes": 0,
+   "outras": 0,
+   "numeros": 0,
+   "relacoes": 0
+  },
+  "segundos": 8.3
+ },
+ {
+  "id": "F1",
+  "familia": "fluxograma",
+  "titulo": "Que token usar para acessar a API do GitLab",
+  "versao": "aresta-e-um-cabo",
+  "descricaoInfiel": [],
+  "barrado": [],
+  "medidas": {
+   "trechoComum": 0,
+   "tronco": 0,
+   "cruzamentos": 4,
+   "menorAngulo": 90,
+   "atrasDoProprioNo": 0,
+   "textosRiscados": 0,
+   "textosEscondidos": 0,
+   "menorEscala": 1
+  },
+  "custo": {
+   "regioes": 1,
+   "entradas": 20,
+   "posicoes": 20,
+   "outras": 0,
+   "numeros": 1,
+   "relacoes": 41
+  },
+  "segundos": 25.6
+ },
+ {
+  "id": "F2",
+  "familia": "fluxograma",
+  "titulo": "Perguntas sobre tabagismo numa avaliação de risco de pulmão (NHS)",
+  "versao": "aresta-e-um-cabo",
+  "descricaoInfiel": [],
+  "barrado": [],
+  "medidas": {
+   "trechoComum": 0,
+   "tronco": 68,
+   "cruzamentos": 1,
+   "menorAngulo": 90,
+   "atrasDoProprioNo": 0,
+   "textosRiscados": 0,
+   "textosEscondidos": 0,
+   "menorEscala": 1
+  },
+  "custo": {
+   "regioes": 1,
+   "entradas": 13,
+   "posicoes": 13,
+   "outras": 0,
+   "numeros": 1,
+   "relacoes": 27
+  },
+  "segundos": 21.3
+ },
+ {
+  "id": "F3",
+  "familia": "fluxograma",
+  "titulo": "Revisão de uma API nova no .NET",
+  "versao": "aresta-e-um-cabo",
+  "descricaoInfiel": [],
+  "barrado": [],
+  "medidas": {
+   "trechoComum": 0,
+   "tronco": 0,
+   "cruzamentos": 0,
+   "menorAngulo": null,
+   "atrasDoProprioNo": 0,
+   "textosRiscados": 0,
+   "textosEscondidos": 0,
+   "menorEscala": 1
+  },
+  "custo": {
+   "regioes": 1,
+   "entradas": 12,
+   "posicoes": 12,
+   "outras": 0,
+   "numeros": 1,
+   "relacoes": 25
+  },
+  "segundos": 7.7
+ },
+ {
+  "id": "F5",
+  "familia": "fluxograma",
+  "titulo": "Execução semanal que atualiza princípios (GitLab)",
+  "versao": "aresta-e-um-cabo",
+  "descricaoInfiel": [],
+  "barrado": [],
+  "medidas": {
+   "trechoComum": 0,
+   "tronco": 0,
+   "cruzamentos": 2,
+   "menorAngulo": 90,
+   "atrasDoProprioNo": 0,
+   "textosRiscados": 0,
+   "textosEscondidos": 0,
+   "menorEscala": 1
+  },
+  "custo": {
+   "regioes": 2,
+   "entradas": 19,
+   "posicoes": 19,
+   "outras": 0,
+   "numeros": 2,
+   "relacoes": 40
+  },
+  "segundos": 9.5
+ }
+]

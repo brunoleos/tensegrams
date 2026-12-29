@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { routesOf, box, crossings, enters } from '../_util/routes.js';
 import { spread } from '../../src/routing/ends.js';
 import { MODES } from '../../src/dsl/config-schema.js';
+import { LINE } from '../../src/dsl/line.js';
 
 const ARROW = 12;           // 8 × a espessura padrão, de 1,5
 const r = (p) => [Math.round(p.x * 100) / 100 + 0, Math.round(p.y * 100) / 100 + 0];
@@ -57,11 +58,6 @@ describe('contato', () => {
   test('um contato sob um nó vizinho não serve: usa outro', () => {
     const nodes = { a: [0, 0], b: [0, 300], colado: [40, 50, 60, 40] };
     for (const avoid of [true, false]) assert.notDeepEqual(first(routesOf({ nodes, edges: [['a', 'b']], avoid })[0]), [72, 48], `avoidNodes: ${avoid}`);
-  });
-  test('de costas para o destino, só se não houver outro: a linha não faz gancho junto ao nó', () => {
-    // a face da direita de b fica mais perto, mas a linha teria de passar dela e voltar
-    const [re] = routesOf({ nodes: { a: [0, 0, 166, 50], b: [-90, 88, 164, 38] }, edges: [['a', 'b']] });
-    assert.deepEqual([first(re), last(re)], [[83, 50], [-8, 88]]);
   });
 });
 
@@ -194,15 +190,21 @@ describe('spread: posições em fila', () => {
 });
 
 describe('sem degraus à toa', () => {
-  test('caixas quase alinhadas: uma linha só, com a ponta a menos de meia seta do meio', () => {
-    for (const off of [0.3, 5, 11]) {
+  test('caixas quase alinhadas: as pontas deslizam até uma linha de texto, somadas, para poupar a dobra', () => {
+    for (const off of [0.3, 5, 11, 15]) {
       const [re] = routesOf({ nodes: { a: [0, 0], b: [off, 200] }, edges: [['a', 'b']] });
       assert.equal(re.points.length, 2, `${off}: ${JSON.stringify(re.points)}`);
-      assert.ok(Math.abs(first(re)[0] - 72) <= ARROW / 2 + 0.01);
+      assert.ok(Math.abs(first(re)[0] - 72) <= LINE / 2 + 0.01);
     }
     assert.equal(routesOf({ nodes: { a: [0, 0], b: [20, 200] }, edges: [['a', 'b']] })[0].points.length, 4, 'mais que isso é um desvio de verdade');
   });
-  test('o vértice não cede: quem se ajeita é o lado', () => {
+  test('mais que uma linha de texto: a dobra custa menos, e as pontas ficam no meio', () => {
+    const [re] = routesOf({ nodes: { a: [0, 0], b: [LINE + 1, 200] }, edges: [['a', 'b']] });
+    assert.deepEqual([first(re), last(re), re.points.length], [[72, 48], [73 + LINE, 200], 4]);
+  });
+  test('o vértice não cede: quem se ajeita é o lado, a linha inteira', () => {
+    const [far] = routesOf({ nodes: { a: [14, 0], d: [-28, 200, 200, 80, D] }, edges: [['a', 'd']] });
+    assert.deepEqual([first(far), last(far)], [[72, 48], [72, 200]]);
     const [re] = routesOf({ nodes: { a: [4, 0], d: [-28, 200, 200, 80, D] }, edges: [['a', 'd']] });
     assert.deepEqual([first(re), last(re)], [[72, 48], [72, 200]]);
   });

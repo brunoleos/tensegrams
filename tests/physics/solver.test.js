@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createWorld, addBody, STRIDE, X, Y, HALF_W, HALF_H } from '../../src/physics/world.js';
 import { createSolver } from '../../src/physics/solver.js';
 import { createRegionForces } from '../../src/layout/region-engine.js';
-import { createConnectivitySpring } from '../../src/physics/contributors/connectivity-spring.js';
+import { createCables } from '../../src/physics/contributors/cable.js';
 import { createCollision } from '../../src/physics/collision.js';
 
 const L = (...t) => new Set(t);
@@ -49,16 +49,14 @@ describe('physics/solver — integração', () => {
     assert.ok(Math.abs(w.data[fixo * STRIDE + X]) < 1e-6 && Math.abs(w.data[fixo * STRIDE + Y]) < 1e-6, 'pinado fixo');
   });
 
-  test('mola de conectividade puxa nós conectados para o rest length', () => {
+  test('o cabo aproxima os dois nós até a colisão os parar, alinhados', () => {
     const w = createWorld(4);
     const a = addBody(w, { x: -150, y: 0, halfW: 5, halfH: 5, layers: null });
-    const b = addBody(w, { x: 150, y: 0, halfW: 5, halfH: 5, layers: null });
-    const contributors = [createConnectivitySpring({ k: 0.05, edges: [{ a, b, rest: 40 }] })];
-    const solver = createSolver({ contributors }, { integrator: { damping: 0.5 } });
-    const d0 = dist(w, a, b);
+    const b = addBody(w, { x: 150, y: 40, halfW: 5, halfH: 5, layers: null });
+    const solver = createSolver({ contributors: [createCollision({ Kp: 0.9, pad: 10 }), createCables({ cables: [{ a, b }], tension: 2, slack: 4 })] }, { integrator: { damping: 0.8, dampingOrder: 'after' }, substeps: 2 });
     for (let i = 0; i < 600; i++) solver.tick(w);
-    const d1 = dist(w, a, b);
-    assert.ok(d0 > 290, 'começam afastados');
-    assert.ok(d1 < 80, `mola aproximou para perto do rest (${d1.toFixed(1)})`);
+    const [dx, dy] = [X, Y].map((k) => Math.abs(w.data[b * STRIDE + k] - w.data[a * STRIDE + k]));
+    assert.ok(Math.min(dx, dy) < 0.5, `alinhados (${dx.toFixed(1)}, ${dy.toFixed(1)})`);
+    assert.ok(Math.max(dx, dy) < 31 && Math.max(dx, dy) > 25, 'encostados na folga');
   });
 });

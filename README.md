@@ -335,7 +335,7 @@ O renderer faz **culling por viewport** (só desenha elementos dentro do retâng
 │   │   ├── region-engine.js # regiões no motor: força, regra rígida, ordem
 │   │   └── adapters/live/index.js
 │   ├── physics/             # world, solver, integrator, collision, spatial-grid,
-│   │                        # contributors/connectivity-spring
+│   │                        # contributors/cable (a aresta puxa os nós)
 │   ├── routing/
 │   │   ├── route-all.js     # a rota de cada aresta, na ordem dos passos
 │   │   ├── ends.js          # pontas: contato, toco, fila (assign.js reparte os vértices)
@@ -343,7 +343,9 @@ O renderer faz **culling por viewport** (só desenha elementos dentro do retâng
 │   │   ├── search.js        # caminho mais curto por fora dos nós
 │   │   ├── finish.js        # raio dos vértices e curva
 │   │   ├── loops.js         # laço
-│   │   └── {polyline,geometry}.js
+│   │   ├── lanes.js         # linhas no mesmo corredor, lado a lado
+│   │   ├── texts.js         # o texto desliza na linha
+│   │   └── polyline.js
 │   ├── renderer/{index,nodes,edges,edge-end-styles,collision-debug,ensure-el}.js
 │   ├── shapes/{outline,perimeter,snap-points}.js # a forma, o contorno e os pontos de contato
 │   ├── ui/{action-fab,context-menu,menu-button}.js
@@ -382,12 +384,12 @@ Leva uns minutos e roda no CI a cada push: o site só é publicado se passar. Do
 npx playwright test --config=playwright.config.prod.js
 ```
 
-**A prova (`bench/prova`):** desenha os doze diagramas reais da coleção, barra o que é objetivo e mede o resto, com `node bench/prova/run.mjs`. O veredito é do autor, em [bench/prova/placar.md](bench/prova/placar.md).
+**A prova (`bench/prova`):** desenha os doze diagramas reais da coleção, barra o que é objetivo e mede o resto, com `node bench/prova/run.mjs`. O veredito é do autor, em [bench/prova/placar.md](bench/prova/placar.md). Para medir a legibilidade sem navegador, e comparar duas versões: `node bench/prova/medir.mjs --salvar antes.json`, e depois `--contra antes.json`.
 
 **Bancada de layout (`bench/layout`):** roda os layouts do app e layouts externos sobre os mesmos cenários e mede colisão, contenção, cruzamentos, determinismo, assentamento e estabilidade do mapa mental. Não é gate de CI; um teste de fumaça em `tests/bench` garante que ela segue rodando. Detalhes em [bench/layout/README.md](bench/layout/README.md).
 
 ```bash
-npm run bench:layout -- --scenarios ex:,syn:30 --variants live,live+spring --seeds 1,2,3
+npm run bench:layout -- --scenarios ex:,syn:30 --variants live --seeds 1,2,3
 ```
 
 ## Config
@@ -455,7 +457,9 @@ collision:
 
 **Roteamento obstacle-aware.** Por padrão, toda aresta desvia dos nós que não são suas pontas (nem ancestrais delas), por pathfinding A*, salvo os que estão numa camada de sobreposição da aresta (`overlap`); `collision.avoidNodes: false` desliga o desvio. O desvio é recalculado a cada quadro enquanto couber em 12 ms; em diagramas maiores, durante o movimento as arestas seguem a rota simples e o desvio é refeito quando o motor assenta.
 
-Arestas não têm regra entre si — podem se cruzar.
+**A aresta é um cabo esticado.** Ela custa o seu comprimento mais uma linha de texto por dobra. Por isso puxa os seus dois nós até eles se alinharem, a rota é a mais barata, e a ponta desliza pelo lado do nó quando isso poupa uma dobra.
+
+Arestas podem se cruzar, mas não correm uma sobre a outra: em `manhattan`, as que passam pelo mesmo corredor ficam lado a lado, a `spacing` uma da outra, ou mais perto onde não cabe. O texto desliza na própria linha até um lugar livre; se não há, a linha passa pelo espaço que o motor guardou para ele entre os dois nós.
 
 ### Modos de roteamento
 
@@ -478,7 +482,7 @@ Como cada aresta encontra o nó, igual em todos os modos:
 | `snap` | Em que ponto toca? | `shape` (padrão): os da forma · `any`: qualquer lugar do contorno · `midpoint`, `outerVertex`, `innerVertex` ou uma lista deles · `{ count, from }` · `{ angles: [...] }` |
 | `angle` | Quanto pode se afastar da perpendicular? | graus, de `0` (padrão) a `90` (livre) |
 | `stub` | Qual o comprimento do trecho reto junto ao nó? | medida; padrão `2 * arrow` |
-| `spacing` | Qual a distância entre pontas vizinhas? | medida; padrão `1.5 * arrow`; `0` = todas no mesmo ponto |
+| `spacing` | Qual a distância entre pontas vizinhas, e entre linhas no mesmo corredor? | medida; padrão `1.5 * arrow`; `0` = podem ficar uma sobre a outra |
 | `style` | Que desenho? | os estilos acima |
 
 `arrow` é o tamanho da seta daquela aresta, que cresce com a espessura. `line` também vale.
@@ -599,7 +603,7 @@ endpoints:
   snap: shape # o padrão de cada forma
   angle: 0 # 0 = perpendicular ao nó, 90 = livre
   stub: 2 * arrow # trecho reto junto ao nó
-  spacing: 1.5 * arrow # 0 = todas no mesmo ponto
+  spacing: 1.5 * arrow # entre pontas e entre linhas vizinhas; 0 = podem se sobrepor
   start: { style: none }
   end: { style: filledArrow }
 collision:
@@ -607,7 +611,8 @@ collision:
   avoidNodes: true
   weight: 0.5
 live:
-  center: 0.012
+  tension: 8 # quanto a aresta puxa os seus dois nós; 0 = não puxa
+  center: 0.004
   centerReach: 125 * line
   damping: 0.82
   collision: true
@@ -623,7 +628,7 @@ live:
 
 No painel, cada valor abre um editor do seu tipo, e o × o devolve ao padrão. Chave que o app não lê ou valor que não vale dá aviso, e vale o padrão. Os comprimentos seguem a regra das medidas: citam `line` (ou `arrow`, nas pontas); um número solto dá aviso.
 
-`center` é a força do atrator central por unidade de distância, até `centerReach`; dali em diante ela é constante. `damping` é a fração da velocidade que sobrevive a cada passo. `live.collision: false` desliga a separação.
+Cada aresta é um cabo esticado: puxa os seus dois nós na horizontal e na vertical, com a mesma força (`tension`) a qualquer distância, e por isso eles se alinham. `center` é a força do atrator central por unidade de distância, até `centerReach`; dali em diante ela é constante. `damping` é a fração da velocidade que sobrevive a cada passo. `live.collision: false` desliga a separação.
 
 ### Arrasto
 
@@ -645,14 +650,14 @@ DSL + config + escolha de router + tema + estado do drawer + camadas escondidas 
 
 ## Famílias de diagrama
 
-O que cada família exige e a situação em 2026-12-24. As três da prova são
+O que cada família exige e a situação em 2026-12-29. As três da prova são
 fluxograma, arquitetura e máquina de estados; classe UML vem logo depois.
 
 | Família | Precisa de | Situação |
 |---|---|---|
-| Fluxograma | ordem declarada numa região, texto nas arestas | textos à vista; faltam as saídas da decisão, uma de cada lado |
-| Arquitetura, C4, componentes | containers aninhados, arestas que se distinguem | arestas correm pela mesma linha |
-| Máquina de estados | laço, paralelas, texto nas arestas | textos à vista; arestas ainda correm pela mesma linha |
+| Fluxograma | ordem declarada numa região, texto nas arestas | saídas da decisão uma de cada lado, textos na própria linha |
+| Arquitetura, C4, componentes | containers aninhados, arestas que se distinguem | linhas lado a lado; cena densa ainda tem muitos cruzamentos |
+| Máquina de estados | laço, paralelas, texto nas arestas | textos na própria linha, linhas lado a lado |
 | Classes UML | texto em compartimentos | espera o desenho dos nós compostos |
 | Grafo geral, rede | nós, arestas, desvio de nós | arestas desviam de nós; muitas ainda se cruzam |
 | Entidade-relacionamento | pé de galinha, texto na aresta | coberta, sem atributos dentro da entidade |

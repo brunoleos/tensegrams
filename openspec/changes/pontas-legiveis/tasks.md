@@ -46,4 +46,4 @@
 
 ## 8. Push
 
-- [ ] 8.1 Suíte unit verde e diff revisado; depois do push, o CI publica se o E2E passar
+- [x] 8.1 Suíte unit verde e diff revisado; depois do push, o CI publica se o E2E passar

@@ -112,7 +112,8 @@ const startsOf = (leg) => (leg.dir !== null ? [leg.d] : AXES.filter((a) => dot(a
 function plain(a, da, b, db, sa, sb) {
   const v = sub(b, a), f = dot(v, da), g = -dot(v, db);
   if (opposite(da, db)) {
-    if (f < -1e-6) return [];
+    // os tocos passam um do outro: encurtam até se encontrarem
+    if (f < -1e-6) return f < -sa - sb - 1e-6 ? [] : [Object.assign([along(a, da, f * (sa / (sa + sb))), along(b, db, f * (sb / (sa + sb)))], { short: true })];
     if (Math.abs(cross(v, da)) < 1e-6) return [[a, b]];
     return [[a, along(a, da, f / 2), along(b, db, f / 2), b]];
   }
@@ -136,12 +137,13 @@ function plainTo(a, da, t, sa) {
 const join = (a, line, b) => simplify([a.p, ...line, b.p]);
 const costOf = (line, turn) => line.reduce((s, p, i) => s + (i ? dist(line[i - 1], p) : 0), turn * (line.length - 2));
 
-// A mais barata das simples que não atravessa um dos dois nós (`own`), ou null.
-function simple(mode, a, b, via, own, turn) {
+// A mais barata das simples que não atravessa um dos dois nós (`own`, com a folga do
+// toco; com os tocos encurtados, só eles, `bare`), ou null.
+function simple(mode, a, b, via, own, bare, turn) {
   let best = null;
   const keep = (line) => {
     const l = join(a, line, b), c = costOf(l, turn);
-    if ((!best || c < best.c - 1e-9) && !own.some((o) => crosses(line, o))) best = { l, c };
+    if ((!best || c < best.c - 1e-9) && !(line.short ? bare : own).some((o) => crosses(line, o))) best = { l, c };
   };
   if (mode !== 'manhattan') keep(via ? [a.at, via, b.at] : [a.at, b.at]);
   else for (const da of startsOf(a)) for (const db of startsOf(b)) {
@@ -207,7 +209,7 @@ export function connect({ mode, A, B, label, others: all, via = label && centerO
   const obstacles = (ease) => others.map((o) => room(o.rect, o.pad * ease)).filter(Boolean);
   // A rota simples pode entrar um pouco na folga: só desvia de quem está no
   // caminho dela.
-  const line = simple(mode, a, b, via, own, turn);
+  const line = simple(mode, a, b, via, own, [A, B].filter((E) => !E.inward).map((E) => E.geo.rect), turn);
   if (line) {
     const body = middle(line, a, b);
     if (!obstacles(SLACK).some((o) => crosses(body, o))) return { a, b, points: line, cost: costOf(line, turn) + a.cost + b.cost, around: false };

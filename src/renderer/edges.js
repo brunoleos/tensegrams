@@ -1,7 +1,5 @@
 import { ensureEl, createSvgEl, setStrokeWidth } from './ensure-el.js';
 import { markerUrl } from './edge-end-styles.js';
-import { midPoint } from '../routing/geometry.js';
-import { edgeTextSize } from '../dsl/text-metrics.js';
 import { DEFAULT_THICKNESS } from '../dsl/attr-set.js';
 
 const LABEL_FONT = 11;         // o mesmo de `.edge-label`
@@ -10,8 +8,7 @@ const PAD_X = 4, PAD_Y = 1;    // entre o texto e o recorte da linha
 const FAR_EDGE_LABEL = 0.4;    // abaixo disso na tela (zoom × escala), o texto some
 
 // `routedEdges`: a rota de cada aresta (routing/route-all.js), com o raio de cada
-// vértice ou a curva já decididos, e o desenho das duas pontas.
-// `opts.labels`: a caixa do texto de cada aresta, posta pelo motor.
+// vértice ou a curva já decididos, o desenho das duas pontas e a caixa do texto.
 export function renderEdges(group, ir, routedEdges, opts = {}) {
   // Escala do subdiagrama em que cada aresta vive (spec containers) e zoom da câmera.
   const scaleOf = typeof opts.scaleOf === 'function' ? opts.scaleOf : null;
@@ -46,10 +43,8 @@ export function renderEdges(group, ir, routedEdges, opts = {}) {
     // isso o rect fica em 0x0 (default SVG) e a mask vira preto
     // total — path com mask=url(...) some por completo.
     sizeMask(mask, maskFill, geometryPoints(re));
-    if (e.label) {
-      // O texto é um corpo do motor, e a linha passa pelo centro dele. Sem corpo
-      // (entre um container e um membro dele), fica no meio da linha.
-      const box = opts.labels?.get(e.id) || boxAt(midPoint(re.points), e.label, k);
+    const box = re.text;
+    if (e.label && box) {
       label.setAttribute('x', box.x + box.width / 2);
       label.setAttribute('y', box.y + box.height / 2 + BASELINE * k);
       if (label.style) label.style.fontSize = k === 1 ? '' : `${LABEL_FONT * k}px`;
@@ -71,11 +66,6 @@ export function renderEdges(group, ir, routedEdges, opts = {}) {
   for (const child of Array.from(group.children)) {
     if (!alive.has(child.dataset.id)) child.remove();
   }
-}
-
-function boxAt(p, text, k) {
-  const { width, height } = edgeTextSize(text);
-  return { x: p.x - (width * k) / 2, y: p.y - (height * k) / 2, width: width * k, height: height * k };
 }
 
 function ensureEdgeEl(group, edge) {

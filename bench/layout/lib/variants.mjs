@@ -109,5 +109,4 @@ export function externalVariant(name, fn, { anchor = 'topleft' } = {}) {
 
 export const BUILTIN_VARIANTS = [
   liveVariant('live'),
-  liveVariant('live+spring', { connectivitySpring: true }),
 ];

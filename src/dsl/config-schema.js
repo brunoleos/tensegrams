@@ -23,7 +23,7 @@ const end = (at, who, optional) => [
   { path: [...at, 'stub'], type: 'length', unit: 'arrow', min: 0, max: 8, step: 0.25, optional,
     help: `${who}: comprimento do trecho reto junto ao nó, em tamanhos da seta.` },
   { path: [...at, 'spacing'], type: 'length', unit: 'arrow', min: 0, max: 8, step: 0.25, optional,
-    help: `${who}: distância entre pontas vizinhas no mesmo lado, em tamanhos da seta (0 = todas no mesmo ponto).` },
+    help: `${who}: distância entre pontas vizinhas no mesmo lado, e entre linhas no mesmo corredor, em tamanhos da seta (0 = podem se sobrepor).` },
 ];
 
 export const SCHEMA = [
@@ -44,6 +44,8 @@ export const SCHEMA = [
   { path: ['collision', 'weight'], type: 'number', min: 0, max: 1, step: 0.05,
     help: 'Peso dos nós na separação (0 cede tudo, 1 não cede); o atributo weight do nó sobrepõe.' },
 
+  { path: ['live', 'tension'], type: 'number', min: 0, max: 64, step: 1,
+    help: 'Força com que cada aresta puxa os seus dois nós, para ficar curta e reta (0 = não puxa).' },
   { path: ['live', 'center'], type: 'number', min: 0, max: 1, step: 0.001,
     help: 'Atrator central: força por unidade de distância ao centro da cena (dentro do alcance; além dele, satura).' },
   { path: ['live', 'centerReach'], type: 'length', unit: 'line', min: 0, max: 300, step: 5,

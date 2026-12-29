@@ -207,14 +207,14 @@ export function createPipeline(deps) {
     // tempos, cada vez mais espaçados: a primeira rota, com o código ainda frio,
     // estoura o orçamento até numa cena de três nós.
     let detourLive = true, untilRetry = 0, retryAfter = RETRY_FRAMES;
-    // Os contatos das arestas, de um passo para o outro: sem isso, uma ponta
-    // ficaria pulando entre dois pontos quase equivalentes.
-    const contacts = new Map();
+    // O que a rota guarda de um passo para o outro: os contatos, para uma ponta não
+    // ficar pulando entre dois pontos quase equivalentes, e o lugar dos textos.
+    const memory = {};
 
     session.on('end', () => {
       if (session !== currentSession) return;
-      if (!detourLive && currentLayout) {
-        currentLayout = { ...currentLayout, routedEdges: route(true) };
+      if (currentLayout) {
+        currentLayout = { ...currentLayout, routedEdges: route(true, false) };
         paint();
       }
       currentSessionAtRest = true;
@@ -231,7 +231,6 @@ export function createPipeline(deps) {
       currentLayout = {
         positions: session.positions,
         containers: session.containers,
-        labels: session.labels || null,
         routedEdges: routeInMotion(),
         bounds: session.bounds,
         regions: session.regions,
@@ -249,10 +248,11 @@ export function createPipeline(deps) {
       return detourLive ? tried : route(false);
     }
 
-    function route(withDetour) {
+    // Em movimento, a rota aproveita os textos do passo anterior; parada, refaz tudo.
+    function route(withDetour, moving = true) {
       const t0 = performance.now();
-      const out = routeAll(ir, session, { config: mergedOpts, resolver: collisionResolver, detour: withDetour, memory: contacts });
-      if (withDetour) {
+      const out = routeAll(ir, session, { config: mergedOpts, resolver: collisionResolver, detour: withDetour, memory, moving });
+      if (withDetour && moving) {
         detourLive = performance.now() - t0 <= ROUTE_BUDGET_MS;
         retryAfter = detourLive ? RETRY_FRAMES : Math.min(2 * retryAfter, MAX_RETRY_FRAMES);
         untilRetry = retryAfter;

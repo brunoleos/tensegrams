@@ -4,6 +4,13 @@ import assert from 'node:assert/strict';
 import { routesOf, box, enters } from '../_util/routes.js';
 import { sampled } from '../../src/routing/finish.js';
 import { MODES } from '../../src/dsl/config-schema.js';
+import { DEFAULT_CONFIG } from '../../src/dsl/config.js';
+import { parse } from '../../src/dsl/parser.js';
+import { buildIR } from '../../src/dsl/ir.js';
+import { adapter } from '../../src/layout/adapters/live/index.js';
+import { buildCollisionResolver } from '../../src/layout/collision.js';
+import { routeAll } from '../../src/routing/route-all.js';
+import { gerados } from '../../bench/prova/gerados.mjs';
 
 const PAD = 24; // a folga padrão, de 1,5 linha
 const drawn = (re) => (re.curve ? sampled(re.points[0], re.curve, 40) : re.points);
@@ -101,4 +108,23 @@ describe('desvio', () => {
     const [re] = routesOf({ nodes: { ...WALL, b: [0, 300] }, edges: [['a', 'b']], detour: false });
     assert.equal(re.points.length, 2);
   });
+});
+
+describe('cenas inteiras, em `manhattan`', () => {
+  // Tocos que se cruzam por um triz num vão apertado já caíram numa ligação direta,
+  // inclinada, que nenhuma cena montada à mão mostrava.
+  const all = gerados();
+  for (const id of ['arquitetura-2', 'estados-1', 'fluxo-7']) {
+    test(`${id}: todo trecho é horizontal ou vertical, com a cena andando e parada`, () => {
+      const ir = buildIR(parse(all[id])), s = adapter.start(ir, DEFAULT_CONFIG), resolver = buildCollisionResolver(ir, { avoidAllNodes: true }), memory = {};
+      const check = (moving, when) => {
+        for (const [e, { points }] of routeAll(ir, s, { config: DEFAULT_CONFIG, resolver, memory, moving })) {
+          assert.ok(points.slice(1).every((q, i) => Math.min(Math.abs(q.x - points[i].x), Math.abs(q.y - points[i].y)) < 1), `${when}, ${e}: ${JSON.stringify(points)}`);
+        }
+      };
+      // os primeiros passos, com os nós ainda empilhados, não contam
+      for (let n = 0; !s.settled && n < 1500; n++) { s.tick(); if (n > 20 && n % 25 === 0) check(true, `passo ${n}`); }
+      check(false, 'parada');
+    });
+  }
 });

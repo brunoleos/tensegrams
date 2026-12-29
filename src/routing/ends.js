@@ -17,6 +17,7 @@ import { LINE } from '../dsl/line.js';
 import { connect, legsOf, SHORT } from './connect.js';
 import { along, centerOf, cross, dot, gapTo, sub } from './polyline.js';
 import { assign } from './assign.js';
+import { TURN_PENALTY } from './search.js';
 
 // Um contato sob um nó vizinho, e a repetição de um vértice, só quando não há
 // outro: custam mais que qualquer rota.
@@ -24,9 +25,6 @@ const COVERED = 1e5, SHARED = 1e7;
 // Quanto uma troca de contato tem de poupar para valer com o diagrama em
 // movimento; menos que isso, a ponta ficaria pulando de um lado para o outro.
 const KEEP = LINE;
-// Sair de costas para o destino custa mais que a dobra a mais: a linha faz um
-// gancho junto ao nó.
-const BACK = 3 * LINE;
 // Menor toco, em setas, quando os dois nós estão quase encostados.
 const MIN_STUB = 0.25;
 
@@ -145,9 +143,7 @@ function costsOf(pair, mode, others, was) {
   const { A, B, label } = pair, via = label && centerOf(label);
   const legs = (E, toward, before) => {
     const kept = before === undefined ? -1 : E.points.findIndex((p) => Math.abs(p.s - before * E.geo.per.length) < 1e-3 * E.geo.per.length);
-    // cresce aos poucos, para a escolha não oscilar
-    const back = (leg) => BACK * E.k * Math.min(1, Math.max(0, -dot(sub(via || toward, leg.at), leg.d) / (LINE * E.k)));
-    return E.points.map((p, index) => legsOf(E, p, mode, via || toward, others).map((leg) => ({ ...leg, index, cost: back(leg) + leg.cost + (p.cost || 0) + (kept >= 0 && index !== kept ? KEEP * E.k : 0) })));
+    return E.points.map((p, index) => legsOf(E, p, mode, via || toward, others).map((leg) => ({ ...leg, index, cost: leg.cost + (p.cost || 0) + (kept >= 0 && index !== kept ? KEEP * E.k : 0) })));
   };
   const La = legs(A, centerOf(B.geo.rect), was?.[0]), Lb = legs(B, centerOf(A.geo.rect), was?.[1]);
   const all = [La.flat(), Lb.flat()], memo = new Map();
@@ -283,31 +279,31 @@ export function spread(want, gaps, lo = -Infinity, hi = Infinity) {
   return base.map((v, i) => Math.min(Math.max(v, lo), Math.max(max, lo)) + off[i]);
 }
 
-// Tira os degraus que não dizem nada, antes de rotear. Dois contatos que se
-// encaram quase alinhados ficam alinhados: até meia seta num lado; num vértice, só
-// a fração que não se vê. E um toco que passaria um pouco do alvo para nele.
+// A ponta desliza pelo lado do nó quando isso custa menos que a dobra que poupa:
+// uma linha de texto, somando as duas pontas. Num vértice ela não anda, a não ser a
+// fração que não se vê. E um toco que passaria um pouco do alvo para nele.
 const HIDDEN = 0.5;
 export function align(A, B, label) {
   const via = label && centerOf(label);
-  const slack = (E) => (E.pt.vertex || E.pt.side < 0 ? 0 : E.arrow / 2);
+  const slides = (E) => !E.pt.vertex && E.pt.side >= 0;
   const axial = (E) => Math.abs(E.pt.nx) < 1e-6 || Math.abs(E.pt.ny) < 1e-6;
   const slide = (E, target, share, max) => {
     const n = { x: E.pt.nx, y: E.pt.ny }, off = cross(n, sub(target, E.pt));
     if (!axial(E) || Math.abs(off) < 1e-9 || Math.abs(off) > max + HIDDEN * E.k) return;
     // `cross(n, v)`: quanto o alvo está para o lado de quem olha para fora
     const side = { x: -n.y, y: n.x }, move = off * share;
-    if (slack(E)) { const t = tangentAt(E.geo.per, E.pt); E.shift = move * (t.x * side.x + t.y * side.y); }
+    if (slides(E)) { const t = tangentAt(E.geo.per, E.pt); E.shift = move * (t.x * side.x + t.y * side.y); }
     else if (Math.abs(move) <= HIDDEN * E.k) { E.moved = true; E.pt = { ...E.pt, x: E.pt.x + side.x * move, y: E.pt.y + side.y * move }; }
   };
   const trim = (E, target) => {
     const f = dot(sub(target, E.pt), { x: E.pt.nx, y: E.pt.ny });
     if (axial(E) && f < E.stub - 1e-6 && f >= SHORT * E.stub) { E.stub = f; E.moved = true; }
   };
-  if (via) { for (const E of [A, B]) { slide(E, via, 1, slack(E)); trim(E, via); } return; }
+  if (via) { for (const E of [A, B]) { slide(E, via, 1, slides(E) ? TURN_PENALTY * E.k : 0); trim(E, via); } return; }
   const facing = A.pt.nx * B.pt.nx + A.pt.ny * B.pt.ny, pa = A.pt, pb = B.pt;
   if (facing < -1 + 1e-6) {
-    const a = slack(A), b = slack(B), share = a + b > 0 ? a / (a + b) : 0.5;
-    slide(A, pb, share, a + b); slide(B, pa, 1 - share, a + b);
+    const a = slides(A), b = slides(B), max = a || b ? TURN_PENALTY * A.k : 0, share = a === b ? 0.5 : a ? 1 : 0;
+    slide(A, pb, share, max); slide(B, pa, 1 - share, max);
   } else if (Math.abs(facing) < 1e-6) { trim(A, pb); trim(B, pa); }
 }
 
