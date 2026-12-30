@@ -30,7 +30,7 @@
 import { weightSplit as splitByWeight, DEFAULT_WEIGHT } from './collision.js';
 import { stressSeed, orientSeeds } from './stress-seed.js';
 import {
-  createWorld, addBody, STRIDE, X, Y, VX, VY, INV_MASS, HALF_W, HALF_H, SHAPE, DOF,
+  createWorld, addBody, clearForces, STRIDE, X, Y, VX, VY, FX, FY, INV_MASS, HALF_W, HALF_H, SHAPE, DOF,
 } from '../physics/world.js';
 import { createSolver } from '../physics/solver.js';
 import { createCables } from '../physics/contributors/cable.js';
@@ -389,7 +389,7 @@ export function startLayoutV2(ir, opts = {}) {
   // Forças de região: as declaradas (k numérico) + a interna (atrator
   // central), todas no perfil linear limitado.
   const forceEntries = [{
-    zone: { type: 'point', x: 0, y: 0 }, effect: 'attract',
+    name: 'centro', zone: { type: 'point', x: 0, y: 0 }, effect: 'attract',
     k: cfg.center * cfg.centerReach, reach: cfg.centerReach, anchor: () => sceneCenter0,
     bodies: allSlots, groups: [],
   }];
@@ -397,7 +397,7 @@ export function startLayoutV2(ir, opts = {}) {
     if (r.k === 'rigid') continue;
     const bodies = slotsOfNodes(membersOf.get(r.name));
     if (bodies.length) {
-      forceEntries.push({ zone: r.zone, effect: r.effect, k: r.k, reach: r.reach, anchor: anchors.get(r.name), bodies, groups: [] });
+      forceEntries.push({ name: r.name, zone: r.zone, effect: r.effect, k: r.k, reach: r.reach, anchor: anchors.get(r.name), bodies, groups: [] });
     }
   }
 
@@ -407,8 +407,9 @@ export function startLayoutV2(ir, opts = {}) {
   // regra que o mantém entre eles. Dois textos no mesmo tipo de vão se separam
   // ao longo dele, e não empurrando os nós para longe.
   const holds = new Map();          // slot do texto → regra que o prende
+  let contact = null, pull = null;
   if (cfg.collision !== false) {
-    contributors.push(createCollision({
+    contributors.push(contact = createCollision({
       Kp: cfg.collisionK, pad: textSlots.size ? padOf : cfg.collisionPadding, split: pairSplit,
       pairFilter: textSlots.size ? (w, a, b) => !ownText(a, b) && !ownText(b, a) : null,
       axisOf: textSlots.size ? (a, b) => {
@@ -426,7 +427,7 @@ export function startLayoutV2(ir, opts = {}) {
   if (cfg.tension > 0) {
     const cables = ir.edges.map((e) => ({ a: idToSlot.get(e.source), b: idToSlot.get(e.target) }))
       .filter(({ a, b }) => a !== undefined && b !== undefined && a !== b);
-    if (cables.length) contributors.push(createCables({ cables, tension: cfg.tension, slack: cfg.cableSlack }));
+    if (cables.length) contributors.push(pull = createCables({ cables, tension: cfg.tension, slack: cfg.cableSlack }));
   }
 
   // Regras rígidas (k: rigid) por corpo e ordem por região ordenável.
@@ -638,16 +639,38 @@ export function startLayoutV2(ir, opts = {}) {
     rafHandle = null;
   }
 
+  const regionsNow = () => regionList.map((r) => {
+    const [ox, oy] = anchors.get(r.name)(world);
+    return {
+      name: r.name, label: r.label ?? r.name, effect: r.effect, k: r.k, reach: r.reach, order: r.order, draw: r.draw,
+      zone: zoneInWorld(r.zone, ox, oy), anchor: [ox, oy], members: [...membersOf.get(r.name)].filter((n) => idToSlot.has(n.id)).map((n) => n.id),
+    };
+  });
+  // As mesmas forças do motor, uma por causa.
+  const causes = forceEntries.map((e) => ({ cause: e.name, ...createRegionForces({ entries: [e] }) }));
+  for (const [cause, c] of [['contato', contact], ['cabo', pull]]) if (c) causes.push({ cause, ...c });
+
   const session = {
     // Regras que não valem agora (spec precedencia). Lido com o
     // motor parado: com o motor andando, quase toda regra está "a caminho".
     conflicts() { return findConflicts(world, { rigidRules, orderRules, slotToNode, collision: cfg.collision !== false }); },
     // Regiões com `draw: true`, na posição atual (âncora aplicada).
-    get regions() {
-      return regionList.filter((r) => r.draw).map((r) => {
-        const [ox, oy] = anchors.get(r.name)(world);
-        return { name: r.name, label: r.label ?? r.name, effect: r.effect, zone: zoneInWorld(r.zone, ox, oy) };
-      });
+    get regions() { return regionsNow().filter((r) => r.draw); },
+    // O que o motor sabe e o desenho não mostra (spec depuracao): toda região, com
+    // âncora e alvos; o centro da cena; e a força de cada causa em cada corpo, com o
+    // motor quente.
+    inspect() {
+      const forces = [];
+      for (const { cause, apply } of causes) {
+        clearForces(world);
+        apply(world, { alpha: 1 });
+        for (const [slot, n] of slotToNode) {
+          const o = slot * STRIDE, d = world.data;
+          if (Math.hypot(d[o + FX], d[o + FY]) > 1e-3) forces.push({ cause, id: n.id, at: [d[o + X], d[o + Y]], force: [d[o + FX], d[o + FY]] });
+        }
+      }
+      clearForces(world);
+      return { regions: regionsNow(), center: { at: sceneCenter0, reach: cfg.centerReach }, forces, pins: [...userPinned].map((slot) => slotToNode.get(slot).id) };
     },
     positions: new Map(),
     containers: new Map(),

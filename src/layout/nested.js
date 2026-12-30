@@ -50,6 +50,9 @@ function zoneToRoot(z, t) {
   }
 }
 
+const pointToRoot = ([x, y], t) => [t.ox + (x - t.cx) * t.s, t.oy + (y - t.cy) * t.s];
+const regionToRoot = (r, t) => ({ ...r, zone: zoneToRoot(r.zone, t), anchor: pointToRoot(r.anchor, t), reach: r.reach * t.s, scale: t.s });
+
 export function startNested(ir, opts = {}) {
   const cfg = opts.live || {};
   const byId = new Map(ir.nodes.map((n) => [n.id, n]));
@@ -366,7 +369,21 @@ export function startNested(ir, opts = {}) {
       for (const key of levels) {
         const t = T.get(key);
         if (!t) continue;
-        for (const r of subs.get(key).regions) out.push({ ...r, zone: zoneToRoot(r.zone, t), scale: t.s });
+        for (const r of subs.get(key).regions) out.push(regionToRoot(r, t));
+      }
+      return out;
+    },
+    // O que o motor de cada nível sabe (spec depuracao), nas coordenadas da raiz.
+    inspect() {
+      const out = { regions: [], centers: [], forces: [], pins: new Set() };
+      for (const key of levels) {
+        const t = T.get(key);
+        if (!t) continue;
+        const { regions, center, forces, pins } = subs.get(key).inspect();
+        out.regions.push(...regions.map((r) => regionToRoot(r, t)));
+        out.centers.push({ at: pointToRoot(center.at, t), reach: center.reach * t.s, scale: t.s, level: key });
+        out.forces.push(...forces.map((f) => ({ ...f, at: pointToRoot(f.at, t), scale: t.s })));
+        for (const id of pins) out.pins.add(id);
       }
       return out;
     },

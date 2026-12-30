@@ -45,7 +45,7 @@ export function createPipeline(deps) {
 
   // Subscriber bookkeeping.
   let lastGraphSig = '';
-  let lastSelected = null;
+  let lastSelected = null, lastDebug = '';
 
   // null com o YAML quebrado: o painel pede para consertá-lo no texto.
   function refreshStructuredConfig() {
@@ -266,8 +266,7 @@ export function createPipeline(deps) {
     renderer.render(currentIR, currentLayout, viewport, {
       selectedId: store.state.selectedNodeId,
       collapsedIds: new Set(store.state.collapsedContainers),
-      // Debug overlay: collision BBoxes
-      debugBBoxes: store.state.debugBBoxes,
+      debugLayers: store.state.debugOn ? new Set(store.state.debugLayers) : null,
       mergedOpts: currentMergedOpts,
       session: currentSession,
     });
@@ -297,7 +296,7 @@ export function createPipeline(deps) {
   function graphSig(s) {
     return s.dsl + '' + s.config + ''
          + JSON.stringify(s.viewState)
-         + '' + JSON.stringify(s.collapsedContainers) + '' + (s.debugBBoxes ? '1' : '0');
+         + '' + JSON.stringify(s.collapsedContainers);
   }
 
   function bindStoreSubscriber({ applyUI, onSelectionChange }) {
@@ -314,6 +313,9 @@ export function createPipeline(deps) {
         onSelectionChange(s);
       }
       lastSelected = s.selectedNodeId;
+      // A depuração só pinta: não mexe no motor.
+      const debug = s.debugOn ? s.debugLayers.join() : '';
+      if (debug !== lastDebug) { lastDebug = debug; paint(); }
     });
   }
 

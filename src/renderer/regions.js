@@ -21,7 +21,7 @@ export function renderRegions(group, regions, visible) {
   }
 }
 
-function shapesOf(z, visible) {
+export function shapesOf(z, visible) {
   switch (z.type) {
     case 'point':
       return [el('circle', { class: 'region-shape', cx: z.x, cy: z.y, r: 6 })];

@@ -33,7 +33,7 @@ export const REGION_KEYS = new Set([
   'shape', 'x', 'y', 'r', 'w', 'h', 'from', 'to', 'band', 'points',
   'effect', 'k', 'reach', 'anchor', 'targets', 'order', 'draw', 'label', 'parent',
 ]);
-const SHAPES = ['point', 'line', 'segment', 'circle', 'ring', 'rect', 'frame', 'polygon'];
+export const REGION_SHAPES = ['point', 'line', 'segment', 'circle', 'ring', 'rect', 'frame', 'polygon'];
 
 const num = (v) => (v === null || v === undefined || v === '' || typeof v === 'boolean' ? NaN : Number(v));
 const pair = (v) => (Array.isArray(v) && v.length === 2 ? [num(v[0]), num(v[1])] : null);
@@ -113,8 +113,8 @@ export function parseRegion(name, attrs, line, ir) {
 
 function parseZone(a, warn) {
   const type = a.shape == null ? null : String(a.shape);
-  if (!SHAPES.includes(type)) {
-    warn(`shape "${a.shape}" inválido (${SHAPES.join(' | ')})`);
+  if (!REGION_SHAPES.includes(type)) {
+    warn(`shape "${a.shape}" inválido (${REGION_SHAPES.join(' | ')})`);
     return null;
   }
   // Deslocamentos a partir da âncora; ausentes valem 0.

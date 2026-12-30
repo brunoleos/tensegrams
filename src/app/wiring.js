@@ -5,6 +5,7 @@
 
 import { MODES } from '../dsl/config-schema.js';
 import { parseConfig } from '../dsl/config.js';
+import { DEBUG_LAYERS } from '../renderer/debug.js';
 import { exportDebugPack } from './debug-export.js';
 import { exportDSL, exportConfig, applyImport } from './dsl-io.js';
 
@@ -42,16 +43,37 @@ export function createWiring(deps) {
     dom.cfgModeText.setAttribute('aria-pressed', formMode ? 'false' : 'true');
     if (formMode) pipeline.refreshStructuredConfig();
 
-    // Debug BBoxes toggle
-    if (dom.debugBBoxCheckbox && dom.debugBBoxCheckbox.checked !== state.debugBBoxes) {
-      dom.debugBBoxCheckbox.checked = state.debugBBoxes;
-    }
+    showDebug(state);
 
     dom.splitEl.style.setProperty('--editor-w', `${state.ui.editorWidth}px`);
     dom.splitEl.style.setProperty('--editor-h', `${state.ui.editorHeight}px`);
   }
 
+  // «Debug» abre a fila de camadas; cada chip liga e desliga a sua.
+  function showDebug(state) {
+    if (!dom.debugCheckbox) return;
+    dom.debugCheckbox.checked = state.debugOn;
+    dom.debugChips.hidden = !state.debugOn;
+    for (const chip of dom.debugChips.children) {
+      const on = state.debugLayers.includes(chip.dataset.debug);
+      chip.classList.toggle('on', on);
+      chip.setAttribute('aria-pressed', String(on));
+    }
+  }
+
   function populateSelectors() {
+    for (const [id, { label }] of Object.entries(DEBUG_LAYERS)) {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'chip';
+      chip.dataset.debug = id;
+      chip.textContent = label;
+      chip.addEventListener('click', () => {
+        const now = store.state.debugLayers;
+        store.setDebugLayers(now.includes(id) ? now.filter((x) => x !== id) : [...now, id]);
+      });
+      dom.debugChips?.appendChild(chip);
+    }
     for (const id of MODES) {
       const opt = document.createElement('option');
       opt.value = id;
@@ -84,11 +106,7 @@ export function createWiring(deps) {
     dom.zoomOut.addEventListener('click', () => gestures.centerZoom(1 / 1.25));
     dom.zoomRead.addEventListener('click', gestures.readingSize);
 
-    if (dom.debugBBoxCheckbox) {
-      dom.debugBBoxCheckbox.addEventListener('change', () => {
-        store.toggleDebugBBoxes(dom.debugBBoxCheckbox.checked);
-      });
-    }
+    if (dom.debugCheckbox) dom.debugCheckbox.addEventListener('change', () => store.setDebug(dom.debugCheckbox.checked));
 
     if (dom.debugExportBtn) {
       dom.debugExportBtn.addEventListener('click', async () => {

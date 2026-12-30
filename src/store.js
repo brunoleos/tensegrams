@@ -20,6 +20,7 @@
 import { EXAMPLES } from './dsl/examples.js';
 import { CONFIG_TEXT } from './dsl/config-default.js';
 import { completeConfig } from './dsl/config.js';
+import { DEBUG_LAYERS } from './renderer/debug.js';
 
 // Bumped to v2 when the DSL/config moved to YAML; the `tensegrams:` prefix
 // replaced the old `whiteboard:` brand. The boot path purges any legacy
@@ -49,7 +50,8 @@ export function createStore() {
   const ephemeral = {
     collapsedContainers: [],
     selectedNodeId: null,
-    debugBBoxes: false,
+    debugOn: false,
+    debugLayers: Object.keys(DEBUG_LAYERS).filter((id) => DEBUG_LAYERS[id].ligada),
   };
   const listeners = new Set();
 
@@ -147,12 +149,9 @@ export function createStore() {
       { persist: false },
     ),
 
-    // Debug mode: toggle collision BBox overlay.
-    toggleDebugBBoxes: makeSetter(
-      () => ephemeral.debugBBoxes,
-      (v) => { ephemeral.debugBBoxes = v; },
-      { persist: false },
-    ),
+    // Depuração (spec depuracao): ligada ou não, e quais camadas dela.
+    setDebug: makeSetter(() => ephemeral.debugOn, (v) => { ephemeral.debugOn = v; }, { persist: false }),
+    setDebugLayers: makeSetter(() => ephemeral.debugLayers, (v) => { ephemeral.debugLayers = v; }, { persist: false }),
   };
 }
 

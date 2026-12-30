@@ -569,7 +569,7 @@ textarea#config-editor.editor-input::selection {
 /* secondary row sits below the primary on its own line */
 .chips-host.secondary { flex-basis: 100%; justify-content: flex-end; opacity: .8; }
 .chips-host.secondary .chip { font-size: 10px; padding: 3px 8px; min-height: 22px; }
-.chips-host:empty { display: none; }
+.chips-host:empty, .chips-host[hidden] { display: none; }
 .drill-control.empty { display: none; }
 
 .breadcrumb {
@@ -847,6 +847,10 @@ textarea#config-editor.editor-input::selection {
   opacity: 0.8;
 }
 .lod-no-labels .regions .region-label { display: none; }
+/* Depuração (spec depuracao): por cima de tudo, sem receber toque. O contorno do
+   texto o deixa legível sobre qualquer coisa. */
+.collision-debug { pointer-events: none; }
+.collision-debug text { font-weight: 600; paint-order: stroke; stroke: var(--bg); stroke-width: .3em; stroke-linejoin: round; }
 
 .edge-path {
   stroke: currentColor;

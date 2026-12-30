@@ -175,3 +175,28 @@ test.describe('debug overlay — BBox/layer rendering contract', () => {
     expect(diag.lastOverlapsTarget).toBe(false);
   });
 });
+
+// Cada parte do que o motor sabe é uma camada, ligada por um chip (spec depuracao).
+test.describe('depuração: camadas', () => {
+  const DSL = 'regions:\n  z: { shape: circle, r: 14 * line, anchor: a }\nconnections:\n  - [a, b]\n  - [a, c]\nb: { region: z, shape: diamond }\nc: { parent: d }\nd: { size: [12 * line, 8 * line] }\n';
+  const places = (page) => page.evaluate(() => [...document.querySelectorAll('g.node')].map((n) => `${n.dataset.id} ${n.getAttribute('transform')}`).sort());
+
+  test('ligar uma camada mostra as marcas dela, e nenhum nó se move', async ({ page }) => {
+    await gotoFresh(page);
+    await setDSL(page, DSL);
+    await waitSettled(page);
+    const before = await places(page);
+    await expect(page.locator('#debug-chips')).toBeHidden();
+    await page.locator('#debug-bbox-checkbox').check();
+    await expect(page.locator('.collision-debug [data-core="z"]')).toHaveCount(1); // a região, mesmo sem `draw`
+    await expect(page.locator('.collision-debug [data-contact]')).toHaveCount(0);
+    await page.locator('#debug-chips [data-debug="pontas"]').click();
+    await expect(page.locator('.collision-debug [data-contact="b"]')).toHaveCount(4);
+    await page.locator('#debug-chips [data-debug="regioes"]').click();
+    await expect(page.locator('.collision-debug [data-core]')).toHaveCount(0);
+    expect(await places(page)).toEqual(before);
+    await page.locator('#debug-bbox-checkbox').uncheck();
+    await expect(page.locator('.collision-debug')).toHaveCount(0);
+    await expect(page.locator('#debug-chips')).toBeHidden();
+  });
+});

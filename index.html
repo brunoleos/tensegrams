@@ -41,7 +41,7 @@
         <button id="fit" class="btn" aria-label="Ajustar à tela" title="Ajustar (F)">Ajustar</button>
         <button id="debug-export-btn" class="btn" aria-label="Baixar pacote de debug" title="Baixar pacote de debug (.json com DSL, Config, IR, layout, HTML, screenshot, console)">Debug pack</button>
         <label class="ctrl" style="flex-shrink: 0;">
-          <input id="debug-bbox-checkbox" type="checkbox" aria-label="Debug: BBoxes de colisão">
+          <input id="debug-bbox-checkbox" type="checkbox" aria-label="Debug: o que o motor sabe">
           <span>Debug</span>
         </label>
       </nav>
@@ -83,6 +83,7 @@
           <div id="breadcrumb" class="breadcrumb-host"></div>
           <div id="drill-chips" class="chips-host primary"></div>
           <div id="layer-chips" class="chips-host secondary"></div>
+          <div id="debug-chips" class="chips-host secondary" role="group" aria-label="Camadas da depuração" hidden></div>
         </div>
         <svg id="canvas" xmlns="http://www.w3.org/2000/svg"
              role="img" aria-label="Preview do diagrama"></svg>

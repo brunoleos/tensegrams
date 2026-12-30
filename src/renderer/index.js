@@ -3,7 +3,7 @@ import { renderEdges } from './edges.js';
 import { renderRegions } from './regions.js';
 import { edgeScaleFn } from '../layout/scale-of.js';
 import { ensureMarkers } from './edge-end-styles.js';
-import { renderCollisionDebugOverlay, clearCollisionDebugOverlay } from './collision-debug.js';
+import { renderDebug } from './debug.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -24,7 +24,7 @@ export function createRenderer(svg) {
      * @param {object} ir
      * @param {{positions:Map, containers:Map, routedEdges:Map, bounds?:object}} layout
      * @param {{x:number,y:number,zoom:number}} vp
-     * @param {{selectedId?:string|null, collapsedIds?:Set<string>, debugBBoxes?:boolean, mergedOpts?:object, session?:object}} [view]
+     * @param {{selectedId?:string|null, collapsedIds?:Set<string>, debugLayers?:Set<string>|null, mergedOpts?:object, session?:object}} [view]
      *        View-state read by the renderer: selection outline and
      *        per-container collapse styling. Keeping this explicit
      *        avoids the renderer reaching into the IR for view flags.
@@ -65,15 +65,9 @@ export function createRenderer(svg) {
         zoom: vp.zoom,
       });
 
-      // Debug overlay: collision BBoxes. Rendered INTO the viewport group so
-      // it shares the pan/zoom transform and world-coordinate space with the
-      // nodes/edges — drawing it on the svg root leaves it displaced and
-      // frozen under pan/zoom.
-      if (view.debugBBoxes) {
-        renderCollisionDebugOverlay(viewport, ir, layout, view.mergedOpts, view.session);
-      } else {
-        clearCollisionDebugOverlay(viewport);
-      }
+      // Depuração (spec depuracao): dentro do grupo que a câmera move, para andar
+      // com os elementos.
+      renderDebug(viewport, view.debugLayers, { ir, layout, opts: view.mergedOpts, session: view.session, visible: visibleWorld, selectedId: view.selectedId }, vp.zoom);
     },
 
     setLayerVisibility(visible) {

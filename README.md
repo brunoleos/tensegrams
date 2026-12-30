@@ -44,7 +44,8 @@ O workflow [.github/workflows/deploy-tensegrams.yml](.github/workflows/deploy-te
    passar do tamanho de leitura — com um nó ou container selecionado,
    enquadra só ele, no tamanho de leitura dele; **Aa** põe o texto do lugar onde você está
    no tamanho natural — dentro de um container, o "100%" dele.
-7. **Importar / Exportar**: ao lado das abas **DSL/Config** há dois botões (`⤒` exportar, `⤓` importar) que agem na **aba ativa**. Exportar baixa a DSL ou a config como arquivo `.yaml`; importar carrega um `.yaml` de volta (substitui o conteúdo da aba e re-renderiza). YAML inválido aparece na barra de erros, sem quebrar a cena.
+7. **Debug**: mostra o que o motor sabe e o desenho não diz, em camadas que se ligam uma a uma: caixas, containers, regiões (também as sem `draw`), pontas, rotas, textos, forças, conflitos e nomes. Com um nó selecionado, pontas, rotas e forças são só as dele. Não mexe nos nós.
+8. **Importar / Exportar**: ao lado das abas **DSL/Config** há dois botões (`⤒` exportar, `⤓` importar) que agem na **aba ativa**. Exportar baixa a DSL ou a config como arquivo `.yaml`; importar carrega um `.yaml` de volta (substitui o conteúdo da aba e re-renderiza). YAML inválido aparece na barra de erros, sem quebrar a cena.
 
 ## DSL (YAML)
 
@@ -346,7 +347,7 @@ O renderer faz **culling por viewport** (só desenha elementos dentro do retâng
 │   │   ├── lanes.js         # linhas no mesmo corredor, lado a lado
 │   │   ├── texts.js         # o texto desliza na linha
 │   │   └── polyline.js
-│   ├── renderer/{index,nodes,edges,edge-end-styles,collision-debug,ensure-el}.js
+│   ├── renderer/{index,nodes,edges,edge-end-styles,regions,debug,ensure-el}.js
 │   ├── shapes/{outline,perimeter,snap-points}.js # a forma, o contorno e os pontos de contato
 │   ├── ui/{action-fab,context-menu,menu-button}.js
 │   └── controls/{layers,abstraction,drill,config-editor,yaml-highlight}.js
@@ -355,6 +356,7 @@ O renderer faz **culling por viewport** (só desenha elementos dentro do retâng
 ├── e2e/                     # Playwright: bootstrap, temas, roteadores, regiões, import/export, …
 ├── e2e-prod/                # smoke visual contra o deploy publicado
 ├── bench/prova/             # a prova: doze diagramas reais, julgados pelo autor
+├── bench/dsl/               # a suíte que cobre todas as possibilidades da DSL
 ├── bench/layout/            # bancada headless de layout (métricas, seeds, layouts externos)
 └── dist/                    # (gitignored) saída de `npm run build` — é o que vai pro Pages
 ```
@@ -385,6 +387,17 @@ npx playwright test --config=playwright.config.prod.js
 ```
 
 **A prova (`bench/prova`):** desenha os doze diagramas reais da coleção, barra o que é objetivo e mede o resto, com `node bench/prova/run.mjs`. O veredito é do autor, em [bench/prova/placar.md](bench/prova/placar.md). Para medir a legibilidade sem navegador, e comparar duas versões: `node bench/prova/medir.mjs --salvar antes.json`, e depois `--contra antes.json`.
+
+**A suíte da DSL (`bench/dsl`):** cobre toda chave, forma, âncora e estilo da linguagem, todos os pares de possibilidades e todos os casos de modo × container × região, e confere em cada cena o que as specs prometem. A lista do que precisa ser coberto sai das tabelas do leitor da DSL: uma chave nova falha até uma cena a usar.
+
+```bash
+node bench/dsl/rodar.mjs --so um,pares           # uns 30 s; sem --so, uns 3 min
+node bench/dsl/rodar.mjs --so pares --causa      # a menor combinação que provoca cada falha
+node bench/dsl/rodar.mjs --ver "par 22"          # a descrição de uma cena, para abrir no app
+node bench/dsl/folha.mjs folha.html --so um      # todas as cenas numa página, com as camadas da depuração
+```
+
+O que hoje descumpre a spec está contado em `bench/dsl/limites.json`; o teste não deixa o número subir, e `--fixar` o atualiza depois de um conserto.
 
 **Bancada de layout (`bench/layout`):** roda os layouts do app e layouts externos sobre os mesmos cenários e mede colisão, contenção, cruzamentos, determinismo, assentamento e estabilidade do mapa mental. Não é gate de CI; um teste de fumaça em `tests/bench` garante que ela segue rodando. Detalhes em [bench/layout/README.md](bench/layout/README.md).
 
