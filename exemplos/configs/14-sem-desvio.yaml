@@ -1,0 +1,3 @@
+# As arestas não contornam ninguém: passam por trás dos nós.
+collision:
+  avoidNodes: false

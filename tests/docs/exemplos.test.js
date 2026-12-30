@@ -1,0 +1,50 @@
+// A pasta exemplos/: todo arquivo abre no app sem aviso, desenha o que as specs
+// prometem, e está no guia. Os `20-com-avisos` têm erros de propósito.
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { parseConfig, completeConfig } from '../../src/dsl/config.js';
+import { CONFIG_TEXT } from '../../src/dsl/config-default.js';
+import { desenhar } from '../../bench/desenhar.mjs';
+import { conferir } from '../../bench/dsl/regras.mjs';
+
+const dir = new URL('../../exemplos/', import.meta.url), read = (p) => readFileSync(new URL(p, dir), 'utf8');
+const diagramas = readdirSync(new URL('diagramas/', dir)).sort(), configs = readdirSync(new URL('configs/', dir)).sort();
+const wrong = (f) => f === '20-com-avisos.yaml';
+// Uma regra que não cabe é o assunto destes dois.
+const CONFLITO = ['11-todos-no-mesmo-lugar.yaml', '15-sobrepor-e-ceder.yaml'];
+
+describe('exemplos: diagramas', () => {
+  for (const f of diagramas) test(f, () => {
+    const text = read(`diagramas/${f}`), d = desenhar(text);
+    assert.match(text, /^# /, 'começa dizendo o que olhar');
+    assert.equal(d.avisos.length > 0, wrong(f), JSON.stringify(d.avisos));
+    assert.equal(d.sessao.conflicts().length > 0, CONFLITO.includes(f), JSON.stringify(d.sessao.conflicts()));
+    assert.deepEqual(conferir(d).filter((r) => r.regra !== 'sem aviso'), []);
+  });
+});
+
+test('exemplos: cada config muda alguma coisa, sem aviso, e a 01 é a padrão', () => {
+  const base = JSON.stringify(parseConfig(CONFIG_TEXT).options);
+  for (const f of configs) {
+    const text = read(`configs/${f}`), c = parseConfig(completeConfig(text));
+    assert.deepEqual(c.errors, [], f);
+    assert.equal(c.warnings.length > 0, wrong(f), `${f}: ${JSON.stringify(c.warnings)}`);
+    assert.equal(JSON.stringify(c.options) === base, f === '01-padrao.yaml' || wrong(f), f);
+  }
+  assert.ok(read('configs/01-padrao.yaml').endsWith(CONFIG_TEXT));
+});
+
+// As configs que o guia sugere para cada diagrama.
+const pares = read('LEIA-ME.md').split('\n').flatMap((l) => { const d = l.match(/\]\((diagramas\/[^)]+)\)/)?.[1]; return d ? [...l.matchAll(/\]\((configs\/[^)]+)\)/g)].map((m) => [d, m[1]]) : []; });
+describe('exemplos: cada diagrama com a config que o guia sugere', () => {
+  for (const [d, c] of pares) test(`${d} com ${c}`, () => assert.deepEqual(conferir(desenhar(read(d), { config: read(c) })), []));
+  test('há sugestões', () => assert.ok(pares.length > 10));
+});
+
+test('exemplos: o guia fala de todos, e só deles', () => {
+  const said = [...read('LEIA-ME.md').matchAll(/\]\(((?:diagramas|configs)\/[^)]+)\)/g)].map((m) => m[1]);
+  const all = [...diagramas.map((f) => `diagramas/${f}`), ...configs.map((f) => `configs/${f}`)];
+  assert.deepEqual(all.filter((f) => !said.includes(f)), []);
+  assert.deepEqual(said.filter((f) => !all.includes(f)), []);
+});

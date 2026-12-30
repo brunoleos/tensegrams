@@ -1,0 +1,37 @@
+# Raias: cada setor é um container, e uma reta rígida os põe em ordem.
+# Dentro de cada raia, os passos têm a sua própria ordem.
+# Tente: recolher uma raia; as arestas dela passam a terminar no container.
+
+options:
+  title: Compra de material
+
+regions:
+  setores: { shape: line, y: 0, anchor: members, k: rigid, order: x }
+  p1: { shape: line, x: 0, anchor: members, k: rigid, order: y, parent: pedinte }
+  p2: { shape: line, x: 0, anchor: members, k: rigid, order: y, parent: compras }
+  p3: { shape: line, x: 0, anchor: members, k: rigid, order: y, parent: financeiro }
+
+connections:
+  - [pedir, cotar]
+  - [cotar, escolher]
+  - [escolher, aprovar]
+  - [aprovar, comprar]
+  - [comprar, receber]
+  - [receber, pagar]
+
+pedinte: { label: Quem pede, region: setores, order: 1 }
+compras: { label: Compras, region: setores, order: 2 }
+financeiro: { label: Financeiro, region: setores, order: 3 }
+
+pedir: { label: Pedir, parent: pedinte, region: p1, order: 1 }
+receber: { label: Receber e conferir, parent: pedinte, region: p1, order: 2 }
+cotar: { label: Cotar, parent: compras, region: p2, order: 1 }
+escolher: { label: Escolher, parent: compras, region: p2, order: 2 }
+comprar: { label: Comprar, parent: compras, region: p2, order: 3 }
+aprovar: { label: Aprovar, parent: financeiro, region: p3, order: 1 }
+pagar: { label: Pagar, parent: financeiro, region: p3, order: 2 }
+
+? [escolher, aprovar]
+: { label: proposta }
+? [aprovar, comprar]
+: { label: aprovada }

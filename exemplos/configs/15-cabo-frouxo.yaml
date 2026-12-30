@@ -1,0 +1,3 @@
+# A aresta não puxa os nós. Compare com a padrão: menos nós ficam alinhados.
+live:
+  tension: 0

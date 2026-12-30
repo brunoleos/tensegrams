@@ -1,0 +1,45 @@
+# Containers dentro de containers, e arestas que atravessam as bordas.
+# Tente: tocar no cabeçalho de «Serviços» para recolher e abrir; toque duplo no corpo
+# para entrar nele; Esc para voltar.
+
+options:
+  title: Loja virtual
+
+connections:
+  - [cliente, site]
+  - [cliente, app]
+  - [site, entrada]
+  - [app, entrada]
+  - [entrada, pedidos]
+  - [entrada, catalogo]
+  - [pedidos, pagamento]
+  - [pedidos, fila]
+  - [fila, envio]
+  - [pedidos, banco]
+  - [catalogo, busca]
+  - [catalogo, banco]
+  - [pagamento, operadora]
+
+cliente: { label: Cliente, shape: circle }
+site: { label: Site }
+app: { label: Aplicativo }
+operadora: { label: Operadora do cartão }
+
+servicos: { label: Serviços }
+entrada: { label: Porta de entrada, parent: servicos }
+pedidos: { label: Pedidos, parent: servicos }
+catalogo: { label: Catálogo, parent: servicos }
+pagamento: { label: Pagamento, parent: servicos }
+envio: { label: Envio, parent: servicos }
+
+dados: { label: Dados, parent: servicos }
+banco: { label: Banco, parent: dados }
+busca: { label: Índice de busca, parent: dados }
+fila: { label: Fila, parent: dados }
+
+? [cliente, site]
+: { label: navega }
+? [pedidos, fila]
+: { label: pedido pago }
+? [pagamento, operadora]
+: { label: cobra }

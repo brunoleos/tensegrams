@@ -1,0 +1,31 @@
+# Regiões: lugares que prendem, atraem ou repelem nós, sempre em relação a alguém.
+# «anel» e «fila» prendem (k: rigid), e a fila também ordena. «ímã» só puxa, com força 6.
+# «proibida» empurra todos para fora (targets: all).
+# Tente: arrastar «Centro», e as regiões vão junto; Debug > Regiões e Forças.
+
+options:
+  title: Regiões
+
+regions:
+  anel: { shape: ring, r: [13 * line, 17 * line], anchor: centro, k: rigid, draw: true, label: anel }
+  fila: { shape: line, y: 26 * line, anchor: centro, k: rigid, order: x, draw: true, label: fila }
+  ima: { shape: circle, r: 5 * line, x: 38 * line, anchor: centro, k: 6, draw: true, label: ímã }
+  proibida: { shape: rect, x: -34 * line, y: -6 * line, w: 16 * line, h: 14 * line, anchor: centro, effect: repel, targets: all, draw: true, label: proibida }
+
+connections:
+  - [centro, a]
+  - [centro, b]
+  - [centro, c]
+  - [centro, d]
+  - [p1, p2]
+  - [p2, p3]
+
+centro: { label: Centro, shape: circle }
+a: { label: Órbita A, region: anel }
+b: { label: Órbita B, region: anel }
+c: { label: Órbita C, region: anel }
+d: { label: Órbita D, region: anel }
+puxado: { label: Puxado, region: ima }
+p1: { label: Passo 1, region: fila, order: 1 }
+p2: { label: Passo 2, region: fila, order: 2 }
+p3: { label: Passo 3, region: fila, order: 3 }

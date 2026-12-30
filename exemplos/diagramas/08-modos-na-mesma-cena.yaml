@@ -1,0 +1,39 @@
+# Os três modos de roteamento no mesmo diagrama. O modo diz só como a aresta dobra: a
+# ponta não muda.
+# Tente: trocar o Roteamento no topo. Só muda a primeira, que não declara mode.
+
+options:
+  title: Modos
+
+vars:
+  lado: 24 * line
+  desce: 6 * line
+
+regions:
+  linhas: { shape: line, x: 0, anchor: members, k: rigid, order: y }
+  um: { shape: point, x: lado, y: desce, anchor: a1, k: rigid }
+  dois: { shape: point, x: lado, y: desce, anchor: a2, k: rigid }
+  tres: { shape: point, x: lado, y: desce, anchor: a3, k: rigid }
+  quatro: { shape: point, x: lado, y: desce, anchor: a4, k: rigid }
+
+connections:
+  - [a1, b1]
+  - [a2, b2]
+  - [a3, b3]
+  - [a4, b4]
+
+a1: { label: O modo da config, region: linhas, order: 1 }
+a2: { label: "mode: manhattan", region: linhas, order: 2 }
+a3: { label: "mode: straight", region: linhas, order: 3 }
+a4: { label: "mode: curved", region: linhas, order: 4 }
+b1: { label: Um, region: um }
+b2: { label: "Dois, de canto vivo", region: dois }
+b3: { label: Três, region: tres }
+b4: { label: Quatro, region: quatro }
+
+? [a2, b2]
+: { mode: manhattan, radius: 0 }
+? [a3, b3]
+: { mode: straight, radius: 2 * line }
+? [a4, b4]
+: { mode: curved }

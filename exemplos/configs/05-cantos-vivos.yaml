@@ -1,0 +1,4 @@
+# Horizontal e vertical, sem arredondar.
+router:
+  mode: manhattan
+  radius: 0

@@ -1,0 +1,23 @@
+# Cinco nós presos ao mesmo ponto. Não cabem: ficam lado a lado, o mais perto que dá,
+# e a barra diz quais regras não puderam valer. Um nó nunca cobre outro.
+# Tente: Debug > Conflitos; depois trocar k: rigid por k: 6.
+
+options:
+  title: Todos no mesmo lugar
+
+regions:
+  alvo: { shape: point, x: 18 * line, anchor: origem, k: rigid, draw: true, label: alvo }
+
+connections:
+  - [origem, a]
+  - [origem, b]
+  - [origem, c]
+  - [origem, d]
+  - [origem, e]
+
+origem: { label: Origem, shape: circle }
+a: { label: Ana, region: alvo }
+b: { label: Bia, region: alvo }
+c: { label: Caio, region: alvo }
+d: { label: Davi, region: alvo }
+e: { label: Eva, region: alvo }

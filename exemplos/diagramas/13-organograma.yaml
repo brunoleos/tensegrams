@@ -1,0 +1,33 @@
+# Um organograma: três níveis, cada um numa reta rígida, com distância em linhas de texto.
+# Tente: trocar 9 * line por 14 * line em vars.
+
+options:
+  title: Organograma
+
+vars:
+  passo: 9 * line
+
+regions:
+  nivel1: { shape: line, y: 0, anchor: members, k: rigid }
+  nivel2: { shape: line, y: passo, anchor: { region: nivel1 }, k: rigid, order: x }
+  nivel3: { shape: line, y: passo, anchor: { region: nivel2 }, k: rigid, order: x }
+
+connections:
+  - [direcao, produto]
+  - [direcao, engenharia]
+  - [direcao, vendas]
+  - [produto, desenho]
+  - [produto, pesquisa]
+  - [engenharia, web]
+  - [engenharia, dados]
+  - [vendas, contas]
+
+direcao: { label: Direção, region: nivel1 }
+produto: { label: Produto, region: nivel2, order: 1 }
+engenharia: { label: Engenharia, region: nivel2, order: 2 }
+vendas: { label: Vendas, region: nivel2, order: 3 }
+desenho: { label: Desenho, region: nivel3, order: 1 }
+pesquisa: { label: Pesquisa, region: nivel3, order: 2 }
+web: { label: Web, region: nivel3, order: 3 }
+dados: { label: Dados, region: nivel3, order: 4 }
+contas: { label: Contas, region: nivel3, order: 5 }

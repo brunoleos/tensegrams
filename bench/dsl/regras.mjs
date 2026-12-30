@@ -271,7 +271,8 @@ export const REGRAS = {
       if (!d.config.collision.avoidNodes) return [];
       const nos = porId(d.ir.nodes);
       return julgaveis(d).flatMap((g) => d.nodes.filter((n) => n.title && !shareOverlap(d.ir.edges.find((e) => e.id === g.id).overlap, nos.get(n.id).overlap) && g.points.slice(1).some((q, i) => {
-        const p = g.points[i], t = n.title, e = EPS * n.scale, passos = Math.max(1, Math.ceil(dist(p, q) / (2 * n.scale)));
+        // no canto arredondado, o contato fica um fio para dentro da caixa
+        const p = g.points[i], t = n.title, e = Math.max(EPS, RECT_ROUND * 0.42 + 0.1) * n.scale, passos = Math.max(1, Math.ceil(dist(p, q) / (2 * n.scale)));
         for (let j = 0; j <= passos; j++) { const x = p.x + ((q.x - p.x) * j) / passos, y = p.y + ((q.y - p.y) * j) / passos; if (x > t.x + e && x < t.x + t.width - e && y > t.y + e && y < t.y + t.height - e) return true; }
         return false;
       })).map((n) => `${nome(g)} sobre o título de ${n.id}`));

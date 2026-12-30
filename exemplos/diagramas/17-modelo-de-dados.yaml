@@ -1,0 +1,37 @@
+# Um modelo de dados, com pé de galinha do lado de «muitos».
+# Tente: trocar o style de uma ponta por circle, ou outlineArrow.
+
+options:
+  title: Modelo de dados
+
+connections:
+  - [cliente, pedido]
+  - [pedido, item]
+  - [produto, item]
+  - [produto, categoria]
+  - [cliente, endereco]
+  - [pedido, pagamento]
+  - [categoria, categoria]
+
+cliente: { label: "Cliente\nnome\ne-mail" }
+pedido: { label: "Pedido\ndata\nsituação" }
+item: { label: "Item\nquantidade\npreço" }
+produto: { label: "Produto\nnome\npreço" }
+categoria: { label: "Categoria\nnome" }
+endereco: { label: "Endereço\nrua\ncidade" }
+pagamento: { label: "Pagamento\nvalor\nforma" }
+
+? [cliente, pedido]
+: { label: faz, end: { style: crowfoot } }
+? [pedido, item]
+: { label: contém, start: { style: diamond }, end: { style: crowfoot } }
+? [produto, item]
+: { label: aparece em, end: { style: crowfoot } }
+? [produto, categoria]
+: { label: é de, start: { style: crowfoot }, end: { style: none } }
+? [cliente, endereco]
+: { label: mora em, end: { style: crowfoot } }
+? [pedido, pagamento]
+: { label: gera, end: { style: circle } }
+? [categoria, categoria]
+: { label: fica dentro de, end: { style: outlineArrow } }

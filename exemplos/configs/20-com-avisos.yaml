@@ -1,0 +1,8 @@
+# Erros de propósito, para ver a barra. O que não vale fica com o padrão.
+router:
+  mode: diagonal          # não existe
+  radius: 8               # número solto seria um pixel
+endpoints:
+  angle: 120              # vai de 0 a 90
+colisao:                  # chave que não existe
+  nodePad: 2 * line

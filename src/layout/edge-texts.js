@@ -91,10 +91,10 @@ export function createTextBetween({ a, b, t, gap, axis = null, share, push = tru
 // `taken` são os textos em cada lugar (Map lugar → [t]), do de dentro para o de fora;
 // `busy(x, y, hw, hh)` diz se há alguém ali; `at(d, lugar, i)`, onde fica o i-ésimo.
 const SIDES = [{ sx: 1, sy: 0 }, { sx: -1, sy: 0 }, { sx: 0, sy: 1 }, { sx: 0, sy: -1 }];
-export function createTextOnLoop(o) {
+export function createTextOnLoop({ pad, ...o }) {
   const A = o.a * STRIDE;
   return holdText({ ...o, places: LOOP_CORNERS, at: (d, c, ring) => {
-    const reach = loopReach(2 * d[A + HALF_W], 2 * d[A + HALF_H], 1, ring);
+    const reach = loopReach(2 * d[A + HALF_W], 2 * d[A + HALF_H], pad, 1, ring);
     return [d[A + X] + c.sx * (d[A + HALF_W] + reach), d[A + Y] + c.sy * (d[A + HALF_H] + reach)];
   } });
 }

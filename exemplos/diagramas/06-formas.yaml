@@ -1,0 +1,23 @@
+# Todas as formas, com lados, borda, tamanho e detalhe.
+# Tente: aproximar bastante de «Servidor», e o detalhe aparece sob o rótulo.
+
+options:
+  title: Formas
+
+connections:
+  - [centro, retangulo]
+  - [centro, circulo]
+  - [centro, losango]
+  - [centro, triangulo]
+  - [centro, octogono]
+  - [centro, estrela]
+  - [centro, servidor]
+
+centro: { label: Centro, shape: polygon, border: 3 }
+retangulo: { label: Retângulo }
+circulo: { label: Círculo, shape: circle }
+losango: { label: Losango, shape: diamond }
+triangulo: { label: Triângulo, shape: polygon, sides: 3 }
+octogono: { label: Octógono, shape: polygon, sides: 8 }
+estrela: { label: Estrela, shape: star, sides: 7 }
+servidor: { label: Servidor, detail: 4 núcleos e 16 GB, size: [12 * line, 5 * line] }

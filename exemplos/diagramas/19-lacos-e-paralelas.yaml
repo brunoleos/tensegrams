@@ -1,0 +1,40 @@
+# Vários laços no mesmo nó, laço num container, e três arestas entre o mesmo par.
+# Olhe: os laços ficam na folga do nó, um em cada canto; o quinto cresce por fora.
+
+options:
+  title: Laços e paralelas
+
+connections:
+  - [servico, servico, 1]
+  - [servico, servico, 2]
+  - [servico, servico, 3]
+  - [servico, servico, 4]
+  - [servico, servico, 5]
+  - [grupo, grupo]
+  - [m1, m2]
+  - [origem, destino, leitura]
+  - [origem, destino, escrita]
+  - [destino, origem, resposta]
+  - [servico, grupo]
+
+servico: { label: Serviço }
+grupo: { label: Grupo }
+m1: { label: Membro 1, parent: grupo }
+m2: { label: Membro 2, parent: grupo }
+origem: { label: Origem }
+destino: { label: Destino }
+
+? [servico, servico, 1]
+: { label: tenta de novo }
+? [servico, servico, 2]
+: { label: renova }
+? [servico, servico, 3]
+: { label: confere }
+? [grupo, grupo]
+: { label: repete tudo }
+? [origem, destino, leitura]
+: { label: leitura }
+? [origem, destino, escrita]
+: { label: escrita, thickness: 3 }
+? [destino, origem, resposta]
+: { label: resposta, end: { style: outlineArrow } }

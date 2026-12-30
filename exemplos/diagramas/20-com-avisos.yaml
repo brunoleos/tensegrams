@@ -1,0 +1,23 @@
+# Este tem erros de propósito, para ver a barra de avisos. Nenhum impede o desenho.
+# Passe o mouse na barra para ler todos. Tente: corrigir um por um.
+
+options:
+  title: Com avisos
+  tema: escuro                                  # opção que não existe
+
+regions:
+  solta: { shape: point, x: 9 * line, k: 3 }    # sem anchor
+  vazia: { shape: line, y: 0, anchor: { layer: ninguem } }
+
+connections:
+  - [a, b]
+  - [b, c]
+
+a: { label: A, colr: azul }                     # atributo que não existe
+b: { label: B, region: [solta, vazia, outra] }  # região que não existe
+c: { label: C, size: [200, 3 * line] }          # número solto seria um pixel
+
+? [a, b]
+: { mode: curvo, onHidden: promot }             # valores que não existem
+? [a, c]
+: { label: sem aresta }                         # decoração sem conexão

@@ -96,6 +96,11 @@ Fonte: ADR-0021; autor, 2026-12-07.
 - **THEN** o de peso 1 cede um quarto da separação
 - Teste: `tests/layout/weights-parity.test.js`
 
+#### Scenario: Ligados, um que não cede e um que cede tudo
+- **WHEN** dois nós ligados por uma aresta têm pesos 1 e 0
+- **THEN** eles param encostados na folga, e a cena não sai andando
+- Teste: `tests/layout/regions-world.test.js`
+
 ### Requirement: Peso fora da faixa
 `weight` SHALL ficar entre 0 e 1.
 

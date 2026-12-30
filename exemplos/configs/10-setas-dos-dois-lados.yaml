@@ -1,0 +1,4 @@
+# Seta cheia no fim e bolinha no começo de toda aresta que não diz outra coisa.
+endpoints:
+  start: { style: circle }
+  end: { style: filledArrow }

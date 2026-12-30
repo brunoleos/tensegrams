@@ -1,0 +1,27 @@
+# As oito zonas de uma região, cada uma prendendo os seus nós, com âncora no mesmo nó.
+# Tente: Debug > Regiões, e arrastar um nó para fora da zona dele: ao soltar, ele volta.
+
+options:
+  title: Zonas
+
+regions:
+  ponto: { shape: point, y: -30 * line, anchor: base, k: rigid, draw: true, label: point }
+  reta: { shape: line, x: -44 * line, anchor: base, k: rigid, draw: true, label: line }
+  trecho: { shape: segment, from: [-16 * line, 30 * line], to: [16 * line, 30 * line], anchor: base, k: rigid, draw: true, label: segment }
+  circulo: { shape: circle, r: 11 * line, x: 40 * line, y: -26 * line, anchor: base, k: rigid, draw: true, label: circle }
+  anel: { shape: ring, r: [11 * line, 14 * line], anchor: base, k: rigid, draw: true, label: ring }
+  caixa: { shape: rect, w: 26 * line, h: 10 * line, x: 42 * line, y: 2 * line, anchor: base, k: rigid, draw: true, label: rect }
+  moldura: { shape: frame, w: 30 * line, h: 20 * line, band: 5 * line, x: 44 * line, y: 28 * line, anchor: base, k: rigid, draw: true, label: frame }
+  contorno: { shape: polygon, points: [[-36 * line, -36 * line], [-14 * line, -36 * line], [-14 * line, -24 * line], [-26 * line, -18 * line], [-36 * line, -18 * line]], anchor: base, k: rigid, draw: true, label: polygon }
+
+base: { label: Base, weight: 1 }
+a: { label: No ponto, region: ponto }
+b: { label: Na reta, region: reta }
+c: { label: No segmento, region: trecho }
+d: { label: No segmento também, region: trecho }
+e: { label: No círculo, region: circulo }
+f: { label: No anel, region: anel }
+g: { label: Na caixa, region: caixa }
+h: { label: Na caixa também, region: caixa }
+i: { label: Na moldura, region: moldura }
+j: { label: No polígono, region: contorno }

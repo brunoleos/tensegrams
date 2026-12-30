@@ -1,0 +1,35 @@
+# Como a aresta encontra o nó: em que ponto (snap), em que ângulo, com que toco, e com
+# que desenho (style). Vale o mais específico: config, depois o nó, depois a aresta.
+# Tente: Debug > Pontas, para ver os contatos possíveis e o usado.
+
+options:
+  title: Pontas
+
+connections:
+  - [centro, qualquer]
+  - [centro, quina]
+  - [centro, tres]
+  - [centro, livre]
+  - [centro, grossa]
+  - [um, muitos]
+  - [todo, parte]
+
+centro: { label: "Centro\n(quatro pontos)", shape: circle }
+qualquer: { label: "snap: any", endpoints: { snap: any } }
+quina: { label: "snap: outerVertex", endpoints: { snap: outerVertex } }
+tres: { label: "snap: três pontos", shape: circle, endpoints: { snap: { count: 3 } } }
+livre: { label: "angle: 90", shape: diamond, endpoints: { angle: 90, snap: midpoint } }
+grossa: { label: "thickness: 4" }
+um: { label: Autor }
+muitos: { label: Livro }
+todo: { label: Carro }
+parte: { label: Motor }
+
+? [centro, quina]
+: { start: { style: circle }, end: { style: outlineArrow } }
+? [centro, grossa]
+: { thickness: 4, end: { stub: 3 * arrow } }
+? [um, muitos]
+: { label: escreve, start: { style: none }, end: { style: crowfoot } }
+? [todo, parte]
+: { label: tem, start: { style: diamond }, end: { style: none } }

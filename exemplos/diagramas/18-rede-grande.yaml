@@ -1,0 +1,81 @@
+# Trinta e três nós e quarenta arestas: para ver o motor trabalhar e o desvio de nós.
+# Tente: os três roteamentos, e as configs 12-compacta, 13-arejada e 16-cabo-forte.
+
+options:
+  title: Rede grande
+
+connections:
+  - [web, borda]
+  - [celular, borda]
+  - [parceiro, borda]
+  - [borda, conta]
+  - [borda, pedido]
+  - [borda, catalogo]
+  - [borda, carrinho]
+  - [conta, dbconta]
+  - [conta, sessao]
+  - [conta, aviso]
+  - [pedido, dbpedido]
+  - [pedido, fila]
+  - [pedido, estoque]
+  - [pedido, preco]
+  - [carrinho, sessao]
+  - [carrinho, preco]
+  - [carrinho, catalogo]
+  - [catalogo, dbcatalogo]
+  - [catalogo, busca]
+  - [catalogo, imagens]
+  - [preco, promocao]
+  - [promocao, dbcatalogo]
+  - [estoque, dbestoque]
+  - [estoque, fornecedor]
+  - [fila, cobranca]
+  - [fila, entrega]
+  - [fila, aviso]
+  - [cobranca, banco]
+  - [cobranca, fiscal]
+  - [entrega, transportadora]
+  - [entrega, rastreio]
+  - [rastreio, aviso]
+  - [aviso, email]
+  - [aviso, sms]
+  - [fiscal, dbfiscal]
+  - [fila, metricas]
+  - [borda, metricas]
+  - [metricas, painel]
+  - [busca, metricas]
+  - [painel, equipe]
+
+web: { label: Site }
+celular: { label: Celular }
+parceiro: { label: Parceiro }
+borda: { label: Borda, shape: polygon }
+conta: { label: Conta }
+pedido: { label: Pedido }
+catalogo: { label: Catálogo }
+carrinho: { label: Carrinho }
+preco: { label: Preço }
+promocao: { label: Promoção }
+estoque: { label: Estoque }
+cobranca: { label: Cobrança }
+fiscal: { label: Nota fiscal }
+entrega: { label: Entrega }
+rastreio: { label: Rastreio }
+aviso: { label: Avisos }
+fila: { label: Fila, shape: diamond }
+sessao: { label: Sessões, shape: circle }
+busca: { label: Busca }
+imagens: { label: Imagens }
+metricas: { label: Métricas }
+painel: { label: Painel }
+equipe: { label: Equipe, shape: circle }
+fornecedor: { label: Fornecedor }
+banco: { label: Banco }
+transportadora: { label: Transportadora }
+email: { label: E-mail }
+sms: { label: SMS }
+dbconta: { label: Dados da conta }
+dbpedido: { label: Dados do pedido }
+dbcatalogo: { label: Dados do catálogo }
+dbestoque: { label: Dados do estoque }
+dbfiscal: { label: Dados fiscais }

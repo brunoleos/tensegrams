@@ -106,7 +106,7 @@ const CREEP = LINE / 16;
 // Falta que não corrige a velocidade: a direção dela seria a do arredondamento, e a
 // mesma cena daria outro desenho num outro lugar do plano (P7).
 const TIE = LINE / 1000;
-export function createRigidRegion({ slot, zone, effect, reach, anchor = ZERO, share = 0.5, wary = null }) {
+export function createRigidRegion({ slot, zone, effect, reach, anchor = ZERO, share = 0.5, wary = null, drift = null }) {
   const all = anchor.slots || [];
   const self = all.includes(slot);
   const others = self ? all.filter((s) => s !== slot) : all;
@@ -140,6 +140,8 @@ export function createRigidRegion({ slot, zone, effect, reach, anchor = ZERO, sh
         }
       }
       d[o + X] = px + cx * mine; d[o + Y] = py + cy * mine;
+      // com pesos diferentes, o par nó–âncora sai do lugar (separation.js o repõe)
+      if (drift && each) { const net = mine + each * n; drift[0] += cx * net; drift[1] += cy * net; }
       if (each) for (const s of others) {
         const q = s * STRIDE;
         if (!world.alive[s] || d[q + INV_MASS] === 0) continue;

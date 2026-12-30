@@ -429,12 +429,16 @@ export function startLayoutV2(ir, opts = {}) {
   if (cfg.tension > 0) {
     const cables = ir.edges.map((e) => ({ a: idToSlot.get(e.source), b: idToSlot.get(e.target) }))
       .filter(({ a, b }) => a !== undefined && b !== undefined && a !== b);
-    if (cables.length) contributors.push(pull = createCables({ cables, tension: cfg.tension, slack: cfg.cableSlack }));
+    if (cables.length) contributors.push(pull = createCables({ cables, tension: cfg.tension, slack: cfg.cableSlack, split: cfg.collision !== false ? pairSplit : null, touching: (w, a, b) => {
+      const d = w.data, A = a * STRIDE, B = b * STRIDE, pad = 2 * cfg.collisionPadding;
+      return Math.abs(d[A + X] - d[B + X]) < d[A + HALF_W] + d[B + HALF_W] + pad && Math.abs(d[A + Y] - d[B + Y]) < d[A + HALF_H] + d[B + HALF_H] + pad;
+    } }));
   }
 
   // Regras rígidas (k: rigid) por corpo e ordem por região ordenável.
   const constraints = [];
   const wary = new Map();           // quem uma regra pôs em cima de alguém (separation.js)
+  const drift = [0, 0];             // quanto as regras deslocaram o conjunto (idem)
   // Para o aviso de conflito (conflicts()): cada regra rígida por nó e cada
   // região ordenável, na ordem em que o motor as aplica.
   const rigidRules = [];
@@ -449,7 +453,7 @@ export function startLayoutV2(ir, opts = {}) {
       const one = anchor.slots && anchor.slots.length === 1 ? slotToNode.get(anchor.slots[0]) : null;
       const rule = createRigidRegion({
         slot: idToSlot.get(n.id), zone: r.zone, effect: r.effect, reach: r.reach, anchor,
-        share: one ? weightSplit(n.id, one.id)[1] : 0.5, wary,
+        share: one ? weightSplit(n.id, one.id)[1] : 0.5, wary, drift,
       });
       constraints.push(rule);
       rigidRules.push({ node: n.id, slot: idToSlot.get(n.id), region: r.name, rule });
@@ -481,7 +485,7 @@ export function startLayoutV2(ir, opts = {}) {
       let hold;
       if (a === b) {
         if (!taken.has(a)) taken.set(a, new Map());
-        hold = (t.beside ? createTextBeside : createTextOnLoop)({ a, t: t.slot, gap: cfg.collisionPadding + textPad, taken: taken.get(a), busy: (x, y, hw, hh) => {
+        hold = (t.beside ? createTextBeside : createTextOnLoop)({ a, t: t.slot, gap: cfg.collisionPadding + textPad, taken: taken.get(a), pad: cfg.collisionPadding, busy: (x, y, hw, hh) => {
           const d = world.data;
           for (const s of slotToNode.keys()) {
             if (s === a || s === t.slot) continue;
@@ -511,7 +515,7 @@ export function startLayoutV2(ir, opts = {}) {
       for (const id of new Set([t.a, t.b])) bind(idToSlot.get(id), f);
     }
     constraints.push(createSeparation({
-      slots: [...slotToNode.keys()], bound, rigid, padOf, share: moveShare, wary,
+      slots: [...slotToNode.keys()], bound, rigid, padOf, share: moveShare, wary, drift,
       skip: (a, b) => ownText(a, b) || ownText(b, a) || sameLoops(a, b),
       reach: cfg.velocityCap / cfg.substeps,
     }));

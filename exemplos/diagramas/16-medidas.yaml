@@ -1,0 +1,28 @@
+# Sem pixel: todo comprimento cita line (uma linha de texto) ou o tamanho de outro nó.
+# Tente: mudar o label de «Modelo», e «Cópia» e «Dobro» mudam junto.
+
+options:
+  title: Medidas
+
+vars:
+  folga: 2 * line
+  vezes: 2
+
+connections:
+  - [modelo, copia]
+  - [modelo, dobro]
+  - [dobro, maior]
+  - [x, y]
+
+modelo: { label: Modelo que manda no tamanho }
+copia: { label: Cópia, size: [modelo.width, modelo.height] }
+dobro: { label: Dobro da altura, size: [modelo.width, vezes * modelo.height] }
+maior: { label: O maior dos dois, size: ["max(copia.width / 2, 12 * line)", 3 * line + folga], border: 2 }
+caixa: { label: Folga interna de quatro linhas, padding: 2 * folga }
+dentro: { label: Dentro, parent: caixa }
+encolhido: { label: Tamanho fixo, size: [16 * line, 10 * line] }
+x: { label: Reduzido, parent: encolhido }
+y: { label: para caber, parent: encolhido }
+
+? [modelo, copia]
+: { label: mesma largura }

@@ -1,0 +1,44 @@
+# Uma máquina de estados: laços, ida e volta entre o mesmo par, e textos em toda aresta.
+# Tente: Debug > Textos, para ver o lugar reservado e o lugar final de cada texto.
+
+options:
+  title: Pedido
+
+connections:
+  - [inicio, aberto]
+  - [aberto, aberto]
+  - [aberto, pago]
+  - [pago, enviado, ida]
+  - [enviado, pago, volta]
+  - [enviado, entregue]
+  - [aberto, cancelado]
+  - [pago, cancelado]
+  - [entregue, devolvido]
+  - [devolvido, enviado]
+
+inicio: { label: " ", shape: circle, size: [1.5 * line, 1.5 * line] }
+aberto: { label: Aberto }
+pago: { label: Pago }
+enviado: { label: Enviado }
+entregue: { label: Entregue }
+cancelado: { label: Cancelado }
+devolvido: { label: Devolvido }
+
+? [aberto, aberto]
+: { label: muda itens }
+? [aberto, pago]
+: { label: paga }
+? [pago, enviado, ida]
+: { label: despacha }
+? [enviado, pago, volta]
+: { label: volta ao depósito }
+? [enviado, entregue]
+: { label: recebe }
+? [aberto, cancelado]
+: { label: desiste }
+? [pago, cancelado]
+: { label: estorna }
+? [entregue, devolvido]
+: { label: devolve }
+? [devolvido, enviado]
+: { label: reenvia }

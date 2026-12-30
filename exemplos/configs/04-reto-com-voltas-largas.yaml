@@ -1,0 +1,4 @@
+# Retas que viram arcos amplos onde dobram.
+router:
+  mode: straight
+  radius: 5 * line

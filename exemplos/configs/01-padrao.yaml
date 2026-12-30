@@ -1,0 +1,30 @@
+# A configuração com que o app nasce. Carregue esta para voltar ao começo.
+# Padrões do desenho e do motor. A exceção de um nó ou de uma aresta vai no diagrama.
+router:
+  mode: manhattan # straight | manhattan | curved
+  radius: 0.5 * line # 0 = canto vivo
+endpoints:
+  snap: shape # o padrão de cada forma
+  angle: 0 # 0 = perpendicular ao nó, 90 = livre
+  stub: 2 * arrow # trecho reto junto ao nó
+  spacing: 1.5 * arrow # entre pontas e entre linhas vizinhas; 0 = podem se sobrepor
+  start: { style: none }
+  end: { style: filledArrow }
+collision:
+  nodePad: 1.5 * line # folga de cada lado do nó
+  avoidNodes: true
+  weight: 0.5
+live:
+  tension: 8 # quanto a aresta puxa os seus dois nós; 0 = não puxa
+  center: 0.004
+  centerReach: 125 * line
+  damping: 0.82
+  collision: true
+  collisionK: 0.9
+  textGap: 0.25 # folga do texto da aresta, em fração da folga do nó
+  alphaDecay: 0.012
+  alphaMin: 0.003
+  alphaKick: 0.5
+  reflowKick: 0.1
+  warmKick: 0.01
+  interactionMode: frozen # frozen | flow

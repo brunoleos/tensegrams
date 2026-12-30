@@ -129,7 +129,7 @@ function routeLines({ ir, rects, titles, scaleOf, kOf, config, resolver, detour,
 
   if (!known) {
     choose(between, rects, { othersOf: cached, memory: contacts, ancestors });
-    chooseLoops(loops, ir, rects, (id) => new Set(between.flatMap(({ A, B }) => [A, B]).filter((E) => E.id === id && E.pt.vertex).map((E) => E.pt.s)));
+    chooseLoops(loops, ir, rects, (id) => new Set(between.flatMap(({ A, B }) => [A, B]).filter((E) => E.id === id && E.pt.vertex).map((E) => E.pt.s)), collision.nodePad);
     for (const { A, B, label } of between) align(A, B, label);
     for (const { A, B, loop } of loops) A.toward = B.toward = outerCorner(A.geo.rect, loop);
     queue(pairs.flatMap(({ A, B }) => [A, B]));

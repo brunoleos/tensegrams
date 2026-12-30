@@ -1,0 +1,4 @@
+# Mais espaço entre pontas vizinhas, e um trecho reto mais longo junto ao nó.
+endpoints:
+  spacing: 3 * arrow
+  stub: 4 * arrow

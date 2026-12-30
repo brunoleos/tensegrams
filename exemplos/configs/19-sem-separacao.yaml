@@ -1,0 +1,3 @@
+# Experimento: os nós podem ficar uns sobre os outros.
+live:
+  collision: false

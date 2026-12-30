@@ -1,0 +1,27 @@
+# Camadas de visão: os chips no alto ligam e desligam partes do diagrama.
+# Tente: desligar «seguranca», e a aresta dela some; desligar «interno», e a aresta com
+# onHidden: promote sobe para o container, enquanto a outra some.
+
+options:
+  title: Camadas
+
+connections:
+  - [navegador, api]
+  - [api, regras]
+  - [api, cofre]
+  - [navegador, regras]
+  - [regras, banco]
+
+navegador: { label: Navegador, viewLayers: [publico] }
+servidor: { label: Servidor, viewLayers: [publico] }
+api: { label: API, parent: servidor, viewLayers: [publico] }
+regras: { label: Regras, parent: servidor, viewLayers: [interno] }
+cofre: { label: Cofre de chaves, viewLayers: [seguranca] }
+banco: { label: Banco, viewLayers: [publico, interno] }
+
+? [navegador, regras]
+: { label: sobe ao container, onHidden: promote }
+? [regras, banco]
+: { label: some, onHidden: omit }
+? [api, cofre]
+: { label: lê a chave, viewLayers: [seguranca] }

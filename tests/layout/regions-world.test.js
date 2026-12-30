@@ -429,3 +429,18 @@ describe('vários nós presos ao mesmo lugar', () => {
     assert.ok(Math.max(s.bounds.width, s.bounds.height) < 100 * LINE, JSON.stringify(s.bounds));
   });
 });
+
+describe('pesos diferentes não fazem a cena andar sozinha', () => {
+  const mean = (s) => { const all = [...s.positions.keys()].map((id) => center(s, id)); return [0, 1].map((i) => all.reduce((t, c) => t + c[i], 0) / all.length); };
+  const moved = (src) => { const g = startLayoutV2(buildIR(parse(src)), {}), from = mean(g); let n = 0; while (!g.settled && n++ < 3000) g.tick(); const to = mean(g); return { s: g, by: Math.hypot(to[0] - from[0], to[1] - from[1]) }; };
+  test('dois nós ligados, um que não cede e um que cede tudo: ficam perto dos outros', () => {
+    const { s } = moved('connections:\n  - [a, b]\n  - [c, d]\na: { weight: 1 }\nb: { weight: 0 }\nc: {}\nd: {}\n');
+    assert.ok(Math.max(s.bounds.width, s.bounds.height) < 50 * LINE, JSON.stringify(s.bounds));
+  });
+  test('presos ao mesmo ponto: o de peso 1 fica nele, o outro ao lado, e o centro da cena quase não sai do lugar', () => {
+    const { s, by } = moved('regions:\n  z: { shape: point, x: 26 * line, anchor: o, k: rigid }\no: { size: [22 * line, 14 * line] }\na: { region: z, weight: 1 }\nb: { region: z, weight: 0 }\n');
+    const [ox, oy] = center(s, 'o'), [ax, ay] = center(s, 'a');
+    assert.ok(Math.hypot(ax - ox - 26 * LINE, ay - oy) < LINE / 8, `${[ax - ox, ay - oy]}`);
+    assert.ok(by < 60 * LINE, `${by}`);
+  });
+});

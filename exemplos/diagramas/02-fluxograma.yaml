@@ -1,0 +1,45 @@
+# Um fluxograma com decisões. A região põe os passos em ordem, de cima para baixo.
+# Olhe: cada saída do losango usa um vértice, e «sim» e «não» ficam na própria linha.
+# Tente: trocar o order de dois passos.
+
+options:
+  title: Pedido de reembolso
+
+regions:
+  fluxo: { shape: line, x: 0, anchor: members, k: 1, order: y }
+
+connections:
+  - [inicio, dados]
+  - [dados, completo]
+  - [completo, corrigir]
+  - [completo, valor]
+  - [corrigir, dados]
+  - [valor, gerente]
+  - [valor, pagar]
+  - [gerente, pagar]
+  - [gerente, negar]
+  - [pagar, fim]
+  - [negar, fim]
+
+inicio: { label: Início, shape: circle, region: fluxo, order: 1 }
+dados: { label: Informar os dados, region: fluxo, order: 2 }
+completo: { label: Está completo?, shape: diamond, region: fluxo, order: 3 }
+corrigir: { label: Avisar o que falta, region: fluxo, order: 4 }
+valor: { label: Passa do limite?, shape: diamond, region: fluxo, order: 4 }
+gerente: { label: Gerente aprova?, shape: diamond, region: fluxo, order: 5 }
+pagar: { label: Pagar, region: fluxo, order: 6 }
+negar: { label: Negar, region: fluxo, order: 6 }
+fim: { label: Fim, shape: circle, region: fluxo, order: 7 }
+
+? [completo, corrigir]
+: { label: não }
+? [completo, valor]
+: { label: sim }
+? [valor, gerente]
+: { label: sim }
+? [valor, pagar]
+: { label: não }
+? [gerente, pagar]
+: { label: sim }
+? [gerente, negar]
+: { label: não }

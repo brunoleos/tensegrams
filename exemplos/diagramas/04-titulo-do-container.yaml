@@ -1,0 +1,31 @@
+# O título do container é um nó para as arestas: nenhuma o cruza, e dá para pousar nele.
+# Olhe: «Monitor» sai de baixo do título longo pelo lado; «Relatório» para embaixo do
+# título; «Porteiro» pousa na borda, por cima. Em «UI», o título é curto, e a linha
+# passa reta ao lado dele.
+# Tente: encurtar o label do container longo, e ver a linha voltar a ser reta.
+
+options:
+  title: O título é um nó
+
+regions:
+  coluna: { shape: line, x: 0, anchor: members, k: rigid, order: y }
+  outra: { shape: line, x: 0, anchor: members, k: rigid, order: y }
+
+connections:
+  - [alarme, monitor]
+  - [porteiro, longo]
+  - [relatorio, longo]
+  - [pessoa, tela]
+
+alarme: { label: Alarme, region: coluna, order: 1 }
+porteiro: { label: Porteiro }
+longo: { label: Processamento e conciliação de pagamentos, region: coluna, order: 2 }
+monitor: { label: Monitor, parent: longo }
+relatorio: { label: Relatório, parent: longo, endpoints: { snap: { angles: [0] } } }
+
+pessoa: { label: Pessoa, region: outra, order: 1 }
+ui: { label: UI, region: outra, order: 2 }
+tela: { label: Tela, parent: ui }
+
+? [relatorio, longo]
+: { end: { snap: { angles: [0] } } }

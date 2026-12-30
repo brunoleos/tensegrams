@@ -8,7 +8,8 @@
 // da precedência:
 //
 //   - um corpo sobre o outro, nunca: os dois se afastam mesmo que uma regra fique
-//     de fora, pelo lado que menos a fere, e o aviso diz qual (conflicts.js);
+//     de fora, pelo lado que menos a fere, e o aviso diz qual (conflicts.js). Sem uma
+//     região rígida no par, só depois de o contato ter a sua vez (LOST repassadas);
 //   - a folga entre eles, só se nenhuma região rígida sair ferida: ela aperta, até
 //     TIGHT, antes de a região ceder. Mas, se nem apertada a região vale, não há por
 //     que apertar, e a folga volta. (A ordem e o texto já contam a folga.)
@@ -19,7 +20,10 @@
 // ao mesmo ponto a cada repassada, e não havia tempo de separá-los.
 //
 // O par se reparte pelos pesos, e com pesos iguais anda simétrico: o meio dele não
-// sai do lugar, e um par preso a uma regra impossível não caminha pela cena.
+// sai do lugar, e um par preso a uma regra impossível não caminha pela cena. Com pesos
+// diferentes o meio anda, aqui e na regra rígida; as duas correções, uma contra a outra,
+// levariam a cena inteira junto. Enquanto as duas brigam, o que o conjunto andou (`drift`)
+// é descontado de todos: deslocar todos por igual não muda o diagrama (P7).
 
 import { STRIDE, X, Y, VX, VY, HALF_W, HALF_H, INV_MASS } from '../physics/world.js';
 import { layersIntersect } from '../physics/collision.js';
@@ -30,7 +34,8 @@ const PASSES = 4;
 const TIGHT = 0.25;
 // Por quantas repassadas quem foi posto em cima de alguém anda aos poucos.
 const WARY = 12;
-// Depois de quantas repassadas com a folga no fim uma regra que não vale está perdida.
+// Depois de quantas repassadas uma regra que não vale nem com a folga no fim está
+// perdida, e dois corpos sobrepostos não se separam sozinhos.
 const LOST = 120;
 // Quanto pode faltar numa regra que vale.
 const HOLDS = LINE / 8;
@@ -44,8 +49,8 @@ const TIE = LINE / 1000;
 // rígidas. `share(a, b)`: quanto
 // cada um anda. `skip(a, b)`: pares que outra regra já separa. `reach`: o máximo que um
 // corpo é levado de cada vez, para ninguém saltar pela tela. `wary`: Map slot →
-// repassadas que faltam, lido pelas regras rígidas.
-export function createSeparation({ slots, bound, rigid = new Map(), padOf, share, skip = () => false, reach = LINE, wary = new Map() }) {
+// repassadas que faltam, lido pelas regras rígidas. `drift`: [x, y], somado também por elas.
+export function createSeparation({ slots, bound, rigid = new Map(), padOf, share, skip = () => false, reach = LINE, wary = new Map(), drift = [0, 0] }) {
   const missing = (world, rules, a, b) => {
     let s = 0;
     for (const slot of [a, b]) for (const f of rules.get(slot) || []) s += f(world);
@@ -53,7 +58,7 @@ export function createSeparation({ slots, bound, rigid = new Map(), padOf, share
   };
   const pairs = [];
   slots.forEach((a, i) => slots.slice(i + 1).forEach((b) => {
-    if ((bound.has(a) || bound.has(b)) && !skip(a, b)) pairs.push({ a, b, pad: padOf(a) + padOf(b), held: rigid.has(a) || rigid.has(b), tight: 0 });
+    if ((bound.has(a) || bound.has(b)) && !skip(a, b)) pairs.push({ a, b, pad: padOf(a) + padOf(b), held: rigid.has(a) || rigid.has(b), tight: 0, over: 0 });
   }));
 
   // Quanto falta em cada eixo para o par ficar a `pad` um do outro, ou null.
@@ -93,6 +98,7 @@ export function createSeparation({ slots, bound, rigid = new Map(), padOf, share
     if (best.breaks) return false;
     const { P, V, s, depth, way } = best, step = way === both ? Math.min(depth, reach / Math.max(sa, sb)) : 0;
     d[A + P] -= s * step * sa; d[B + P] += s * step * sb;
+    drift[P === X ? 0 : 1] += s * step * (sb - sa);
     // não continua andando para dentro um do outro
     if (way[0]) d[A + V] = s > 0 ? Math.min(d[A + V], 0) : Math.max(d[A + V], 0);
     if (way[1]) d[B + V] = s > 0 ? Math.max(d[B + V], 0) : Math.min(d[B + V], 0);
@@ -104,19 +110,28 @@ export function createSeparation({ slots, bound, rigid = new Map(), padOf, share
     // diferença na última.
     apply(world, ctx) {
       for (const [s, n] of wary) if (n > 1) wary.set(s, n - 1); else wary.delete(s);
-      for (const p of pairs) if (p.held) {
+      for (const p of pairs) if (!p.held) p.over = lack(world, p.a, p.b, 0) ? p.over + 1 : 0;
+      else {
         const { a, b, pad } = p, broken = missing(world, rigid, a, b) > HOLDS;
-        if (lack(world, a, b, pad * TIGHT)) { wary.set(a, WARY); wary.set(b, WARY); if (broken) p.tight++; }
+        if (lack(world, a, b, pad * TIGHT)) {
+          const [sa, sb] = share(a, b);   // quem não cede não é o intruso
+          if (sa) wary.set(a, WARY);
+          if (sb) wary.set(b, WARY);
+          if (broken) p.tight++;
+        }
         if (!broken || !lack(world, a, b, pad * 1.5)) p.tight = 0;
       }
       for (let pass = 0; pass < (ctx?.last === false ? 1 : PASSES); pass++) {
         let moved = false;
-        for (const { a, b, pad, held, tight } of pairs) {
+        for (const { a, b, pad, held, tight, over } of pairs) {
           if (part(world, a, b, pad, tight > LOST)) moved = true;
-          if (held && part(world, a, b, pad * TIGHT, true)) moved = true;
+          if ((held || over > LOST) && part(world, a, b, pad * TIGHT, true)) moved = true;
         }
         if (!moved) break;
       }
+      const d = world.data, [x, y] = drift;
+      drift[0] = drift[1] = 0;
+      if (wary.size && Math.abs(x) + Math.abs(y) > 1e-6 && slots.every((s) => d[s * STRIDE + INV_MASS] !== 0)) for (const s of slots) { d[s * STRIDE + X] -= x / slots.length; d[s * STRIDE + Y] -= y / slots.length; }
     },
   };
 }

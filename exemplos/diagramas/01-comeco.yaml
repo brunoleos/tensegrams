@@ -1,0 +1,19 @@
+# Comece por aqui: três caixas, duas setas.
+# Tente: arrastar um nó, mudar um label, acrescentar uma linha em connections.
+
+options:
+  title: Começo
+
+connections:
+  - [cliente, loja]
+  - [loja, estoque]
+
+cliente: { label: Cliente }
+loja: { label: Loja virtual }
+estoque: { label: Estoque }
+
+? [cliente, loja]
+: { label: pedido }
+
+? [loja, estoque]
+: { label: reserva }

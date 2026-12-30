@@ -47,6 +47,18 @@ describe('um laço', () => {
     assert.ok(far(400) < 2 * 24, 'não alcança o vizinho, a duas folgas');
     assert.ok(Math.abs(far(400, { scales: { a: 0.5 } }) - far(400) / 2) < 1e-6, 'na escala do container');
   });
+  test('com menos folga, encolhe junto, para não alcançar o vizinho', () => {
+    const far = (pad) => -Math.min(...routesOf({ nodes: { a: [0, 0, 200, 100] }, edges: [['a', 'a']], config: `collision: { nodePad: ${pad} * line }` })[0].points.map((p) => p.y));
+    assert.ok(far(0.75) < 2 * 0.75 * 16, `${far(0.75)}`);
+    assert.ok(far(0.05) > 4, 'mas ainda se vê');
+  });
+  test('nas quinas, volta por uma que ninguém usa, por fora do nó', () => {
+    const nodes = { a: [0, 0, 300, 100], b: [-300, -200, 144, 48] }, config = 'endpoints: { snap: outerVertex }';
+    const [ba, loop] = routesOf({ nodes, edges: [['b', 'a'], ['a', 'a']], texts: { 1: [-60, 122, 30, 14] }, config });
+    const at = ba.points.at(-1);
+    for (const p of [loop.points[0], loop.points.at(-1)]) assert.ok(Math.hypot(p.x - at.x, p.y - at.y) > 20, JSON.stringify([at, loop.points]));
+    assert.equal(enters(loop.points, box([4, 4, 292, 92])), false, JSON.stringify(loop.points));
+  });
   test('numa forma com um contato só daquele lado, sai por um e volta por outro', () => {
     const [re] = routesOf({ nodes: { a: [0, 0, 120, 90, { shape: 'polygon', sides: 3, endpoints: { snap: { count: 3 }, angle: 90 } }] }, edges: [['a', 'a']], texts: { 0: [-60, 110, 30, 14] } });
     assert.ok(Math.hypot(re.points[0].x - re.points.at(-1).x, re.points[0].y - re.points.at(-1).y) > 10, JSON.stringify(re.points));

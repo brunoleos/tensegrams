@@ -47,6 +47,8 @@ O workflow [.github/workflows/deploy-tensegrams.yml](.github/workflows/deploy-te
 7. **Debug**: mostra o que o motor sabe e o desenho não diz, em camadas que se ligam uma a uma: caixas, containers, regiões (também as sem `draw`), pontas, rotas, textos, forças, conflitos e nomes. Com um nó selecionado, pontas, rotas e forças são só as dele. Não mexe nos nós.
 8. **Importar / Exportar**: ao lado das abas **DSL/Config** há dois botões (`⤒` exportar, `⤓` importar) que agem na **aba ativa**. Exportar baixa a DSL ou a config como arquivo `.yaml`; importar carrega um `.yaml` de volta (substitui o conteúdo da aba e re-renderiza). YAML inválido aparece na barra de erros, sem quebrar a cena.
 
+**Exemplos prontos:** a pasta [exemplos/](exemplos/LEIA-ME.md) tem vinte diagramas e vinte configurações para importar, cada um com o que olhar e o que tentar.
+
 ## DSL (YAML)
 
 O documento tem três famílias de chave no topo:
@@ -356,6 +358,7 @@ O renderer faz **culling por viewport** (só desenha elementos dentro do retâng
 ├── tests/                   # node --test (Node 22+) — espelha a árvore de src/
 ├── e2e/                     # Playwright: bootstrap, temas, roteadores, regiões, import/export, …
 ├── e2e-prod/                # smoke visual contra o deploy publicado
+├── exemplos/                # diagramas e configs para importar no app
 ├── bench/prova/             # a prova: doze diagramas reais, julgados pelo autor
 ├── bench/dsl/               # a suíte que cobre todas as possibilidades da DSL
 ├── bench/layout/            # bancada headless de layout (métricas, seeds, layouts externos)
