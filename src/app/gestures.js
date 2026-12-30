@@ -30,7 +30,7 @@ const FIT_MAX = 1; // teto do "Ajustar": o tamanho de leitura
 const LONG_PRESS_MS = 450;
 
 export function createGestures(deps) {
-  const { svg, viewport, store, pipeline, isEditorFocused } = deps;
+  const { svg, viewport, store, pipeline, isTyping } = deps;
   // Até onde dá para aproximar depende do subdiagrama mais fundo (spec containers).
   const limits = () => zoomLimits(minScale(pipeline.state.currentLayout));
 
@@ -341,7 +341,7 @@ export function createGestures(deps) {
   }
 
   function onKeyDown(ev) {
-    if (isEditorFocused()) return;
+    if (isTyping()) return;
     if (ev.code === 'Space') {
       spaceDown = true;
       svg.classList.add('pan-ready');
@@ -358,7 +358,7 @@ export function createGestures(deps) {
     if (ev.key === 'f' || ev.key === 'F') { fitToView(); return; }
     if (ev.key === '+' || ev.key === '=') { centerZoom(1.2); return; }
     if (ev.key === '-' || ev.key === '_') { centerZoom(1 / 1.2); return; }
-    if (ev.key === '0') { resetZoom(); return; }
+    if (ev.key === '0') { readingSize(); return; }
   }
 
   function onKeyUp(ev) {

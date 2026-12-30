@@ -100,11 +100,16 @@ jobs:
           # Liga o GitHub Pages (fonte = GitHub Actions) na primeira execução,
           # sem precisar habilitar manualmente em Settings → Pages. Idempotente.
           enablement: true
+      # O nome leva a tentativa: com o mesmo nome, repetir um deploy que falhou deixa
+      # dois artefatos na rodada, e o deploy recusa.
       - uses: actions/upload-pages-artifact@v3
         with:
+          name: github-pages-${{ github.run_attempt }}
           path: dist
       - id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
 
   # Confere o deploy de verdade: espera
   # o Pages servir o SHA deste commit e roda o smoke de e2e-prod contra ele.

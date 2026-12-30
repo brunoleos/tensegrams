@@ -116,7 +116,8 @@ export async function boot() {
 
   const gestures = createGestures({
     svg, viewport, store, pipeline,
-    isEditorFocused: () => document.activeElement === $('#editor'),
+    // quem escreve num campo (DSL, Config, valor do painel) não mexe na câmera
+    isTyping: () => !!document.activeElement?.matches('textarea, select, [contenteditable], input:not([type="checkbox"])'),
   });
 
   const wiring = createWiring({

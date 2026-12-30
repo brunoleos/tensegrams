@@ -248,3 +248,21 @@ describe('container', () => {
     }
   });
 });
+
+describe('no limite', () => {
+  test('stub: 0: a linha ainda chega de frente, e não rente ao lado', () => {
+    const [re] = routesOf({ nodes: { a: [0, 0, 144, 48], b: [-66, -94, 144, 48] }, edges: [['a', 'b']], config: 'endpoints: { stub: 0 }' });
+    for (const [p, q, r] of [[re.points[0], re.points[1], { x: 0, y: 0 }], [re.points.at(-1), re.points.at(-2), { x: -66, y: -94 }]]) {
+      const side = Math.abs(p.x - r.x) < 1 || Math.abs(p.x - r.x - 144) < 1;
+      assert.ok(side ? Math.abs(p.y - q.y) < 1e-6 : Math.abs(p.x - q.x) < 1e-6, JSON.stringify(re.points));
+    }
+  });
+  test('fila de pontas que dividem o ponto, num lado em que não sobra nada: tem coordenada', () => {
+    // lado curto e seta grossa: o arredondamento deixa `hi` um fio abaixo de `lo`
+    assert.deepEqual(spread([1, 1], [0], 1, 1 - 1e-12).map((v) => Math.round(v * 1e6) / 1e6), [1, 1]);
+  });
+  test('nós a menos de dois tocos: os tocos se repartem, e a linha não volta sobre si', () => {
+    const [re] = routesOf({ nodes: { a: [0, 0, 120, 60, { shape: 'circle' }], b: [1, 72, 120, 60, { shape: 'circle' }] }, edges: [['a', 'b', { thickness: 4 }]] });
+    assert.ok(re.points.every((p, i) => i === 0 || p.y >= re.points[i - 1].y - 1e-6), JSON.stringify(re.points));
+  });
+});

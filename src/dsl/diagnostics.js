@@ -43,6 +43,7 @@ export function suggest(input, candidates, maxDist = 2) {
 // Build a "did you mean?" suffix, or empty string when no candidate
 // is close enough. Centralized so messages stay consistent.
 export function didYouMean(input, candidates, maxDist = 2) {
+  if (typeof input !== 'string') return '';
   const s = suggest(input, candidates, maxDist);
   return s ? ` (você quis dizer "${s}"?)` : '';
 }

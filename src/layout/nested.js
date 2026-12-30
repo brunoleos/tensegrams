@@ -117,13 +117,14 @@ export function startNested(ir, opts = {}) {
       regs.set(r.name, anchor === r.anchor ? r : { ...r, anchor });
     }
     // O texto vive onde a aresta vive: no nível em que as duas pontas são corpos
-    // diferentes. (Entre um container e o que está nele não há esse nível: o
-    // texto fica no meio da linha.)
+    // diferentes. Entre um container e o que está nele, é o de dentro: o texto fica
+    // ao lado do nó (`beside`), no caminho até a parede.
     const texts = [];
     for (const e of ir.edges) {
       if (!e.label) continue;
       const loop = e.source === e.target;
-      const a = unitAt(e.source, key), b = unitAt(e.target, key);
+      const a = unitAt(e.source, key), b = unitAt(e.target, key), wall = e.source === key ? b : e.target === key ? a : null;
+      if (wall && !loop) { texts.push({ id: e.id, a: wall, b: wall, beside: true, label: e.label, ...edgeTextSize(e.label) }); continue; }
       if (!a || !b || (loop ? a !== e.source : a === b)) continue;
       texts.push({ id: e.id, a, b, label: e.label, ...edgeTextSize(e.label) });
     }

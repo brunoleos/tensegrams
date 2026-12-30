@@ -25,7 +25,8 @@ const COVERED = 1e5, SHARED = 1e7;
 // Quanto uma troca de contato tem de poupar para valer com o diagrama em
 // movimento; menos que isso, a ponta ficaria pulando de um lado para o outro.
 const KEEP = LINE;
-// Menor toco, em setas, quando os dois nós estão quase encostados.
+// Menor toco, em setas: sem ele a linha poderia chegar rente ao lado, em qualquer
+// ângulo. Vale com `stub: 0` e com os dois nós quase encostados.
 const MIN_STUB = 0.25;
 
 // Distância entre duas caixas, no eixo em que estão mais longe.
@@ -50,7 +51,7 @@ export function endsOf(ir, rects, { endpoints, labels, scaleOf, kOf, ancestors }
     const [A, B] = ['start', 'end'].map((which) => {
       const id = which === 'start' ? e.source : e.target, other = which === 'start' ? e.target : e.source, geo = geoOf(id);
       const p = endParams(endpoints, nodes.get(id)?.endpoints, e.ends?.[which], which);
-      const E = { e, k, which, id, other, geo, arrow, angle: (p.angle * Math.PI) / 180, stub: lengthOf(p.stub, arrow, k), spacing: lengthOf(p.spacing, arrow, k), style: p.style, inward: within(other, id) };
+      const E = { e, k, which, id, other, geo, arrow, angle: (p.angle * Math.PI) / 180, stub: Math.max(lengthOf(p.stub, arrow, k), MIN_STUB * arrow), spacing: lengthOf(p.spacing, arrow, k), style: p.style, inward: within(other, id) };
       E.points = pointsOf(E, p.snap);
       return E;
     });
@@ -75,17 +76,16 @@ function pointsOf(E, snap) {
 // juntos.
 function fitStubs(A, B, label) {
   const a = A.geo.rect, b = B.geo.rect;
-  let sa = 1, sb = 1;
-  if (label) { sa = apart(a, label) / A.stub; sb = apart(b, label) / B.stub; }
+  let la, lb;   // quanto cabe a cada um
+  if (label) { la = apart(a, label); lb = apart(b, label); }
   else {
     const [inner, box] = A.inward ? [b, a] : [a, b];
     const room = A.inward || B.inward
       ? Math.min(inner.x - box.x, inner.y - box.y, box.x + box.width - inner.x - inner.width, box.y + box.height - inner.y - inner.height)
       : apart(a, b);
-    sa = sb = room / (A.stub + B.stub);
+    la = (room * A.stub) / (A.stub + B.stub); lb = room - la;
   }
-  const shrink = (E, k) => { if (E.stub > 0 && k < 1) E.stub = Math.min(E.stub, Math.max(E.stub * k, MIN_STUB * E.arrow)); };
-  shrink(A, sa); shrink(B, sb);
+  A.stub = Math.min(A.stub, Math.max(la, 0)); B.stub = Math.min(B.stub, Math.max(lb, 0));
 }
 
 // `snap: any`: o lugar do contorno mais perto de `target`. Num canto arredondado,
@@ -263,7 +263,7 @@ function largestGap(list, length) {
 // distâncias `gaps` entre vizinhas, dentro de [lo, hi]. Sem lugar, as distâncias
 // se apertam por igual.
 export function spread(want, gaps, lo = -Infinity, hi = Infinity) {
-  const total = gaps.reduce((a, b) => a + b, 0), f = total > hi - lo ? (hi - lo) / total : 1;
+  const total = gaps.reduce((a, b) => a + b, 0), f = total > 0 && total > hi - lo ? Math.max(0, hi - lo) / total : 1;
   const off = [0];
   gaps.forEach((g) => off.push(off.at(-1) + g * f));
   // Regressão isotônica: grupos encostados ficam centrados na média do que cada

@@ -7,6 +7,7 @@
 // um ponto que atrai, no mesmo perfil linear limitado.
 
 import { STRIDE, X, Y, VX, VY, FX, FY, HALF_W, HALF_H, INV_MASS } from '../physics/world.js';
+import { LINE } from '../dsl/line.js';
 import { queryZone, regionForce, rigidTarget, shrinkForNode } from './regions.js';
 
 const ZERO = () => [0, 0];
@@ -98,7 +99,14 @@ export function createRegionForces({ entries }) {
 //     dividem −c entre si; o centro da âncora não sai do lugar.
 // Corpo imóvel da âncora (arrastado, fixado) não recebe reação; se nenhum
 // puder andar, o nó faz a correção inteira, como antes.
-export function createRigidRegion({ slot, zone, effect, reach, anchor = ZERO, share = 0.5 }) {
+//
+// Com o nó em `wary` (separation.js: a regra acabou de pô-lo em cima de alguém), a
+// correção é de no máximo CREEP por repassada.
+const CREEP = LINE / 16;
+// Falta que não corrige a velocidade: a direção dela seria a do arredondamento, e a
+// mesma cena daria outro desenho num outro lugar do plano (P7).
+const TIE = LINE / 1000;
+export function createRigidRegion({ slot, zone, effect, reach, anchor = ZERO, share = 0.5, wary = null }) {
   const all = anchor.slots || [];
   const self = all.includes(slot);
   const others = self ? all.filter((s) => s !== slot) : all;
@@ -113,7 +121,10 @@ export function createRigidRegion({ slot, zone, effect, reach, anchor = ZERO, sh
       const px = d[o + X], py = d[o + Y];
       const t = rigidTarget(effect, reach, queryZone(z, px, py, ox, oy), px, py);
       if (!t) return;
-      const cx = t[0] - px, cy = t[1] - py, c = Math.hypot(cx, cy);
+      const far = Math.hypot(t[0] - px, t[1] - py);
+      if (far < 1e-9) return;
+      const c = wary?.has(slot) ? Math.min(far, CREEP) : far;
+      const cx = ((t[0] - px) * c) / far, cy = ((t[1] - py) * c) / far;
       // quem da âncora pode andar
       let n = 0;
       for (const s of others) if (world.alive[s] && d[s * STRIDE + INV_MASS] !== 0) n++;
@@ -134,12 +145,12 @@ export function createRigidRegion({ slot, zone, effect, reach, anchor = ZERO, sh
         if (!world.alive[s] || d[q + INV_MASS] === 0) continue;
         d[q + X] += cx * each; d[q + Y] += cy * each;
       }
-      if (c > 0) {
+      if (far > TIE) {
         const nx = cx / c, ny = cy / c;
         const [ax, ay] = anchor.vel ? anchor.vel(world) : [0, 0];
         const rel = (d[o + VX] - ax) * nx + (d[o + VY] - ay) * ny;
         d[o + VX] -= rel * mine * nx; d[o + VY] -= rel * mine * ny;
-        if (each && !self) for (const s of others) {
+        if (each) for (const s of others) {
           const q = s * STRIDE;
           if (!world.alive[s] || d[q + INV_MASS] === 0) continue;
           d[q + VX] -= rel * each * nx; d[q + VY] -= rel * each * ny;

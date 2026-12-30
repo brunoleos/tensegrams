@@ -6,7 +6,7 @@
 // As marcas são desenhadas em coordenadas da cena, dentro do grupo que a câmera move.
 // Texto e traço têm o mesmo tamanho na tela em qualquer zoom.
 
-import { CONTAINER_HEADER, CONTAINER_PADDING, LINE, containerTitleSize } from '../dsl/text-metrics.js';
+import { CONTAINER_HEADER, CONTAINER_PADDING, LINE, titleWidth } from '../dsl/text-metrics.js';
 import { queryZone, shrinkForNode } from '../layout/regions.js';
 import { TOLERANCE, conflictMessage } from '../layout/conflicts.js';
 import { edgeScaleFn } from '../layout/scale-of.js';
@@ -99,7 +99,7 @@ function containers(s) {
     const size = free.width && free.height ? 'tamanho do conteúdo' : free.width || free.height ? 'uma dimensão declarada' : 'tamanho declarado';
     return [
       box({ ...r, height: head }, LINE_COLOR, { ...DASH, 'data-header': n.id }),
-      box({ x: r.x, y: r.y, width: Math.min(r.width, containerTitleSize(n.label).width * k), height: head }, LINE_COLOR, { fill: LINE_COLOR, 'fill-opacity': 0.12 }),
+      box({ x: r.x, y: r.y, width: Math.min(r.width, titleWidth(n.label) * k), height: head }, LINE_COLOR, { fill: LINE_COLOR, 'fill-opacity': 0.12 }),
       box({ x: r.x + pad, y: r.y + head + pad, width: r.width - 2 * pad, height: r.height - head - 2 * pad }, GOOD, { ...DASH, 'data-inner': n.id }),
       note([r.x + pad, r.y + r.height], `${size} · conteúdo ×${number(inner)}`, GOOD, { 'data-scale': n.id }),
     ];

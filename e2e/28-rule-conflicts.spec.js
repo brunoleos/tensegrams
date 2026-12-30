@@ -85,3 +85,10 @@ o: { label: O }
     await expect(bar).toContainText(/YAML inválido/);
   });
 });
+
+test('o aviso do motor chega à barra: uma região sem onde se apoiar', async ({ page }) => {
+  await gotoFresh(page);
+  await setDSL(page, 'regions:\n  z: { shape: point, x: 9 * line, anchor: { layer: nenhuma } }\nconnections:\n  - [a, b]\nb: { region: z }\n');
+  await waitSettled(page);
+  await expect(page.locator('#errors')).toContainText('a camada "nenhuma" não tem nós');
+});

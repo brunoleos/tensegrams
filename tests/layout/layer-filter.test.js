@@ -1,5 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
+import { parse } from '../../src/dsl/parser.js';
+import { buildIR } from '../../src/dsl/ir.js';
 import { applyLayerFilter, chipLayers, UNTAGGED } from '../../src/layout/layer-filter.js';
 
 // Minimal IR helper — `layers` defaults to [] and edges default to onHidden='omit'.
@@ -164,6 +166,20 @@ describe('applyLayerFilter — edge handling: promote', () => {
       new Set(['infra']),
     );
     assert.deepEqual(out.edges, []);
+  });
+
+  test('o laço de um nó à vista fica, e o de um escondido some', () => {
+    const nodes = [{ id: 'box', layers: [] }, { id: 'a', layers: [] }, { id: 'b', parent: 'box', layers: ['infra'] }];
+    for (const onHidden of ['omit', 'promote']) {
+      const out = applyLayerFilter(ir(nodes, [{ id: 'e1', source: 'a', target: 'a', onHidden }, { id: 'e2', source: 'b', target: 'b', onHidden }]), new Set(['infra']));
+      assert.deepEqual(out.edges.map((e) => e.id), ['e1']);
+    }
+  });
+
+  test('a aresta que só está em camadas desligadas some; com uma ligada, fica', () => {
+    const nodes = [{ id: 'a', layers: [] }, { id: 'b', layers: [] }];
+    const out = applyLayerFilter(ir(nodes, [{ id: 'e1', source: 'a', target: 'b', layers: ['x'] }, { id: 'e2', source: 'a', target: 'b', layers: ['x', 'y'] }]), new Set(['x']));
+    assert.deepEqual(out.edges.map((e) => e.id), ['e2']);
   });
 
   test('self-loop after promotion is dropped', () => {
@@ -337,4 +353,13 @@ describe('chipLayers — synthesizes UNTAGGED chip only on mix', () => {
     });
     assert.deepEqual(got, ['infra', UNTAGGED]);
   });
+});
+
+test('a região de um container escondido acompanha os membros dele, e só eles', () => {
+  const g = buildIR(parse('regions:\n  z: { shape: line, y: 0, anchor: members, k: rigid, targets: all, parent: c }\nc: { viewLayers: [moldura] }\na: { parent: c }\nb: { parent: c }\nfora: {}\n'));
+  const out = applyLayerFilter(g, new Set(['moldura']));
+  assert.equal(out.regions.get('z').parent, null);
+  assert.equal(out.regions.get('z').targets, null);
+  assert.deepEqual(out.nodes.map((n) => [n.id, n.regions]), [['a', ['z']], ['b', ['z']], ['fora', []]]);
+  assert.equal(g.regions.get('z').parent, 'c', 'a descrição lida não muda');
 });

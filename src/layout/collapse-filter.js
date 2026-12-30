@@ -63,7 +63,8 @@ export function applyCollapseFilter(ir, collapsedSet) {
     const s = hidden.has(e.source) ? promoteTo.get(e.source) : e.source;
     const t = hidden.has(e.target) ? promoteTo.get(e.target) : e.target;
     if (s == null || t == null) continue;
-    if (s === t) continue; // both endpoints inside the same collapsed box
+    // As duas pontas na mesma caixa recolhida; o laço de um nó à vista fica.
+    if (s === t && (e.source !== e.target || hidden.has(e.source))) continue;
     edges.push({ ...e, source: s, target: t });
   }
 

@@ -22,7 +22,10 @@ export function projectIR(ir, focusedContainer) {
     .map(n => ({ ...n, parent: n.parent === focus.id ? null : n.parent }));
   const edges = ir.edges.filter(e => descendants.has(e.source) && descendants.has(e.target));
   const layers = Array.from(new Set(nodes.flatMap(n => n.layers).concat(edges.flatMap(e => e.layers))));
-  return { ...ir, nodes, edges, layers, _focused: focus.id };
+  // Só valem aqui as regiões do que está à vista: uma da raiz não age dentro de um
+  // container (spec regioes).
+  const regions = new Map([...(ir.regions || [])].filter(([, r]) => r.parent === focus.id || descendants.has(r.parent)));
+  return { ...ir, nodes, edges, layers, regions, _focused: focus.id };
 }
 
 export function createBreadcrumb(container, ir, focusedContainer, onChange) {

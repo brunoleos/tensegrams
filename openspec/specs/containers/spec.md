@@ -103,7 +103,7 @@ Fonte: autor, 2026-12-24.
 
 #### Scenario: Arestas de membros recolhidos
 - **WHEN** um container com membros ligados para fora é recolhido
-- **THEN** as arestas terminam no container, e as internas somem
+- **THEN** as arestas terminam no container, as internas somem, e os laços dos nós de fora ficam
 - Teste: `tests/layout/collapse-filter.test.js`
 
 #### Scenario: Recarregar a página

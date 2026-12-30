@@ -43,7 +43,7 @@ O workflow [.github/workflows/deploy-tensegrams.yml](.github/workflows/deploy-te
    containers que dominam a tela). **Ajustar** (ou `F`) enquadra a cena sem
    passar do tamanho de leitura — com um nó ou container selecionado,
    enquadra só ele, no tamanho de leitura dele; **Aa** põe o texto do lugar onde você está
-   no tamanho natural — dentro de um container, o "100%" dele.
+   no tamanho natural — dentro de um container, o "100%" dele. É também a tecla `0`.
 7. **Debug**: mostra o que o motor sabe e o desenho não diz, em camadas que se ligam uma a uma: caixas, containers, regiões (também as sem `draw`), pontas, rotas, textos, forças, conflitos e nomes. Com um nó selecionado, pontas, rotas e forças são só as dele. Não mexe nos nós.
 8. **Importar / Exportar**: ao lado das abas **DSL/Config** há dois botões (`⤒` exportar, `⤓` importar) que agem na **aba ativa**. Exportar baixa a DSL ou a config como arquivo `.yaml`; importar carrega um `.yaml` de volta (substitui o conteúdo da aba e re-renderiza). YAML inválido aparece na barra de erros, sem quebrar a cena.
 
@@ -120,7 +120,7 @@ Estilos (`style`): `none`, `filledArrow`, `outlineArrow`, `crowfoot`, `diamond`,
 | Chave | Significado |
 |---|---|
 | `label` | Texto exibido sobre a aresta |
-| `viewLayers` | Lista de tags pra filtro de visibilidade |
+| `viewLayers` | Lista de tags pra filtro de visibilidade: a aresta some quando todas estão desligadas |
 | `overlap` | Lista de camadas: a aresta pode passar sobre os nós dessas camadas (por padrão, desvia de todo nó que não é ponta) |
 | `onHidden` | `omit\|promote` — comportamento quando uma ponta é filtrada |
 | `mode` | `manhattan`, `straight` ou `curved`, só nesta aresta (ver Modos de roteamento) |
@@ -203,7 +203,7 @@ Misturar `[a, b]` (sem N) com `[a, b, M]` no mesmo par é erro.
 ### Laço
 
 `[a, a]` liga o nó a ele mesmo: a aresta sai por uma face e volta pela face
-vizinha, contornando um canto do nó por fora. Vários laços no mesmo nó
+vizinha, contornando um canto do nó por fora, dentro da folga dele. Vários laços no mesmo nó
 (`[a, a, 1]`, `[a, a, 2]`…) vão para cantos diferentes — primeiro os que não
 encostam em outro nó nem têm arestas para aquele lado — e, a partir do
 quinto, crescem em volta dos anteriores. O laço não entra no motor (não puxa
@@ -494,7 +494,7 @@ Como cada aresta encontra o nó, igual em todos os modos:
 |---|---|---|
 | `snap` | Em que ponto toca? | `shape` (padrão): os da forma · `any`: qualquer lugar do contorno · `midpoint`, `outerVertex`, `innerVertex` ou uma lista deles · `{ count, from }` · `{ angles: [...] }` |
 | `angle` | Quanto pode se afastar da perpendicular? | graus, de `0` (padrão) a `90` (livre) |
-| `stub` | Qual o comprimento do trecho reto junto ao nó? | medida; padrão `2 * arrow` |
+| `stub` | Qual o comprimento do trecho reto junto ao nó? | medida; padrão `2 * arrow`; `0` = só o bastante para chegar no ângulo |
 | `spacing` | Qual a distância entre pontas vizinhas, e entre linhas no mesmo corredor? | medida; padrão `1.5 * arrow`; `0` = podem ficar uma sobre a outra |
 | `style` | Que desenho? | os estilos acima |
 

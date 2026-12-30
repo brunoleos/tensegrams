@@ -156,13 +156,18 @@ Fonte: autor, 2026-12-07; pontos de contato, proposta do agente aceita em 2026-1
 - **THEN** as duas pontas tocam vértices vizinhos
 - Teste: `tests/routing/loops.test.js`
 
+#### Scenario: Laço num container
+- **WHEN** um container tem um laço
+- **THEN** o laço fica na folga dele e não alcança os vizinhos
+- Teste: `tests/routing/loops.test.js`
+
 #### Scenario: Vários laços no mesmo nó
 - **WHEN** um nó tem mais de um laço
 - **THEN** os quatro primeiros vão para cantos diferentes, primeiro os que não encostam em outro nó; os seguintes crescem em volta
 - Teste: `tests/routing/loops.test.js`
 
 ### Requirement: O texto desliza na própria linha
-O texto SHALL ficar sobre a linha da sua aresta, no lugar livre mais perto do meio dela: sem cobrir nó, outro texto nem outra linha. Se nenhum lugar serve, a linha passa pelo espaço que o motor reservou para o texto entre os dois nós. No laço, fica no arco, do lado de fora do nó.
+O texto SHALL ficar sobre a linha da sua aresta, no lugar livre mais perto do meio dela: sem cobrir nó, outro texto, outra linha nem as próprias setas. Se nenhum lugar serve, a linha passa pelo espaço que o motor reservou para o texto entre os dois nós. No laço, fica no arco, do lado de fora do nó.
 
 Fonte: autor, 2026-12-24 (o texto ocupa espaço; no laço, proposta do agente aceita); deslizar na linha, proposta do agente aceita em 2026-12-29, no lugar da rejeição de 2026-12-24.
 
@@ -175,6 +180,11 @@ Fonte: autor, 2026-12-24 (o texto ocupa espaço; no laço, proposta do agente ac
 - **WHEN** o texto não cabe livre em nenhum ponto da rota mais barata
 - **THEN** a linha passa pelo espaço reservado, e o texto fica legível
 - Teste: `tests/routing/texts.test.js`
+
+#### Scenario: Entre um nó e o próprio container
+- **WHEN** uma aresta com texto liga um nó ao container em que ele está
+- **THEN** o texto fica ao lado do nó, à vista, e o container cresce para ele caber
+- Teste: `tests/layout/edge-texts.test.js`
 
 #### Scenario: Decisão com duas saídas
 - **WHEN** um losango de uma região ordenada de cima para baixo tem as saídas «sim» e «não», para nós à esquerda e à direita

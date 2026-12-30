@@ -40,10 +40,23 @@ describe('um laço', () => {
     const [up, loop] = routesOf({ nodes: { a: A, b: [0, -200, 140, 48] }, edges: [['b', 'a'], ['a', 'a', { }]], texts: { 1: [160, -40, 30, 14] } });
     assert.ok(Math.abs(Math.abs(up.points.at(-1).x - loop.points[0].x) - 18) < 1e-6, JSON.stringify([up.points, loop.points]));
   });
-  test('acompanha o tamanho do nó', () => {
-    const far = (h) => { const [re] = routesOf({ nodes: { a: [0, 0, 400, h] }, edges: [['a', 'a']] }); return -Math.min(...re.points.map((p) => p.y)); };
-    assert.ok(Math.abs(far(200) / far(100) - 2) < 1e-6);
+  test('fica na folga do nó: encolhe com um pequeno, e não cresce com um grande', () => {
+    const far = (h, more) => { const [re] = routesOf({ nodes: { a: [0, 0, 400, h] }, edges: [['a', 'a']], ...more }); return -Math.min(...re.points.map((p) => p.y)); };
+    assert.ok(far(24) < far(48));
+    assert.ok(Math.abs(far(400) - far(48)) < 1e-6);
+    assert.ok(far(400) < 2 * 24, 'não alcança o vizinho, a duas folgas');
+    assert.ok(Math.abs(far(400, { scales: { a: 0.5 } }) - far(400) / 2) < 1e-6, 'na escala do container');
   });
+  test('numa forma com um contato só daquele lado, sai por um e volta por outro', () => {
+    const [re] = routesOf({ nodes: { a: [0, 0, 120, 90, { shape: 'polygon', sides: 3, endpoints: { snap: { count: 3 }, angle: 90 } }] }, edges: [['a', 'a']], texts: { 0: [-60, 110, 30, 14] } });
+    assert.ok(Math.hypot(re.points[0].x - re.points.at(-1).x, re.points[0].y - re.points.at(-1).y) > 10, JSON.stringify(re.points));
+  });
+});
+
+test('dois laços com texto no mesmo canto: um por fora do outro', () => {
+  const [a, b] = loops(2, { texts: { 0: [-49, 70, 30, 14], 1: [-67, 88, 30, 14] } });
+  assert.equal(corner(a), corner(b));
+  assert.ok(outer(b).y > outer(a).y + 14, JSON.stringify([a.points, b.points]));
 });
 
 describe('que canto', () => {

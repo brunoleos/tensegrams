@@ -111,6 +111,11 @@ Fonte: autor, 2026-12-07.
 - **THEN** o centro do nó fica dentro
 - Teste: `tests/layout/regions-world.test.js`, `e2e/23-regions.spec.js`
 
+#### Scenario: Vários nós na mesma região
+- **WHEN** cinco nós ligados entre si entram numa região rígida em que cabem
+- **THEN** todos ficam nela, e nenhum sobre outro
+- Teste: `tests/layout/regions-world.test.js`
+
 #### Scenario: Área proibida
 - **WHEN** uma região rígida repele, com `targets: all`
 - **THEN** nenhum centro de nó fica dentro dela
@@ -210,6 +215,11 @@ Fonte: autor, 2026-12-15.
 - **WHEN** `parent:` cita um nó sem filhos
 - **THEN** sai um aviso e a região é ignorada
 - Teste: `tests/dsl/regions-ir.test.js`
+
+#### Scenario: De dentro de um container
+- **WHEN** o usuário entra num container, e uma região da raiz usa `targets: all`
+- **THEN** ela não age sobre os nós dele
+- Teste: `tests/controls/abstraction.test.js`
 
 #### Scenario: Alcance limitado ao container
 - **WHEN** uma região da raiz usa `targets: all`

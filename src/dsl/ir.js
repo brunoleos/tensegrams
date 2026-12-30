@@ -220,10 +220,8 @@ function applyNodeAttrs(node, attrs, line, ir) {
       continue;
     }
     switch (k) {
-      case 'label':       node.label = String(v ?? node.id); break;
-      case 'detail':      if (v != null && typeof v !== 'object') node.detail = String(v);
-                          else if (v != null) ir.warnings.push({ line, msg: `detail em "${node.id}" deve ser um texto` });
-                          break;
+      case 'label':       node.label = readText(v, line, ir, `label em "${node.id}"`) ?? node.id; break;
+      case 'detail':      node.detail = readText(v, line, ir, `detail em "${node.id}"`); break;
       case 'parent':      node._parentRaw = v == null ? null : String(v); break;
       case 'viewLayers':  node.layers = parseLayerList(v, line, ir, node.id); break;
       case 'overlap':     node.overlap = new Set(parseLayerList(v, line, ir, node.id, 'overlap')); break;
@@ -345,10 +343,12 @@ function applyEdgeAttrs(edge, attrs, line, ir) {
       continue;
     }
     switch (k) {
-      case 'label':       edge.label = String(v ?? ''); break;
+      case 'label':       edge.label = readText(v, line, ir, `label em ${edgeName(edge)}`) ?? ''; break;
       case 'viewLayers':  edge.layers = parseLayerList(v, line, ir, edgeName(edge)); break;
       case 'overlap':     edge.overlap = new Set(parseLayerList(v, line, ir, edgeName(edge), 'overlap')); break;
-      case 'onHidden':    edge.onHidden = ON_HIDDEN_VALUES.has(String(v)) ? String(v) : 'omit'; break;
+      case 'onHidden':    if (ON_HIDDEN_VALUES.has(v)) edge.onHidden = v;
+                          else ir.warnings.push({ line, msg: `onHidden em ${edgeName(edge)}: "${v}" não existe (${[...ON_HIDDEN_VALUES].join(' | ')})${didYouMean(v, [...ON_HIDDEN_VALUES])}; vale omit` });
+                          break;
       case 'start':
       case 'end':         edge.ends[k] = readEndBlock(v, (msg) => ir.warnings.push({ line, msg: `${k} em ${edgeName(edge)}: ${msg}` })); break;
       case 'mode':        if (MODES.includes(v)) edge.mode = v;
@@ -372,6 +372,14 @@ function edgeName(edge) {
 
 // ---------- value parsers ----------
 
+// Um texto; número e lógico valem como se leem. Lista ou mapa avisa e não vale.
+function readText(v, line, ir, where) {
+  if (v == null) return undefined;
+  if (typeof v !== 'object') return String(v);
+  ir.warnings.push({ line, msg: `${where} deve ser um texto` });
+  return undefined;
+}
+
 function applyPair(v, set) {
   if (Array.isArray(v) && v.length === 2) {
     set([Number(v[0]), Number(v[1])]);
@@ -389,7 +397,11 @@ function applyPair(v, set) {
 
 function parseLayerList(v, line, ir, owner, attrName = 'viewLayers') {
   if (v == null) return [];
-  if (Array.isArray(v)) return v.filter(s => typeof s === 'string' && s).map(s => String(s));
+  if (Array.isArray(v)) {
+    const bad = v.filter((s) => typeof s !== 'string' || !s);
+    if (bad.length) ir.warnings.push({ line, msg: `${attrName} em ${owner}: ${bad.map((s) => JSON.stringify(s)).join(', ')} não é nome de camada; ignorado` });
+    return v.filter((s) => typeof s === 'string' && s);
+  }
   if (typeof v === 'string') return v.split(',').map(s => s.trim()).filter(Boolean);
   ir.warnings.push({ line, msg: `${attrName} em ${owner} deve ser uma lista de camadas` });
   return [];

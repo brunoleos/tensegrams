@@ -4,110 +4,116 @@
 // Entre corpos livres basta o contato (physics/collision.js), que é uma força.
 // Quando uma regra prende um dos dois — região rígida, ordem, o texto entre os
 // seus nós —, ela é aplicada depois das forças e desfaz o que o contato
-// separou. Aqui, por último em cada passo, os dois são afastados de fato.
+// separou. Aqui, por último em cada passo, os dois são afastados de fato, na ordem
+// da precedência:
 //
-// De que lado: o que menos fere as regras dos dois. Se um está preso e o outro
-// não, anda o livre; se os dois estão presos a uma reta, andam ao longo dela; se
-// nada disso serve, os dois saem do lugar, o mínimo que baste, e o aviso diz
-// qual regra cedeu (conflicts.js).
+//   - um corpo sobre o outro, nunca: os dois se afastam mesmo que uma regra fique
+//     de fora, pelo lado que menos a fere, e o aviso diz qual (conflicts.js);
+//   - a folga entre eles, só se nenhuma região rígida sair ferida: ela aperta, até
+//     TIGHT, antes de a região ceder. Mas, se nem apertada a região vale, não há por
+//     que apertar, e a folga volta. (A ordem e o texto já contam a folga.)
 //
-// O afastamento vale UMA vez por passo, não a cada repassada das regras: uma
-// regra impossível conserta no mesmo sub-passo o que ele acabou de separar, e
-// repetir isso punha o conjunto a andar sozinho para sempre (medido: a cena
-// saía milhares de unidades em 480 passos e não parava). O que as regras
-// desfizeram volta a ficar como estava: a cena para, com o aviso de qual regra
-// não pôde valer.
+// E a regra não pode refazer a pilha a cada repassada. Quem ela pôs em cima de
+// alguém fica em `wary` por um tempo, e a regra rígida só o leva aos poucos
+// (region-engine.js). Sem isso, com vários nós presos ao mesmo lugar, todos voltavam
+// ao mesmo ponto a cada repassada, e não havia tempo de separá-los.
 //
-// Afastar dois corpos entre si não muda o meio do par: com os dois móveis, o
-// que um anda o outro anda ao contrário. É o que impede o par de caminhar pela
-// cena quando a regra é impossível.
+// O par se reparte pelos pesos, e com pesos iguais anda simétrico: o meio dele não
+// sai do lugar, e um par preso a uma regra impossível não caminha pela cena.
 
 import { STRIDE, X, Y, VX, VY, HALF_W, HALF_H, INV_MASS } from '../physics/world.js';
 import { layersIntersect } from '../physics/collision.js';
 import { LINE } from '../dsl/text-metrics.js';
 
 const PASSES = 4;
+// Até que fração a folga aperta para uma regra valer.
+const TIGHT = 0.25;
+// Por quantas repassadas quem foi posto em cima de alguém anda aos poucos.
+const WARY = 12;
+// Depois de quantas repassadas com a folga no fim uma regra que não vale está perdida.
+const LOST = 120;
+// Quanto pode faltar numa regra que vale.
+const HOLDS = LINE / 8;
 // Peso de ferir uma regra diante de andar um pouco mais.
 const RULE = 8;
 // Diferença que não conta: o arredondamento não pode decidir para que lado vai um
 // nó, ou a mesma cena daria outro desenho num outro lugar do plano (P7).
 const TIE = LINE / 1000;
 
-// `bound`: Map slot → [() => quanto falta para a regra valer]. `split(a, b)`: a
-// divisão pelos pesos. `skip(a, b)`: pares que outra regra já separa. `reach`: o
-// máximo que um corpo é levado num sub-passo, para ninguém saltar pela tela.
-export function createSeparation({ slots, bound, padOf, split, skip = () => false, reach = LINE }) {
-  const missing = (list, d) => { let s = 0; for (const f of list || []) s += f(d); return s; };
-  const from = new Map(slots.map((s) => [s, [0, 0]])); // onde cada um começou o sub-passo
-  const within = (slot, P, v) => { const p = from.get(slot)[P === X ? 0 : 1]; return Math.max(p - reach, Math.min(p + reach, v)); };
-  // Pares que as regras do mesmo passo desfizeram. Insistir num par assim, passo
-  // após passo, injeta energia: a regra conserta o que o afastamento fez e a cena
-  // anda sozinha, sem parar (medido: milhares de unidades em 480 passos). O par
-  // fica de fora enquanto o resíduo das regras dele não mudar; quando a cena se
-  // mexer o bastante para a regra ter outra saída, ele volta a ser afastado.
+// `bound`: Map slot → [() => quanto falta para a regra valer]; `rigid`, só as regiões
+// rígidas. `share(a, b)`: quanto
+// cada um anda. `skip(a, b)`: pares que outra regra já separa. `reach`: o máximo que um
+// corpo é levado de cada vez, para ninguém saltar pela tela. `wary`: Map slot →
+// repassadas que faltam, lido pelas regras rígidas.
+export function createSeparation({ slots, bound, rigid = new Map(), padOf, share, skip = () => false, reach = LINE, wary = new Map() }) {
+  const missing = (world, rules, a, b) => {
+    let s = 0;
+    for (const slot of [a, b]) for (const f of rules.get(slot) || []) s += f(world);
+    return s;
+  };
   const pairs = [];
   slots.forEach((a, i) => slots.slice(i + 1).forEach((b) => {
-    if ((bound.has(a) || bound.has(b)) && !skip(a, b)) pairs.push([a, b, padOf(a) + padOf(b)]);
+    if ((bound.has(a) || bound.has(b)) && !skip(a, b)) pairs.push({ a, b, pad: padOf(a) + padOf(b), held: rigid.has(a) || rigid.has(b), tight: 0 });
   }));
 
-  function part(world, a, b, pad) {
+  // Quanto falta em cada eixo para o par ficar a `pad` um do outro, ou null.
+  function lack(world, a, b, pad) {
     const d = world.data, A = a * STRIDE, B = b * STRIDE;
-    const dx = d[B + X] - d[A + X], dy = d[B + Y] - d[A + Y];
-    const ox = d[A + HALF_W] + d[B + HALF_W] + pad - Math.abs(dx), oy = d[A + HALF_H] + d[B + HALF_H] + pad - Math.abs(dy);
-    if (ox <= TIE || oy <= TIE) return false;
-    const ma = d[A + INV_MASS] !== 0, mb = d[B + INV_MASS] !== 0;
-    if (!ma && !mb) return false;
-    if (layersIntersect(world.layers[a], world.layers[b])) return false;
-    const shares = ma && mb ? [split(a, b), [1, 0], [0, 1]] : [[ma ? 1 : 0, mb ? 1 : 0]];
-    const ra = bound.get(a), rb = bound.get(b), before = missing(ra, world) + missing(rb, world);
-    // Do lado mais curto para o mais longo: quem não fere regra nenhuma no
-    // primeiro já é o melhor.
-    const alongY = [Y, VY, oy, dy >= 0 ? 1 : -1], alongX = [X, VX, ox, dx >= 0 ? 1 : -1];
+    const x = d[A + HALF_W] + d[B + HALF_W] + pad - Math.abs(d[B + X] - d[A + X]);
+    if (x <= TIE) return null;
+    const y = d[A + HALF_H] + d[B + HALF_H] + pad - Math.abs(d[B + Y] - d[A + Y]);
+    return y <= TIE || layersIntersect(world.layers[a], world.layers[b]) ? null : { x, y };
+  }
+
+  // Afasta o par até `pad`, pelo lado que menos fere as regras dos dois. Sem `force`,
+  // fica como está se isso feriria uma região rígida, ou se bastava um dos dois andar:
+  // ele só para de entrar no outro, e a força do contato o leva aos poucos.
+  function part(world, a, b, pad, force) {
+    const need = lack(world, a, b, pad);
+    if (!need) return false;
+    const both = share(a, b), [sa, sb] = both;
+    if (!sa && !sb) return false;
+    const d = world.data, A = a * STRIDE, B = b * STRIDE;
+    const before = missing(world, bound, a, b), firm = force ? 0 : missing(world, rigid, a, b);
+    const alongX = [X, VX, need.x], alongY = [Y, VY, need.y];
     let best = null;
-    for (const [P, V, depth, s] of oy <= ox + TIE ? [alongY, alongX] : [alongX, alongY]) {
-      for (const [sa, sb] of shares) {
+    // Do eixo mais curto para o mais longo: quem não fere regra nenhuma no primeiro já
+    // é o melhor.
+    for (const [P, V, depth] of need.y <= need.x + TIE ? [alongY, alongX] : [alongX, alongY]) {
+      for (const way of !force && sa && sb ? [both, [1, 0], [0, 1]] : [both]) {
         if (best && best.cost <= depth + TIE) break;
-        const pa = d[A + P], pb = d[B + P];
-        d[A + P] = pa - s * depth * sa; d[B + P] = pb + s * depth * sb;
-        const hurt = Math.max(0, missing(ra, world) + missing(rb, world) - before);
+        const pa = d[A + P], pb = d[B + P], s = pb >= pa ? 1 : -1;
+        d[A + P] = pa - s * depth * way[0]; d[B + P] = pb + s * depth * way[1];
+        const hurt = Math.max(0, missing(world, bound, a, b) - before), breaks = !force && missing(world, rigid, a, b) > firm + TIE;
         d[A + P] = pa; d[B + P] = pb;
         const cost = depth + RULE * hurt;
-        if (!best || cost < best.cost - TIE) best = { cost, P, V, s, depth, sa, sb };
+        if (!best || cost < best.cost - TIE) best = { cost, P, V, s, depth, way, breaks };
       }
     }
-    const { P, V, s, depth, sa, sb } = best;
-    let da = -s * depth * sa, db = s * depth * sb;   // deslocamento pedido
-    if (ma && mb) {
-      // Com os dois móveis, o par anda simétrico: o máximo que um cabe é o que o
-      // outro cede, e nunca além do alcance do sub-passo. Sem isto o par
-      // empurrado contra uma regra impossível caminha pela cena arrastando a
-      // âncora da regra (medido: a cena saía milhares de unidades em 480 passos
-      // e não parava).
-      const step = Math.min(Math.abs(da), Math.abs(db), reach);
-      da = Math.sign(da) * step; db = -da;
-    } else {
-      if (sa) da = within(a, P, d[A + P] + da) - d[A + P];
-      if (sb) db = within(b, P, d[B + P] + db) - d[B + P];
-    }
-    if (sa) d[A + P] += da;
-    if (sb) d[B + P] += db;
+    if (best.breaks) return false;
+    const { P, V, s, depth, way } = best, step = way === both ? Math.min(depth, reach / Math.max(sa, sb)) : 0;
+    d[A + P] -= s * step * sa; d[B + P] += s * step * sb;
     // não continua andando para dentro um do outro
-    if (sa) d[A + V] = s > 0 ? Math.min(d[A + V], 0) : Math.max(d[A + V], 0);
-    if (sb) d[B + V] = s > 0 ? Math.max(d[B + V], 0) : Math.min(d[B + V], 0);
-    return true;
+    if (way[0]) d[A + V] = s > 0 ? Math.min(d[A + V], 0) : Math.max(d[A + V], 0);
+    if (way[1]) d[B + V] = s > 0 ? Math.max(d[B + V], 0) : Math.min(d[B + V], 0);
+    return step > 0;
   }
 
   return {
     // As regras são repassadas várias vezes por passo; insistir até o fim só faz
     // diferença na última.
     apply(world, ctx) {
-      const d = world.data;
-      if (ctx?.first !== false) for (const [s, p] of from) { p[0] = d[s * STRIDE + X]; p[1] = d[s * STRIDE + Y]; }
+      for (const [s, n] of wary) if (n > 1) wary.set(s, n - 1); else wary.delete(s);
+      for (const p of pairs) if (p.held) {
+        const { a, b, pad } = p, broken = missing(world, rigid, a, b) > HOLDS;
+        if (lack(world, a, b, pad * TIGHT)) { wary.set(a, WARY); wary.set(b, WARY); if (broken) p.tight++; }
+        if (!broken || !lack(world, a, b, pad * 1.5)) p.tight = 0;
+      }
       for (let pass = 0; pass < (ctx?.last === false ? 1 : PASSES); pass++) {
         let moved = false;
-        for (const [a, b, pad] of pairs) {
-          if (!part(world, a, b, pad)) continue;
-          moved = true;
+        for (const { a, b, pad, held, tight } of pairs) {
+          if (part(world, a, b, pad, tight > LOST)) moved = true;
+          if (held && part(world, a, b, pad * TIGHT, true)) moved = true;
         }
         if (!moved) break;
       }

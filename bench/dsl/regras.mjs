@@ -53,7 +53,7 @@ function pontasDe(d) {
       let dentro = false;
       for (let x = nos.get(outro); x && !dentro; x = nos.get(x.parent)) dentro = x.parent === id;
       return {
-        e, g, r, id, outro, lado, k, arrow, per, rect, forma, dentro, em: linha[0], linha, para: curva || linha.find((q) => dist(q, linha[0]) > 1e-6) || linha[0],
+        e, g, r, id, outro, lado, k, arrow, escala: Math.min(1, scale), per, rect, forma, dentro, em: linha[0], linha, para: curva || linha.find((q) => dist(q, linha[0]) > 1e-6) || linha[0],
         contatos: snapPoints(per, forma, n.sides, rect, p.snap), angle: p.angle, spacing: lengthOf(p.spacing, arrow, k), stub: lengthOf(p.stub, arrow, k), style: p.style,
         nome: `${nome(e)}, ${lado === 'start' ? 'início' : 'fim'} em ${id}`,
       };
@@ -62,8 +62,8 @@ function pontasDe(d) {
   return d.pontas;
 }
 // O contorno perto de um ponto: a distância até ele e as normais que valem ali.
-function noContorno({ per, em }) {
-  const s = per.nearest(em), aqui = per.at(s), quina = per.corners.find((c) => dist(c, em) < EPS);
+function noContorno({ per, em, escala }) {
+  const s = per.nearest(em), aqui = per.at(s), quina = per.corners.find((c) => dist(c, em) < EPS * escala);
   return { s, longe: quina ? dist(quina, em) : dist(aqui, em), n: quina || aqui };
 }
 const angulo = (v, n) => Math.acos(Math.max(-1, Math.min(1, (v.x * n.nx + v.y * n.ny) / (Math.hypot(v.x, v.y) || 1)))) / GRAU;
@@ -233,7 +233,7 @@ export const REGRAS = {
     spec: 'pontas-de-aresta', rota: true,
     confere: (d) => [...paresDe(pontasDe(d))].filter(([a, b]) => a.id === b.id && a.e.id !== b.e.id && a.dentro === b.dentro && a.spacing > 0 && b.spacing > 0 && dist(a.em, b.em) < EPS * a.k
       // num vértice, dividir é certo quando eles acabam; com «qualquer lugar», não há outro
-      && a.contatos && b.contatos && !(a.contatos.every((c) => c.vertex) && pontasDe(d).filter((p) => p.id === a.id).length > a.contatos.length)).map(([a, b]) => `${a.nome} e ${nome(b.e)} no mesmo ponto`),
+      && a.contatos && b.contatos && !(a.contatos.some((c) => c.vertex && dist(c, a.em) < EPS * a.k) && pontasDe(d).filter((p) => p.id === a.id).length > a.contatos.length)).map(([a, b]) => `${a.nome} e ${nome(b.e)} no mesmo ponto`),
   },
   'cada modo dobra do seu jeito': {
     spec: 'arestas', rota: true,
@@ -259,8 +259,23 @@ export const REGRAS = {
       return barradoComo(d, 'aresta sobre nó').filter((m) => !livre.has(m));
     },
   },
-  'a seta fica à vista': { spec: 'pontas-de-aresta', rota: true, confere: (d) => barradoComo(d, 'seta escondida') },
+  'a seta fica à vista': {
+    spec: 'pontas-de-aresta', rota: true,
+    // a mais de 60 graus da perpendicular, a base da seta entra no nó: quem aceita
+    // esse ângulo aceita isso
+    confere(d) {
+      const rente = new Set(pontasDe(d).filter((p) => p.angle > 60).map((p) => `${p.e.source} – ${p.e.target} sob ${p.id}`));
+      return barradoComo(d, 'seta escondida').filter((m) => !rente.has(m));
+    },
+  },
   'o texto fica à vista': { spec: 'sobreposicao', rota: true, confere: (d) => barradoComo(d, 'texto encoberto') },
+  'o texto não cobre a própria seta': {
+    spec: 'arestas', rota: true,
+    confere: (d) => pontasDe(d).filter((p) => p.g.text && p.style !== 'none').filter((p) => {
+      const l = dist(p.em, p.para) || 1, r = p.g.text, meio = { x: p.em.x + ((p.para.x - p.em.x) * p.arrow) / 2 / l, y: p.em.y + ((p.para.y - p.em.y) * p.arrow) / 2 / l };
+      return meio.x > r.x && meio.x < r.x + r.width && meio.y > r.y && meio.y < r.y + r.height;
+    }).map((p) => p.nome),
+  },
   'o texto fica na sua linha': {
     spec: 'arestas', rota: true,
     confere: (d) => julgaveis(d).filter((g) => g.text && !g.points.slice(1).some((q, i) => {

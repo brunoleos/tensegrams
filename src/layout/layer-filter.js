@@ -8,7 +8,9 @@
 //                                     ancestor, the edge is still dropped
 //
 // Self-loop edges produced by promotion (both endpoints promote to the
-// same container) are dropped — they don't add information.
+// same container) are dropped — they don't add information. A loop the
+// description declares follows its node. An edge whose own layers are all
+// hidden is dropped too.
 //
 // Untagged nodes (empty `layers`) are visible by default. To allow isolating
 // "only tagged stuff", the chip control surfaces a synthetic UNTAGGED chip
@@ -72,14 +74,19 @@ export function applyLayerFilter(ir, hiddenLayers) {
       return { ...n, parent: visibleAncestor(n.parent) };
     });
   const visibleIds = new Set(nodes.map(n => n.id));
+  const regions = rehome(ir, hidden, visibleAncestor, nodes);
 
   const edges = [];
   for (const e of ir.edges) {
+    // A aresta que só está em camadas desligadas some, como um nó.
+    if (e.layers?.length && e.layers.every((l) => hiddenLayers.has(l))) continue;
     const s = resolveEndpoint(e.source, e, hidden, byId);
     const t = resolveEndpoint(e.target, e, hidden, byId);
     if (s == null || t == null) continue;
     if (!visibleIds.has(s) || !visibleIds.has(t)) continue;
-    if (s === t) continue; // self-loop after promotion → drop
+    // O laço é do nó dele: fica com ele, e some com ele. Um que a promoção criasse
+    // não diria nada.
+    if (s === t && (e.source !== e.target || s !== e.source)) continue;
     edges.push({ ...e, source: s, target: t });
   }
 
@@ -88,7 +95,24 @@ export function applyLayerFilter(ir, hiddenLayers) {
     nodes.flatMap(n => n.layers || []).concat(edges.flatMap(e => e.layers || []))
   ));
 
-  return { ...ir, nodes, edges, layers };
+  return { ...ir, nodes, edges, layers, ...(regions && { regions }) };
+}
+
+// As regiões de um container escondido acompanham os membros dele ao ancestral visível, e
+// agem só neles: `targets` vale no container da região, e não em quem já estava lá.
+function rehome(ir, hidden, visibleAncestor, nodes) {
+  if (![...(ir.regions?.values() || [])].some((r) => r.parent && hidden.has(r.parent))) return ir.regions;
+  const parentOf = new Map(ir.nodes.map((n) => [n.id, n.parent ?? null])), out = new Map();
+  for (const [name, r] of ir.regions) {
+    if (!r.parent || !hidden.has(r.parent)) { out.set(name, r); continue; }
+    out.set(name, { ...r, parent: visibleAncestor(r.parent), targets: null });
+    if (r.targets) nodes.forEach((n, i) => {
+      const reached = parentOf.get(n.id) === r.parent && n.id !== r.anchor.node && !n.regions.includes(name)
+        && (r.targets === 'all' || r.targets.layers.some((l) => n.layers.includes(l)));
+      if (reached) nodes[i] = { ...n, regions: [...n.regions, name] };
+    });
+  }
+  return out;
 }
 
 // Build the list of layer tags worth surfacing as chips for THIS view.

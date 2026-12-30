@@ -42,7 +42,7 @@ import {
 import { zoneRef } from '../dsl/regions-ir.js';
 import { createSeparation } from './separation.js';
 import { findConflicts } from './conflicts.js';
-import { textsOf, createTextBetween, createTextOnLoop } from './edge-texts.js';
+import { textsOf, createTextBeside, createTextBetween, createTextOnLoop } from './edge-texts.js';
 import { CONTAINER_PADDING, LINE } from '../dsl/text-metrics.js';
 import { DEFAULT_CONFIG } from '../dsl/config.js';
 
@@ -411,7 +411,7 @@ export function startLayoutV2(ir, opts = {}) {
   if (cfg.collision !== false) {
     contributors.push(contact = createCollision({
       Kp: cfg.collisionK, pad: textSlots.size ? padOf : cfg.collisionPadding, split: pairSplit,
-      pairFilter: textSlots.size ? (w, a, b) => !ownText(a, b) && !ownText(b, a) : null,
+      pairFilter: textSlots.size ? (w, a, b) => !ownText(a, b) && !ownText(b, a) && !sameLoops(a, b) : null,
       axisOf: textSlots.size ? (a, b) => {
         // dois textos: um deles, no laço, não anda (axis null)
         if (!holds.has(a) || !holds.has(b)) return null;
@@ -420,6 +420,8 @@ export function startLayoutV2(ir, opts = {}) {
       } : null,
     }));
   }
+  // Os textos dos laços de um nó já nascem em cantos e anéis diferentes.
+  function sameLoops(a, b) { const x = textSlots.get(a), y = textSlots.get(b); return !!x && !!y && x.a === x.b && y.a === y.b && x.a === y.a; }
   function ownText(t, n) { const x = textSlots.get(t); return !!x && (idToSlot.get(x.a) === n || idToSlot.get(x.b) === n); }
 
   // O cabo de cada aresta do nível. A mão vence por ser massa infinita; a
@@ -432,6 +434,7 @@ export function startLayoutV2(ir, opts = {}) {
 
   // Regras rígidas (k: rigid) por corpo e ordem por região ordenável.
   const constraints = [];
+  const wary = new Map();           // quem uma regra pôs em cima de alguém (separation.js)
   // Para o aviso de conflito (conflicts()): cada regra rígida por nó e cada
   // região ordenável, na ordem em que o motor as aplica.
   const rigidRules = [];
@@ -446,7 +449,7 @@ export function startLayoutV2(ir, opts = {}) {
       const one = anchor.slots && anchor.slots.length === 1 ? slotToNode.get(anchor.slots[0]) : null;
       const rule = createRigidRegion({
         slot: idToSlot.get(n.id), zone: r.zone, effect: r.effect, reach: r.reach, anchor,
-        share: one ? weightSplit(n.id, one.id)[1] : 0.5,
+        share: one ? weightSplit(n.id, one.id)[1] : 0.5, wary,
       });
       constraints.push(rule);
       rigidRules.push({ node: n.id, slot: idToSlot.get(n.id), region: r.name, rule });
@@ -472,13 +475,13 @@ export function startLayoutV2(ir, opts = {}) {
       for (const p of orderOf.get(a) || []) for (const q of orderOf.get(b) || []) if (p.region === q.region && p.group !== q.group) return p.axis;
       return null;
     };
-    const taken = new Map();        // nó → cantos com laço
+    const taken = new Map();        // nó → os textos em cada lugar em volta dele
     for (const t of texts) {
       const a = idToSlot.get(t.a), b = idToSlot.get(t.b);
       let hold;
       if (a === b) {
-        if (!taken.has(a)) taken.set(a, new Set());
-        hold = createTextOnLoop({ a, t: t.slot, taken: taken.get(a), busy: (x, y, hw, hh) => {
+        if (!taken.has(a)) taken.set(a, new Map());
+        hold = (t.beside ? createTextBeside : createTextOnLoop)({ a, t: t.slot, gap: cfg.collisionPadding + textPad, taken: taken.get(a), busy: (x, y, hw, hh) => {
           const d = world.data;
           for (const s of slotToNode.keys()) {
             if (s === a || s === t.slot) continue;
@@ -500,6 +503,7 @@ export function startLayoutV2(ir, opts = {}) {
     const bound = new Map();        // slot → quanto falta para cada regra dele
     const bind = (slot, f) => { if (!bound.has(slot)) bound.set(slot, []); bound.get(slot).push(f); };
     for (const r of rigidRules) bind(r.slot, (w) => r.rule.residual(w));
+    const rigid = new Map([...bound].map(([slot, list]) => [slot, [...list]]));
     for (const r of orderRules) for (const g of r.groups) for (const s of g) bind(s, r.rule.residualOf(s));
     for (const [slot, h] of holds) {
       const t = textSlots.get(slot), f = (w) => h.residual(w);
@@ -507,8 +511,8 @@ export function startLayoutV2(ir, opts = {}) {
       for (const id of new Set([t.a, t.b])) bind(idToSlot.get(id), f);
     }
     constraints.push(createSeparation({
-      slots: [...slotToNode.keys()], bound, padOf, split: pairSplit,
-      skip: (a, b) => ownText(a, b) || ownText(b, a),
+      slots: [...slotToNode.keys()], bound, rigid, padOf, share: moveShare, wary,
+      skip: (a, b) => ownText(a, b) || ownText(b, a) || sameLoops(a, b),
       reach: cfg.velocityCap / cfg.substeps,
     }));
   }

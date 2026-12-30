@@ -88,6 +88,9 @@ export function edgeTextSize(text) {
 export const CONTAINER_HEADER = 1.5 * LINE;
 export const CONTAINER_PADDING = 1.5 * LINE; // folga interna padrão do container
 export const TITLE_FONT = (11 / 16) * LINE; // fonte do título do container
+const TITLE_X = (10 / 16) * LINE;  // onde ele começa (renderer/nodes.js), e a folga no fim
+// Até onde o título escrito vai, a partir do canto do container.
+export const titleWidth = (label = '') => Math.ceil(2 * TITLE_X + textWidth(String(label).toUpperCase(), TITLE_FONT) + 0.04 * TITLE_FONT * String(label).length);
 const FOLD_MARK = '\u25b8 '; // o ▸ do container recolhido
 export function containerTitleSize(label = '') {
   const w = Math.ceil((textWidth(FOLD_MARK + String(label).toUpperCase(), TITLE_FONT) + 2 * NODE_PAD) / 2) * 2;

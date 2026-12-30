@@ -245,3 +245,33 @@ describe('buildIR — fase 5.1: node attrs novos', () => {
     assert.ok(g.warnings.some(w => /shapee/.test(w.msg) && /shape/.test(w.msg)));
   });
 });
+
+describe('buildIR — valor errado avisa, e não derruba a leitura', () => {
+  const only = (src) => ir(src).warnings.map((w) => w.msg);
+  test('mode com uma lista', () => {
+    const g = ir('connections:\n  - [a, b]\n? [a, b]\n: { mode: [1, 2] }\n');
+    assert.match(g.warnings[0].msg, /mode em \[a, b\]/);
+    assert.equal(g.edges[0].mode, undefined);
+  });
+  test('onHidden que não existe: avisa, com sugestão, e vale omit', () => {
+    const g = ir('connections:\n  - [a, b]\n? [a, b]\n: { onHidden: promot }\n');
+    assert.match(g.warnings[0].msg, /onHidden em \[a, b\].*promote/);
+    assert.equal(g.edges[0].onHidden, 'omit');
+  });
+  test('texto que é lista ou mapa', () => {
+    const g = ir('connections:\n  - [a, b]\na: { label: [1, 2], detail: { texto: 1 } }\n? [a, b]\n: { label: { texto: 1 } }\n');
+    assert.deepEqual(g.warnings.map((w) => w.msg), ['label em "a" deve ser um texto', 'detail em "a" deve ser um texto', 'label em [a, b] deve ser um texto']);
+    assert.equal(node(g, 'a').label, 'a');
+    assert.equal(node(g, 'a').detail, undefined);
+    assert.equal(g.edges[0].label, '');
+  });
+  test('número e lógico valem como texto', () => {
+    assert.deepEqual([ir('a: { label: 12 }\n').nodes[0].label, ir('a: { label: true }\n').nodes[0].label], ['12', 'true']);
+  });
+  test('item de camada que não é nome', () => {
+    assert.deepEqual(only('a: { viewLayers: [x, 1], overlap: [2] }\n'), ['viewLayers em a: 1 não é nome de camada; ignorado', 'overlap em a: 2 não é nome de camada; ignorado']);
+  });
+  test('draw e label de região', () => {
+    assert.deepEqual(only('regions:\n  z: { shape: point, anchor: a, draw: sim, label: [1] }\na: {}\nb: { region: z }\n'), ['região "z": draw "sim" inválido (true | false)', 'região "z": label deve ser um texto']);
+  });
+});

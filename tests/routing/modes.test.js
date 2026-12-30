@@ -128,3 +128,9 @@ describe('cenas inteiras, em `manhattan`', () => {
     });
   }
 });
+
+test('o modo não muda a ponta, nem quando um texto não cabe na linha', () => {
+  const scene = { nodes: { a: [12, 51], b: [209, 49], c: [43, 171], d: [216, 185] }, edges: [['a', 'd'], ['b', 'c'], ['a', 'b']], texts: { 0: [33, 126, 90, 14], 1: [175, 117, 90, 14], 2: [71, 188, 90, 14] } };
+  const at = (mode) => routesOf({ ...scene, config: `router: { mode: ${mode} }` }).map((re) => [re.points[0], re.points.at(-1)].map((p) => [p.x, p.y].map((v) => Math.round(v * 100) / 100)));
+  for (const mode of ['straight', 'curved']) assert.deepEqual(at(mode), at('manhattan'), mode);
+});

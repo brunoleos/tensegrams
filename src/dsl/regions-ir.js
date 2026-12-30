@@ -104,8 +104,11 @@ export function parseRegion(name, attrs, line, ir) {
     if (rx !== 0 || ry !== 0) warn('anchor: members com deslocamento: a região se afasta dos próprios membros a cada passo; use deslocamento 0 ou outra âncora');
   }
 
+  if (attrs.draw != null && typeof attrs.draw !== 'boolean') warn(`draw "${attrs.draw}" inválido (true | false)`);
+  if (attrs.label !== null && typeof attrs.label === 'object') warn('label deve ser um texto');
+
   return {
-    name, line, label: attrs.label == null ? null : String(attrs.label),
+    name, line, label: attrs.label == null || typeof attrs.label === 'object' ? null : String(attrs.label),
     zone, effect, k, reach, anchor, targets, order, draw: attrs.draw === true,
     parent: attrs.parent == null ? null : String(attrs.parent),
   };

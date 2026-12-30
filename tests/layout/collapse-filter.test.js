@@ -111,6 +111,15 @@ describe('applyCollapseFilter — edges', () => {
     assert.equal(out.edges.length, 0);
   });
 
+  test('o laço de um nó à vista fica, e o de um membro recolhido some', () => {
+    const out = applyCollapseFilter(
+      ir([{ id: 'box', hasChildren: true }, { id: 'a', parent: 'box' }, { id: 'fora' }],
+        [{ id: 'e1', source: 'fora', target: 'fora' }, { id: 'e2', source: 'a', target: 'a' }, { id: 'e3', source: 'box', target: 'box' }]),
+      new Set(['box']),
+    );
+    assert.deepEqual(out.edges.map((e) => e.id), ['e1', 'e3']);
+  });
+
   test('edge between descendants of DIFFERENT collapsed containers is rewritten', () => {
     const out = applyCollapseFilter(
       ir(

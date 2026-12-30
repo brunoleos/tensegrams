@@ -5,11 +5,12 @@
 // Vários laços no mesmo nó se espalham: cada um vai para um canto, primeiro os
 // cantos onde o laço não encosta em outro nó, depois os de contatos livres e os
 // sem vizinhos; a partir do quinto, os laços crescem em anéis em volta dos
-// anteriores. O laço com texto usa o canto onde o motor pôs o texto.
+// anteriores. O laço com texto usa o canto e o anel onde o motor pôs o texto.
 //
-// As medidas são frações do próprio nó, então o laço acompanha a escala do
-// subdiagrama (spec containers) sem precisar dela.
+// O laço vive na folga do nó: num nó pequeno, é uma fração dele; num grande, como um
+// container, não passa de REACH_MAX, ou cobriria os vizinhos.
 
+import { LINE } from '../dsl/line.js';
 import { along, holds, simplify } from './polyline.js';
 import { legsOf } from './connect.js';
 
@@ -22,11 +23,12 @@ export const LOOP_CORNERS = [
   { id: 'nw', sx: -1, sy: -1 },
 ];
 
-const REACH = 0.6;  // quanto o laço se afasta do nó, em fração do menor lado
-const RING = 0.6;   // crescimento por anel (a cada 4 laços no mesmo nó)
+const REACH = 0.6;             // quanto o laço se afasta do nó, em fração do menor lado
+const REACH_MAX = 1.8 * LINE;  // e no máximo: o de um nó do tamanho mínimo
+const RING = 1.1 * LINE;       // cada anel depois do primeiro: cabe a altura de um texto
 
-// Distância do nó ao trecho de fora do laço, para um nó de lados w e h.
-export const loopReach = (w, h) => Math.min(w, h) * REACH;
+// Distância do nó ao trecho de fora do laço, para um nó de lados w e h na escala k.
+export const loopReach = (w, h, k = 1, ring = 0) => Math.min(Math.min(w, h) * REACH, REACH_MAX * k) + ring * RING * k;
 
 export const isLoop = (e) => e.source === e.target;
 
@@ -43,14 +45,24 @@ export function chooseLoops(pairs, ir, rects, taken) {
       const right = l.x + l.width / 2 >= r.x + r.width / 2, below = l.y + l.height / 2 >= r.y + r.height / 2;
       return LOOP_CORNERS.find((c) => (c.sx > 0) === right && (c.sy > 0) === below);
     };
-    const withText = new Set(loops.map(cornerOfText).filter(Boolean));
-    const busy = (c) => spot.get(c.id).filter((p) => p.vertex && used.has(p.s)).length;
-    const free = cornersByFreedom(id, r, ir, rects, busy).sort((a, b) => withText.has(a) - withText.has(b));
-    let next = 0;
-    for (const pair of loops) {
-      const own = cornerOfText(pair), k = own ? 0 : next++, corner = own || free[k % free.length];
-      pair.loop = { corner, ring: Math.floor(k / free.length) };
+    // O anel de um laço com texto: até onde o motor levou o texto.
+    const ringOfText = ({ label: l, k }) => {
+      const step = loopReach(r.width, r.height, k, 1) - loopReach(r.width, r.height, k);
+      const off = Math.abs(l.x + l.width / 2 - r.x - r.width / 2) - r.width / 2;
+      return Math.max(0, Math.round((off - loopReach(r.width, r.height, k)) / step));
+    };
+    const rings = new Map(LOOP_CORNERS.map((c) => [c, 0]));   // canto → quantos anéis já tem
+    const put = (pair, corner, ring) => {
+      pair.loop = { corner, ring, k: pair.k };
+      rings.set(corner, Math.max(rings.get(corner), ring + 1));
       [pair.A.pt, pair.B.pt] = contactsAt(pair, r, corner);
+    };
+    for (const pair of loops) { const c = cornerOfText(pair); if (c) put(pair, c, ringOfText(pair)); }
+    const busy = (c) => spot.get(c.id).filter((p) => p.vertex && used.has(p.s)).length;
+    const free = cornersByFreedom(id, r, ir, rects, busy, loops[0].k);
+    for (const pair of loops) if (!pair.loop) {
+      const corner = free.reduce((m, c) => (rings.get(c) < rings.get(m) ? c : m));
+      put(pair, corner, rings.get(corner));
     }
   }
 }
@@ -68,14 +80,18 @@ function contactsAt({ A, B }, r, { sx, sy }) {
   };
   // sem ponto (`snap: any`), o meio do lado
   const mid = (E, x, y) => { const s = E.geo.per.nearest({ x: r.x + r.width / 2 + x * r.width, y: r.y + r.height / 2 + y * r.height }); return { s, ...E.geo.per.at(s), vertex: false, side: E.geo.per.ellipse ? 0 : E.geo.per.sideAt(s) }; };
-  return [pick(A, 0, sy) || mid(A, 0, sy), pick(B, sx, 0) || mid(B, sx, 0)];
+  const a = pick(A, 0, sy) || mid(A, 0, sy), b = pick(B, sx, 0) || mid(B, sx, 0);
+  if (a.s !== b.s || !a.vertex) return [a, b];
+  // A forma só tem um contato desse lado: volta pelo mais perto dele.
+  const rest = (B.points || []).filter((p) => p.s !== a.s), near = (p) => Math.hypot(p.x - a.x, p.y - a.y);
+  return [a, rest.length ? rest.reduce((m, p) => (near(p) < near(m) - 1e-9 ? p : m)) : b];
 }
 
 // Cantos ordenados do mais livre para o mais ocupado: primeiro os cantos
 // onde o laço não encosta em outro nó (os que contêm o nó, seus containers,
 // não contam); depois os de contatos livres; depois, menos arestas do nó cujo
 // outro extremo fica para o lado daquele canto.
-function cornersByFreedom(id, r, ir, rects, busy) {
+function cornersByFreedom(id, r, ir, rects, busy, k) {
   const cx = r.x + r.width / 2, cy = r.y + r.height / 2;
   const used = new Map(LOOP_CORNERS.map((c) => [c.id, 0]));
   for (const e of ir.edges) {
@@ -92,7 +108,7 @@ function cornersByFreedom(id, r, ir, rects, busy) {
     }
   }
   const blocked = (c) => {
-    const box = loopBox(r, c, 0);
+    const box = loopBox(r, { corner: c, ring: 0, k });
     for (const [oid, o] of rects) {
       if (oid === id || holds(o, r)) continue;
       if (box.x0 < o.x + o.width && box.x1 > o.x && box.y0 < o.y + o.height && box.y1 > o.y) return 1;
@@ -105,23 +121,22 @@ function cornersByFreedom(id, r, ir, rects, busy) {
     .map((x) => x.c);
 }
 
-const reachOf = (r, ring) => loopReach(r.width, r.height) * (1 + RING * ring);
 // O canto de fora do laço.
-export const outerCorner = (r, { sx, sy }, ring) => {
-  const d = reachOf(r, ring);
+export const outerCorner = (r, { corner: { sx, sy }, ring, k }) => {
+  const d = loopReach(r.width, r.height, k, ring);
   return { x: (sx > 0 ? r.x + r.width : r.x) + sx * d, y: (sy > 0 ? r.y + r.height : r.y) + sy * d };
 };
 
 // Caixa que o laço ocupa fora do nó (para ver se encosta em outro nó).
-function loopBox(r, c, ring) {
-  const o = outerCorner(r, c, ring), m = { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+function loopBox(r, loop) {
+  const o = outerCorner(r, loop), m = { x: r.x + r.width / 2, y: r.y + r.height / 2 };
   return { x0: Math.min(o.x, m.x), x1: Math.max(o.x, m.x), y0: Math.min(o.y, m.y), y1: Math.max(o.y, m.y) };
 }
 
 // A linha do laço: sai de frente, contorna o canto e chega de frente.
 // → { a, b, points }
 export function routeLoop({ A, B, loop }, mode) {
-  const o = outerCorner(A.geo.rect, loop.corner, loop.ring);
+  const o = outerCorner(A.geo.rect, loop);
   const [a] = legsOf(A, A.pt, 'manhattan'), [b] = legsOf(B, B.pt, 'manhattan');
   const up = Math.max(1, Math.min(A.stub, Math.abs(o.y - a.p.y))), side = Math.max(1, Math.min(B.stub, Math.abs(o.x - b.p.x)));
   a.at = along(a.p, a.d, up); b.at = along(b.p, b.d, side);

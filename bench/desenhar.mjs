@@ -4,7 +4,7 @@
 import { parse } from '../src/dsl/parser.js';
 import { buildIR } from '../src/dsl/ir.js';
 import { parseConfig } from '../src/dsl/config.js';
-import { CONTAINER_HEADER, containerTitleSize } from '../src/dsl/text-metrics.js';
+import { CONTAINER_HEADER, titleWidth } from '../src/dsl/text-metrics.js';
 import { projectIR } from '../src/controls/abstraction.js';
 import { applyLayerFilter } from '../src/layout/layer-filter.js';
 import { applyCollapseFilter } from '../src/layout/collapse-filter.js';
@@ -36,7 +36,7 @@ export function comRotas({ lida, ir, config: base, sessao }, modo) {
   const scaleOf = edgeScaleFn(ir, sessao.scales);
   const nodes = ir.nodes.map((n) => {
     const rect = sessao.positions.get(n.id) || sessao.containers.get(n.id), scale = sessao.scales.get(n.id) ?? 1;
-    const title = n.hasChildren && !n.collapsed ? { x: rect.x, y: rect.y, width: Math.min(rect.width, containerTitleSize(n.label).width * scale), height: CONTAINER_HEADER * scale } : null;
+    const title = n.hasChildren && !n.collapsed ? { x: rect.x, y: rect.y, width: Math.min(rect.width, titleWidth(n.label) * scale), height: CONTAINER_HEADER * scale } : null;
     return { id: n.id, parent: n.parent, container: !!n.hasChildren && !n.collapsed, rect, scale, title };
   });
   const edges = ir.edges.filter((e) => rotas.has(e.id)).map((e) => {

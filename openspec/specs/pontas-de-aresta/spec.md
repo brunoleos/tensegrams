@@ -166,6 +166,11 @@ Fonte: autor, 2026-12-24; chave, medida `arrow` e valor padrão, proposta do age
 - **THEN** a seta e o toco têm o dobro do tamanho
 - Teste: `tests/routing/endpoints.test.js`
 
+#### Scenario: Toco zero
+- **WHEN** a ponta usa `stub: 0`
+- **THEN** fica só o bastante de linha para ela chegar no ângulo pedido
+- Teste: `tests/routing/endpoints.test.js`
+
 #### Scenario: Comprimento sem referência
 - **WHEN** `stub` é escrito só com um número maior que zero
 - **THEN** sai um aviso e vale o padrão

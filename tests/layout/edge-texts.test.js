@@ -239,3 +239,21 @@ b: {}   # @0,400
     }
   });
 });
+
+describe('texto preso a um nó só', () => {
+  test('entre um nó e o próprio container: ao lado do nó, à vista, e a caixa cresce', () => {
+    const src = (label) => `connections:\n  - [a, c]\na: { parent: c }\nc: {}\n${label ? '? [a, c]\n: { label: enviar a confirmação }\n' : ''}`;
+    const s = run(src(true)), re = route(s, 'manhattan').get(s.ir.edges[0].id), box = rectOf(s, 'c');
+    assert.ok(!cover(re.text, rectOf(s, 'a')));
+    assert.ok(re.text.x > box.x && re.text.y > box.y && re.text.x + re.text.width < box.x + box.width && re.text.y + re.text.height < box.y + box.height, 'dentro da caixa');
+    assert.ok(box.width * box.height > rectOf(run(src(false)), 'c').width * rectOf(run(src(false)), 'c').height);
+  });
+  test('seis laços com texto: cada texto na sua linha, e nenhum sobre outro', () => {
+    const s = run(`connections:\n${[1, 2, 3, 4, 5, 6].map((i) => `  - [a, a, ${i}]`).join('\n')}\n${[1, 2, 3, 4, 5, 6].map((i) => `? [a, a, ${i}]\n: { label: laço ${i} }`).join('\n')}\n`);
+    assertLegible(s);
+    for (const [id, re] of route(s, 'manhattan')) {
+      const t = re.text, [x, y] = mid(t);
+      assert.ok(re.points.slice(1).some((q, i) => { const p = re.points[i]; return Math.abs((q.x - p.x) * (y - p.y) - (q.y - p.y) * (x - p.x)) < 40 * Math.hypot(q.x - p.x, q.y - p.y) / 10 && x > Math.min(p.x, q.x) - t.width / 2 && x < Math.max(p.x, q.x) + t.width / 2 && y > Math.min(p.y, q.y) - t.height / 2 && y < Math.max(p.y, q.y) + t.height / 2; }), `${id}: ${JSON.stringify([t, re.points])}`);
+    }
+  });
+});

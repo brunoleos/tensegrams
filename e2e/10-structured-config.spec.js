@@ -112,3 +112,17 @@ test.describe('structured config editor', () => {
 function key(page, name) {
   return page.locator(`xpath=//*[@id="config-form"]//button[contains(@class,"cfg-chip")][preceding-sibling::text()[1][contains(., '"${name}": ')]]`);
 }
+
+test('no texto da Config, espaço, f, + e - são letras: a câmera não se mexe', async ({ page }) => {
+  await gotoFresh(page);
+  await page.click('#tab-config');
+  await page.click('#cfg-mode-text');
+  const ta = page.locator('#config-editor'), camera = () => page.locator('svg#canvas g.vp').getAttribute('transform');
+  await page.locator('#zoom-in').click();
+  const before = await camera();
+  await ta.click();
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.type('# f + - 0 fim');
+  expect(await ta.inputValue()).toContain('# f + - 0 fim');
+  expect(await camera()).toBe(before);
+});

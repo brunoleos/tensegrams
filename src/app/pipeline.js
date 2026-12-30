@@ -184,6 +184,11 @@ export function createPipeline(deps) {
     }
     if (userPins) mergedOpts.live = { ...(mergedOpts.live || {}), userPins };
     const session = adapter.start(ir, mergedOpts);
+    // Ao montar o mundo, o motor também avisa: uma região sem onde se apoiar, por exemplo.
+    if (fullIR.warnings.length + configResult.warnings.length > baseDiagnostics.warnings.length) {
+      baseDiagnostics.warnings = [...fullIR.warnings, ...configResult.warnings];
+      showErrors(baseDiagnostics.errors, baseDiagnostics.warnings);
+    }
     currentSession = session;
     currentSessionAtRest = false;
     currentAdapter = adapter;

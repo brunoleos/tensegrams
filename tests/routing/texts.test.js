@@ -73,3 +73,12 @@ describe('placeTexts', () => {
     assert.deepEqual(mid(boxes.get('t')), [100, 0]);
   });
 });
+
+test('o texto não cobre as setas da própria linha', () => {
+  const line = [{ x: 0, y: 0 }, { x: 100, y: 0 }], put = (width, arrows) => placeTexts({ texts: [{ id: 'e', width, height: 14, k: 1 }], bodies: [{ x: -50, y: -20, width: 50, height: 40 }, { x: 100, y: -20, width: 50, height: 40 }], fixed: new Map(), lines: new Map([['e', line]]), arrows: new Map([['e', arrows]]) });
+  assert.deepEqual(put(86, [0, 0]).homeless, []);
+  assert.deepEqual(put(86, [0, 12]).homeless, ['e']);
+  const { boxes, homeless } = put(70, [0, 12]);
+  assert.deepEqual(homeless, []);
+  assert.ok(boxes.get('e').x + 70 <= 88 + 1e-6);
+});

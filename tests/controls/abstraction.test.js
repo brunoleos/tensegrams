@@ -96,3 +96,10 @@ leaf:
     assert.deepEqual(current.map(s => s.textContent), ['Deep']);
   });
 });
+
+test('de dentro de um container só valem as regiões do que está nele', () => {
+  const g = buildIR(parse('regions:\n  raiz: { shape: point, anchor: members, targets: all }\n  dentro: { shape: point, anchor: members, parent: c }\n  fundo: { shape: point, anchor: members, parent: d }\nc: {}\nd: { parent: c, region: dentro }\ne: { parent: d, region: fundo }\nf: { region: raiz }\n'));
+  assert.deepEqual([...projectIR(g, 'c').regions.keys()], ['dentro', 'fundo']);
+  assert.deepEqual([...projectIR(g, 'd').regions.keys()], ['fundo']);
+  assert.equal(projectIR(g, null).regions.size, 3);
+});

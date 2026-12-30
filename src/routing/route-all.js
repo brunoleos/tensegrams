@@ -11,7 +11,8 @@
 //           → acabamento: raio dos vértices, ou a curva (finish.js)
 //
 // As pontas vêm antes, e a rota não as move: o modo diz só como a aresta dobra
-// (autor, 2026-12-27).
+// (autor, 2026-12-27). Como o lugar dos textos influi nas pontas, e depende da linha,
+// uma cena com outro modo passa antes por todas em `manhattan`, que decide as pontas.
 
 import { endsOf, choose, queue, align, throughText, MEASURE } from './ends.js';
 import { connect, legsOf, absorb, SLACK } from './connect.js';
@@ -63,16 +64,25 @@ export function routeAll(ir, scene, { config = DEFAULT_CONFIG, resolver, detour 
   // couberam na sua linha.
   const last = moving && memory?.texts;
   const held = new Set([...edges.filter((e) => isLoop(e) && kept.has(e.id)).map((e) => e.id), ...(last ? memory.held : [])].filter((id) => kept.has(id)));
-  let lines, placed = { boxes: last || new Map() };
-  for (let round = moving ? ROUNDS_MOVING : ROUNDS; ; round--) {
-    const fixed = new Map([...held].map((id) => [id, kept.get(id)]));
-    lines = routeLines(context, new Map([...placed.boxes, ...fixed]), fixed);
-    placed = placeTexts({ texts, bodies, fixed, lines: new Map([...lines].map(([id, l]) => [id, l.curve ? sampled(l.points[0], l.curve) : l.points])) });
-    const lost = placed.homeless.filter((id) => kept.has(id));
-    if (round <= 1 || !lost.length) break;
-    for (const id of lost) held.add(id);
+  const rounds = (held, last, { mode = null, pairs = null }) => {
+    let lines, placed = { boxes: last || new Map() };
+    for (let round = moving ? ROUNDS_MOVING : ROUNDS; ; round--) {
+      const fixed = new Map([...held].map((id) => [id, kept.get(id)]));
+      lines = routeLines(context, new Map([...placed.boxes, ...fixed]), fixed, { mode, pairs });
+      const arrows = new Map([...lines].map(([id, { pair: { A, B } }]) => [id, [A, B].map((E) => (E.style === 'none' ? 0 : E.arrow))]));
+      placed = placeTexts({ texts, bodies, fixed, arrows, lines: new Map([...lines].map(([id, l]) => [id, l.curve ? sampled(l.points[0], l.curve) : l.points])) });
+      const lost = placed.homeless.filter((id) => kept.has(id));
+      if (round <= 1 || !lost.length) break;
+      for (const id of lost) held.add(id);
+    }
+    return { lines, placed, held };
+  };
+  let done = rounds(held, last, { mode: MEASURE });
+  if (memory) { memory.texts = done.placed.boxes; memory.held = done.held; }
+  if (edges.some((e) => (e.mode ?? config.router.mode) !== MEASURE)) {
+    done = rounds(new Set(done.held), done.placed.boxes, { pairs: [...done.lines.values()].map((l) => l.pair) });
   }
-  if (memory) { memory.texts = placed.boxes; memory.held = held; }
+  const { lines, placed } = done;
 
   const out = new Map();
   for (const [id, { pair: { e, k, A, B, loop }, points, curve, near }] of lines) {
@@ -87,10 +97,11 @@ export function routeAll(ir, scene, { config = DEFAULT_CONFIG, resolver, detour 
 }
 
 // As linhas da cena, com os textos em `texts` (as outras arestas os contornam); as de
-// `held` passam pelo seu. → Map<id, { pair, points, curve, near }>
-function routeLines({ ir, rects, scaleOf, kOf, config, resolver, detour, contacts }, texts, held) {
+// `held` passam pelo seu. `mode` vale para todas; com `known`, as pontas já estão
+// decididas. → Map<id, { pair, points, curve, near }>
+function routeLines({ ir, rects, scaleOf, kOf, config, resolver, detour, contacts }, texts, held, { mode: forced, pairs: known }) {
   const { router, endpoints, collision } = config, { ancestors } = resolver;
-  const pairs = endsOf(ir, rects, { endpoints, labels: held, scaleOf, kOf, ancestors });
+  const pairs = known ? known.map((p) => ({ ...p, label: held.get(p.e.id) || null })) : endsOf(ir, rects, { endpoints, labels: held, scaleOf, kOf, ancestors });
   const between = pairs.filter((p) => !isLoop(p.e)), loops = pairs.filter((p) => isLoop(p.e));
   // Quem uma aresta contorna: os nós alheios e os textos das outras.
   const othersOf = !detour ? null : ({ e, k }) => {
@@ -106,16 +117,18 @@ function routeLines({ ir, rects, scaleOf, kOf, config, resolver, detour, contact
   const others = new Map();
   const cached = othersOf && ((pair) => { if (!others.has(pair)) others.set(pair, othersOf(pair)); return others.get(pair); });
 
-  choose(between, rects, { othersOf: cached, memory: contacts, ancestors });
-  chooseLoops(loops, ir, rects, (id) => new Set(between.flatMap(({ A, B }) => [A, B]).filter((E) => E.id === id && E.pt.vertex).map((E) => E.pt.s)));
-  for (const { A, B, label } of between) align(A, B, label);
-  for (const { A, B, loop } of loops) A.toward = B.toward = outerCorner(A.geo.rect, loop.corner, loop.ring);
-  queue(pairs.flatMap(({ A, B }) => [A, B]));
+  if (!known) {
+    choose(between, rects, { othersOf: cached, memory: contacts, ancestors });
+    chooseLoops(loops, ir, rects, (id) => new Set(between.flatMap(({ A, B }) => [A, B]).filter((E) => E.id === id && E.pt.vertex).map((E) => E.pt.s)));
+    for (const { A, B, label } of between) align(A, B, label);
+    for (const { A, B, loop } of loops) A.toward = B.toward = outerCorner(A.geo.rect, loop);
+    queue(pairs.flatMap(({ A, B }) => [A, B]));
+  }
 
   const out = new Map(), lanes = [];
   for (const pair of pairs) {
-    const { e, k, A, B, label } = pair, mode = e.mode ?? router.mode, alien = cached ? cached(pair) : [];
-    const via = throughText(A, B, label), same = mode === MEASURE && !A.moved && !B.moved && (!via || dist(via, centerOf(label)) < 1e-6);
+    const { e, k, A, B, label } = pair, mode = forced ?? e.mode ?? router.mode, alien = cached ? cached(pair) : [];
+    const via = throughText(A, B, label), same = !known && mode === MEASURE && !A.moved && !B.moved && (!via || dist(via, centerOf(label)) < 1e-6);
     const r = pair.loop ? routeLoop(pair) : same ? pair.route : connect({ mode, A, B, label, via, others: alien }, legsOf(A, A.pt, mode, via || B.pt, alien), legsOf(B, B.pt, mode, via || A.pt, alien));
     const own = [A, B].filter((E) => !E.inward).map((E) => ({ rect: E.geo.rect, pad: 0 })), solid = [...alien, ...own];
     const near = solid.map((o) => grow(o.rect, o.pad * FINISH_PAD));

@@ -138,3 +138,14 @@ test.describe('detail: texto extra do nó, só de perto', () => {
     expect(d.y + d.height).toBeLessThanOrEqual(n.y + n.height + 0.5);
   });
 });
+
+test('a tecla 0 põe a câmera no tamanho de leitura, sem erro', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await gotoFresh(page);
+  await page.locator('#zoom-in').click();
+  await page.locator('#zoom-in').click();
+  await page.keyboard.press('0');
+  await expect.poll(() => page.locator('#view-location').getAttribute('data-zoom')).toBe('1');
+  expect(errors).toEqual([]);
+});

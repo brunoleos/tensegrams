@@ -3,11 +3,12 @@
 // aresta liga. Não é um nó da descrição: não tem id, não recebe ligação nem
 // entra em região, e o atrator central não o puxa.
 //
-// Aqui moram as duas regras que o prendem:
+// Aqui moram as regras que o prendem:
 //   - entre dois nós: o texto guarda lugar no vão entre eles, na vertical ou na
 //     horizontal; sem vão que baste, os dois se afastam até ele caber. No desenho,
 //     ele desliza na linha, e só volta para cá se não couber nela (routing/texts.js);
-//   - no laço: fica no canto do nó por onde o laço passa, do lado de fora.
+//   - no laço: fica no canto do nó por onde o laço passa, do lado de fora;
+//   - entre um nó e o próprio container: fica ao lado do nó, e a caixa cresce.
 
 import { STRIDE, X, Y, VX, VY, FX, FY, HALF_W, HALF_H, INV_MASS } from '../physics/world.js';
 import { LINE, edgeTextSize } from '../dsl/text-metrics.js';
@@ -85,37 +86,54 @@ export function createTextBetween({ a, b, t, gap, axis = null, share, push = tru
   };
 }
 
-// Texto de um laço: preso ao canto do nó `a` por onde o laço passa. `taken` são
-// os cantos dos outros laços com texto do mesmo nó; `busy(x, y, hw, hh)` diz se
-// há alguém ali.
-export function createTextOnLoop({ a, t, taken, busy }) {
-  const A = a * STRIDE, T = t * STRIDE;
-  let corner = null;
-  const at = (d, c) => {
-    const reach = loopReach(2 * d[A + HALF_W], 2 * d[A + HALF_H]);
+// Texto preso a um lugar em volta de um nó só: no laço, o canto por onde ele passa; na
+// aresta entre um nó e o próprio container, um dos lados, no caminho até a parede.
+// `taken` são os textos em cada lugar (Map lugar → [t]), do de dentro para o de fora;
+// `busy(x, y, hw, hh)` diz se há alguém ali; `at(d, lugar, i)`, onde fica o i-ésimo.
+const SIDES = [{ sx: 1, sy: 0 }, { sx: -1, sy: 0 }, { sx: 0, sy: 1 }, { sx: 0, sy: -1 }];
+export function createTextOnLoop(o) {
+  const A = o.a * STRIDE;
+  return holdText({ ...o, places: LOOP_CORNERS, at: (d, c, ring) => {
+    const reach = loopReach(2 * d[A + HALF_W], 2 * d[A + HALF_H], 1, ring);
     return [d[A + X] + c.sx * (d[A + HALF_W] + reach), d[A + Y] + c.sy * (d[A + HALF_H] + reach)];
-  };
-  const free = (d, c) => !busy(...at(d, c), d[T + HALF_W], d[T + HALF_H]);
+  } });
+}
+export function createTextBeside({ gap, ...o }) {
+  const A = o.a * STRIDE, T = o.t * STRIDE;
+  return holdText({ ...o, places: SIDES, at: (d, c, i) => {
+    const far = (H) => d[A + H] + gap + (1 + 2 * i) * d[T + H] + i * gap;
+    return [d[A + X] + c.sx * far(HALF_W), d[A + Y] + c.sy * far(HALF_H)];
+  } });
+}
+function holdText({ a, t, taken, busy, places, at }) {
+  const A = a * STRIDE, T = t * STRIDE;
+  let place = null;
+  const inPlace = (c) => taken.get(c) || taken.set(c, []).get(c);
+  const spot = (d, c) => { const here = inPlace(c), i = here.indexOf(t); return at(d, c, i < 0 ? here.length : i); };
+  const free = (d, c) => !busy(...spot(d, c), d[T + HALF_W], d[T + HALF_H]);
   const choose = (d) => {
-    if (corner && free(d, corner)) return;
-    const open = LOOP_CORNERS.filter((c) => c === corner || !taken.has(c));
-    const next = open.find((c) => free(d, c)) || corner || open[0] || LOOP_CORNERS[0];
-    if (corner) taken.delete(corner);
-    corner = next; taken.add(corner);
+    if (place && free(d, place)) return;
+    // o lugar com menos textos; entre iguais, o que está livre
+    const others = (c) => inPlace(c).filter((s) => s !== t).length, few = Math.min(...places.map(others));
+    const open = places.filter((c) => others(c) === few);
+    const next = open.find((c) => free(d, c)) || place || open[0];
+    if (next === place) return;
+    if (place) taken.set(place, inPlace(place).filter((s) => s !== t));
+    place = next; inPlace(place).push(t);
   };
   return {
     axis: null,
     pull() {},
     residual(world) {
       const d = world.data;
-      if (!corner) return 0;
-      const [x, y] = at(d, corner);
+      if (!place) return 0;
+      const [x, y] = spot(d, place);
       return Math.hypot(x - d[T + X], y - d[T + Y]);
     },
     apply(world) {
       const d = world.data;
       choose(d);
-      const [x, y] = at(d, corner), cx = x - d[T + X], cy = y - d[T + Y];
+      const [x, y] = spot(d, place), cx = x - d[T + X], cy = y - d[T + Y];
       // o par anda junto: quem é empurrado leva o outro
       const back = d[A + INV_MASS] === 0 ? 0 : 0.5;
       d[T + X] += cx * (1 - back); d[T + Y] += cy * (1 - back);

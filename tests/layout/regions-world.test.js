@@ -398,3 +398,34 @@ describe('região que só se apoia nos próprios membros', () => {
     assert.ok(Math.max(s.bounds.width, s.bounds.height) < 60 * LINE, JSON.stringify(s.bounds));
   });
 });
+
+describe('vários nós presos ao mesmo lugar', () => {
+  const rect = (s, id) => s.positions.get(id);
+  const covered = (s, ids) => ids.flatMap((a, i) => ids.slice(i + 1).filter((b) => {
+    const p = rect(s, a), q = rect(s, b);
+    return Math.min(p.x + p.width, q.x + q.width) - Math.max(p.x, q.x) > 1 && Math.min(p.y + p.height, q.y + q.height) - Math.max(p.y, q.y) > 1;
+  }).map((b) => `${a}-${b}`));
+  const IDS = ['a', 'b', 'c', 'd', 'e'];
+  const scene = (zone, links = '[a, b]\n  - [b, c]\n  - [b, d]\n  - [b, e]\n  - [c, o]\n  - [d, o]\n  - [e, a]') => `regions:\n  z: { ${zone}, anchor: o, k: rigid }\nconnections:\n  - ${links}\n${IDS.map((id) => `${id}: { region: z }`).join('\n')}\no: {}\n`;
+
+  for (const [name, zone] of Object.entries({ ponto: 'shape: point, x: 15 * line', segmento: 'shape: segment, from: [-10 * line, 10 * line], to: [20 * line, 10 * line]', círculo: 'shape: circle, r: 14 * line, y: 4 * line' })) {
+    test(`${name}: ninguém fica sobre ninguém`, () => {
+      const s = run(scene(zone));
+      assert.deepEqual(covered(s, [...IDS, 'o']), []);
+      assert.ok(Math.max(s.bounds.width, s.bounds.height) < 80 * LINE, 'a cena não foge');
+    });
+  }
+  test('se apertar a folga basta para a região valer, ela aperta, e a região vale', () => {
+    const s = run(scene('shape: rect, w: 40 * line, h: 12 * line, x: 4 * line, y: 12 * line'));
+    assert.deepEqual(covered(s, IDS), []);
+    assert.deepEqual(s.conflicts(), []);
+  });
+  test('com pesos, quem tem peso 1 não sai do lugar, e o outro sai de cima dele', () => {
+    const at = (w) => { const s = run(`regions:\n  z: { shape: point, y: 12 * line, anchor: o, k: rigid }\na: { region: z${w ? ', weight: 1' : ''} }\nb: { region: z${w ? ', weight: 0' : ''} }\no: { weight: 1 }\n`); assert.deepEqual(covered(s, ['a', 'b']), []); return Math.hypot(center(s, 'a')[0] - center(s, 'o')[0], center(s, 'a')[1] - center(s, 'o')[1] - 12 * LINE); };
+    assert.ok(at(true) < at(false) / 2, `${at(true)} e ${at(false)}`);
+  });
+  test('um segmento que não é centrado nos próprios membros não põe a cena em fuga', () => {
+    const s = run(`regions:\n  z: { shape: segment, from: [0, 0], to: [20 * line, 10 * line], anchor: members, k: rigid }\nconnections:\n  - [a, b]\n  - [b, c]\n  - [c, d]\n${IDS.map((id) => `${id}: { region: z }`).join('\n')}\nlivre: {}\n`);
+    assert.ok(Math.max(s.bounds.width, s.bounds.height) < 100 * LINE, JSON.stringify(s.bounds));
+  });
+});
