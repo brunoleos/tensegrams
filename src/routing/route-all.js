@@ -20,10 +20,12 @@ import { chooseLoops, isLoop, outerCorner, routeLoop } from './loops.js';
 import { cornerRadii, curveOf, sampled } from './finish.js';
 import { crosses } from './search.js';
 import { separate } from './lanes.js';
+import { titlesOf } from './titles.js';
 import { placeTexts } from './texts.js';
 import { centerOf, dist, grow } from './polyline.js';
 import { edgeScaleFn } from '../layout/scale-of.js';
-import { CONTAINER_HEADER, containerTitleSize, edgeTextSize } from '../dsl/text-metrics.js';
+import { shareOverlap } from '../layout/collision.js';
+import { edgeTextSize } from '../dsl/text-metrics.js';
 import { DEFAULT_CONFIG } from '../dsl/config.js';
 
 // Em volta do texto de outra aresta, menos folga que em volta de um nó.
@@ -53,13 +55,12 @@ export function routeAll(ir, scene, { config = DEFAULT_CONFIG, resolver, detour 
     const k = scaleOf(e), size = kept.get(e.id) || Object.fromEntries(Object.entries(edgeTextSize(e.label)).map(([d, v]) => [d, v * k]));
     return { id: e.id, k, width: size.width, height: size.height };
   });
-  const bodies = [...scene.positions.values()];
-  for (const n of ir.nodes) {
-    const r = scene.containers?.get(n.id), k = kOf(n.id);
-    if (r) bodies.push({ x: r.x, y: r.y, width: Math.min(r.width, containerTitleSize(n.label ?? n.id).width * k), height: CONTAINER_HEADER * k });
-  }
+  const titles = titlesOf(ir, scene.containers, kOf);
+  // Um texto pode ficar dentro de um container aberto, mas não no título dele.
+  const closed = [...(scene.containers || [])].filter(([id]) => !titles.has(id)).map(([, r]) => r);
+  const bodies = [...scene.positions.values(), ...closed, ...titles.values()];
 
-  const context = { ir, scene, rects, scaleOf, kOf, config, resolver, detour, contacts: memory && (memory.contacts ||= new Map()) };
+  const context = { ir, scene, rects, titles, scaleOf, kOf, config, resolver, detour, contacts: memory && (memory.contacts ||= new Map()) };
   // Os textos que ficam no espaço guardado: os dos laços, sempre, e os que não
   // couberam na sua linha.
   const last = moving && memory?.texts;
@@ -99,17 +100,26 @@ export function routeAll(ir, scene, { config = DEFAULT_CONFIG, resolver, detour 
 // As linhas da cena, com os textos em `texts` (as outras arestas os contornam); as de
 // `held` passam pelo seu. `mode` vale para todas; com `known`, as pontas já estão
 // decididas. → Map<id, { pair, points, curve, near }>
-function routeLines({ ir, rects, scaleOf, kOf, config, resolver, detour, contacts }, texts, held, { mode: forced, pairs: known }) {
+function routeLines({ ir, rects, titles, scaleOf, kOf, config, resolver, detour, contacts }, texts, held, { mode: forced, pairs: known }) {
   const { router, endpoints, collision } = config, { ancestors } = resolver;
-  const pairs = known ? known.map((p) => ({ ...p, label: held.get(p.e.id) || null })) : endsOf(ir, rects, { endpoints, labels: held, scaleOf, kOf, ancestors });
+  const pairs = known ? known.map((p) => ({ ...p, label: held.get(p.e.id) || null })) : endsOf(ir, rects, { endpoints, labels: held, titles, scaleOf, kOf, ancestors });
   const between = pairs.filter((p) => !isLoop(p.e)), loops = pairs.filter((p) => isLoop(p.e));
-  // Quem uma aresta contorna: os nós alheios e os textos das outras.
-  const othersOf = !detour ? null : ({ e, k }) => {
+  const nodeOf = new Map(ir.nodes.map((n) => [n.id, n]));
+  // Quem uma aresta contorna: os nós alheios, os títulos dos containers em que ela
+  // entra e os textos das outras.
+  const othersOf = !detour ? null : ({ e, k, A, B }) => {
     if (!resolver.edgesWithObstacles.has(e.id)) return [];
     const pad = collision.nodePad * k, out = [];
     for (const n of ir.nodes) {
       const rect = rects.get(n.id);
       if (rect && resolver.edgeNodePair(e, n.id)) out.push({ rect, pad });
+    }
+    for (const [id, rect] of titles) {
+      // o título do container alheio já está dentro dele; por fora, ninguém o alcança
+      const end = [A, B].find((E) => E.id === id);
+      if (!resolver.edgeAllowed.get(e.id)?.has(id) || (end && !end.inward) || shareOverlap(e.overlap, nodeOf.get(id).overlap)) continue;
+      // quem termina nele chega até ele: a folga não passa do toco
+      out.push({ rect, pad: end ? Math.min(pad, end.stub) : pad });
     }
     for (const [id, rect] of texts) if (id !== e.id) out.push({ rect, pad: pad * TEXT_PAD });
     return out;

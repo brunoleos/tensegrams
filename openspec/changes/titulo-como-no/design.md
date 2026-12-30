@@ -2,7 +2,7 @@
 
 ## O título é um corpo da rota
 
-O título entra na lista de quem a aresta contorna, com a mesma folga pequena do texto de outra aresta. O texto que desliza já o evitava. O motor não muda: o título fica dentro da caixa do container, que já afasta os vizinhos.
+O título entra na lista de quem a aresta contorna, com a folga de um nó, como o autor pediu. A versão anterior usava a folga pequena de um texto. O texto que desliza já evitava o título. O motor não muda: o título fica dentro da caixa do container, que já afasta os vizinhos.
 
 Conta a largura do texto escrito. O primeiro protótipo usava a largura mínima de um título, 9 linhas: em A3, uma reta que passava longe do texto «UI» virava uma volta.
 

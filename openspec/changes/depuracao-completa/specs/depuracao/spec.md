@@ -5,7 +5,7 @@
 ### Requirement: Camada de depuração
 A depuração SHALL acompanhar o zoom e o deslocamento, e ser desenhada na escala do container de cada elemento. Ela se divide em camadas que o usuário liga uma a uma: caixas, containers, regiões, pontas, rotas, textos, forças, conflitos e nomes. Cada camada de sobreposição tem uma cor própria. Ligar ou desligar MUST NOT mexer nos nós.
 
-Fonte: herdada, aceita em bloco pelo autor em 2026-12-24; cobrir as outras partes da DSL, autor, 2026-12-30; a divisão em camadas, proposta do agente, a confirmar.
+Fonte: herdada, aceita em bloco pelo autor em 2026-12-24; cobrir as outras partes da DSL, autor, 2026-12-30; a divisão em camadas, proposta do agente aceita em 2026-12-30.
 
 #### Scenario: Zoom com a camada ligada
 - **WHEN** o usuário liga a depuração e muda o zoom
@@ -32,7 +32,7 @@ Fonte: herdada, aceita em bloco pelo autor em 2026-12-24; cobrir as outras parte
 ### Requirement: Toda chave da descrição se vê
 Toda chave que um nó, uma aresta ou uma região aceita SHALL ter efeito visível no desenho ou numa camada da depuração.
 
-Fonte: autor, 2026-12-30 («muitas features ainda não possuem»); conferir por teste, proposta do agente, a confirmar.
+Fonte: autor, 2026-12-30 («muitas features ainda não possuem»); conferir por teste, proposta do agente aceita em 2026-12-30.
 
 #### Scenario: Chave nova na linguagem
 - **WHEN** uma chave entra na DSL sem aparecer no desenho nem numa camada

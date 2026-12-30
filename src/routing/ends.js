@@ -18,6 +18,7 @@ import { connect, legsOf, SHORT } from './connect.js';
 import { along, centerOf, cross, dot, gapTo, sub } from './polyline.js';
 import { assign } from './assign.js';
 import { TURN_PENALTY } from './search.js';
+import { landOn } from './titles.js';
 
 // Um contato sob um nó vizinho, e a repetição de um vértice, só quando não há
 // outro: custam mais que qualquer rota.
@@ -34,12 +35,12 @@ const apart = (a, b) => Math.max(b.x - a.x - a.width, a.x - b.x - b.width, b.y -
 
 // → [{ e, k, A, B, label }], um por aresta entre dois nós (o laço é de loops.js,
 // com as mesmas pontas). `k` é a escala em que a aresta vive.
-export function endsOf(ir, rects, { endpoints, labels, scaleOf, kOf, ancestors }) {
+export function endsOf(ir, rects, { endpoints, labels, titles, scaleOf, kOf, ancestors }) {
   const nodes = new Map(ir.nodes.map((n) => [n.id, n])), geos = new Map();
   const geoOf = (id) => {
     if (!geos.has(id)) {
       const n = nodes.get(id), rect = rects.get(id), shape = (n && !n.hasChildren && n.shape) || 'rect';
-      geos.set(id, { id, rect, shape, sides: n?.sides, per: perimeter(shape, n?.sides, rect, RECT_ROUND * kOf(id)), snaps: new Map() });
+      geos.set(id, { id, rect, title: titles?.get(id), shape, sides: n?.sides, per: perimeter(shape, n?.sides, rect, RECT_ROUND * kOf(id)), snaps: new Map() });
     }
     return geos.get(id);
   };
@@ -62,7 +63,8 @@ export function endsOf(ir, rects, { endpoints, labels, scaleOf, kOf, ancestors }
   return out;
 }
 
-const facing = (E, p) => (E.inward ? { ...p, nx: -p.nx, ny: -p.ny } : p);
+// Quem chega por dentro do container vê a borda do avesso, e o título antes dela.
+const facing = (E, p) => (E.inward ? { ...landOn(E.geo.title, p), nx: -p.nx, ny: -p.ny } : p);
 
 function pointsOf(E, snap) {
   const { geo } = E, key = JSON.stringify(snap);
@@ -79,9 +81,9 @@ function fitStubs(A, B, label) {
   let la, lb;   // quanto cabe a cada um
   if (label) { la = apart(a, label); lb = apart(b, label); }
   else {
-    const [inner, box] = A.inward ? [b, a] : [a, b];
+    const [inner, box] = A.inward ? [b, a] : [a, b], head = (A.inward ? A : B).geo.title?.height || 0;
     const room = A.inward || B.inward
-      ? Math.min(inner.x - box.x, inner.y - box.y, box.x + box.width - inner.x - inner.width, box.y + box.height - inner.y - inner.height)
+      ? Math.min(inner.x - box.x, inner.y - box.y - head, box.x + box.width - inner.x - inner.width, box.y + box.height - inner.y - inner.height)
       : apart(a, b);
     la = (room * A.stub) / (A.stub + B.stub); lb = room - la;
   }

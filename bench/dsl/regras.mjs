@@ -52,14 +52,20 @@ function pontasDe(d) {
       const per = perimeter(forma, n.sides, rect, RECT_ROUND * scale);
       let dentro = false;
       for (let x = nos.get(outro); x && !dentro; x = nos.get(x.parent)) dentro = x.parent === id;
+      const t = dentro && desenho.get(id).title, pousa = linha[0];
       return {
-        e, g, r, id, outro, lado, k, arrow, escala: Math.min(1, scale), per, rect, forma, dentro, em: linha[0], linha, para: curva || linha.find((q) => dist(q, linha[0]) > 1e-6) || linha[0],
+        e, g, r, id, outro, lado, k, arrow, escala: Math.min(1, scale), per, rect, forma, dentro, em: t ? naBorda(t, rect, pousa) : pousa, linha, para: curva || linha.find((q) => dist(q, linha[0]) > 1e-6) || linha[0],
         contatos: snapPoints(per, forma, n.sides, rect, p.snap), angle: p.angle, spacing: lengthOf(p.spacing, arrow, k), stub: lengthOf(p.stub, arrow, k), style: p.style,
         nome: `${nome(e)}, ${lado === 'start' ? 'início' : 'fim'} em ${id}`,
       };
     });
   });
   return d.pontas;
+}
+// Uma ponta por dentro pode parar no título: o ponto da borda que ela alcançaria sem ele.
+function naBorda(t, rect, p) {
+  const embaixo = Math.abs(p.y - t.y - t.height) < EPS && p.x < t.x + t.width + EPS, aoLado = Math.abs(p.x - t.x - t.width) < EPS && p.y < t.y + t.height + EPS;
+  return embaixo || aoLado ? { x: aoLado ? rect.x : p.x, y: embaixo ? rect.y : p.y } : p;
 }
 // O contorno perto de um ponto: a distância até ele e as normais que valem ali.
 function noContorno({ per, em, escala }) {
@@ -257,6 +263,18 @@ export const REGRAS = {
       if (!d.config.collision.avoidNodes) return [];
       const livre = new Set(d.ir.edges.flatMap((e) => d.ir.nodes.filter((n) => shareOverlap(e.overlap, n.overlap)).map((n) => `${e.source} – ${e.target} sobre ${n.id}`)));
       return barradoComo(d, 'aresta sobre nó').filter((m) => !livre.has(m));
+    },
+  },
+  'ninguém cruza um título': {
+    spec: 'desvio-de-nos', rota: true,
+    confere(d) {
+      if (!d.config.collision.avoidNodes) return [];
+      const nos = porId(d.ir.nodes);
+      return julgaveis(d).flatMap((g) => d.nodes.filter((n) => n.title && !shareOverlap(d.ir.edges.find((e) => e.id === g.id).overlap, nos.get(n.id).overlap) && g.points.slice(1).some((q, i) => {
+        const p = g.points[i], t = n.title, e = EPS * n.scale, passos = Math.max(1, Math.ceil(dist(p, q) / (2 * n.scale)));
+        for (let j = 0; j <= passos; j++) { const x = p.x + ((q.x - p.x) * j) / passos, y = p.y + ((q.y - p.y) * j) / passos; if (x > t.x + e && x < t.x + t.width - e && y > t.y + e && y < t.y + t.height - e) return true; }
+        return false;
+      })).map((n) => `${nome(g)} sobre o título de ${n.id}`));
     },
   },
   'a seta fica à vista': {

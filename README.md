@@ -346,6 +346,7 @@ O renderer faz **culling por viewport** (só desenha elementos dentro do retâng
 │   │   ├── loops.js         # laço
 │   │   ├── lanes.js         # linhas no mesmo corredor, lado a lado
 │   │   ├── texts.js         # o texto desliza na linha
+│   │   ├── titles.js        # o título do container, que é um nó para as arestas
 │   │   └── polyline.js
 │   ├── renderer/{index,nodes,edges,edge-end-styles,regions,debug,ensure-el}.js
 │   ├── shapes/{outline,perimeter,snap-points}.js # a forma, o contorno e os pontos de contato
@@ -468,7 +469,9 @@ collision:
   avoidNodes: true   # arestas desviam de nós
 ```
 
-**Roteamento obstacle-aware.** Por padrão, toda aresta desvia dos nós que não são suas pontas (nem ancestrais delas), por pathfinding A*, salvo os que estão numa camada de sobreposição da aresta (`overlap`); `collision.avoidNodes: false` desliga o desvio. O desvio é recalculado a cada quadro enquanto couber em 12 ms; em diagramas maiores, durante o movimento as arestas seguem a rota simples e o desvio é refeito quando o motor assenta.
+**Roteamento obstacle-aware.** Por padrão, toda aresta desvia dos nós que não são suas pontas (nem ancestrais delas), e dos títulos dos containers em que entra, por pathfinding A*, salvo os que estão numa camada de sobreposição da aresta (`overlap`); `collision.avoidNodes: false` desliga o desvio. O desvio é recalculado a cada quadro enquanto couber em 12 ms; em diagramas maiores, durante o movimento as arestas seguem a rota simples e o desvio é refeito quando o motor assenta.
+
+**O título de um container é um nó para as arestas.** Nenhuma o cruza, também as que saem do container. Quem termina no container pode terminar no título: por fora, na borda; por dentro, no lado de baixo dele. O título é o texto escrito, e a linha pode passar ao lado dele, pelo cabeçalho.
 
 **A aresta é um cabo esticado.** Ela custa o seu comprimento mais uma linha de texto por dobra. Por isso puxa os seus dois nós até eles se alinharem, a rota é a mais barata, e a ponta desliza pelo lado do nó quando isso poupa uma dobra.
 

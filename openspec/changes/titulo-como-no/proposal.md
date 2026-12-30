@@ -19,6 +19,22 @@ O autor, em 2026-12-29, concordou que linhas riscando o título de um container 
 - **Testes:** entram os da spec e a regra «ninguém cruza um título» na suíte da DSL.
 - **Comportamento visível:** arestas que riscavam um título passam ao lado dele. A que liga um membro ao próprio container por cima pode parar no título, e não na borda.
 
+## Medidas
+
+Sem navegador, em `manhattan`, antes → depois:
+
+| | Doze da prova | 24 gerados |
+| :--- | ---: | ---: |
+| Títulos riscados | 3 → 0 | 1 → 0 |
+| Dobras | 477 → 480 | 549 → 559 |
+| Comprimento, em linhas de texto | 3.418 → 3.438 | 3.888 → 3.895 |
+| Cruzamentos | 126 → 123 | 67 → 72 |
+
+- Na suíte da DSL, 10 das 282 cenas de uma possibilidade por vez e de pares cruzavam um título; agora, nenhuma. Nas 5.461 de container × região, nos três modos, também nenhuma.
+- Com a folga de um nó, são 8 dobras a mais, em 36 cenas, que com a folga de um texto.
+- O tempo da rota não muda.
+- Imagens: [A3](esbocos/A3.png) e [A2](esbocos/A2.png).
+
 ## Origem
 
 | Item | Origem |
@@ -42,4 +58,5 @@ O autor, em 2026-12-29, concordou que linhas riscando o título de um container 
 ## Aprovação
 
 - 2026-12-30, autor: «sim, faça commit e push dos consertos e implemente o título. O titulo do container deve se comportar como um nó: nenhuma aresta deve poder cruza-lo, mas pode se conectar a ele.»
+- 2026-12-30, autor, sobre a versão implementada e às perguntas «o título é só o texto?» (recomendação: sim), «posso publicar e arquivar?»: «Aprovo suas recomendações. Continue.» Com isso, os itens «a confirmar» ficam aceitos.
 - O custo de cruzar, que fazia parte da primeira versão deste change, não foi aprovado e saiu daqui. As medidas estão no [design](design.md).

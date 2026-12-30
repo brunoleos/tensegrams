@@ -54,3 +54,4 @@ O botão «Debug» passa a abrir uma fila de camadas, cada uma ligada e desligad
 Pedido do autor em 2026-12-30: «não esqueça de adicionar os debugs visuais. vi que muitas features ainda não possuem». Os itens «a confirmar» esperam que ele veja o resultado.
 
 - 2026-12-30, autor, à pergunta «posso fazer commit e push da suíte e dos debugs?»: «sim para tudo».
+- 2026-12-30, autor, à pergunta «as nove camadas servem como estão?»: «Aprovo suas recomendações. Continue.» Com isso, os itens «a confirmar» ficam aceitos.

@@ -6,12 +6,13 @@
 // As marcas são desenhadas em coordenadas da cena, dentro do grupo que a câmera move.
 // Texto e traço têm o mesmo tamanho na tela em qualquer zoom.
 
-import { CONTAINER_HEADER, CONTAINER_PADDING, LINE, titleWidth } from '../dsl/text-metrics.js';
+import { CONTAINER_HEADER, CONTAINER_PADDING, LINE } from '../dsl/text-metrics.js';
 import { queryZone, shrinkForNode } from '../layout/regions.js';
 import { TOLERANCE, conflictMessage } from '../layout/conflicts.js';
 import { edgeScaleFn } from '../layout/scale-of.js';
 import { buildAncestors } from '../dsl/ancestry.js';
 import { endsOf } from '../routing/ends.js';
+import { titlesOf } from '../routing/titles.js';
 import { centerOf, grow } from '../routing/polyline.js';
 import { shapesOf } from './regions.js';
 
@@ -45,7 +46,8 @@ function read({ ir, layout, opts, session, visible, selectedId }) {
     ir, layout, opts, session, visible, rects, nodes, scaleOf, kOf, selectedId,
     edges: ir.edges.filter((e) => layout.routedEdges.has(e.id)), mine,
     open: nodes.filter((n) => layout.containers.has(n.id) && !n.collapsed),
-    get ends() { return (ends ??= endsOf(ir, rects, { endpoints: opts.endpoints, labels: new Map(), scaleOf, kOf, ancestors: buildAncestors(ir) })); },
+    titles: titlesOf(ir, layout.containers, kOf),
+    get ends() { return (ends ??= endsOf(ir, rects, { endpoints: opts.endpoints, labels: new Map(), titles: this.titles, scaleOf, kOf, ancestors: buildAncestors(ir) })); },
     get known() { return (known ??= session?.inspect?.() ?? { regions: [], centers: [], forces: [], pins: new Set() }); },
   };
 }
@@ -99,7 +101,7 @@ function containers(s) {
     const size = free.width && free.height ? 'tamanho do conteúdo' : free.width || free.height ? 'uma dimensão declarada' : 'tamanho declarado';
     return [
       box({ ...r, height: head }, LINE_COLOR, { ...DASH, 'data-header': n.id }),
-      box({ x: r.x, y: r.y, width: Math.min(r.width, titleWidth(n.label) * k), height: head }, LINE_COLOR, { fill: LINE_COLOR, 'fill-opacity': 0.12 }),
+      box(s.titles.get(n.id), LINE_COLOR, { fill: LINE_COLOR, 'fill-opacity': 0.12 }),
       box({ x: r.x + pad, y: r.y + head + pad, width: r.width - 2 * pad, height: r.height - head - 2 * pad }, GOOD, { ...DASH, 'data-inner': n.id }),
       note([r.x + pad, r.y + r.height], `${size} · conteúdo ×${number(inner)}`, GOOD, { 'data-scale': n.id }),
     ];

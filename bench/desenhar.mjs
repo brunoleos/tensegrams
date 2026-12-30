@@ -4,7 +4,6 @@
 import { parse } from '../src/dsl/parser.js';
 import { buildIR } from '../src/dsl/ir.js';
 import { parseConfig } from '../src/dsl/config.js';
-import { CONTAINER_HEADER, titleWidth } from '../src/dsl/text-metrics.js';
 import { projectIR } from '../src/controls/abstraction.js';
 import { applyLayerFilter } from '../src/layout/layer-filter.js';
 import { applyCollapseFilter } from '../src/layout/collapse-filter.js';
@@ -12,6 +11,7 @@ import { adapter } from '../src/layout/adapters/live/index.js';
 import { buildCollisionResolver } from '../src/layout/collision.js';
 import { edgeScaleFn } from '../src/layout/scale-of.js';
 import { routeAll } from '../src/routing/route-all.js';
+import { titlesOf } from '../src/routing/titles.js';
 import { sampled } from '../src/routing/finish.js';
 
 const MAX_TICKS = 3000;
@@ -34,9 +34,10 @@ export function comRotas({ lida, ir, config: base, sessao }, modo) {
   const resolver = buildCollisionResolver(ir, { avoidAllNodes: config.collision.avoidNodes, defaultWeight: config.collision.weight });
   const t0 = performance.now(), rotas = routeAll(ir, sessao, { config, resolver }), rota = performance.now() - t0;
   const scaleOf = edgeScaleFn(ir, sessao.scales);
+  const titles = titlesOf(ir, sessao.containers, (id) => sessao.scales.get(id) ?? 1);
   const nodes = ir.nodes.map((n) => {
     const rect = sessao.positions.get(n.id) || sessao.containers.get(n.id), scale = sessao.scales.get(n.id) ?? 1;
-    const title = n.hasChildren && !n.collapsed ? { x: rect.x, y: rect.y, width: Math.min(rect.width, titleWidth(n.label) * scale), height: CONTAINER_HEADER * scale } : null;
+    const title = titles.get(n.id) || null;
     return { id: n.id, parent: n.parent, container: !!n.hasChildren && !n.collapsed, rect, scale, title };
   });
   const edges = ir.edges.filter((e) => rotas.has(e.id)).map((e) => {
