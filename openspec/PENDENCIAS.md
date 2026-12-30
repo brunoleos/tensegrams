@@ -12,7 +12,6 @@ Lista única, em ordem de prioridade. Pergunta respondida vira decisão num chan
 6. **O que é erro e o que é aviso?** Recomendação: erro quando um trecho ficou fora do desenho; aviso quando ele vale com outro valor.
 7. **A folga entre nós pode apertar para uma região rígida valer?** Já acontecia; desde 2026-12-30 tem limite, um quarto da folga, e volta inteira quando nem assim a região vale. Um nó nunca cobre outro. Recomendação: sim.
 8. **Avisar quando o conteúdo de um container encolhe a ponto de não se ler?** Com `size` pequeno e folga interna larga, o conteúdo some, e nada diz por quê. Recomendação: sim, abaixo de 0,4, a mesma medida em que o rótulo some.
-
 9. **Cruzar passa a custar para o cabo?** Medido em 2026-12-30: os cruzamentos caem de 194 para 157 nas 36 cenas, com 43 dobras a mais, e a rota demora quase o dobro. Em A4 o número melhora muito, e a imagem, pouco. Medidas e imagem no [design](changes/archive/2026-12-30-titulo-como-no/design.md) de `titulo-como-no`. Recomendação: não, por enquanto.
 
 ## Próximos changes, em ordem
