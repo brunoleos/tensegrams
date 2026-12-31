@@ -166,6 +166,11 @@ Fonte: autor, 2026-12-07; pontos de contato, proposta do agente aceita em 2026-1
 - **THEN** os quatro primeiros vão para cantos diferentes, primeiro os que não encostam em outro nó; os seguintes crescem em volta
 - Teste: `tests/routing/loops.test.js`
 
+#### Scenario: Laço num vão apertado
+- **WHEN** há um vizinho mais perto que o tamanho do laço, em todos os cantos
+- **THEN** o laço encolhe para caber no vão, e não passa por cima de ninguém
+- Teste: `tests/routing/loops.test.js`
+
 ### Requirement: O texto desliza na própria linha
 O texto SHALL ficar sobre a linha da sua aresta, no lugar livre mais perto do meio dela: sem cobrir nó, outro texto, outra linha nem as próprias setas. Se nenhum lugar serve, a linha passa pelo espaço que o motor reservou para o texto entre os dois nós. No laço, fica no arco, do lado de fora do nó.
 
@@ -179,7 +184,17 @@ Fonte: autor, 2026-12-24 (o texto ocupa espaço; no laço, proposta do agente ac
 #### Scenario: Linha sem lugar livre
 - **WHEN** o texto não cabe livre em nenhum ponto da rota mais barata
 - **THEN** a linha passa pelo espaço reservado, e o texto fica legível
+- Teste: `tests/routing/texts.test.js`, `tests/routing/lanes.test.js`
+
+#### Scenario: Espaço reservado coberto por outro texto
+- **WHEN** outro texto cobre o espaço reservado, e a linha tem um lugar livre perto dali
+- **THEN** o texto desliza até ele
 - Teste: `tests/routing/texts.test.js`
+
+#### Scenario: Aresta grossa com pouca folga
+- **WHEN** a seta de uma aresta com texto é maior que a folga dos nós
+- **THEN** o vão ao lado do texto a deixa à vista
+- Teste: `tests/layout/edge-texts.test.js`
 
 #### Scenario: Entre um nó e o próprio container
 - **WHEN** uma aresta com texto liga um nó ao container em que ele está

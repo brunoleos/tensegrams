@@ -7,9 +7,9 @@ Separar os nós por padrão e deixar sobrepor só quem o autor do diagrama agrup
 ## Requirements
 
 ### Requirement: Ninguém se sobrepõe por padrão
-Nós, containers e textos de aresta MUST NOT se sobrepor, seja qual for a regra declarada. Só a camada de sobreposição e nós fixados pela pessoa liberam. `live.collision: false` desliga a regra, para experimento.
+Nós, containers e textos de aresta MUST NOT se sobrepor, seja qual for a regra declarada. Só a camada de sobreposição e nós fixados pela pessoa liberam. `live.collision: false` desliga a regra, para experimento; `live.collisionK: 0`, também.
 
-Fonte: autor, 2026-12-07 e 2026-12-24.
+Fonte: autor, 2026-12-07 e 2026-12-24; `collisionK: 0`, o que o motor já fazia, registrado pelo agente em 2026-12-31.
 
 #### Scenario: Folhas
 - **WHEN** dois nós começam um sobre o outro
@@ -35,6 +35,11 @@ Fonte: autor, 2026-12-07 e 2026-12-24.
 - **WHEN** duas arestas entre o mesmo par de nós têm texto
 - **THEN** os dois textos ficam à vista, sem se tocar
 - Teste: `tests/layout/edge-texts.test.js`
+
+#### Scenario: Região rígida que não cabe
+- **WHEN** uma região rígida, ou a reação dela na âncora, levaria um corpo para cima de outro ou de um texto
+- **THEN** ninguém cobre ninguém, e o aviso diz que a região não vale
+- Teste: `tests/layout/regions-world.test.js`
 
 ### Requirement: Membro fica sobre o próprio container
 Um nó SHALL ficar sobre o seu container e os ancestrais dele, sem contar como sobreposição.

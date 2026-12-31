@@ -257,3 +257,12 @@ describe('texto preso a um nó só', () => {
     }
   });
 });
+
+test('o vão ao lado do texto deixa a seta à vista, mesmo grossa e com pouca folga', () => {
+  const gap = (attrs) => {
+    const s = run(`connections:\n  - [a, b]\na: {}\nb: {}\n? [a, b]\n: { label: envia${attrs} }\n`, parseConfig('collision: { nodePad: 0.25 * line }').options), t = textOf(s, 'envia');
+    return Math.min(...['a', 'b'].map((id) => { const r = rectOf(s, id); return Math.max(t.x - r.x - r.width, r.x - t.x - t.width, t.y - r.y - r.height, r.y - t.y - t.height); }));
+  };
+  assert.ok(gap(', thickness: 4') >= 32 - 0.5, `${gap(', thickness: 4')}`);
+  assert.ok(gap(', thickness: 4, end: { style: none }') < 12, 'sem seta, vale a folga');
+});

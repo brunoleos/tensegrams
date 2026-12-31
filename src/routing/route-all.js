@@ -15,10 +15,10 @@
 // uma cena com outro modo passa antes por todas em `manhattan`, que decide as pontas.
 
 import { endsOf, choose, queue, align, throughText, MEASURE } from './ends.js';
-import { connect, legsOf, absorb, SLACK } from './connect.js';
+import { connect, costOf, leastOf, legsOf, absorb, SLACK } from './connect.js';
 import { chooseLoops, isLoop, outerCorner, routeLoop } from './loops.js';
 import { cornerRadii, curveOf, sampled } from './finish.js';
-import { crosses } from './search.js';
+import { crosses, TURN_PENALTY } from './search.js';
 import { separate } from './lanes.js';
 import { titlesOf } from './titles.js';
 import { placeTexts } from './texts.js';
@@ -61,22 +61,33 @@ export function routeAll(ir, scene, { config = DEFAULT_CONFIG, resolver, detour 
   const bodies = [...scene.positions.values(), ...closed, ...titles.values()];
 
   const context = { ir, scene, rects, titles, scaleOf, kOf, config, resolver, detour, contacts: memory && (memory.contacts ||= new Map()) };
+  const loops = new Set(edges.filter(isLoop).map((e) => e.id));
   // Os textos que ficam no espaço guardado: os dos laços, sempre, e os que não
   // couberam na sua linha.
   const last = moving && memory?.texts;
-  const held = new Set([...edges.filter((e) => isLoop(e) && kept.has(e.id)).map((e) => e.id), ...(last ? memory.held : [])].filter((id) => kept.has(id)));
-  const rounds = (held, last, { mode = null, pairs = null }) => {
-    let lines, placed = { boxes: last || new Map() };
-    for (let round = moving ? ROUNDS_MOVING : ROUNDS; ; round--) {
-      const fixed = new Map([...held].map((id) => [id, kept.get(id)]));
-      lines = routeLines(context, new Map([...placed.boxes, ...fixed]), fixed, { mode, pairs });
-      const arrows = new Map([...lines].map(([id, { pair: { A, B } }]) => [id, [A, B].map((E) => (E.style === 'none' ? 0 : E.arrow))]));
-      placed = placeTexts({ texts, bodies, fixed, arrows, lines: new Map([...lines].map(([id, l]) => [id, l.curve ? sampled(l.points[0], l.curve) : l.points])) });
-      const lost = placed.homeless.filter((id) => kept.has(id));
-      if (round <= 1 || !lost.length) break;
-      for (const id of lost) held.add(id);
-    }
-    return { lines, placed, held };
+  const held = new Set([...loops, ...(last ? memory.held : [])].filter((id) => kept.has(id)));
+  const split = (boxes) => ({ fixed: new Map([...boxes].filter(([id]) => loops.has(id))), held: new Map([...boxes].filter(([id]) => !loops.has(id))) });
+  // Uma rodada: as linhas, com os textos onde estavam (`boxes`), e os textos nelas.
+  const once = (held, boxes, { mode = null, pairs = null }) => {
+    const fixed = new Map([...held].map((id) => [id, kept.get(id)]));
+    const lines = routeLines(context, new Map([...boxes, ...fixed]), fixed, { mode, pairs });
+    const arrows = new Map([...lines].map(([id, { pair: { A, B } }]) => [id, [A, B].map((E) => (E.style === 'none' ? 0 : E.arrow))]));
+    const placed = placeTexts({ texts, bodies, ...split(fixed), arrows, lines: new Map([...lines].map(([id, l]) => [id, l.curve ? sampled(l.points[0], l.curve) : l.points])) });
+    return { lines, placed, held, lost: placed.homeless.filter((id) => kept.has(id)) };
+  };
+  const rounds = (held, last, how) => {
+    const start = once(held, last || new Map(), how);
+    let r = start;
+    for (let n = moving ? ROUNDS_MOVING : ROUNDS; n > 1 && r.lost.length; n--) r = once(new Set([...r.held, ...r.lost]), r.placed.boxes, how);
+    if (moving || how.pairs || r.lost.length) return r;
+    // Quem foi preso ao espaço guardado, e ainda sai dos mesmos lados dos nós, pode caber na
+    // linha agora que a ordem das pontas é outra: solta-se, e fica assim se todos cabem e
+    // custa menos.
+    const sides = (o, id) => { const { A, B } = o.lines.get(id).pair; return `${A.pt.side} ${B.pt.side}`; };
+    const tied = new Set([...r.held].filter((id) => loops.has(id) || sides(r, id) !== sides(start, id)));
+    if (tied.size === r.held.size) return r;
+    const loose = once(tied, r.placed.boxes, { ...how, pairs: [...r.lines.values()].map((l) => l.pair) });
+    return !loose.lost.length && priceOf(loose.lines) < priceOf(r.lines) - 1e-6 ? loose : r;
   };
   let done = rounds(held, last, { mode: MEASURE });
   if (memory) { memory.texts = done.placed.boxes; memory.held = done.held; }
@@ -96,6 +107,9 @@ export function routeAll(ir, scene, { config = DEFAULT_CONFIG, resolver, detour 
   }
   return out;
 }
+
+// O que as linhas custam, juntas: comprimento e dobras.
+const priceOf = (lines) => [...lines.values()].reduce((s, { pair, points }) => s + costOf(points, TURN_PENALTY * pair.k), 0);
 
 // As linhas da cena, com os textos em `texts` (as outras arestas os contornam); as de
 // `held` passam pelo seu. `mode` vale para todas; com `known`, as pontas já estão
@@ -148,7 +162,7 @@ function routeLines({ ir, rects, titles, scaleOf, kOf, config, resolver, detour,
     if (mode === 'curved') line.curve = curveOf(points, r.a.d, r.b.d, [A.stub, B.stub], near);
     if (mode === 'manhattan' && !pair.loop) {
       const pad = collision.nodePad * k * FINISH_PAD;
-      lanes.push({ id: e.id, points, k, gap: (A.spacing + B.spacing) / 2, stubs: [A.stub, B.stub], bodies: [...alien, ...own].map(({ rect }) => ({ rect, pad })) });
+      lanes.push({ id: e.id, points, k, gap: (A.spacing + B.spacing) / 2, least: [leastOf(A), leastOf(B)], text: label, bodies: [...alien, ...own].map(({ rect }) => ({ rect, pad })) });
     }
     out.set(e.id, line);
   }

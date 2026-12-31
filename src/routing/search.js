@@ -19,12 +19,13 @@
 //
 // Módulo puro.
 
-import { simplify } from './polyline.js';
+import { simplify, straighten } from './polyline.js';
 import { LINE } from '../dsl/line.js';
 
 // O custo do cabo (spec posicionamento): o comprimento, mais uma linha de texto por
 // dobra. Sem ela, um Z limpo perdia para três dobras que poupavam poucas unidades.
 export const TURN_PENALTY = LINE;
+const STEP_SEEN = 1 / 28;  // um degrau menor que isto, em dobras, não se vê: meia unidade
 const ROUNDS = 8;
 
 export function search(mode, starts, goals, boxes, { all = false, turn = TURN_PENALTY } = {}) {
@@ -184,7 +185,7 @@ function gridSearch(from, to, obstacles, all, turn) {
     const path = [];
     let u = state;
     for (;; u = prev[u]) { const c = (u / 5) | 0; path.push({ x: xs[c % nx], y: ys[(c / nx) | 0] }); if (prev[u] < 0) break; }
-    return { from: origin.get(u), to: q, cost, path: simplify(path.reverse()) };
+    return { from: origin.get(u), to: q, cost, path: simplify(straighten(path.reverse(), STEP_SEEN * turn)) };
   });
   return all ? list : list.sort((p, q) => p.cost - q.cost).slice(0, 1);
 }

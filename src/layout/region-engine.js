@@ -100,8 +100,8 @@ export function createRegionForces({ entries }) {
 // Corpo imóvel da âncora (arrastado, fixado) não recebe reação; se nenhum
 // puder andar, o nó faz a correção inteira, como antes.
 //
-// Com o nó em `wary` (separation.js: a regra acabou de pô-lo em cima de alguém), a
-// correção é de no máximo CREEP por repassada.
+// Com o nó ou alguém da âncora em `wary` (separation.js: uma regra acabou de pô-lo em cima
+// de outro), a correção é de no máximo CREEP por repassada: ela move os dois.
 const CREEP = LINE / 16;
 // Falta que não corrige a velocidade: a direção dela seria a do arredondamento, e a
 // mesma cena daria outro desenho num outro lugar do plano (P7).
@@ -123,7 +123,7 @@ export function createRigidRegion({ slot, zone, effect, reach, anchor = ZERO, sh
       if (!t) return;
       const far = Math.hypot(t[0] - px, t[1] - py);
       if (far < 1e-9) return;
-      const c = wary?.has(slot) ? Math.min(far, CREEP) : far;
+      const c = wary?.size && (wary.has(slot) || others.some((s) => wary.has(s))) ? Math.min(far, CREEP) : far;
       const cx = ((t[0] - px) * c) / far, cy = ((t[1] - py) * c) / far;
       // quem da âncora pode andar
       let n = 0;

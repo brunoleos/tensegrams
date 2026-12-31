@@ -29,7 +29,8 @@
 // (senão o conteúdo se reescalaria debaixo do cursor).
 
 import { startLayoutV2 } from './compile-world.js';
-import { CONTAINER_HEADER, CONTAINER_PADDING, containerTitleSize, edgeTextSize } from '../dsl/text-metrics.js';
+import { CONTAINER_HEADER, CONTAINER_PADDING, containerTitleSize } from '../dsl/text-metrics.js';
+import { textOf } from './edge-texts.js';
 import { DEFAULT_CONFIG } from '../dsl/config.js';
 
 export const HEADER = CONTAINER_HEADER; // altura do cabeçalho do container (unidades do nível dele)
@@ -124,9 +125,9 @@ export function startNested(ir, opts = {}) {
       if (!e.label) continue;
       const loop = e.source === e.target;
       const a = unitAt(e.source, key), b = unitAt(e.target, key), wall = e.source === key ? b : e.target === key ? a : null;
-      if (wall && !loop) { texts.push({ id: e.id, a: wall, b: wall, beside: true, label: e.label, ...edgeTextSize(e.label) }); continue; }
+      if (wall && !loop) { texts.push({ ...textOf(e, wall, wall, byId, opts.endpoints), beside: true }); continue; }
       if (!a || !b || (loop ? a !== e.source : a === b)) continue;
-      texts.push({ id: e.id, a, b, label: e.label, ...edgeTextSize(e.label) });
+      texts.push(textOf(e, a, b, byId, opts.endpoints));
     }
     return { ...ir, nodes, edges, texts, regions: regs };
   }

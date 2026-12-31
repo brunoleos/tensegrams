@@ -1,7 +1,7 @@
 // A suíte da DSL: desenha as cenas de cada conjunto, sem navegador, e confere as regras
 // das specs em todas.
 //
-//   node bench/dsl/rodar.mjs [--so um,pares,principais,motor,invalidos] [--parte 1/3] [--regra "texto"] [--casos 5]
+//   node bench/dsl/rodar.mjs [--so um,pares,principais,motor,invalidos,reais,exemplos] [--parte 1/3] [--regra "texto"] [--casos 5]
 //                            [--causa] [--ver "id da cena"] [--salvar a.json] [--fixar]
 //
 // `--parte` roda um pedaço das cenas. `--fixar` grava em limites.json quantas cenas
@@ -31,7 +31,7 @@ const MODOS = ['manhattan', 'straight', 'curved'];
 export function rodarCena(s, conjunto) {
   if (conjunto === 'invalidos') return { id: s.id, falhas: conferirInvalido(s) };
   try {
-    const d = desenhar(s.dsl, s), falhas = conferir(d, conjunto === 'principais' ? MODOS : [null]);
+    const d = desenhar(s.dsl, s), falhas = conferir(d, conjunto === 'principais' || conjunto === 'reais' ? MODOS : [null]);
     return { id: s.id, falhas, passos: d.passos, medidas: medidas(d) };
   } catch (e) { return { id: s.id, falhas: [{ regra: 'não quebra', casos: [String(e.stack).split('\n').slice(0, 2).join(' ')] }] }; }
 }

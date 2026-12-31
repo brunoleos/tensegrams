@@ -277,7 +277,7 @@ export function startLayoutV2(ir, opts = {}) {
   for (const slot of userPinned) world.data[slot * STRIDE + INV_MASS] = 0;
 
   // ---- textos das arestas (spec arestas): um corpo cada ----
-  const texts = (ir.texts || textsOf(ir)).filter((t) => idToSlot.has(t.a) && idToSlot.has(t.b));
+  const texts = (ir.texts || textsOf(ir, opts.endpoints)).filter((t) => idToSlot.has(t.a) && idToSlot.has(t.b));
   const textPad = cfg.collisionPadding * cfg.textGap;
   const textSlots = new Map();      // slot → texto
   const textSeeds = cfg.textSeeds instanceof Map ? cfg.textSeeds : null;
@@ -481,11 +481,11 @@ export function startLayoutV2(ir, opts = {}) {
     };
     const taken = new Map();        // nó → os textos em cada lugar em volta dele
     for (const t of texts) {
-      const a = idToSlot.get(t.a), b = idToSlot.get(t.b);
+      const a = idToSlot.get(t.a), b = idToSlot.get(t.b), gap = Math.max(cfg.collisionPadding + textPad, t.arrow);
       let hold;
       if (a === b) {
         if (!taken.has(a)) taken.set(a, new Map());
-        hold = (t.beside ? createTextBeside : createTextOnLoop)({ a, t: t.slot, gap: cfg.collisionPadding + textPad, taken: taken.get(a), pad: cfg.collisionPadding, busy: (x, y, hw, hh) => {
+        hold = (t.beside ? createTextBeside : createTextOnLoop)({ a, t: t.slot, gap, taken: taken.get(a), pad: cfg.collisionPadding, busy: (x, y, hw, hh) => {
           const d = world.data;
           for (const s of slotToNode.keys()) {
             if (s === a || s === t.slot) continue;
@@ -495,7 +495,7 @@ export function startLayoutV2(ir, opts = {}) {
           return false;
         } });
       } else {
-        hold = createTextBetween({ a, b, t: t.slot, gap: cfg.collisionPadding + textPad, axis: orderedAxis(a, b), share: moveShare, push: cfg.collision !== false });
+        hold = createTextBetween({ a, b, t: t.slot, gap, axis: orderedAxis(a, b), share: moveShare, push: cfg.collision !== false });
       }
       holds.set(t.slot, hold);
       constraints.push(hold);
@@ -516,6 +516,7 @@ export function startLayoutV2(ir, opts = {}) {
     }
     constraints.push(createSeparation({
       slots: [...slotToNode.keys()], bound, rigid, padOf, share: moveShare, wary, drift,
+      between: texts.filter((t) => t.a !== t.b).map((t) => ({ a: idToSlot.get(t.a), b: idToSlot.get(t.b), squeezed: holds.get(t.slot).squeezed })),
       skip: (a, b) => ownText(a, b) || ownText(b, a) || sameLoops(a, b),
       reach: cfg.velocityCap / cfg.substeps,
     }));

@@ -28,6 +28,22 @@ export const gapTo = (p, r) => Math.max(0, r.x - p.x, p.x - r.x - r.width, r.y -
 // Abaixo disso, dois pontos são o mesmo.
 const SAME = 0.05;
 
+// Numa linha de trechos horizontais e verticais, tira os degraus menores que `least`: os
+// que nascem de duas bordas quase iguais, e que só se veem como defeito. Anda o trecho do
+// lado que não termina numa das pontas, que ficam onde estão.
+export function straighten(points, least) {
+  const straight = (p, a, b) => a && b && ((a.x === p.x && p.x === b.x) || (a.y === p.y && p.y === b.y));
+  const P = points.filter((p, i) => !straight(p, points[i - 1], points[i + 1])).map((p) => ({ ...p }));
+  for (let i = 1; i + 2 < P.length; i++) {
+    const p = P[i], q = P[i + 1], step = sub(q, p), a = sub(p, P[i - 1]), b = sub(P[i + 2], q), long = dist(p, q);
+    if (long >= least || long === 0 || Math.abs(dot(a, step)) > 1e-9 || Math.abs(dot(b, step)) > 1e-9 || dot(a, b) <= 0) continue;
+    if (i > 1) { P[i - 1].x += step.x; P[i - 1].y += step.y; } else if (i + 3 < P.length) { P[i + 2].x -= step.x; P[i + 2].y -= step.y; } else continue;
+    P.splice(i > 1 ? i : i + 1, 1);
+    i = Math.max(0, i - 2);
+  }
+  return P;
+}
+
 // Tira pontos repetidos e os que estão na reta entre os vizinhos.
 export function simplify(points) {
   const out = [];

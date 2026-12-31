@@ -5,7 +5,7 @@ import { crossings, enters, routesOf, box } from '../_util/routes.js';
 import { separate } from '../../src/routing/lanes.js';
 
 const P = (...xy) => xy.map(([x, y]) => ({ x, y }));
-const line = (id, points, more = {}) => ({ id, points, k: 1, gap: 18, stubs: [24, 24], ...more });
+const line = (id, points, more = {}) => ({ id, points, k: 1, gap: 18, least: [12, 12], ...more });
 const run = (lines, bodies = []) => { const out = separate(lines, () => bodies); return lines.map((l) => out.get(l.id)); };
 // a coordenada do trecho do meio
 const mid = (points, k) => points[2][k];
@@ -75,5 +75,22 @@ describe('na cena', () => {
   test('com `spacing: 0`, podem se sobrepor', () => {
     const [a, b] = both('spacing: 0');
     assert.equal(together(a.points, b.points), true, JSON.stringify([a.points, b.points]));
+  });
+});
+
+describe('o que a separação respeita', () => {
+  const Z = (y0, y1, x0 = 0, x1 = 400) => P([x0, y0], [200, y0], [200, y1], [x1, y1]);
+  test('o menor toco: a dobra não entra na seta', () => {
+    // o trecho do meio de `a` está a 13 da ponta, e `b` o empurraria para lá
+    const [a] = run([line('a', Z(0, 300, 0, 213), { least: [10, 10] }), line('b', Z(50, 350))]);
+    assert.ok(213 - mid(a, 'x') >= 10 - 1e-6, JSON.stringify(a));
+  });
+  test('o texto da própria linha: o trecho que passa por ele continua nele, e o que volta, fora', () => {
+    const text = { x: 100, y: 93, width: 40, height: 14 };
+    // entra no texto pela esquerda, sai por baixo e volta: um U em volta da metade dele
+    const u = P([0, 0], [0, 100], [120, 100], [120, 111], [20, 111], [20, 300]);
+    const [a] = run([line('a', u, { text }), line('b', P([-60, -50], [-60, 105], [160, 105], [160, 400]))]);
+    assert.ok(a[1].y > 93 + 3 && a[1].y < 107 - 3, JSON.stringify(a));
+    assert.ok(a[3].y >= 107 - 1e-6, JSON.stringify(a));
   });
 });

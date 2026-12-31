@@ -1,20 +1,7 @@
 {
  "um": {},
- "motor": {
-  "a ponta chega no ângulo pedido": 1,
-  "a aresta desvia de nó alheio": 1,
-  "o texto não cobre a própria seta": 1,
-  "nós não se sobrepõem": 1
- },
+ "motor": {},
  "invalidos": {},
- "pares": {
-  "a aresta desvia de nó alheio": 1,
-  "a linha não volta sobre si": 1,
-  "o texto fica na sua linha": 1,
-  "a ponta chega no ângulo pedido": 2,
-  "o texto não cobre a própria seta": 1,
-  "cada ponta no seu lugar": 1,
-  "o texto fica à vista": 2,
-  "cada modo dobra do seu jeito": 1
- }
+ "pares": {},
+ "reais": {}
 }

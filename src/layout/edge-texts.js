@@ -12,6 +12,9 @@
 
 import { STRIDE, X, Y, VX, VY, FX, FY, HALF_W, HALF_H, INV_MASS } from '../physics/world.js';
 import { LINE, edgeTextSize } from '../dsl/text-metrics.js';
+import { DEFAULT_THICKNESS } from '../dsl/attr-set.js';
+import { DEFAULT_CONFIG } from '../dsl/config.js';
+import { ARROW_PER_THICKNESS, endParams } from '../dsl/endpoint-params.js';
 import { LOOP_CORNERS, loopReach } from '../routing/loops.js';
 
 // Quanto o texto puxa para o meio do vão: força linear, limitada além de duas
@@ -24,11 +27,16 @@ const hold = (d) => HOLD * Math.max(-HOLD_REACH, Math.min(HOLD_REACH, d));
 // sem a diferença, um par na diagonal ficaria trocando a cada passo.
 const SWITCH = LINE;
 
-// Os textos de um diagrama de um nível só: [{ id, a, b, label, width, height }].
-export function textsOf(ir) {
-  const has = new Set(ir.nodes.map((n) => n.id));
-  return ir.edges.filter((e) => e.label && has.has(e.source) && has.has(e.target))
-    .map((e) => ({ id: e.id, a: e.source, b: e.target, label: e.label, ...edgeTextSize(e.label) }));
+// O texto da aresta `e` como corpo, entre `a` e `b`. `arrow` é a maior seta dela: o vão
+// de cada lado do texto a deixa à vista.
+export function textOf(e, a, b, nodes, endpoints = DEFAULT_CONFIG.endpoints) {
+  const drawn = [['start', e.source], ['end', e.target]].some(([which, id]) => endParams(endpoints, nodes.get(id)?.endpoints, e.ends?.[which], which).style !== 'none');
+  return { id: e.id, a, b, label: e.label, ...edgeTextSize(e.label), arrow: drawn ? ARROW_PER_THICKNESS * (e.thickness ?? DEFAULT_THICKNESS) : 0 };
+}
+// Os textos de um diagrama de um nível só.
+export function textsOf(ir, endpoints) {
+  const nodes = new Map(ir.nodes.map((n) => [n.id, n]));
+  return ir.edges.filter((e) => e.label && nodes.has(e.source) && nodes.has(e.target)).map((e) => textOf(e, e.source, e.target, nodes, endpoints));
 }
 
 // Texto entre os nós `a` e `b`. `gap` é a distância mínima entre o texto e cada
@@ -54,6 +62,8 @@ export function createTextBetween({ a, b, t, gap, axis = null, share, push = tru
   };
   return {
     get axis() { return current; },
+    // Nem com `least` da folga o texto cabe entre os dois?
+    squeezed(world, least) { const d = world.data; return lack(d, current ?? pick(d)) > 2 * gap * (1 - least) + 1e-6; },
     // Quanto falta de vão, mais quanto o texto está fora dele.
     residual(world) {
       // Chamado muitas vezes por passo: sem alocar. É a soma do que falta de cada

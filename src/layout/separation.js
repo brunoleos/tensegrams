@@ -50,12 +50,20 @@ const TIE = LINE / 1000;
 // cada um anda. `skip(a, b)`: pares que outra regra já separa. `reach`: o máximo que um
 // corpo é levado de cada vez, para ninguém saltar pela tela. `wary`: Map slot →
 // repassadas que faltam, lido pelas regras rígidas. `drift`: [x, y], somado também por elas.
-export function createSeparation({ slots, bound, rigid = new Map(), padOf, share, skip = () => false, reach = LINE, wary = new Map(), drift = [0, 0] }) {
+// `between`: [{ a, b, squeezed(world, least) }], os pares com um texto no meio, que os afasta
+// sozinho.
+export function createSeparation({ slots, bound, rigid = new Map(), padOf, share, skip = () => false, reach = LINE, wary = new Map(), drift = [0, 0], between = [] }) {
   const missing = (world, rules, a, b) => {
     let s = 0;
     for (const slot of [a, b]) for (const f of rules.get(slot) || []) s += f(world);
     return s;
   };
+  const alarm = (a, b) => {
+    const [sa, sb] = share(a, b);   // quem não cede não é o intruso
+    if (sa) wary.set(a, WARY);
+    if (sb) wary.set(b, WARY);
+  };
+  const pressed = between.filter(({ a, b }) => rigid.has(a) || rigid.has(b));
   const pairs = [];
   slots.forEach((a, i) => slots.slice(i + 1).forEach((b) => {
     if ((bound.has(a) || bound.has(b)) && !skip(a, b)) pairs.push({ a, b, pad: padOf(a) + padOf(b), held: rigid.has(a) || rigid.has(b), tight: 0, over: 0 });
@@ -113,14 +121,10 @@ export function createSeparation({ slots, bound, rigid = new Map(), padOf, share
       for (const p of pairs) if (!p.held) p.over = lack(world, p.a, p.b, 0) ? p.over + 1 : 0;
       else {
         const { a, b, pad } = p, broken = missing(world, rigid, a, b) > HOLDS;
-        if (lack(world, a, b, pad * TIGHT)) {
-          const [sa, sb] = share(a, b);   // quem não cede não é o intruso
-          if (sa) wary.set(a, WARY);
-          if (sb) wary.set(b, WARY);
-          if (broken) p.tight++;
-        }
+        if (lack(world, a, b, pad * TIGHT)) { alarm(a, b); if (broken) p.tight++; }
         if (!broken || !lack(world, a, b, pad * 1.5)) p.tight = 0;
       }
+      for (const { a, b, squeezed } of pressed) if (squeezed(world, TIGHT)) alarm(a, b);
       for (let pass = 0; pass < (ctx?.last === false ? 1 : PASSES); pass++) {
         let moved = false;
         for (const { a, b, pad, held, tight, over } of pairs) {

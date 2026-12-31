@@ -90,3 +90,25 @@ describe('que canto', () => {
     assert.ok(reach(all[4]) > reach(all[0]) + 10);
   });
 });
+
+describe('no aperto', () => {
+  test('com um vizinho perto de todos os cantos, o laço encolhe para caber no vão', () => {
+    const around = { n: [-300, -80, 740, 60], s: [-300, 68, 740, 60], o: [-300, 0, 280, 48], l: [160, 0, 280, 48] };
+    for (const [i, re] of routesOf({ nodes: { a: A, ...around }, edges: [['a', 'a'], ['a', 'a'], ['a', 'a'], ['a', 'a']] }).entries()) {
+      for (const id in around) assert.equal(enters(re.points, box(around[id])), false, `${i} sobre ${id}: ${JSON.stringify(re.points)}`);
+      assert.equal(enters(re.points, R), false);
+    }
+  });
+  test('procura um vértice que nenhuma aresta usa', () => {
+    const star = { shape: 'star', endpoints: { snap: 'innerVertex' } };
+    const [ab, loop] = routesOf({ nodes: { a: [0, 150, 208, 64, star], b: [0, 0, 208, 64, star] }, edges: [['a', 'b'], ['a', 'a']], texts: { 1: [227, 114, 20, 14] } });
+    for (const p of [loop.points[0], loop.points.at(-1)]) assert.ok(Math.hypot(p.x - ab.points[0].x, p.y - ab.points[0].y) > 5, JSON.stringify([ab.points, loop.points]));
+  });
+  test('num triângulo, a linha não volta sobre si em canto nenhum', () => {
+    const all = routesOf({ nodes: { a: [0, 0, 240, 64, { shape: 'polygon', sides: 3, endpoints: { start: { snap: { count: 3 }, angle: 90 } } }] }, edges: Array.from({ length: 5 }, () => ['a', 'a', { thickness: 4 }]) });
+    for (const { points: p } of all) for (let i = 2; i < p.length; i++) {
+      const u = [p[i - 1].x - p[i - 2].x, p[i - 1].y - p[i - 2].y], v = [p[i].x - p[i - 1].x, p[i].y - p[i - 1].y];
+      assert.ok((u[0] * v[0] + u[1] * v[1]) / Math.hypot(...u) / Math.hypot(...v) > -0.999, JSON.stringify(p));
+    }
+  });
+});

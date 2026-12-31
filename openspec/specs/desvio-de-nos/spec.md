@@ -51,6 +51,16 @@ Fonte: herdada, aceita em bloco pelo autor em 2026-12-24; em qualquer direção,
 - **THEN** a rota não passa do toco para voltar sobre ele
 - Teste: `tests/routing/search.test.js`
 
+#### Scenario: Folga zero
+- **WHEN** a config usa `collision.nodePad: 0`
+- **THEN** a aresta ainda contorna os nós, rente a eles
+- Teste: `tests/routing/modes.test.js`
+
+#### Scenario: Bordas quase na mesma altura
+- **WHEN** a rota acompanha dois nós desalinhados por menos do que se vê
+- **THEN** ela segue reta, sem degrau
+- Teste: `tests/routing/modes.test.js`, `tests/routing/search.test.js`
+
 ### Requirement: O desvio acompanha o movimento
 As arestas SHALL ser refeitas a cada passo, a partir da posição dos nós naquele passo. Quando o desvio não cabe no orçamento do quadro (12 ms), ele SHALL ser refeito assim que o motor assenta.
 

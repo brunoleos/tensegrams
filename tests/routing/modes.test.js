@@ -89,6 +89,15 @@ describe('desvio', () => {
     assert.ok(points.some((p) => p.x > 100 && p.x < 120), `não achou o vão: ${JSON.stringify(points)}`);
     for (const id of ['p', 'q']) assert.equal(enters(points, box(nodes[id])), false, JSON.stringify(points));
   });
+  test('bordas quase na mesma altura não deixam degrau, e a linha não volta sobre si', () => {
+    const inside = { parent: 'caixa' }, nodes = { a: [6.52, -41.76], b: [6.87, 51.6], c: [-90.61, -158.87, 144, 48, inside], d: [21.76, -254.88, 144, 48, inside], e: [101.35, -158.84, 144, 48, inside], caixa: [-114.61, -302.88, 383.95, 216.03] };
+    const { points } = routesOf({ nodes, edges: [['b', 'd'], ['c', 'caixa']] })[0];
+    points.slice(1).forEach((q, i) => { const p = points[i], x = Math.abs(q.x - p.x), y = Math.abs(q.y - p.y); assert.ok(Math.min(x, y) < 1e-9 && Math.max(x, y) > 0.5, JSON.stringify(points)); });
+    points.slice(2).forEach((q, i) => { const p = points[i], m = points[i + 1]; assert.ok((m.x - p.x) * (q.x - m.x) + (m.y - p.y) * (q.y - m.y) >= 0, JSON.stringify(points)); });
+  });
+  test('com nodePad: 0, ainda contorna: folga nenhuma não é desvio nenhum', () => {
+    for (const m of MODES) assert.equal(enters(drawn(routesOf({ nodes: WALL, edges: [['a', 'b']], config: `${mode(m)}\ncollision: { nodePad: 0 }` })[0]), box(WALL.m)), false, m);
+  });
   test('com um nó fixado sobre um container alheio, a aresta ainda contorna os outros', () => {
     const nodes = { c: [-400, -100, 1000, 700], f: [-380, 500, 60, 40, { parent: 'c' }], ...WALL };
     for (const m of MODES) assert.equal(enters(drawn(routesOf({ nodes, edges: [['a', 'b']], config: mode(m) })[0]), box(WALL.m)), false, m);

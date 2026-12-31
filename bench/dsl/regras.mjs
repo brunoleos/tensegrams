@@ -13,6 +13,7 @@ import { perimeter } from '../../src/shapes/perimeter.js';
 import { snapPoints } from '../../src/shapes/snap-points.js';
 import { shareOverlap } from '../../src/layout/collision.js';
 import { queryZone } from '../../src/layout/regions.js';
+import { segmentHits } from '../../src/routing/search.js';
 import { TOLERANCE } from '../../src/layout/conflicts.js';
 
 const MODOS = ['manhattan', 'straight', 'curved'];
@@ -126,7 +127,7 @@ export const REGRAS = {
       return lado <= cabe ? [] : [`${Math.round(lado / LINE)} linhas de lado`];
     },
   },
-  'nós não se sobrepõem': { spec: 'sobreposicao', confere: (d) => (d.config.live.collision ? barradoComo(d, 'nó sobre nó') : []) },
+  'nós não se sobrepõem': { spec: 'sobreposicao', confere: (d) => (d.config.live.collision && d.config.live.collisionK > 0 ? barradoComo(d, 'nó sobre nó') : []) },
   'membro dentro do container': {
     spec: 'containers',
     confere(d) {
@@ -232,7 +233,8 @@ export const REGRAS = {
       if (p.r.curve || p.r.styles[p.lado] === 'none' || p.dentro || p.stub < p.arrow || vao < 4 * p.stub + (p.g.text ? 2 * p.g.text.width : 0) || p.id === p.outro) return false;
       const raios = p.lado === 'start' ? p.r.radii : [...p.r.radii].reverse(), [a, b, c] = p.linha, giro = c ? Math.PI - Math.abs(Math.atan2((b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x), (b.x - a.x) * (c.x - b.x) + (b.y - a.y) * (c.y - b.y))) : 0;
       const arco = c ? (raios[0] || 0) * Math.tan((Math.PI - giro) / 2) : 0;
-      return dist(a, b) - arco < p.arrow - EPS;
+      // a dobra pode encostar na base da seta, que fica a 0,9 dela
+      return dist(a, b) - arco < 0.8 * p.arrow - EPS;
     }).map((p) => p.nome),
   },
   'cada ponta no seu lugar': {
@@ -297,11 +299,7 @@ export const REGRAS = {
   },
   'o texto fica na sua linha': {
     spec: 'arestas', rota: true,
-    confere: (d) => julgaveis(d).filter((g) => g.text && !g.points.slice(1).some((q, i) => {
-      const p = g.points[i], r = g.text;
-      for (let t = 0; t <= 40; t++) { const x = p.x + ((q.x - p.x) * t) / 40, y = p.y + ((q.y - p.y) * t) / 40; if (x >= r.x - EPS && x <= r.x + r.width + EPS && y >= r.y - EPS && y <= r.y + r.height + EPS) return true; }
-      return false;
-    })).map(nome),
+    confere: (d) => julgaveis(d).filter((g) => g.text && !g.points.slice(1).some((q, i) => segmentHits(g.points[i], q, { x: g.text.x - EPS, y: g.text.y - EPS, width: g.text.width + 2 * EPS, height: g.text.height + 2 * EPS }))).map(nome),
   },
   'o modo não muda a ponta': {
     spec: 'arestas',

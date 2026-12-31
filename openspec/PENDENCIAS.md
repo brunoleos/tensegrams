@@ -13,6 +13,7 @@ Lista única, em ordem de prioridade. Pergunta respondida vira decisão num chan
 7. **A folga entre nós pode apertar para uma região rígida valer?** Já acontecia; desde 2026-12-30 tem limite, um quarto da folga, e volta inteira quando nem assim a região vale. Um nó nunca cobre outro. Recomendação: sim.
 8. **Avisar quando o conteúdo de um container encolhe a ponto de não se ler?** Com `size` pequeno e folga interna larga, o conteúdo some, e nada diz por quê. Recomendação: sim, abaixo de 0,4, a mesma medida em que o rótulo some.
 9. **Cruzar passa a custar para o cabo?** Medido em 2026-12-30: os cruzamentos caem de 194 para 157 nas 36 cenas, com 43 dobras a mais, e a rota demora quase o dobro. Em A4 o número melhora muito, e a imagem, pouco. Medidas e imagem no [design](changes/archive/2026-12-30-titulo-como-no/design.md) de `titulo-como-no`. Recomendação: não, por enquanto.
+10. **O que fazer com a seta maior que o vão entre os dois nós?** Acontece com aresta grossa e folga pequena: `07-pontas` com a config `12-compacta`. Hoje a base da seta fica atrás do outro nó. Dar a volta por outro lado foi testado e fica pior; afastar os nós contraria «nenhum nó se move por causa de uma ponta». Recomendação: a seta encolhe junto com o toco.
 
 ## Próximos changes, em ordem
 
@@ -24,15 +25,7 @@ Lista única, em ordem de prioridade. Pergunta respondida vira decisão num chan
 
 ## Onde o app descumpre a spec
 
-A suíte da DSL (`node bench/dsl/rodar.mjs`) acha e conta os defeitos; `bench/dsl/limites.json` guarda quantas cenas cada regra perde hoje. Os da lista de 2026-12-30 foram consertados no mesmo dia. Restam oito cenas de pares em 147, em combinações raras:
-
-| Defeito | Como ver | Spec |
-| :--- | :--- | :--- |
-| Laço num nó de forma com poucos contatos divide o ponto com outra aresta, ou volta sobre si | `par 84`, `par 99`, `par 101` | `arestas` |
-| Laço de um nó sem camada em comum passa sobre o container vizinho | `par 85` | `desvio-de-nos` |
-| Texto sem lugar livre fica sobre outro texto, ou fora da sua linha | `par 86`, `par 26` | `arestas` |
-| Seta grossa entre um container sem folga interna e o próprio filho: não sobra lugar | `par 50` | `pontas-de-aresta` |
-| Dois nós ainda se encostam numa região rígida com texto longo e container reduzido | `par 90` | `sobreposicao` |
+Nada conhecido em 2026-12-31. A suíte da DSL (`node bench/dsl/rodar.mjs`) procura: todas as cenas dela cumprem todas as regras, menos uma combinação de `exemplos/`, que espera a resposta à pergunta 10. `bench/dsl/limites.json` guarda quantas cenas cada regra perde hoje, e o teste não deixa o número subir.
 
 ## Adiado
 

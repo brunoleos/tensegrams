@@ -7,17 +7,19 @@
 //   2. cada par se afasta até a distância pedida, metade cada um, sem passar da
 //      folga dos nós ao lado; onde não cabe, a distância diminui.
 //
-// lines:  [{ id, points, k, gap, stubs }]   gap: distância pedida; stubs: tocos
+// lines:  [{ id, points, k, gap, least, text }]   gap: distância pedida; least: o menor toco
+//                                                 de cada ponta; text: a caixa por onde
+//                                                 a linha passa, se o seu texto tem lugar certo
 // bodies: (line) → [{ rect, pad }]          o que os trechos dela não invadem
 // → Map<id, points>
 
 import { LINE } from '../dsl/line.js';
-import { SHORT } from './connect.js';
 
 const SHORTEST = LINE / 2; // juntos por menos que isto, não se confundem
 const SAME = 1;          // mais perto que isto, os dois trechos estão um sobre o outro
 const FLAT = 0.5;        // desvio de um trecho que ainda conta como reto no eixo
 const PASSES = 30, ROUNDS = 12, DONE = 0.05, TIGHT = 0.5;
+const MIDDLE = 0.25;     // a linha passa pelo meio do texto, fora desta beirada
 
 export function separate(lines, bodies) {
   const routes = lines.map((l) => ({ ...l, was: l.points, points: l.points.map((p) => ({ ...p })) }));
@@ -101,10 +103,18 @@ function room(s, c, t, bodies) {
     else if (s.at - a < b - s.at) hi = Math.min(hi, s.at);
     else lo = Math.max(lo, s.at);
   }
+  // O trecho que passa pelo texto da linha continua nele, e os outros, fora.
+  const box = s.l.text;
+  if (box && s.from < box[t] + box[size[t]] && s.to > box[t]) {
+    const a = box[c], long = box[size[c]];
+    if (s.at <= a) hi = Math.min(hi, a);
+    else if (s.at >= a + long) lo = Math.max(lo, a + long);
+    else { lo = Math.max(lo, a + long * MIDDLE); hi = Math.min(hi, a + long * (1 - MIDDLE)); }
+  }
   const P = s.l.points, n = P.length;
-  for (const [end, near, stub] of [[P[0], s.i === 1, s.l.stubs[0]], [P[n - 1], s.i === n - 3, s.l.stubs[1]]]) {
+  for (const [end, near, least] of [[P[0], s.i === 1, s.l.least[0]], [P[n - 1], s.i === n - 3, s.l.least[1]]]) {
     if (!near) continue;
-    const away = s.at - end[c], keep = Math.min(Math.abs(away), SHORT * stub);
+    const away = s.at - end[c], keep = Math.min(Math.abs(away), least);
     if (away > 0) lo = Math.max(lo, end[c] + keep); else hi = Math.min(hi, end[c] - keep);
   }
   return [Math.min(lo, s.at), Math.max(hi, s.at)];

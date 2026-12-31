@@ -14,7 +14,7 @@ import { RECT_ROUND } from '../shapes/outline.js';
 import { DEFAULT_THICKNESS } from '../dsl/attr-set.js';
 import { ARROW_PER_THICKNESS, endParams, lengthOf } from '../dsl/endpoint-params.js';
 import { LINE } from '../dsl/line.js';
-import { connect, legsOf, SHORT } from './connect.js';
+import { connect, leastOf, legsOf } from './connect.js';
 import { along, centerOf, cross, dot, gapTo, sub } from './polyline.js';
 import { assign } from './assign.js';
 import { TURN_PENALTY } from './search.js';
@@ -75,19 +75,17 @@ function pointsOf(E, snap) {
 }
 
 // Se os dois tocos não cabem entre os nós (ou entre cada nó e o texto), encolhem
-// juntos.
+// juntos. Diante do texto, sobra ao menos o que dá o ângulo: a linha segue sob ele.
 function fitStubs(A, B, label) {
-  const a = A.geo.rect, b = B.geo.rect;
-  let la, lb;   // quanto cabe a cada um
-  if (label) { la = apart(a, label); lb = apart(b, label); }
+  const room = (E, box) => {
+    const r = E.geo.rect;
+    return E.inward ? Math.min(box.x - r.x, box.y - r.y - (E.geo.title?.height || 0), r.x + r.width - box.x - box.width, r.y + r.height - box.y - box.height) : apart(r, box);
+  };
+  if (label) for (const E of [A, B]) E.stub = Math.min(E.stub, Math.max(room(E, label), MIN_STUB * E.arrow));
   else {
-    const [inner, box] = A.inward ? [b, a] : [a, b], head = (A.inward ? A : B).geo.title?.height || 0;
-    const room = A.inward || B.inward
-      ? Math.min(inner.x - box.x, inner.y - box.y - head, box.x + box.width - inner.x - inner.width, box.y + box.height - inner.y - inner.height)
-      : apart(a, b);
-    la = (room * A.stub) / (A.stub + B.stub); lb = room - la;
+    const all = Math.max(0, A.inward ? room(A, B.geo.rect) : room(B, A.geo.rect)), la = (all * A.stub) / (A.stub + B.stub);
+    A.stub = Math.min(A.stub, la); B.stub = Math.min(B.stub, all - la);
   }
-  A.stub = Math.min(A.stub, Math.max(la, 0)); B.stub = Math.min(B.stub, Math.max(lb, 0));
 }
 
 // `snap: any`: o lugar do contorno mais perto de `target`. Num canto arredondado,
@@ -242,9 +240,12 @@ export function queue(ends) {
       : Math.abs(a.angle - b.angle) > 1e-6 ? a.angle - b.angle
         // duas iguais (paralelas): a mesma ordem na tela nos dois nós
         : (a.E.e.id < b.E.e.id ? -1 : 1) * (a.t.x + a.t.y * 1e-3 >= 0 ? 1 : -1)));
-    const g = per.segments[lane[0].pt.side], pad = Math.max(per.round, lane[0].arrow / 2);
+    const gaps = items.slice(1).map((x, i) => (x.E.spacing + items[i].E.spacing) / 2), g = per.segments[lane[0].pt.side];
+    // As setas cabem inteiras no lado; num lado curto, sobra em cada extremo meio lugar da
+    // fila, e a do lado vizinho não a encontra na quina.
+    const pad = Math.max(per.round, Math.min(lane[0].arrow / 2, g.L / lane.length / 2));
     const [lo, hi] = per.ellipse ? [-Infinity, Infinity] : [g.s0 + Math.min(pad, g.L / 2), g.s0 + g.L - Math.min(pad, g.L / 2)];
-    const at = spread(items.map((x) => x.want), items.slice(1).map((x, i) => (x.E.spacing + items[i].E.spacing) / 2), lo, hi);
+    const at = spread(items.map((x) => x.want), gaps, lo, hi);
     items.forEach(({ E, at: was }, i) => {
       if (Math.abs(at[i] - was) < 1e-9) return;
       const s = per.ellipse ? per.wrap(at[i] + cut) : at[i];
@@ -299,7 +300,7 @@ export function align(A, B, label) {
   };
   const trim = (E, target) => {
     const f = dot(sub(target, E.pt), { x: E.pt.nx, y: E.pt.ny });
-    if (axial(E) && f < E.stub - 1e-6 && f >= SHORT * E.stub) { E.stub = f; E.moved = true; }
+    if (axial(E) && f < E.stub - 1e-6 && f >= leastOf(E)) { E.stub = f; E.moved = true; }
   };
   if (via) { for (const E of [A, B]) { slide(E, via, 1, slides(E) ? TURN_PENALTY * E.k : 0); trim(E, via); } return; }
   const facing = A.pt.nx * B.pt.nx + A.pt.ny * B.pt.ny, pa = A.pt, pb = B.pt;

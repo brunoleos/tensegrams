@@ -55,7 +55,7 @@ export const SCHEMA = [
   { path: ['live', 'collision'], type: 'boolean',
     help: 'Separação de nós, containers e textos. Desligar serve para experimento.' },
   { path: ['live', 'collisionK'], type: 'number', min: 0, max: 1, step: 0.01,
-    help: 'Rigidez do contato de colisão (força proporcional à penetração).' },
+    help: 'Rigidez do contato de colisão (força proporcional à penetração; 0 = não separa).' },
   { path: ['live', 'textGap'], type: 'number', min: 0, max: 1, step: 0.05,
     help: 'Folga em volta do texto de uma aresta, em fração da folga do nó.' },
   { path: ['live', 'alphaDecay'], type: 'number', min: 0.001, max: 0.1, step: 0.001,

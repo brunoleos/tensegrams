@@ -444,3 +444,18 @@ describe('pesos diferentes não fazem a cena andar sozinha', () => {
     assert.ok(by < 60 * LINE, `${by}`);
   });
 });
+
+describe('uma região rígida não empurra ninguém para cima de outro', () => {
+  const over = (s, a, b) => { const p = s.positions.get(a), q = s.positions.get(b); return Math.min(Math.min(p.x + p.width, q.x + q.width) - Math.max(p.x, q.x), Math.min(p.y + p.height, q.y + q.height) - Math.max(p.y, q.y)); };
+  test('nem a âncora, que reage à regra de cada membro', () => {
+    // três presos num círculo em que não cabem: cada regra puxa a âncora de volta
+    const s = run('regions:\n  z: { shape: circle, r: 14 * line, y: 4 * line, anchor: o, k: rigid }\nconnections:\n  - [a, b]\n  - [g, o]\n  - [a, o]\na: { region: z }\nb: { region: z }\ng: { region: z, size: [24 * line, 7.5 * line] }\no: { size: [16 * line, 13.5 * line] }\n');
+    const ids = ['a', 'b', 'g', 'o'];
+    ids.forEach((a, i) => ids.slice(i + 1).forEach((b) => assert.ok(over(s, a, b) < 1, `${a} e ${b}: ${over(s, a, b)}`)));
+  });
+  test('nem os dois nós de um texto sobre ele', () => {
+    const s = run('regions:\n  z: { shape: ring, r: [12 * line, 16 * line], anchor: o, k: rigid }\nconnections:\n  - [a, b]\n  - [a, o]\na: { region: z, size: [14 * line, 3 * line] }\nb: { region: z, size: [14 * line, 17 * line] }\no: { size: [16 * line, 12 * line] }\n? [a, b]\n: { label: enviar a confirmação }\n');
+    const [t] = [...s.labels.values()];
+    for (const id of ['a', 'b']) { const r = s.positions.get(id); assert.ok(Math.min(Math.min(r.x + r.width, t.x + t.width) - Math.max(r.x, t.x), Math.min(r.y + r.height, t.y + t.height) - Math.max(r.y, t.y)) < 1, id); }
+  });
+});

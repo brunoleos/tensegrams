@@ -24,10 +24,13 @@ export const SLACK = 0.6;
 const SIDEWAYS = LINE;
 // Passar com a folga apertada, e passar sobre alguém, custam mais que dar a volta.
 const CLOSER = 15 * LINE, OVER = 1e4;
-// Até que fração um toco encurta para a linha não passar do alvo.
-export const SHORT = 0.5;
+// Até que fração um toco encurta para a linha não passar do alvo. A dobra pode encostar na
+// base da seta (HEAD do tamanho dela), e não entrar nela.
+const SHORT = 0.5, HEAD = 0.8;
+export const leastOf = (E, long = E.stub) => Math.max(SHORT * long, E.style === 'none' ? 0 : Math.min(HEAD * E.arrow, long));
 const AXES = [{ x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: 1 }, { x: 0, y: -1 }];
 const DIR = (d) => { const i = AXES.findIndex((a) => dot(a, d) > 1 - 1e-6); return i < 0 ? null : i; };
+const within = (p, r) => p.x > r.x + 1e-6 && p.x < r.x + r.width - 1e-6 && p.y > r.y + 1e-6 && p.y < r.y + r.height - 1e-6;
 const opposite = (a, b) => dot(a, b) < -0.5;
 
 // As direções em que uma ponta pode sair do contato `pt`, dentro do seu ângulo.
@@ -46,11 +49,13 @@ export function legsOf(E, pt, mode, toward, others = []) {
     // rente ao contorno não se vê a linha chegar: fica a 5 graus dele
     dirs = [u ? clampToward(n, u, Math.min(E.angle, (85 * Math.PI) / 180)) : n];
   }
-  return dirs.map((d) => {
+  return dirs.map((v) => {
+    // a um fio do eixo, é o eixo: inclinada, a linha inteira iria junto
+    const dir = DIR(v), d = dir === null ? v : AXES[dir];
     const out = E.inward ? 0 : exitOf(pt, d, E.geo.rect);
     let long = Math.max(E.stub, out);
     for (const { rect } of others) { const t = hitAt(pt, d, rect); if (t > out && t < 2 * long) long = Math.max(t / 2, out); }
-    return { pt, p: { x: pt.x, y: pt.y }, n, d, at: along(pt, d, long), dir: DIR(d), cost: Math.max(0, long - E.stub) };
+    return { pt, p: { x: pt.x, y: pt.y }, n, d, at: along(pt, d, long), dir, slack: Math.max(0, long - Math.max(leastOf(E, long), out)), cost: Math.max(0, long - E.stub) };
   });
 }
 
@@ -80,7 +85,7 @@ function hitAt(p, d, r) {
 export function estimate(mode, A, B, a, b, via) {
   const stubs = dist(a.p, a.at) + dist(b.p, b.at);
   if (via) return stubs + toPoint(mode, A, a, via) + toPoint(mode, B, b, via);
-  const v = sub(b.at, a.at), away = [dot(v, a.d) < -SHORT * A.stub, -dot(v, b.d) < -SHORT * B.stub];
+  const v = sub(b.at, a.at), away = [dot(v, a.d) < leastOf(A) - A.stub, -dot(v, b.d) < leastOf(B) - B.stub];
   const back = around(A, a, v) * away[0] + around(B, b, v) * away[1];
   if (mode !== 'manhattan') return stubs + Math.hypot(v.x, v.y) + (bendOf(a.d, v) + bendOf(b.d, { x: -v.x, y: -v.y })) * turnOf(A) + back;
   const facing = dot(a.d, b.d);
@@ -88,7 +93,7 @@ export function estimate(mode, A, B, a, b, via) {
   return stubs + Math.abs(v.x) + Math.abs(v.y) + turnOf(A) * (bends + 2 * away[0] + 2 * away[1]) + back;
 }
 function toPoint(mode, E, a, p) {
-  const v = sub(p, a.at), away = dot(v, a.d) < -SHORT * E.stub, back = away ? around(E, a, v) : 0;
+  const v = sub(p, a.at), away = dot(v, a.d) < leastOf(E) - E.stub, back = away ? around(E, a, v) : 0;
   if (mode !== 'manhattan') return Math.hypot(v.x, v.y) + bendOf(a.d, v) * turnOf(E) + back;
   return Math.abs(v.x) + Math.abs(v.y) + back + turnOf(E) * ((Math.abs(cross(v, a.d)) < 1e-6 ? 0 : 1) + 2 * away);
 }
@@ -135,7 +140,7 @@ function plainTo(a, da, t, sa) {
 }
 
 const join = (a, line, b) => simplify([a.p, ...line, b.p]);
-const costOf = (line, turn) => line.reduce((s, p, i) => s + (i ? dist(line[i - 1], p) : 0), turn * (line.length - 2));
+export const costOf = (line, turn) => line.reduce((s, p, i) => s + (i ? dist(line[i - 1], p) : 0), turn * (line.length - 2));
 
 // A mais barata das simples que não atravessa um dos dois nós (`own`, com a folga do
 // toco; com os tocos encurtados, só eles, `bare`), ou null.
@@ -147,7 +152,7 @@ function simple(mode, a, b, via, own, bare, turn) {
   };
   if (mode !== 'manhattan') keep(via ? [a.at, via, b.at] : [a.at, b.at]);
   else for (const da of startsOf(a)) for (const db of startsOf(b)) {
-    const [sa, sb] = [[a, da], [b, db]].map(([leg, d]) => (leg.d === d ? SHORT * dist(leg.p, leg.at) : 0));
+    const [sa, sb] = [[a, da], [b, db]].map(([leg, d]) => (leg.d === d ? leg.slack : 0));
     if (!via) plain(a.at, da, b.at, db, sa, sb).forEach(keep);
     else for (const s of plainTo(a.at, da, via, sa)) for (const e of plainTo(b.at, db, via, sb)) if (dot(s.u, e.u) < 0.5) keep([...s.line, ...e.line.slice(0, -1).reverse()]);
   }
@@ -198,7 +203,8 @@ export function connect({ mode, A, B, label, others: all, via = label && centerO
   // para que caibam; com vários, quem está apertado fica de fora.
   const one = As.every((q) => q.pt === a.pt) && Bs.every((q) => q.pt === b.pt);
   const keep = [...(one ? [a.at, b.at] : []), ...(via ? [via] : [])];
-  const room = (rect, pad) => { let p = pad; for (const q of keep) p = Math.min(p, gapTo(q, rect)); return p > 0 ? grow(rect, p) : null; };
+  // Quem está por cima de um deles fica de fora.
+  const room = (rect, pad) => (keep.some((q) => within(q, rect)) ? null : grow(rect, Math.min(pad, ...keep.map((q) => gapTo(q, rect)))));
   const own = [[A, As], [B, Bs]].filter(([E]) => !E.inward).map(([E, legs]) => {
     const p = Math.min(...legs.map((q) => gapTo(q.at, E.geo.rect)));
     return room(E.geo.rect, p) || E.geo.rect;

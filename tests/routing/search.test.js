@@ -2,6 +2,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { search, crosses, TURN_PENALTY } from '../../src/routing/search.js';
+import { straighten } from '../../src/routing/polyline.js';
 import { enters } from '../_util/routes.js';
 
 const P = (x, y, dir = null, cost = 0) => ({ at: { x, y }, dir, cost });
@@ -89,6 +90,14 @@ describe('em qualquer direção', () => {
       for (const o of obs) assert.equal(enters(r.path, o), false, `cena ${seed}`);
     }
   });
+});
+
+test('straighten: anda o trecho que não termina numa ponta; o degrau que se vê fica', () => {
+  const L = (...xy) => xy.map(([x, y]) => ({ x, y }));
+  assert.deepEqual(straighten(L([0, 0], [0, 50], [40, 50], [40, 50.3], [90, 50.3], [90, 90]), 0.5), L([0, 0], [0, 50.3], [40, 50.3], [90, 50.3], [90, 90]));
+  assert.deepEqual(straighten(L([0, 0], [40, 0], [40, 0.3], [90, 0.3], [90, 90]), 0.5), L([0, 0], [40, 0], [90, 0], [90, 90]));
+  const seen = L([0, 0], [40, 0], [40, 5], [90, 5], [90, 90]);
+  assert.deepEqual(straighten(seen, 0.5), seen);
 });
 
 describe('várias pontas', () => {

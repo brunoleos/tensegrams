@@ -7,12 +7,17 @@
 //               confere em cima de cada um, porque ele não mexe nos nós
 //   motor       cada número da config nos dois limites que ela aceita
 //   invalidos   um valor errado de cada tipo em cada chave (invalidos.mjs)
+//   reais       as doze cenas da prova e os diagramas gerados, nos três modos: cheias, com
+//               o que as pequenas não provocam
+//   exemplos    cada diagrama de exemplos/ com cada config de lá
 //
 // Todas as combinações de todos os eixos seriam perto de 10^17 cenas. Pares é o meio-termo
 // conhecido do teste combinatório: quase todo defeito depende de um ou dois valores.
+import { readFileSync, readdirSync } from 'node:fs';
 import { EIXOS, COMUM, cena, umPorVez, vale } from './eixos.mjs';
 import { invalidos } from './invalidos.mjs';
 import { mulberry32 } from '../layout/lib/scenarios.mjs';
+import { gerados } from '../prova/gerados.mjs';
 import { SCHEMA } from '../../src/dsl/config-schema.js';
 
 const nomes = Object.keys(EIXOS);
@@ -84,6 +89,15 @@ function* motor() {
 }
 const yaml = (o, pad = '') => Object.entries(o).map(([k, v]) => (typeof v === 'object' ? `${pad}${k}:\n${yaml(v, `${pad}  `)}` : `${pad}${k}: ${v}\n`)).join('');
 
+// Os arquivos de uma pasta, por nome sem a extensão.
+const pasta = (caminho) => { const dir = new URL(`../../${caminho}/`, import.meta.url); return readdirSync(dir).filter((f) => f.endsWith('.yaml')).sort().map((f) => [f.slice(0, -5), readFileSync(new URL(f, dir), 'utf8')]); };
+const reais = () => [...pasta('bench/prova/diagramas'), ...Object.entries(gerados())].map(([id, dsl]) => ({ id, dsl }));
+// Os `com-avisos` têm erros de propósito.
+const exemplos = () => {
+  const de = (tipo) => pasta(`exemplos/${tipo}`).filter(([id]) => !id.endsWith('com-avisos'));
+  return de('configs').flatMap(([c, config]) => de('diagramas').map(([id, dsl]) => ({ id: `${id} × ${c}`, dsl, config })));
+};
+
 const comCena = (lista) => [...lista].map(([id, escolha]) => ({ id, escolha, ...cena(escolha) }));
 export const CONJUNTOS = {
   um: () => comCena(umPorVez()),
@@ -91,4 +105,6 @@ export const CONJUNTOS = {
   principais: () => comCena(principais()),
   motor: () => [...motor()].map(([id, s]) => ({ id, ...s, config: yaml(s.config) })),
   invalidos,
+  reais,
+  exemplos,
 };

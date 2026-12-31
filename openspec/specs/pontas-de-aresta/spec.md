@@ -161,6 +161,11 @@ Fonte: autor, 2026-12-24; chave, medida `arrow` e valor padrão, proposta do age
 - **THEN** a dobra fica antes da base da seta, com linha à vista entre as duas
 - Teste: `tests/routing/endpoints.test.js`, `tests/routing/finish.test.js`
 
+#### Scenario: Corredor estreito
+- **WHEN** a linha dobra num corredor em que o toco inteiro não cabe
+- **THEN** o toco encolhe até a base da seta, e a dobra não entra nela
+- Teste: `tests/routing/endpoints.test.js`, `tests/routing/lanes.test.js`
+
 #### Scenario: Aresta grossa
 - **WHEN** a aresta tem o dobro da espessura
 - **THEN** a seta e o toco têm o dobro do tamanho

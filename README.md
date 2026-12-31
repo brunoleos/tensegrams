@@ -392,10 +392,10 @@ npx playwright test --config=playwright.config.prod.js
 
 **A prova (`bench/prova`):** desenha os doze diagramas reais da coleção, barra o que é objetivo e mede o resto, com `node bench/prova/run.mjs`. O veredito é do autor, em [bench/prova/placar.md](bench/prova/placar.md). Para medir a legibilidade sem navegador, e comparar duas versões: `node bench/prova/medir.mjs --salvar antes.json`, e depois `--contra antes.json`.
 
-**A suíte da DSL (`bench/dsl`):** cobre toda chave, forma, âncora e estilo da linguagem, todos os pares de possibilidades e todos os casos de modo × container × região, e confere em cada cena o que as specs prometem. A lista do que precisa ser coberto sai das tabelas do leitor da DSL: uma chave nova falha até uma cena a usar.
+**A suíte da DSL (`bench/dsl`):** cobre toda chave, forma, âncora e estilo da linguagem, todos os pares de possibilidades, todos os casos de modo × container × região, as cenas reais da prova e cada diagrama de `exemplos/` com cada config de lá, e confere em cada cena o que as specs prometem. A lista do que precisa ser coberto sai das tabelas do leitor da DSL: uma chave nova falha até uma cena a usar.
 
 ```bash
-node bench/dsl/rodar.mjs --so um,pares           # uns 30 s; sem --so, uns 3 min
+node bench/dsl/rodar.mjs --so um,pares           # uns 30 s; sem --so, uns 7 min
 node bench/dsl/rodar.mjs --so pares --causa      # a menor combinação que provoca cada falha
 node bench/dsl/rodar.mjs --ver "par 22"          # a descrição de uma cena, para abrir no app
 node bench/dsl/folha.mjs folha.html --so um      # todas as cenas numa página, com as camadas da depuração

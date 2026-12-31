@@ -82,3 +82,32 @@ test('o texto não cobre as setas da própria linha', () => {
   assert.deepEqual(homeless, []);
   assert.ok(boxes.get('e').x + 70 <= 88 + 1e-6);
 });
+
+describe('espaço guardado e seta', () => {
+  const line = [{ x: 0, y: 0 }, { x: 0, y: 200 }], t = { id: 't', width: 40, height: 14, k: 1 };
+  test('no espaço guardado, só sai dele, pela linha, se outro texto o cobre', () => {
+    const at = { x: -20, y: 143, width: 40, height: 14 }, put = (other) => placeTexts({ texts: [t], lines: new Map([['t', line]]), bodies: [], fixed: new Map([['u', other]]), held: new Map([['t', at]]) }).boxes.get('t');
+    assert.deepEqual(put({ x: 60, y: 143, width: 40, height: 14 }), at);
+    const other = { x: 10, y: 148, width: 40, height: 14 }, moved = put(other);
+    assert.equal(cover(moved, other), false, JSON.stringify(moved));
+    assert.equal(mid(moved)[0], 0, 'continua na linha');
+    assert.ok(Math.abs(mid(moved)[1] - 150) < 20, 'perto de onde estava');
+  });
+  test('a seta é reta: o texto não a cobre nem depois da dobra', () => {
+    // toco de 8, seta de 32: a linha dobra, e passa de novo embaixo da seta
+    const bent = [[0, 0], [0, 8], [-40, 8], [-40, 24], [10, 24], [10, 90]].map(([x, y]) => ({ x, y }));
+    const { boxes, homeless } = placeTexts({ texts: [{ ...t, width: 70 }], lines: new Map([['t', bent]]), bodies: [], fixed: new Map(), arrows: new Map([['t', [32, 0]]]) }), b = boxes.get('t');
+    assert.deepEqual(homeless, []);
+    assert.equal(cover(b, { x: -0.5, y: 0, width: 1, height: 32 }), false, JSON.stringify(b));
+  });
+});
+
+test('quem não coube na primeira tentativa volta para a linha, se cabe nela depois', () => {
+  // três paralelas: na primeira ordem, `leitura` fica apertada contra uma vizinha
+  const scene = { nodes: { a: [36, -24], b: [-215, -24] }, edges: [['a', 'b', { thickness: 3 }], ['a', 'b'], ['b', 'a']], texts: { 0: [-36, 19, 37, 14], 1: [-34.4, -33, 34, 14], 2: [-41, -7, 47, 14] } };
+  for (const mode of MODES) {
+    const all = routesOf({ ...scene, config: `router: { mode: ${mode} }` });
+    for (const { points } of all) assert.equal(points.length, 2, `${mode}: ${JSON.stringify(points)}`);
+    all.forEach((p, i) => all.slice(i + 1).forEach((q) => assert.equal(cover(p.text, q.text), false, mode)));
+  }
+});
