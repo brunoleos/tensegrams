@@ -196,6 +196,11 @@ Fonte: autor, 2026-12-24 (o texto ocupa espaço; no laço, proposta do agente ac
 - **THEN** o vão ao lado do texto a deixa à vista
 - Teste: `tests/layout/edge-texts.test.js`
 
+#### Scenario: Seta grossa ao lado do texto
+- **WHEN** a linha de outra aresta passa ao lado do texto, e a seta dela, mais larga, o alcançaria
+- **THEN** o texto fica onde não cobre a seta
+- Teste: `tests/routing/texts.test.js`
+
 #### Scenario: Entre um nó e o próprio container
 - **WHEN** uma aresta com texto liga um nó ao container em que ele está
 - **THEN** o texto fica ao lado do nó, à vista, e o container cresce para ele caber

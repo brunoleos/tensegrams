@@ -266,3 +266,9 @@ test('o vão ao lado do texto deixa a seta à vista, mesmo grossa e com pouca fo
   assert.ok(gap(', thickness: 4') >= 32 - 0.5, `${gap(', thickness: 4')}`);
   assert.ok(gap(', thickness: 4, end: { style: none }') < 12, 'sem seta, vale a folga');
 });
+
+test('no laço, a seta grossa cabe entre o nó e o texto', () => {
+  const s = run('connections:\n  - [a, a]\na: { size: [10 * line, 10 * line] }\n? [a, a]\n: { label: enviar a confirmação de novo, thickness: 4 }\n'), t = textOf(s, 'enviar a confirmação de novo'), r = rectOf(s, 'a');
+  // a base da seta fica a 0,9 do tamanho dela, que é de 8 espessuras
+  assert.ok(Math.max(r.y - t.y - t.height, t.y - r.y - r.height) >= 0.9 * 32, JSON.stringify([t, r]));
+});

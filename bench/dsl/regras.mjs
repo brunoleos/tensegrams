@@ -297,6 +297,16 @@ export const REGRAS = {
       return meio.x > r.x && meio.x < r.x + r.width && meio.y > r.y && meio.y < r.y + r.height;
     }).map((p) => p.nome),
   },
+  'o texto não cobre a seta de outra aresta': {
+    spec: 'arestas', rota: true,
+    // uma beirada não conta: mais de um décimo da seta, medido em pontos dela
+    confere: (d) => pontasDe(d).filter((p) => p.style !== 'none').flatMap((p) => {
+      const l = dist(p.em, p.para) || 1, u = { x: (p.para.x - p.em.x) / l, y: (p.para.y - p.em.y) / l }, pontos = [];
+      for (let i = 1; i <= 9; i++) for (let j = -i; j <= i; j++) { const t = i * 0.1 * p.arrow, w = (j / 18) * p.arrow; pontos.push({ x: p.em.x + u.x * t - u.y * w, y: p.em.y + u.y * t + u.x * w }); }
+      return julgaveis(d).filter((g) => g.text && g.id !== p.e.id && pontos.filter((q) => q.x > g.text.x && q.x < g.text.x + g.text.width && q.y > g.text.y && q.y < g.text.y + g.text.height).length > pontos.length / 10)
+        .map((g) => `«${d.ir.edges.find((e) => e.id === g.id).label}» (${nome(g)}) sobre a seta de ${nome(p.e)} em ${p.id}`);
+    }),
+  },
   'o texto fica na sua linha': {
     spec: 'arestas', rota: true,
     confere: (d) => julgaveis(d).filter((g) => g.text && !g.points.slice(1).some((q, i) => segmentHits(g.points[i], q, { x: g.text.x - EPS, y: g.text.y - EPS, width: g.text.width + 2 * EPS, height: g.text.height + 2 * EPS }))).map(nome),

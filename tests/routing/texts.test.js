@@ -102,6 +102,15 @@ describe('espaço guardado e seta', () => {
   });
 });
 
+test('o texto não cobre a seta de outra aresta, que é mais larga que a linha', () => {
+  // `u` chega embaixo, 26 ao lado do meio de `t`: a linha dela não toca o texto; a seta, sim
+  const t = { id: 't', width: 40, height: 14, k: 1 }, lines = new Map([['t', [{ x: 0, y: 0 }, { x: 0, y: 200 }]], ['u', [{ x: 26, y: 80 }, { x: 26, y: 400 }]]]);
+  const put = (size) => placeTexts({ texts: [t], lines, bodies: [], fixed: new Map(), arrows: new Map([['u', [size, 0]]]) }).boxes.get('t');
+  assert.deepEqual(mid(put(0)), [0, 100]);
+  const box = put(32);
+  assert.ok(box.y + box.height <= 80 + 32 * (6 / 16) + 1 || box.y >= 112 - 1e-6, JSON.stringify(box));
+});
+
 test('quem não coube na primeira tentativa volta para a linha, se cabe nela depois', () => {
   // três paralelas: na primeira ordem, `leitura` fica apertada contra uma vizinha
   const scene = { nodes: { a: [36, -24], b: [-215, -24] }, edges: [['a', 'b', { thickness: 3 }], ['a', 'b'], ['b', 'a']], texts: { 0: [-36, 19, 37, 14], 1: [-34.4, -33, 34, 14], 2: [-41, -7, 47, 14] } };

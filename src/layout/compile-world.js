@@ -485,7 +485,7 @@ export function startLayoutV2(ir, opts = {}) {
       let hold;
       if (a === b) {
         if (!taken.has(a)) taken.set(a, new Map());
-        hold = (t.beside ? createTextBeside : createTextOnLoop)({ a, t: t.slot, gap, taken: taken.get(a), pad: cfg.collisionPadding, busy: (x, y, hw, hh) => {
+        hold = (t.beside ? createTextBeside : createTextOnLoop)({ a, t: t.slot, gap, taken: taken.get(a), pad: Math.max(cfg.collisionPadding, t.arrow), busy: (x, y, hw, hh) => {
           const d = world.data;
           for (const s of slotToNode.keys()) {
             if (s === a || s === t.slot) continue;

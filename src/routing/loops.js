@@ -38,7 +38,9 @@ export const isLoop = (e) => e.source === e.target;
 // Escolhe o canto e os dois contatos de cada laço: deixa `pair.loop` e o `pt` de
 // cada ponta. `pairs`: os laços; `taken(id)`: os vértices já usados no nó; `pad`: a
 // folga de um nó.
-export function chooseLoops(pairs, ir, rects, taken, pad) {
+export function chooseLoops(pairs, ir, rects, taken, nodePad) {
+  // com texto, a seta também tem de caber entre ele e o nó (layout/compile-world.js)
+  const padOf = ({ A, B, label, k }) => Math.max(nodePad, ...(label ? [A, B].map((E) => (E.style === 'none' ? 0 : E.arrow / k)) : []));
   const byNode = new Map();
   for (const p of pairs) { if (!byNode.has(p.A.id)) byNode.set(p.A.id, []); byNode.get(p.A.id).push(p); }
   for (const [id, loops] of byNode) {
@@ -49,14 +51,15 @@ export function chooseLoops(pairs, ir, rects, taken, pad) {
       return LOOP_CORNERS.find((c) => (c.sx > 0) === right && (c.sy > 0) === below);
     };
     // O anel de um laço com texto: até onde o motor levou o texto.
-    const ringOfText = ({ label: l, k }) => {
+    const ringOfText = (pair) => {
+      const { label: l, k } = pair, pad = padOf(pair);
       const step = loopReach(r.width, r.height, pad, k, 1) - loopReach(r.width, r.height, pad, k);
       const off = Math.abs(l.x + l.width / 2 - r.x - r.width / 2) - r.width / 2;
       return Math.max(0, Math.round((off - loopReach(r.width, r.height, pad, k)) / step));
     };
     const rings = new Map(LOOP_CORNERS.map((c) => [c, 0]));   // canto → quantos anéis já tem
     const put = (pair, corner, ring) => {
-      pair.loop = { corner, ring, k: pair.k, pad };
+      pair.loop = { corner, ring, k: pair.k, pad: padOf(pair) };
       // com texto, o motor já achou lugar para ele
       if (!pair.label) pair.loop.room = roomAt(id, r, rects, pair.loop);
       rings.set(corner, Math.max(rings.get(corner), ring + 1));
@@ -64,7 +67,7 @@ export function chooseLoops(pairs, ir, rects, taken, pad) {
       for (const { pt } of [pair.A, pair.B]) if (pt.vertex) used.add(pt.s);
     };
     for (const pair of loops) { const c = cornerOfText(pair); if (c) put(pair, c, ringOfText(pair)); }
-    const free = cornersByFreedom(id, r, ir, rects, loops[0].k, pad);
+    const free = cornersByFreedom(id, r, ir, rects, loops[0].k, nodePad);
     for (const pair of loops) if (!pair.loop) {
       // o canto com menos laços; entre iguais, o que não aperta o laço, o de contatos
       // livres e o mais longe dos vizinhos

@@ -1,12 +1,13 @@
 // O texto desliza na linha da sua aresta (spec arestas): fica no lugar livre mais
 // perto do meio dela, sem cobrir nó, título de container, outro texto, outra linha nem
-// as suas setas. Quem não acha lugar volta em `homeless`: a rota se refaz pelo espaço que o
+// seta nenhuma. Quem não acha lugar volta em `homeless`: a rota se refaz pelo espaço que o
 // motor guardou para ele.
 //
 // texts: [{ id, width, height, k }]; lines: Map<id, pontos da linha desenhada>;
 // arrows: Map<id, [comprimento da seta em cada ponta, 0 se não há]>;
 // bodies: retângulos; fixed: Map<id, caixa> dos que não deslizam; held: Map<id, caixa> dos
-// que ficam no espaço guardado, e só saem dele, pela linha, se outro texto o cobre.
+// que ficam no espaço guardado, e só saem dele, pela linha, se outro texto ou uma seta o
+// cobre.
 // → { boxes: Map<id, caixa>, homeless: [id] }
 
 import { LINE } from '../dsl/line.js';
@@ -22,18 +23,19 @@ const apart = (a, b, pad) => a.x >= b.x + b.width + pad || b.x >= a.x + a.width 
 export function placeTexts({ texts, lines, bodies, fixed, held = new Map(), arrows = new Map() }) {
   const boxes = new Map([...fixed, ...held]), homeless = [], segments = [];
   for (const [id, line] of lines) for (let i = 1; i < line.length; i++) segments.push({ id, a: line[i - 1], b: line[i] });
-  const fits = (id) => held.has(id) && [...boxes].every(([other, b]) => other === id || apart(held.get(id), b, 0));
+  const heads = [...lines].flatMap(([id, line]) => [line, [...line].reverse()].map((l, i) => headOf(id, l, (arrows.get(id) || [0, 0])[i])).filter(Boolean));
+  const fits = (id) => held.has(id) && [...boxes].every(([other, b]) => other === id || apart(held.get(id), b, 0)) && !heads.some(({ shape }) => crosses(shape, held.get(id)));
   const waiting = texts.filter((t) => !fixed.has(t.id) && lines.has(t.id) && !fits(t.id)).map((t) => {
     const line = lines.get(t.id), reach = grow(boundsOf(line), Math.max(t.width, t.height));
     const near = bodies.filter((b) => !apart(reach, b, 0)), others = segments.filter((s) => s.id !== t.id && segmentHits(s.a, s.b, reach));
-    const [head, tail] = arrows.get(t.id) || [0, 0];
-    // a seta é reta, mesmo que a linha dobre antes do fim dela
-    const heads = [headOf(line, head), headOf([...line].reverse(), tail)].filter(Boolean);
+    const sharp = heads.filter(({ shape }) => crosses(shape, reach));
     const free = spotsOn(line, t).filter(({ box }) => near.every((b) => apart(box, b, FROM_BODY * t.k))
       && !others.some((s) => segmentHits(s.a, s.b, grow(box, FROM_LINE * t.k)))
-      && !heads.some((c) => crosses(c, box)));
+      && !sharp.some(({ id, axis }) => id === t.id && crosses(axis, box)))
+      // encostar numa seta, só quem já não tem onde ficar
+      .map((s) => ({ ...s, over: sharp.some(({ shape }) => crosses(shape, s.box)) })).filter((s) => !s.over || held.has(t.id));
     const at = held.has(t.id) && centerOf(held.get(t.id)), off = (s) => (at ? dist(centerOf(s.box), at) : s.off);
-    return { t, line, free: free.sort((p, q) => off(p) - off(q)) };
+    return { t, line, free: free.sort((p, q) => p.over - q.over || off(p) - off(q)) };
   });
   // Primeiro quem tem menos escolha.
   waiting.sort((p, q) => p.free.length - q.free.length);
@@ -47,10 +49,13 @@ export function placeTexts({ texts, lines, bodies, fixed, held = new Map(), arro
 }
 
 const lengthOf = (line) => line.reduce((s, p, i) => s + (i ? dist(line[i - 1], p) : 0), 0);
-// O eixo da seta no começo da linha: `size` na direção em que ela sai dali.
-function headOf([p, ...rest], size) {
+// A seta no começo da linha: o eixo e o contorno. Ela é reta, mesmo que a linha dobre antes
+// do fim dela, e tem de largura o que tem de comprimento.
+function headOf(id, [p, ...rest], size) {
   const q = rest.find((w) => dist(p, w) > 1e-6);
-  return size > 0 && q ? [p, along(p, unit(sub(q, p)), size)] : null;
+  if (!(size > 0) || !q) return null;
+  const u = unit(sub(q, p)), base = along(p, u, size), side = { x: -u.y, y: u.x };
+  return { id, axis: [p, base], shape: [p, along(base, side, size / 2), along(base, side, -size / 2), p] };
 }
 
 function boundsOf(line) {
