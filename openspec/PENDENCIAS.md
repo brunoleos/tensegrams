@@ -25,7 +25,9 @@ Lista única, em ordem de prioridade. Pergunta respondida vira decisão num chan
 
 ## Onde o app descumpre a spec
 
-Nada conhecido em 2026-12-31. A suíte da DSL (`node bench/dsl/rodar.mjs`) procura: todas as cenas dela cumprem todas as regras, menos uma combinação de `exemplos/`, que espera a resposta à pergunta 10. `bench/dsl/limites.json` guarda quantas cenas cada regra perde hoje, e o teste não deixa o número subir.
+Um defeito conhecido, de 2026-12-31, anterior à suíte: no exemplo `containers` do app, a cena assenta a 1.300 unidades de onde nasceu, e um nó solto acrescentado depois nasce lá atrás, longe dela (spec `posicionamento`). Nas outras cenas medidas, o deslocamento não passa de 372.
+
+A suíte da DSL (`node bench/dsl/rodar.mjs`) procura: todas as cenas dela cumprem todas as regras, menos uma combinação de `exemplos/`, que espera a resposta à pergunta 10. `bench/dsl/limites.json` guarda quantas cenas cada regra perde hoje, e o teste não deixa o número subir.
 
 ## Adiado
 

@@ -1,3 +1,4 @@
+# Sem setas
 # Só linhas. A aresta que declara um style no diagrama continua com ele.
 endpoints:
   start: { style: none }

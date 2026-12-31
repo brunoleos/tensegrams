@@ -13,11 +13,13 @@ import { createLayerControl } from '../controls/layers.js';
 import { createDrillControl } from '../controls/drill.js';
 import { createContextMenu } from '../ui/context-menu.js';
 import { createActionFab } from '../ui/action-fab.js';
+import { createUndoBar } from '../ui/undo-bar.js';
 
 import { createPipeline } from './pipeline.js';
 import { EXAMPLES } from '../dsl/examples.js';
 import { completeConfig, editConfig } from '../dsl/config.js';
 import { createGestures } from './gestures.js';
+import { createOpener } from './open-file.js';
 import { createWiring } from './wiring.js';
 import { installTextMeasurer } from './text-measurer.js';
 
@@ -104,9 +106,10 @@ export async function boot() {
     splitter: $('#splitter'),
     fitBtn: $('#fit'),
     debugExportBtn: $('#debug-export-btn'),
-    exportBtn: $('#export-btn'),
-    importBtn: $('#import-btn'),
-    importFile: $('#import-file'),
+    openBtn: $('#open-btn'),
+    saveBtn: $('#save-btn'),
+    openFile: $('#open-file'),
+    openDialog: $('#open-dialog'),
     debugCheckbox: $('#debug-bbox-checkbox'),
     debugChips: $('#debug-chips'),
     zoomIn: $('#zoom-in'),
@@ -120,10 +123,13 @@ export async function boot() {
     isTyping: () => !!document.activeElement?.matches('textarea, select, [contenteditable], input:not([type="checkbox"])'),
   });
 
-  const wiring = createWiring({
-    store, dom, editor, configEditor, structuredConfig,
-    pipeline, gestures, changeConfig,
+  const editors = { dsl: editor, config: configEditor };
+  const opener = createOpener({
+    store, pipeline, viewport, editors,
+    bar: createUndoBar($('#undo-bar')),
+    frame: () => frameNewScene(viewport, gestures),
   });
+  const wiring = createWiring({ store, dom, editors, pipeline, gestures, changeConfig, opener });
 
   // Initial structured-config sync now that the pipeline can populate it.
   pipeline.refreshStructuredConfig();
@@ -145,9 +151,13 @@ export async function boot() {
   });
 
   await pipeline.rerender();
-  // Defer fit-to-view past the first paint so bounds reflect real
-  // node positions, not the seed circle. O motor é vivo: reenquadra uma
-  // vez quando o layout assenta, se o usuário não mexeu no zoom/pan.
+  frameNewScene(viewport, gestures);
+}
+
+// Defer fit-to-view past the first paint so bounds reflect real
+// node positions, not the seed circle. O motor é vivo: reenquadra uma
+// vez quando o layout assenta, se o usuário não mexeu no zoom/pan.
+function frameNewScene(viewport, gestures) {
   setTimeout(() => {
     gestures.fitToView();
     refitOnFirstSettle(viewport, gestures);

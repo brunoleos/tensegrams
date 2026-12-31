@@ -43,6 +43,10 @@ export function createPipeline(deps) {
   let currentAdapter = null;
   let currentMergedOpts = null;
 
+  // De onde parte o próximo recomeço, se não da sessão atual: { scene }, o que scene()
+  // devolveu antes, ou null para arrumar do zero. E a conta dos recomeços.
+  let next = null, turns = 0, rendering = Promise.resolve();
+
   // Subscriber bookkeeping.
   let lastGraphSig = '';
   let lastSelected = null, lastDebug = '';
@@ -83,7 +87,34 @@ export function createPipeline(deps) {
     }
   }
 
+  // O arranjo da sessão atual, o bastante para outra partir dele.
+  function scene() {
+    const s = currentSession;
+    if (!s) return null;
+    // Com escala aninhada, as sementes são os retângulos LOCAIS de cada
+    // nível (`session.seeds`), não os da tela. Um container vazio mora em `containers`,
+    // e os outros corpos, em `positions`.
+    const seedPositions = new Map(s.seeds || [...s.containers, ...s.positions]);
+    return {
+      seedPositions, atRest: currentSessionAtRest, alpha: s.alpha ?? 0,
+      // Nós que o usuário fixou ao soltar continuam fixos depois da edição.
+      userPins: s.userPins && s.userPins.size ? s.userPins : null,
+      sceneCenter: s.sceneCenter || null, textSeeds: s.textSeeds || null, frames: s.frames || null,
+    };
+  }
+
+  // Faz `change` (que mexe na store) e recomeça o motor a partir de `from`, um arranjo de
+  // scene(), ou do zero. Recomeça mesmo que nada tenha mudado. Promise: sessão no ar.
+  function rearrange(change, from = null) {
+    next = { scene: from };
+    change();
+    if (next) rendering = rerender();
+    return rendering;
+  }
+
   async function rerender() {
+    const from = next ? next.scene : scene();
+    next = null;
     const read = readDSL(store.state.dsl);
     const configResult = parseConfig(store.state.config);
     // YAML ilegível no meio da digitação: mostra o erro e mantém a cena e a
@@ -133,41 +164,20 @@ export function createPipeline(deps) {
       store.setFocusedContainer(id);
     });
 
-    // Snapshot the current frame so the next session can resume from
-    // these positions instead of the default seed. DSL/config edits
-    // then look like a smooth readjustment, not a re-explosion.
-    // Both maps merge into one — empty containers live in `containers`,
-    // every other body lives in `positions`; same id, never both.
-    let seedPositions = null;
-    let seedAlpha = 0;
-    let userPins = null;
-    let sceneCenter = null;
-    let textSeeds = null, frames = null;
-    if (currentSession) {
-      // Com escala aninhada, as sementes são os retângulos LOCAIS de cada
-      // nível (`session.seeds`), não os da tela.
-      seedPositions = new Map(currentSession.seeds || []);
-      if (!currentSession.seeds) {
-        for (const [id, rect] of currentSession.positions) seedPositions.set(id, rect);
-        for (const [id, rect] of currentSession.containers) {
-          if (!seedPositions.has(id)) seedPositions.set(id, rect);
-        }
-      }
-      // Calor do reinício: src/layout/restart-alpha.js.
-      seedAlpha = restartAlpha({
-        atRest: currentSessionAtRest,
-        prevAlpha: currentSession.alpha ?? 0,
-        prevIds: seedPositions.keys(),
-        nextIds: new Set(ir.nodes.map((n) => n.id)),
-        reflowKick: configResult.options.live.reflowKick,
-      });
-      // Nós que o usuário fixou ao soltar continuam fixos depois da edição.
-      if (currentSession.userPins && currentSession.userPins.size) userPins = currentSession.userPins;
-      sceneCenter = currentSession.sceneCenter || null;
-      textSeeds = currentSession.textSeeds || null;
-      frames = currentSession.frames || null;
-      currentSession.stop();
-    }
+    // The next session resumes from these positions instead of the default
+    // seed. DSL/config edits then look like a smooth readjustment, not a
+    // re-explosion.
+    const { seedPositions = null, userPins = null, sceneCenter = null, textSeeds = null, frames = null } = from || {};
+    // Calor do reinício: src/layout/restart-alpha.js.
+    const seedAlpha = from ? restartAlpha({
+      atRest: from.atRest,
+      prevAlpha: from.alpha,
+      prevIds: seedPositions.keys(),
+      nextIds: new Set(ir.nodes.map((n) => n.id)),
+      reflowKick: configResult.options.live.reflowKick,
+    }) : 0;
+    currentSession?.stop();
+    const turn = ++turns;
 
     let adapter;
     try {
@@ -176,6 +186,9 @@ export function createPipeline(deps) {
       showErrors([{ msg: String(err.message || err) }]);
       return;
     }
+
+    // Outra mudança já pediu um recomeço mais novo.
+    if (turn !== turns) return;
 
     const mergedOpts = { ...configResult.options };
     if (seedPositions && seedPositions.size) {
@@ -311,7 +324,7 @@ export function createPipeline(deps) {
       const sig = graphSig(s);
       if (sig !== lastGraphSig) {
         lastGraphSig = sig;
-        rerender();
+        rendering = rerender();
         onSelectionChange(s);
       } else if (s.selectedNodeId !== lastSelected) {
         paint();
@@ -326,6 +339,8 @@ export function createPipeline(deps) {
 
   return {
     rerender,
+    rearrange,
+    scene,
     paint,
     refreshStructuredConfig,
     bindStoreSubscriber,

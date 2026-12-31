@@ -1,3 +1,4 @@
+# Pontas nas quinas
 # Toda ponta usa um vértice da forma. O círculo, que não tem, fica com os seus quatro pontos.
 endpoints:
   snap: outerVertex

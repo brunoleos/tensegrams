@@ -1,3 +1,4 @@
+# Reto
 # Arestas retas, em qualquer ângulo. Só dobram para contornar alguém.
 router:
   mode: straight

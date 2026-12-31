@@ -1,3 +1,4 @@
+# Pontas livres
 # A aresta toca o nó em qualquer lugar e chega em qualquer ângulo.
 # Combina com o modo reto: as linhas apontam direto de um nó ao outro.
 router:

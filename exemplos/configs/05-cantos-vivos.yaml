@@ -1,3 +1,4 @@
+# Cantos vivos
 # Horizontal e vertical, sem arredondar.
 router:
   mode: manhattan

@@ -1,3 +1,4 @@
+# Com avisos
 # Erros de propósito, para ver a barra. O que não vale fica com o padrão.
 router:
   mode: diagonal          # não existe

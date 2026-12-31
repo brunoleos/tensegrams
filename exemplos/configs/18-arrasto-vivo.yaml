@@ -1,3 +1,4 @@
+# Arrasto vivo
 # Durante o arrasto, os outros nós continuam se movendo. Na padrão, eles esperam.
 live:
   interactionMode: flow

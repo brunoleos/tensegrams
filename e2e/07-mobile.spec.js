@@ -28,6 +28,17 @@ test.describe('mobile responsive layout', () => {
     await expect(page.locator('#editor')).toBeVisible();
   });
 
+  test('abrir um exemplo pela lista: cabe na tela, e um toque carrega', async ({ page }) => {
+    await gotoFresh(page);
+    await page.tap('#open-btn');
+    const dialog = page.locator('#open-dialog'), box = await dialog.boundingBox(), view = page.viewportSize();
+    expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= view.width && box.y + box.height <= view.height).toBe(true);
+    await expect(dialog.locator('[data-device]')).toBeInViewport();
+    await dialog.locator('.open-item', { hasText: 'Pedido de reembolso' }).tap();
+    await expect(page.locator('#editor')).toHaveValue(/title: Pedido de reembolso/);
+    await expect(page.locator('#undo-bar .undo')).toBeInViewport();
+  });
+
   test('single-finger touch on empty canvas pans the viewport', async ({ page }) => {
     await gotoFresh(page);
     const canvas = page.locator('#canvas');

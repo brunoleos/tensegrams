@@ -8,16 +8,16 @@ SPA standalone em ES modules vanilla, sem bundler; única dep de runtime é `yam
 
 ```bash
 npm install        # instala yaml (browser usa importmap, Node usa exports.node)
-python3 -m http.server 5173 --bind 127.0.0.1
+npm run serve      # monta o índice dos exemplos e serve a raiz do repo
 ```
 
 Abre `http://127.0.0.1:5173/`. ES modules não funcionam via `file://` — é preciso servir por HTTP.
 
-Em dev **não há passo de build**: o navegador carrega `src/` e o `yaml` (via importmap) direto da raiz do repo.
+Em dev **não há passo de build**: o navegador carrega `src/` e o `yaml` (via importmap) direto da raiz do repo. O índice (`exemplos/indice.json`, fora do git) sai de `scripts/example-index.js` e só serve à lista de abrir.
 
 ## Build (deploy)
 
-Como não há bundler, "build" é só montar o **conjunto deployável** em `dist/` — `index.html`, `style.css`, `src/` e a subárvore `node_modules/yaml/browser` (o que o importmap resolve), preservando os caminhos relativos. Fica de fora tudo que não é servido: `tests/`, `e2e/`, `.git/`, o resto de `node_modules/`.
+Como não há bundler, "build" é só montar o **conjunto deployável** em `dist/` — `index.html`, `style.css`, `src/`, `exemplos/` com o seu índice e a subárvore `node_modules/yaml/browser` (o que o importmap resolve), preservando os caminhos relativos. Fica de fora tudo que não é servido: `tests/`, `e2e/`, `.git/`, o resto de `node_modules/`.
 
 ```bash
 npm run build        # gera dist/ (~0,7 MB) via scripts/build-dist.js
@@ -45,9 +45,11 @@ O workflow [.github/workflows/deploy-tensegrams.yml](.github/workflows/deploy-te
    enquadra só ele, no tamanho de leitura dele; **Aa** põe o texto do lugar onde você está
    no tamanho natural — dentro de um container, o "100%" dele. É também a tecla `0`.
 7. **Debug**: mostra o que o motor sabe e o desenho não diz, em camadas que se ligam uma a uma: caixas, containers, regiões (também as sem `draw`), pontas, rotas, textos, forças, conflitos e nomes. Com um nó selecionado, pontas, rotas e forças são só as dele. Não mexe nos nós.
-8. **Importar / Exportar**: ao lado das abas **DSL/Config** há dois botões (`⤒` exportar, `⤓` importar) que agem na **aba ativa**. Exportar baixa a DSL ou a config como arquivo `.yaml`; importar carrega um `.yaml` de volta (substitui o conteúdo da aba e re-renderiza). YAML inválido aparece na barra de erros, sem quebrar a cena.
+8. **Abrir e salvar**: ao lado das abas **DSL/Config**, dois botões agem na **aba aberta**.
+   - **⤒ Abrir** mostra os exemplos do servidor: diagramas na aba DSL, configurações na aba Config. No fim da lista, **Escolher um arquivo do aparelho…**. Abrir arruma a cena do zero, e **Desfazer**, ao lado do título, devolve o texto e o arranjo de antes. Um YAML inválido aparece na barra de erros, sem quebrar a cena.
+   - **⤓ Salvar** baixa a aba como `.yaml`, com o nome do diagrama (`options.title`): `loja-virtual.yaml`, ou `loja-virtual-config.yaml` na aba Config.
 
-**Exemplos prontos:** a pasta [exemplos/](exemplos/LEIA-ME.md) tem vinte diagramas e vinte configurações para importar, cada um com o que olhar e o que tentar.
+**Exemplos prontos:** a pasta [exemplos/](exemplos/LEIA-ME.md) tem vinte diagramas e vinte configurações, cada um com o que olhar e o que tentar. Todo `.yaml` posto ali aparece na lista depois de publicado. O título é o `options.title`, ou a primeira linha do comentário do começo; a descrição, a primeira frase do resto dele.
 
 ## DSL (YAML)
 
@@ -318,7 +320,7 @@ O renderer faz **culling por viewport** (só desenha elementos dentro do retâng
 │   ├── store.js             # estado da UI + persistência localStorage
 │   ├── viewport.js          # pan/zoom/culling
 │   ├── version.js           # build metadata (SHA carimbado no deploy)
-│   ├── app/{boot,pipeline,wiring,gestures,console-buffer,debug-export,download,dsl-io}.js
+│   ├── app/{boot,pipeline,wiring,gestures,console-buffer,debug-export,download,open-file,file-info}.js
 │   ├── dsl/
 │   │   ├── parser.js        # YAML doc → { options, connections, nodes, edges }
 │   │   ├── ir.js            # parsed YAML → GraphIR (consumido por layout/router)

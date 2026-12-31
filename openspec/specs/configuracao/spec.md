@@ -74,7 +74,7 @@ Fonte: autor, 2026-12-27; fonte única e volta da chave, proposta do agente acei
 #### Scenario: Configuração parcial importada
 - **WHEN** o usuário importa um arquivo só com `router: { mode: curved }`
 - **THEN** o modo é o do arquivo, e as outras chaves aparecem com o padrão
-- Teste: `tests/app/dsl-io.test.js`, `e2e/20-import-export.spec.js`
+- Teste: `tests/app/open-file.test.js`, `e2e/20-open-save.spec.js`
 
 #### Scenario: Enquanto se digita
 - **WHEN** o usuário apaga uma chave no YAML e continua digitando

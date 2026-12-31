@@ -1,3 +1,4 @@
+# Padrão
 # A configuração com que o app nasce. Carregue esta para voltar ao começo.
 # Padrões do desenho e do motor. A exceção de um nó ou de uma aresta vai no diagrama.
 router:

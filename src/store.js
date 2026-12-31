@@ -132,6 +132,18 @@ export function createStore() {
       emit();
     },
 
+    // Troca de uma vez o que um arquivo aberto muda (o texto e a vista), com um aviso só:
+    // um por campo recomeçaria o motor a cada um.
+    load({ dsl, config, viewState, collapsedContainers, selectedNodeId = null }) {
+      if (dsl !== undefined) persisted.dsl = dsl;
+      if (config !== undefined) persisted.config = config;
+      if (viewState) persisted.viewState = { ...viewState, hiddenLayers: [...viewState.hiddenLayers] };
+      if (collapsedContainers) ephemeral.collapsedContainers = [...collapsedContainers];
+      ephemeral.selectedNodeId = selectedNodeId;
+      persist();
+      emit();
+    },
+
     // Ephemeral container collapse state. Toggling does NOT persist —
     // a reload clears the set so IDs that vanished from the DSL don't
     // linger as zombies.

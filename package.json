@@ -6,7 +6,7 @@
   "scripts": {
     "unit": "node --test $(find tests -name '*.test.js')",
     "test:unit": "node --test $(find tests -name '*.test.js')",
-    "serve": "python3 -m http.server 5173 --bind 127.0.0.1",
+    "serve": "node scripts/example-index.js && python3 -m http.server 5173 --bind 127.0.0.1",
     "build": "node scripts/build-dist.js",
     "serve:dist": "npm run build && python3 -m http.server 5180 --bind 127.0.0.1 --directory dist",
     "test:e2e": "playwright test",

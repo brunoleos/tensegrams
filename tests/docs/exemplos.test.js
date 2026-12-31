@@ -7,6 +7,8 @@ import { parseConfig, completeConfig } from '../../src/dsl/config.js';
 import { CONFIG_TEXT } from '../../src/dsl/config-default.js';
 import { desenhar } from '../../bench/desenhar.mjs';
 import { conferir } from '../../bench/dsl/regras.mjs';
+import { fileURLToPath } from 'node:url';
+import { indexOf } from '../../scripts/example-index.js';
 
 const dir = new URL('../../exemplos/', import.meta.url), read = (p) => readFileSync(new URL(p, dir), 'utf8');
 const diagramas = readdirSync(new URL('diagramas/', dir)).sort(), configs = readdirSync(new URL('configs/', dir)).sort();
@@ -40,6 +42,15 @@ const pares = read('LEIA-ME.md').split('\n').flatMap((l) => { const d = l.match(
 describe('exemplos: cada diagrama com a config que o guia sugere', () => {
   for (const [d, c] of pares) test(`${d} com ${c}`, () => assert.deepEqual(conferir(desenhar(read(d), { config: read(c) })), []));
   test('há sugestões', () => assert.ok(pares.length > 10));
+});
+
+test('exemplos: na lista de abrir, cada um tem título próprio e descrição', () => {
+  const index = indexOf(fileURLToPath(dir));
+  assert.deepEqual([index.diagramas.map((x) => x.file), index.configs.map((x) => x.file)], [diagramas, configs]);
+  for (const list of Object.values(index)) {
+    assert.equal(new Set(list.map((x) => x.title)).size, list.length);
+    for (const { file, title, about } of list) assert.ok(title && title !== file.replace('.yaml', '') && about, file);
+  }
 });
 
 test('exemplos: o guia fala de todos, e só deles', () => {

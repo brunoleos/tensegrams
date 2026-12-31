@@ -12,6 +12,8 @@
 //   - src/                       the ES-module source tree (incl. version.js,
 //                                which CI stamps with the commit SHA *before*
 //                                this runs, so the stamp lands in the bundle)
+//   - exemplos/                  what the open list offers, plus its index
+//                                (scripts/example-index.js)
 //   - node_modules/yaml/browser  the only runtime dep, as the importmap
 //                                points `yaml` → ./node_modules/yaml/browser/index.js
 //
@@ -22,6 +24,7 @@
 import { rmSync, mkdirSync, cpSync, existsSync, statSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { writeIndex } from './example-index.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist');
@@ -31,7 +34,7 @@ const dist = join(root, 'dist');
 // resolves exactly this).
 const YAML_BROWSER = join('node_modules', 'yaml', 'browser');
 
-const ASSETS = ['index.html', 'style.css', 'src', YAML_BROWSER];
+const ASSETS = ['index.html', 'style.css', 'src', 'exemplos', YAML_BROWSER];
 
 // Fail loudly if deps aren't installed — otherwise the bundle would ship
 // without `yaml` and the app would blank-screen on load.
@@ -51,6 +54,8 @@ for (const asset of ASSETS) {
   }
   cpSync(from, join(dist, asset), { recursive: true });
 }
+
+writeIndex(join(dist, 'exemplos'));
 
 const mb = (dirSize(dist) / 1024 / 1024).toFixed(2);
 console.log(`[build] dist/ assembled (${mb} MB): ${ASSETS.join(', ')}`);

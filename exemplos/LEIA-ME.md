@@ -5,12 +5,14 @@ Vinte diagramas e vinte configurações. Cada arquivo começa com um comentário
 ## Como carregar
 
 1. Abra o app: <https://brunoleos.github.io/tensegrams/>.
-2. **Diagrama:** na aba **DSL**, toque em **⤓** e escolha um arquivo de `diagramas/`.
-3. **Configuração:** na aba **Config**, toque em **⤓** e escolha um arquivo de `configs/`.
+2. **Diagrama:** na aba **DSL**, toque em **⤒** e escolha na lista.
+3. **Configuração:** na aba **Config**, toque em **⤒** e escolha na lista.
 
-O botão age na aba aberta. A configuração fica valendo para os próximos diagramas. Para voltar ao começo, carregue `configs/01-padrao.yaml`. Uma configuração só traz o que muda; o resto entra com o padrão.
+A lista mostra o título de cada arquivo, na ordem dos números daqui. O botão age na aba aberta. A configuração fica valendo para os próximos diagramas; para voltar ao começo, abra «Padrão». Uma configuração só traz o que muda, e o resto entra com o padrão.
 
-**Para comparar duas configurações, recarregue a página depois de trocar.** Trocar parte do arranjo que está na tela, e os nós se mexem pouco. Recarregar mantém o diagrama e a configuração, e arruma tudo do zero.
+Abrir arruma a cena do zero, e por isso dá para comparar duas configurações abrindo uma depois da outra. **Desfazer**, ao lado do título, volta ao que estava na tela.
+
+Um arquivo novo nesta pasta aparece na lista depois de publicado. O título vem de `options.title`, ou da primeira linha do comentário do começo; a descrição, da primeira frase do resto dele.
 
 ## Diagramas
 

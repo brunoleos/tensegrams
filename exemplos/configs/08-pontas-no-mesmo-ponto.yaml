@@ -1,3 +1,4 @@
+# Pontas no mesmo ponto
 # Sem espaço entre pontas nem entre linhas: elas se juntam num tronco.
 endpoints:
   spacing: 0

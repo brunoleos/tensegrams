@@ -33,7 +33,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'python3 -m http.server 5179 --bind 127.0.0.1',
+    command: 'node scripts/example-index.js && python3 -m http.server 5179 --bind 127.0.0.1',
     url: 'http://127.0.0.1:5179',
     reuseExistingServer: !process.env.CI,
     timeout: 15_000,

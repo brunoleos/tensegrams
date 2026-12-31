@@ -56,9 +56,9 @@
           </div>
           <span id="errors" class="errors" role="status" aria-live="polite"></span>
           <div class="io-actions">
-            <button id="export-btn" class="btn icon-btn" type="button" aria-label="Exportar DSL ou Config" title="Exportar a aba ativa (DSL/Config) como .yaml">⤒</button>
-            <button id="import-btn" class="btn icon-btn" type="button" aria-label="Importar DSL ou Config" title="Importar um .yaml para a aba ativa (DSL/Config)">⤓</button>
-            <input id="import-file" type="file" accept=".yaml,.yml,text/yaml,text/plain" hidden aria-hidden="true">
+            <button id="open-btn" class="btn icon-btn" type="button" aria-label="Abrir" title="Abrir um exemplo ou um arquivo na aba atual (DSL ou Config)">⤒</button>
+            <button id="save-btn" class="btn icon-btn" type="button" aria-label="Salvar no aparelho" title="Salvar a aba atual (DSL ou Config) no aparelho, como .yaml">⤓</button>
+            <input id="open-file" type="file" accept=".yaml,.yml,text/yaml,text/plain" hidden aria-hidden="true">
           </div>
         </div>
         <textarea id="editor" spellcheck="false" autocapitalize="off" autocomplete="off"
@@ -81,6 +81,7 @@
       <section class="preview-pane">
         <div class="preview-header">
           <div id="breadcrumb" class="breadcrumb-host"></div>
+          <div id="undo-bar" class="undo-bar" role="status" hidden></div>
           <div id="drill-chips" class="chips-host primary"></div>
           <div id="layer-chips" class="chips-host secondary"></div>
           <div id="debug-chips" class="chips-host secondary" role="group" aria-label="Camadas da depuração" hidden></div>
@@ -103,6 +104,16 @@
       <span id="version-label" class="muted version-label" title="Versão do build (commit hash). Útil pra confirmar que o navegador não está servindo JS antigo."></span>
     </div>
   </main>
+
+  <dialog id="open-dialog" class="open-dialog" aria-labelledby="open-title">
+    <header>
+      <h2 id="open-title"></h2>
+      <button class="btn icon-btn" type="button" data-close aria-label="Fechar">×</button>
+    </header>
+    <ul></ul>
+    <p role="status"></p>
+    <footer><button class="btn" type="button" data-device>Escolher um arquivo do aparelho…</button></footer>
+  </dialog>
 
   <script type="module" src="./src/main.js"></script>
 </body>

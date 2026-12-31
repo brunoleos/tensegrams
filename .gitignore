@@ -1,5 +1,7 @@
 node_modules/
 dist/
+# O índice dos exemplos sai dos arquivos: scripts/example-index.js
+exemplos/indice.json
 playwright-report/
 test-results/
 # Saídas da bancada (bench/*/results) — regeradas por `npm run bench:layout`.

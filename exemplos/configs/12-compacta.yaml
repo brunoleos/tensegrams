@@ -1,3 +1,4 @@
+# Compacta
 # Metade da folga em volta dos nós.
 collision:
   nodePad: 0.75 * line

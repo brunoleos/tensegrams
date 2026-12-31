@@ -44,7 +44,7 @@ Fonte: herdada, aceita em bloco pelo autor em 2026-12-24.
 #### Scenario: Aba Config
 - **WHEN** a aba Config está ativa e o usuário exporta
 - **THEN** baixa a configuração
-- Teste: `e2e/20-import-export.spec.js`, `tests/app/dsl-io.test.js`
+- Teste: `e2e/20-open-save.spec.js`, `tests/app/file-info.test.js`
 
 ### Requirement: Importar
 Importar um `.yaml` SHALL substituir o texto da aba ativa e atualizar o desenho; um arquivo inválido mostra o erro sem quebrar o app.
@@ -54,9 +54,9 @@ Fonte: herdada, aceita em bloco pelo autor em 2026-12-24.
 #### Scenario: Descrição válida
 - **WHEN** o usuário importa uma descrição
 - **THEN** o editor e o desenho mostram a nova
-- Teste: `e2e/20-import-export.spec.js`
+- Teste: `e2e/20-open-save.spec.js`
 
 #### Scenario: Arquivo inválido
 - **WHEN** o usuário importa um YAML inválido
 - **THEN** o erro aparece e o app continua
-- Teste: `e2e/20-import-export.spec.js`
+- Teste: `e2e/20-open-save.spec.js`
