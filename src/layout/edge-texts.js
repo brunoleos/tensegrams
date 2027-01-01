@@ -1,12 +1,12 @@
-// O texto da aresta é um corpo do motor (spec arestas; autor, 2026-12-24): ocupa
-// espaço como um nó, afasta quem o cobriria e fica entre os dois nós que a
-// aresta liga. Não é um nó da descrição: não tem id, não recebe ligação nem
-// entra em região, e o atrator central não o puxa.
+// O texto de uma aresta que não cabe na linha dela é um corpo do motor (spec arestas;
+// autor, 2026-12-24 e 2027-01-01): ocupa espaço como um nó, afasta quem o cobriria e fica
+// entre os dois nós que a aresta liga. Quem pede esse espaço é text-room.js; o texto do laço
+// o tem sempre. Não é um nó da descrição: não tem id, não recebe ligação nem entra em
+// região, e o atrator central não o puxa.
 //
 // Aqui moram as regras que o prendem:
-//   - entre dois nós: o texto guarda lugar no vão entre eles, na vertical ou na
-//     horizontal; sem vão que baste, os dois se afastam até ele caber. No desenho,
-//     ele desliza na linha, e só volta para cá se não couber nela (routing/texts.js);
+//   - entre dois nós: o texto fica no vão entre eles, na vertical ou na horizontal; sem vão
+//     que baste, os dois se afastam até ele caber. A linha passa por ele;
 //   - no laço: fica no canto do nó por onde o laço passa, do lado de fora;
 //   - entre um nó e o próprio container: fica ao lado do nó, e a caixa cresce.
 
@@ -56,6 +56,13 @@ export function createTextBetween({ a, b, t, gap, axis = null, share, push = tru
     const lo = d[A + P] + s * (d[A + H(P)] + d[T + H(P)] + gap), hi = d[B + P] - s * (d[B + H(P)] + d[T + H(P)] + gap);
     return s * (hi - lo) >= 0 ? [Math.min(lo, hi), Math.max(lo, hi)] : [(lo + hi) / 2, (lo + hi) / 2];
   };
+  // O texto anda com os seus dois nós: o que o meio deles andou, ele anda. Só com a força,
+  // que esfria, ele ficava para trás, e a linha fazia um degrau até ele.
+  let mid = null;
+  const carry = (d) => {
+    const x = (d[A + X] + d[B + X]) / 2, y = (d[A + Y] + d[B + Y]) / 2;
+    if (mid) { d[T + X] += x - mid[0]; d[T + Y] += y - mid[1]; mid[0] = x; mid[1] = y; } else mid = [x, y];
+  };
   return {
     get axis() { return current; },
     // Nem com `least` da folga o texto cabe entre os dois?
@@ -70,13 +77,17 @@ export function createTextBetween({ a, b, t, gap, axis = null, share, push = tru
     // Força suave para o meio do vão. No outro eixo não há limite: com o vão cheio
     // de textos, eles se põem lado a lado.
     pull(world, alpha) {
-      const d = world.data, P = pick(d), Q = P === X ? Y : X;
+      const d = world.data;
+      carry(d);
+      const P = pick(d), Q = P === X ? Y : X;
       const [lo, hi] = span(d, P);
       d[T + (P === X ? FX : FY)] += alpha * hold((lo + hi) / 2 - d[T + P]);
       d[T + (Q === X ? FX : FY)] += alpha * hold((d[A + Q] + d[B + Q]) / 2 - d[T + Q]);
     },
     apply(world) {
-      const d = world.data, P = pick(d), V = P === X ? VX : VY;
+      const d = world.data;
+      carry(d);
+      const P = pick(d), V = P === X ? VX : VY;
       const D = lack(d, P);
       if (D > EPS && push) {
         const s = d[B + P] >= d[A + P] ? 1 : -1;

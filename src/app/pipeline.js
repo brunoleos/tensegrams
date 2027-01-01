@@ -18,6 +18,7 @@ import { projectIR, createBreadcrumb } from '../controls/abstraction.js';
 import { topLevelContainers } from '../controls/drill.js';
 import { conflictMessage } from '../layout/conflicts.js';
 import { routeAll } from '../routing/route-all.js';
+import { asksForRoom } from '../layout/text-room.js';
 import { locate, locationText } from './view-location.js';
 
 export function createPipeline(deps) {
@@ -223,7 +224,7 @@ export function createPipeline(deps) {
     const { routeBudget, routeRetry, routeRetryMax } = mergedOpts.live;
     let detourLive = true, untilRetry = 0, retryAfter = routeRetry;
     // O que a rota guarda de um passo para o outro: os contatos, para uma ponta não
-    // ficar pulando entre dois pontos quase equivalentes, e o lugar dos textos.
+    // ficar pulando entre dois pontos quase equivalentes.
     const memory = {};
 
     session.on('end', () => {
@@ -231,6 +232,8 @@ export function createPipeline(deps) {
       if (currentLayout) {
         currentLayout = { ...currentLayout, routedEdges: route(true, false) };
         paint();
+        // Um texto que não coube na linha: os nós se afastam por ele, e a cena volta a andar.
+        if (session.room(asksForRoom(ir, currentLayout.routedEdges))) return;
       }
       currentSessionAtRest = true;
       showConflicts(session);
@@ -263,10 +266,9 @@ export function createPipeline(deps) {
       return detourLive ? tried : route(false);
     }
 
-    // Em movimento, a rota aproveita os textos do passo anterior; parada, refaz tudo.
     function route(withDetour, moving = true) {
       const t0 = performance.now();
-      const out = routeAll(ir, session, { config: mergedOpts, resolver: collisionResolver, detour: withDetour, memory, moving });
+      const out = routeAll(ir, session, { config: mergedOpts, resolver: collisionResolver, detour: withDetour, memory });
       if (withDetour && moving) {
         detourLive = performance.now() - t0 <= routeBudget;
         retryAfter = detourLive ? routeRetry : Math.min(2 * retryAfter, routeRetryMax);

@@ -62,6 +62,13 @@ describe('desvio', () => {
     const { points } = routesOf({ nodes: WALL, edges: [['a', 'b']], config: `${mode('straight')}\nendpoints: { angle: 90 }` })[0];
     assert.equal(points.length, 4, JSON.stringify(points));
   });
+  test('com ângulo livre, a ponta não se inclina se a seta cobriria o texto de outra aresta', () => {
+    // a linha de `a` a `b` sai da direita de `a` para baixo; ao lado, o texto de um laço
+    const scene = (text) => routesOf({ nodes: { a: [0, 0], b: [400, 300] }, edges: [['a', 'b', { thickness: 3, start: { style: 'filledArrow' } }], ['a', 'a']], texts: { 1: text }, config: `${mode('straight')}\nendpoints: { angle: 90, stub: 2 * arrow }` })[0].points;
+    const [p, q] = scene([150, -60, 20, 14]), [u, v] = scene([146, 34, 20, 14]);
+    assert.ok(q.y - p.y > 1, `longe da seta, sai inclinada: ${JSON.stringify([p, q])}`);
+    assert.ok(Math.abs(v.y - u.y) < 1e-6, `perto dela, sai reta: ${JSON.stringify([u, v])}`);
+  });
   test('nós desencontrados, sem vão na horizontal: nada fica atrás dos dois', () => {
     for (const m of MODES) for (const x of [60, 100, 140, -100]) {
       const nodes = { a: [0, 0], b: [x, 200] }, line = drawn(routesOf({ nodes, edges: [['a', 'b']], config: mode(m) })[0]);
@@ -126,14 +133,14 @@ describe('cenas inteiras, em `manhattan`', () => {
   for (const id of ['arquitetura-2', 'estados-1', 'fluxo-7']) {
     test(`${id}: todo trecho é horizontal ou vertical, com a cena andando e parada`, () => {
       const ir = buildIR(parse(all[id])), s = adapter.start(ir, DEFAULT_CONFIG), resolver = buildCollisionResolver(ir, { avoidAllNodes: true }), memory = {};
-      const check = (moving, when) => {
-        for (const [e, { points }] of routeAll(ir, s, { config: DEFAULT_CONFIG, resolver, memory, moving })) {
+      const check = (when) => {
+        for (const [e, { points }] of routeAll(ir, s, { config: DEFAULT_CONFIG, resolver, memory })) {
           assert.ok(points.slice(1).every((q, i) => Math.min(Math.abs(q.x - points[i].x), Math.abs(q.y - points[i].y)) < 1), `${when}, ${e}: ${JSON.stringify(points)}`);
         }
       };
       // os primeiros passos, com os nós ainda empilhados, não contam
-      for (let n = 0; !s.settled && n < 1500; n++) { s.tick(); if (n > 20 && n % 25 === 0) check(true, `passo ${n}`); }
-      check(false, 'parada');
+      for (let n = 0; !s.settled && n < 1500; n++) { s.tick(); if (n > 20 && n % 25 === 0) check(`passo ${n}`); }
+      check('parada');
     });
   }
 });

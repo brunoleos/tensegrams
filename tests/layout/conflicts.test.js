@@ -9,6 +9,7 @@ import { conflictMessage } from '../../src/layout/conflicts.js';
 import { LINE } from '../../src/dsl/text-metrics.js';
 import { DEFAULT_CONFIG } from '../../src/dsl/config.js';
 import { pinnedIR, startPinned } from '../_util/session-pins.js';
+import { withRoom } from '../_util/room.js';
 
 const NODE_GAP = DEFAULT_CONFIG.collision.nodePad;
 
@@ -22,7 +23,7 @@ const settle = (s) => {
 // Toda regra se apoia num elemento (P7): os pontos rígidos ficam presos ao
 // nó `o`, que fica longe (25 linhas abaixo) para não se misturar à cena.
 // x e y em linhas de texto (P8).
-const run = (src, opts = {}) => settle(startLayoutV2(buildIR(parse(`${src}o: {}\n`)), opts));
+const run = (src, opts = {}) => { const ir = buildIR(parse(`${src}o: {}\n`)); return settle(startLayoutV2(ir, withRoom(ir, opts))); };
 const center = (s, id) => { const r = s.positions.get(id); return [r.x + r.width / 2, r.y + r.height / 2]; };
 const point = (x, y, on = 'o') => `{ shape: point, x: ${x} * line, y: ${y - 25} * line, anchor: ${on}, k: rigid }`;
 
@@ -124,7 +125,7 @@ b: { region: q }
   });
 
   test('texto entre dois nós fixados perto demais pela pessoa: fica coberto, com aviso', () => {
-    const s = settle(startPinned(startLayoutV2, pinnedIR('connections:\n  - [a, b]\n? [a, b]\n: { label: "um texto" }\na: {}   # @0,0\nb: {}   # @0,50\n'), {}));
+    const ir = pinnedIR('connections:\n  - [a, b]\n? [a, b]\n: { label: "um texto" }\na: {}   # @0,0\nb: {}   # @0,50\n'), s = settle(startPinned(startLayoutV2, ir, withRoom(ir)));
     const said = s.conflicts().map(conflictMessage).join('; ');
     assert.match(said, /texto «um texto»/);
   });

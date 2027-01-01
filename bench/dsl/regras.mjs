@@ -89,6 +89,8 @@ function barrado(d) {
   const labels = julgaveis(d).filter((g) => g.text).map((g) => ({ edge: g.id, text: d.ir.edges.find((e) => e.id === g.id).label, rect: g.text }));
   return (d.barrado = analyze({ nodes, edges, labels }).barrado);
 }
+// Com a separação desligada, ninguém promete lugar a ninguém.
+const separa = (d) => d.config.live.collision && d.config.live.collisionK > 0;
 const barradoComo = (d, tipo) => barrado(d).filter((m) => m.startsWith(tipo)).map((m) => m.slice(tipo.length + 2));
 
 // O container da região, na vista: de dentro de um container, ele é a raiz.
@@ -125,7 +127,7 @@ export const REGRAS = {
       return lado <= cabe ? [] : [`${Math.round(lado / LINE)} linhas de lado`];
     },
   },
-  'nós não se sobrepõem': { spec: 'sobreposicao', confere: (d) => (d.config.live.collision && d.config.live.collisionK > 0 ? barradoComo(d, 'nó sobre nó') : []) },
+  'nós não se sobrepõem': { spec: 'sobreposicao', confere: (d) => (separa(d) ? barradoComo(d, 'nó sobre nó') : []) },
   'membro dentro do container': {
     spec: 'containers',
     confere(d) {
@@ -284,7 +286,9 @@ export const REGRAS = {
     // esse ângulo aceita isso
     confere(d) {
       const rente = new Set(pontasDe(d).filter((p) => p.angle > 60).map((p) => `${p.e.source} – ${p.e.target} sob ${p.id}`));
-      return barradoComo(d, 'seta escondida').filter((m) => !rente.has(m));
+      // quem pode passar sobre o nó, por camada de sobreposição, pode deixar a seta embaixo dele
+      const livre = new Set(d.ir.edges.flatMap((e) => d.ir.nodes.filter((n) => shareOverlap(e.overlap, n.overlap)).map((n) => `${e.source} – ${e.target} sob ${n.id}`)));
+      return barradoComo(d, 'seta escondida').filter((m) => !rente.has(m) && !livre.has(m));
     },
   },
   'o texto fica à vista': { spec: 'sobreposicao', rota: true, confere: (d) => barradoComo(d, 'texto encoberto') },
@@ -308,6 +312,38 @@ export const REGRAS = {
   'o texto fica na sua linha': {
     spec: 'arestas', rota: true,
     confere: (d) => julgaveis(d).filter((g) => g.text && !g.points.slice(1).some((q, i) => segmentHits(g.points[i], q, { x: g.text.x - EPS, y: g.text.y - EPS, width: g.text.width + 2 * EPS, height: g.text.height + 2 * EPS }))).map(nome),
+  },
+  'o texto tem um lugar só': {
+    spec: 'arestas', rota: true,
+    confere: (d) => (!separa(d) ? [] : julgaveis(d).filter((g) => g.text).flatMap((g) => {
+      const corpo = d.sessao.labels.get(g.id);
+      if (d.rotas.get(g.id).homeless !== undefined) return [`${nome(g)}: sem lugar`];
+      return corpo && dist(centro(corpo), centro(g.text)) > EPS ? [`${nome(g)}: a ${dist(centro(corpo), centro(g.text)).toFixed(1)} do colisor`] : [];
+    })),
+  },
+  'o texto respeita os containers': {
+    spec: 'sobreposicao', rota: true,
+    confere(d) {
+      const nos = porId(d.ir.nodes), tem = (id, c) => { for (let n = nos.get(id); n; n = nos.get(n.parent)) if (n.id === c) return true; return false; };
+      const fora = (a, b) => a.x >= b.x + b.width - EPS || b.x >= a.x + a.width - EPS || a.y >= b.y + b.height - EPS || b.y >= a.y + a.height - EPS;
+      const dentro = (a, b) => a.x >= b.x - EPS && a.y >= b.y - EPS && a.x + a.width <= b.x + b.width + EPS && a.y + a.height <= b.y + b.height + EPS;
+      return !separa(d) ? [] : julgaveis(d).filter((g) => g.text && g.source !== g.target).flatMap((g) => d.nodes.filter((n) => n.container).filter((n) => {
+        const pontas = [g.source, g.target].filter((id) => tem(id, n.id)).length;
+        if (pontas === 2) return !dentro(g.text, n.rect);
+        return !fora(g.text, n.rect) && !(pontas && d.config.text.enter && dentro(g.text, n.rect));
+      }).map((n) => `${nome(g)} em ${n.id}`));
+    },
+  },
+  'a linha não corre sobre a parede': {
+    spec: 'desvio-de-nos', rota: true,
+    // com `spacing: 0`, as linhas podem ficar umas sobre as outras, e sobre a parede
+    confere: (d) => julgaveis(d).filter((g) => (d.ir.edges.find((e) => e.id === g.id).mode ?? d.config.router.mode) === 'manhattan' && g.source !== g.target && pontasDe(d).some((p) => p.g === g && p.spacing > 0)).flatMap((g) => d.nodes.filter((n) => n.container).filter(({ rect: r }) => g.points.slice(2, -1).some((q, i) => {
+      // junto de um toco inclinado o trecho não anda: a ponta mudaria de ângulo
+      const p = g.points[i + 1], reto = (v, w) => Math.min(Math.abs(v.x - w.x), Math.abs(v.y - w.y)) < 0.05;
+      if (!reto(g.points[i], p) || !reto(q, g.points[i + 3])) return false;
+      const junto = (c, t, at, de, ate) => Math.abs(p[c] - at) < EPS && Math.abs(q[c] - at) < EPS && Math.min(Math.max(p[t], q[t]), ate) - Math.max(Math.min(p[t], q[t]), de) > d.config.lanes.together;
+      return [r.x, r.x + r.width].some((x) => junto('x', 'y', x, r.y, r.y + r.height)) || [r.y, r.y + r.height].some((y) => junto('y', 'x', y, r.x, r.x + r.width));
+    })).map((n) => `${nome(g)} na parede de ${n.id}`)),
   },
   'o modo não muda a ponta': {
     spec: 'arestas',

@@ -18,7 +18,7 @@ import { endsOf } from '../routing/ends.js';
 import { titlesOf } from '../routing/titles.js';
 import { leastOf } from '../routing/connect.js';
 import { crosses } from '../routing/search.js';
-import { centerOf, grow } from '../routing/polyline.js';
+import { centerOf, grow, wallOf } from '../routing/polyline.js';
 import { shapesOf } from './regions.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -87,9 +87,11 @@ function boxes(s) {
     const says = [n.weight != null && `peso ${number(n.weight)}`, s.known.pins.has(n.id) && 'fixado'].filter(Boolean);
     if (says.length) out.push(note([b.x, b.y], says.join(' · '), color, { 'data-weight': n.id }));
   }
-  for (const [id, r] of s.session?.labels || []) {
-    const e = s.ir.edges.find((x) => x.id === id);
-    if (e) out.push(box(grow(r, s.opts.collision.nodePad * s.opts.live.textGap * s.scaleOf(e)), TEXT_COLOR, { class: 'dbg-bbox', 'data-kind': 'text', 'data-edge': id }));
+  // O colisor de cada texto é o retângulo dele, com a folga que ele pede: no corpo que o
+  // motor lhe deu, ou no lugar que ele achou na linha.
+  for (const e of s.edges) {
+    const at = s.layout.routedEdges.get(e.id).text, pad = s.session?.labels?.has(e.id) ? s.opts.collision.nodePad * s.opts.live.textGap : s.opts.text.fromNode;
+    if (at) out.push(box(grow(at, pad * s.scaleOf(e)), TEXT_COLOR, { class: 'dbg-bbox', 'data-kind': 'text', 'data-edge': e.id }));
   }
   // A aresta que pode passar sobre nós: uma caixa por trecho, sem entrar nas pontas.
   for (const e of s.edges) {
@@ -214,20 +216,16 @@ function routes(s) {
 function texts(s) {
   const { text: t, router } = s.opts;
   return s.edges.flatMap((e) => {
-    const held = s.session?.labels?.get(e.id), at = s.layout.routedEdges.get(e.id).text, k = s.scaleOf(e);
-    if (!held && !at) return [];
-    // no espaço guardado: por onde a linha pode passar, e onde ela se alinha para entrar
-    const via = held && { x: held.x + held.width * router.textMiddle, y: held.y + held.height * router.textMiddle, width: held.width * (1 - 2 * router.textMiddle), height: held.height * (1 - 2 * router.textMiddle) };
-    return [
-      ...(held ? [box(held, TEXT_COLOR, { ...DASH, 'data-held': e.id }), box(via, LINE_COLOR, { ...DASH, 'data-middle': e.id }), box(grow(held, router.textGate * k), LINE_COLOR, { ...DASH, 'data-gate': e.id })] : []),
-      ...(at ? [
-        box(at, TEXT_COLOR, { fill: TEXT_COLOR, 'fill-opacity': s.fill, 'data-text': e.id }),
-        // o recorte da linha, e o que o texto guarda de outra linha e de um nó
-        box({ x: at.x - t.cutX * k, y: at.y - t.cutY * k, width: at.width + 2 * t.cutX * k, height: at.height + 2 * t.cutY * k }, NEUTRAL, { 'data-cut': e.id }),
-        box(grow(at, t.fromLine * k), GAP_COLOR, { ...DASH, 'data-from-line': e.id }), box(grow(at, t.fromNode * k), GAP_COLOR, { ...DASH, 'data-from-node': e.id }),
-      ] : []),
-      ...(held && at ? [seg(mid(held), mid(at), TEXT_COLOR)] : []),
-    ];
+    const re = s.layout.routedEdges.get(e.id), at = re.text, k = s.scaleOf(e);
+    if (!at) return [];
+    // o recorte da linha, e o que o texto guarda de outra linha e de um nó
+    const cut = box({ x: at.x - t.cutX * k, y: at.y - t.cutY * k, width: at.width + 2 * t.cutX * k, height: at.height + 2 * t.cutY * k }, NEUTRAL, { 'data-cut': e.id });
+    const out = [box(at, TEXT_COLOR, { fill: TEXT_COLOR, 'fill-opacity': s.fill, 'data-text': e.id }), cut];
+    if (!s.session?.labels?.has(e.id)) return [...out, box(grow(at, t.fromLine * k), GAP_COLOR, { ...DASH, 'data-from-line': e.id }), box(grow(at, t.fromNode * k), GAP_COLOR, { ...DASH, 'data-from-node': e.id })];
+    // os nós abriram espaço para ele: por onde a linha pode passar, e onde ela se alinha para entrar
+    const via = { x: at.x + at.width * router.textMiddle, y: at.y + at.height * router.textMiddle, width: at.width * (1 - 2 * router.textMiddle), height: at.height * (1 - 2 * router.textMiddle) };
+    return [...out, box(via, LINE_COLOR, { ...DASH, 'data-middle': e.id }), box(grow(at, router.textGate * k), LINE_COLOR, { ...DASH, 'data-gate': e.id }),
+      ...(re.loop ? [] : [note([at.x + at.width, at.y], 'abriu espaço', TEXT_COLOR, { 'data-room': e.id })])];
   });
 }
 
@@ -272,21 +270,21 @@ function betweenNodes(s) {
   }));
 }
 
-// Trechos paralelos de linhas diferentes, no mesmo corredor, até a distância que elas pedem.
+// Trechos paralelos de linhas diferentes, ou de uma linha e de uma parede, no mesmo
+// corredor, até a distância que elas pedem.
 function betweenLines(s) {
-  const { lanes, view } = s.opts, all = s.edges.flatMap((e) => {
-    const re = s.layout.routedEdges.get(e.id), k = s.scaleOf(e);
-    return re.curve ? [] : re.points.slice(1).flatMap((q, i) => {
-      const p = re.points[i], c = Math.abs(p.x - q.x) <= view.seen ? 'x' : Math.abs(p.y - q.y) <= view.seen ? 'y' : null, t = c === 'x' ? 'y' : 'x';
-      return c ? [{ e, k, c, at: p[c], from: Math.min(p[t], q[t]), to: Math.max(p[t], q[t]) }] : [];
-    });
+  const { lanes, view } = s.opts, asked = new Map(s.ends.map(({ e, A, B }) => [e.id, (A.spacing + B.spacing) / 2]));
+  const straight = (points, more) => points.slice(1).flatMap((q, i) => {
+    const p = points[i], c = Math.abs(p.x - q.x) <= view.seen ? 'x' : Math.abs(p.y - q.y) <= view.seen ? 'y' : null, t = c === 'x' ? 'y' : 'x';
+    return c ? [{ ...more, c, at: p[c], from: Math.min(p[t], q[t]), to: Math.max(p[t], q[t]) }] : [];
   });
-  const asked = new Map(s.ends.map(({ e, A, B }) => [e.id, (A.spacing + B.spacing) / 2]));
-  return all.flatMap((g, i) => all.slice(i + 1).flatMap((h) => {
-    const from = Math.max(g.from, h.from), to = Math.min(g.to, h.to);
-    if (g.e === h.e || g.c !== h.c || to - from < lanes.together * Math.min(g.k, h.k) || Math.abs(g.at - h.at) > (asked.get(g.e.id) + asked.get(h.e.id)) / 2 + view.seen * g.k || (!s.mine(g.e) && !s.mine(h.e))) return [];
+  const lines = s.edges.flatMap((e) => { const re = s.layout.routedEdges.get(e.id); return re.curve ? [] : straight(re.points, { e, id: e.id, k: s.scaleOf(e), gap: asked.get(e.id) }); });
+  const walls = s.open.flatMap((n) => straight(wallOf(s.rects.get(n.id)), { id: n.id, wall: true }));
+  return lines.flatMap((g, i) => [...lines.slice(i + 1), ...walls].flatMap((h) => {
+    const from = Math.max(g.from, h.from), to = Math.min(g.to, h.to), other = h.wall ? g : h;
+    if (g.e === h.e || g.c !== h.c || to - from < lanes.together * Math.min(g.k, other.k) || Math.abs(g.at - h.at) > (g.gap + other.gap) / 2 + view.seen * g.k || (!s.mine(g.e) && !(h.e && s.mine(h.e)))) return [];
     const m = (from + to) / 2, at = (v) => (g.c === 'x' ? [v, m] : [m, v]);
-    return gauge(at(g.at), at(h.at), s.mark * g.k, g.k, '', { 'data-lane': `${g.e.id} ${h.e.id}` });
+    return gauge(at(g.at), at(h.at), s.mark * g.k, g.k, '', { [h.wall ? 'data-wall' : 'data-lane']: `${g.id} ${h.id}` });
   }));
 }
 

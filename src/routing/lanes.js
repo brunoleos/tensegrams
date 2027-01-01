@@ -7,21 +7,25 @@
 //   2. cada par se afasta até a distância pedida, metade cada um, sem passar da
 //      folga dos nós ao lado; onde não cabe, a distância diminui.
 //
+// A parede de um container aberto conta como uma linha que não anda: as outras não correm
+// em cima dela.
+//
 // lines:  [{ id, points, k, gap, least, text }]   gap: distância pedida; least: o menor toco
 //                                                 de cada ponta; text: a caixa por onde
 //                                                 a linha passa, se o seu texto tem lugar certo
 // bodies: (line) → [{ rect, pad }]          o que os trechos dela não invadem
+// walls:  [pontos]                          as paredes dos containers abertos
 // lanes, seen: o bloco da config, e a menor diferença que se vê
 // → Map<id, points>
 
 import { POINT } from '../rounding.js';
 
-export function separate(lines, bodies, { lanes, router: { textMiddle }, view: { seen } }) {
-  const routes = lines.map((l) => ({ ...l, was: l.points, points: l.points.map((p) => ({ ...p })) }));
+export function separate(lines, bodies, { lanes, router: { textMiddle }, view: { seen } }, walls = []) {
+  const routes = [...lines, ...walls.map((points, i) => ({ id: `parede ${i}`, points, wall: true }))].map((l) => ({ ...l, was: l.points, points: l.points.map((p) => ({ ...p })) }));
   const order = new Map();
   // Afastar os trechos de um eixo estica os do outro: duas vezes cada um.
   for (const axis of ['y', 'x', 'y', 'x']) spreadAxis(routes, axis, bodies, order, { ...lanes, textMiddle, seen });
-  return new Map(routes.map((l) => [l.id, l.points]));
+  return new Map(routes.filter((l) => !l.wall).map((l) => [l.id, l.points]));
 }
 
 function spreadAxis(routes, c, bodies, order, how) {
@@ -31,17 +35,19 @@ function spreadAxis(routes, c, bodies, order, how) {
     for (let i = 0; i <= last; i++) {
       const p = l.points[i], q = l.points[i + 1];
       if (Math.abs(p[c] - q[c]) > how.seen || Math.abs(p[t] - q[t]) <= how.seen) continue;
-      segments.push({ l, i, at: (p[c] + q[c]) / 2, from: Math.min(p[t], q[t]), to: Math.max(p[t], q[t]), fixed: i === 0 || i === last || !square(l.points, i, t, how.seen) });
+      segments.push({ l, i, at: (p[c] + q[c]) / 2, from: Math.min(p[t], q[t]), to: Math.max(p[t], q[t]), fixed: l.wall || i === 0 || i === last || !square(l.points, i, t, how.seen) });
     }
   }
   const pairs = [];
   segments.forEach((g, n) => {
     for (const h of segments.slice(n + 1)) {
-      if (g.l === h.l || (g.fixed && h.fixed) || Math.min(g.to, h.to) - Math.max(g.from, h.from) < how.together * Math.min(g.l.k, h.l.k)) continue;
-      const need = (g.l.gap + h.l.gap) / 2;
+      if (g.l === h.l || (g.fixed && h.fixed)) continue;
+      // da parede, a linha guarda a distância que ela mesma pede
+      const [p, q] = g.l.wall ? [h.l, h.l] : h.l.wall ? [g.l, g.l] : [g.l, h.l], need = (p.gap + q.gap) / 2;
+      if (Math.min(g.to, h.to) - Math.max(g.from, h.from) < how.together * Math.min(p.k, q.k)) continue;
       // Quem está longe entra também: outro trecho pode empurrar um dos dois até lá.
       if (!(need > 0) || Math.abs(g.at - h.at) > how.window * need) continue;
-      pairs.push(before(g, h, c, t, order, how.over) ? { g, h, need } : { g: h, h: g, need });
+      pairs.push(before(g, h, c, t, order, how.over, (s) => room(s, c, t, bodies(s.l), how.textMiddle)) ? { g, h, need } : { g: h, h: g, need });
     }
   });
   for (const group of groupsOf(pairs)) settle(group, c, t, bodies, how);
@@ -115,13 +121,18 @@ function room(s, c, t, bodies, middle) {
   return [Math.min(lo, s.at), Math.max(hi, s.at)];
 }
 
-// `g` vem antes de `h` (menor coordenada)? Decide-se uma vez, na rota original.
-function before(g, h, c, t, memo, over) {
+// `g` vem antes de `h` (menor coordenada)? Decide-se uma vez, na rota original. Quem está em
+// cima de uma parede sai para o lado em que tem mais lugar: `roomOf(trecho)` → [de, até].
+function before(g, h, c, t, memo, over, roomOf) {
   const key = `${g.l.id}\u0000${g.i}\u0000${h.l.id}\u0000${h.i}`;
   if (!memo.has(key)) {
     const P = g.l.was, Q = h.l.was, off = P[g.i][c] - Q[h.i][c];
     let first = off;
-    if (Math.abs(off) <= over) {
+    const wall = g.l.wall || h.l.wall;
+    if (Math.abs(off) <= over && wall) {
+      const s = g.l.wall ? h : g, [lo, hi] = roomOf(s), ahead = hi - s.at >= s.at - lo;
+      first = ahead === (s === h) ? -1 : 1;
+    } else if (Math.abs(off) <= over) {
       const ends = [1, -1].map((way) => leaving(P, g.i, Q, h.i, t, way, over) * (c === 'y' ? -way : way));
       first = ends[0] + ends[1] || ends[0] || off || (g.l.id < h.l.id ? -1 : 1);
     }

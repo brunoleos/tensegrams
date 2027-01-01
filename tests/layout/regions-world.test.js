@@ -6,9 +6,10 @@ import { buildIR } from '../../src/dsl/ir.js';
 import { startLayoutV2 } from '../../src/layout/compile-world.js';
 import { LINE } from '../../src/dsl/text-metrics.js';
 import { NODE_MIN } from '../_util/config.js';
+import { withRoom } from '../_util/room.js';
 
 const run = (src, opts = {}) => {
-  const s = startLayoutV2(buildIR(parse(src)), opts);
+  const ir = buildIR(parse(src)), s = startLayoutV2(ir, withRoom(ir, opts));
   let ended = false;
   s.on('end', () => { ended = true; });
   for (let t = 0; !ended && t < 3000; t++) s.tick();

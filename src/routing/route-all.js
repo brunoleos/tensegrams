@@ -5,24 +5,23 @@
 //   pontas (contato, direção, toco e fila: ends.js)
 //     → rota de um toco ao outro, no modo da aresta (connect.js, search.js)
 //       → linhas no mesmo corredor, lado a lado (lanes.js)
-//         → o texto desliza até um lugar livre da linha (texts.js); se não há,
-//           volta-se ao começo, com a linha passando pelo espaço que o motor
-//           guardou para ele
+//         → o texto vai para um lugar livre da linha (texts.js); quem não acha volta
+//           marcado, e o motor abre espaço para ele (layout/text-room.js)
 //           → acabamento: raio dos vértices, ou a curva (finish.js)
 //
 // As pontas vêm antes, e a rota não as move: o modo diz só como a aresta dobra
-// (autor, 2026-12-27). Como o lugar dos textos influi nas pontas, e depende da linha,
-// uma cena com outro modo passa antes por todas em `manhattan`, que decide as pontas.
+// (autor, 2026-12-27). Uma cena com outro modo passa antes por todas em `manhattan`, a
+// rota de medida, que decide as pontas e quem precisa de espaço: trocar o modo não move nó.
 
 import { endsOf, choose, queue, align, throughText, MEASURE } from './ends.js';
-import { connect, costOf, leastOf, legsOf, absorb } from './connect.js';
+import { connect, leastOf, legsOf, absorb } from './connect.js';
 import { chooseLoops, isLoop, outerCorner, routeLoop } from './loops.js';
 import { cornerRadii, curveOf, sampled } from './finish.js';
 import { crosses } from './search.js';
 import { separate } from './lanes.js';
 import { titlesOf } from './titles.js';
 import { placeTexts } from './texts.js';
-import { centerOf, dist, grow } from './polyline.js';
+import { centerOf, dist, grow, pathLength, wallOf } from './polyline.js';
 import { edgeScaleFn } from '../layout/scale-of.js';
 import { shareOverlap } from '../layout/collision.js';
 import { edgeTextSize } from '../dsl/text-metrics.js';
@@ -30,13 +29,13 @@ import { DEFAULT_CONFIG } from '../dsl/config.js';
 import { NEAR } from '../rounding.js';
 
 // scene: { positions, containers, labels, scales } (a sessão do motor); `labels` é o
-//   espaço guardado para cada texto.
-// opts: { config, resolver, detour, memory, moving }. Com `detour: false`, a aresta
-//   não contorna os outros nós: é o que cabe num quadro de cena grande em movimento.
-//   `memory` (um objeto do chamador) guarda os contatos e os textos entre um passo e
-//   outro; com `moving`, parte-se dos textos do passo anterior.
-// → Map<id, { points, radii | curve, styles, loop, text, sourceAnchor, targetAnchor }>
-export function routeAll(ir, scene, { config = DEFAULT_CONFIG, resolver, detour = true, memory = null, moving = false }) {
+//   colisor dos textos que têm um corpo no motor: a linha passa por eles.
+// opts: { config, resolver, detour, memory }. Com `detour: false`, a aresta não contorna
+//   os outros nós: é o que cabe num quadro de cena grande em movimento. `memory` (um
+//   objeto do chamador) guarda os contatos entre um passo e outro.
+// → Map<id, { points, radii | curve, styles, loop, text, homeless, sourceAnchor, targetAnchor }>
+//   `homeless`: o texto não cabe na linha; é o comprimento dela na rota de medida.
+export function routeAll(ir, scene, { config = DEFAULT_CONFIG, resolver, detour = true, memory = null }) {
   // Edges may legitimately point at CONTAINERS after layer-filter promotion
   // (onHidden=promote): cada entrada de `rects` é um retângulo.
   const rects = new Map(scene.positions);
@@ -44,49 +43,45 @@ export function routeAll(ir, scene, { config = DEFAULT_CONFIG, resolver, detour 
   const kept = scene.labels || new Map(), scaleOf = edgeScaleFn(ir, scene.scales);
   const kOf = (id) => scene.scales?.get(id) ?? 1;
   const edges = ir.edges.filter((e) => rects.has(e.source) && rects.has(e.target));
+  const titles = titlesOf(ir, scene.containers, kOf, config), open = [...titles.keys()];
+  const walls = open.map((id) => wallOf(rects.get(id)));
+  // O texto fica no menor container que tem as duas pontas. Dos outros, só entra naqueles em
+  // que a aresta entra, e se a config deixa.
+  const holding = (id, c) => id === c || !!resolver.ancestors.get(id)?.has(c);
+  const homeOf = (e) => {
+    const own = open.filter((c) => holding(e.source, c) && holding(e.target, c)), home = own.find((c) => own.every((o) => holding(c, o)));
+    const enters = (c) => own.includes(c) || (config.text.enter && (holding(e.source, c) || holding(e.target, c)));
+    return { inside: home && rects.get(home), outside: open.filter((c) => !enters(c)).map((c) => rects.get(c)) };
+  };
   const texts = edges.filter((e) => e.label || kept.has(e.id)).map((e) => {
     const k = scaleOf(e), size = kept.get(e.id) || Object.fromEntries(Object.entries(edgeTextSize(e.label, config)).map(([d, v]) => [d, v * k]));
-    return { id: e.id, k, width: size.width, height: size.height };
+    return { id: e.id, k, width: size.width, height: size.height, ...homeOf(e) };
   });
-  const titles = titlesOf(ir, scene.containers, kOf, config);
-  // Um texto pode ficar dentro de um container aberto, mas não no título dele.
+  // Um container aberto é a parede e o título: dentro dele há lugar.
   const closed = [...(scene.containers || [])].filter(([id]) => !titles.has(id)).map(([, r]) => r);
   const bodies = [...scene.positions.values(), ...closed, ...titles.values()];
 
-  const context = { ir, scene, rects, titles, scaleOf, kOf, config, resolver, detour, contacts: memory && (memory.contacts ||= new Map()) };
-  const loops = new Set(edges.filter(isLoop).map((e) => e.id));
-  // Os textos que ficam no espaço guardado: os dos laços, sempre, e os que não
-  // couberam na sua linha.
-  const last = moving && memory?.texts;
-  const held = new Set([...loops, ...(last ? memory.held : [])].filter((id) => kept.has(id)));
-  const split = (boxes) => ({ fixed: new Map([...boxes].filter(([id]) => loops.has(id))), held: new Map([...boxes].filter(([id]) => !loops.has(id))) });
-  // Uma rodada: as linhas, com os textos onde estavam (`boxes`), e os textos nelas.
-  const once = (held, boxes, { mode = null, pairs = null }) => {
-    const fixed = new Map([...held].map((id) => [id, kept.get(id)]));
-    const lines = routeLines(context, new Map([...boxes, ...fixed]), fixed, { mode, pairs });
+  const context = { ir, scene, rects, titles, walls, scaleOf, kOf, config, resolver, detour, contacts: memory && (memory.contacts ||= new Map()) };
+  // As linhas, passando pelos textos de lugar certo (`fixed`), e os outros textos nelas.
+  const draw = (fixed, how) => {
+    const lines = routeLines(context, fixed, how);
     const arrows = new Map([...lines].map(([id, { pair: { A, B } }]) => [id, [A, B].map((E) => (E.style === 'none' ? 0 : E.arrow))]));
-    const placed = placeTexts({ texts, bodies, ...split(fixed), arrows, text: config.text, lines: new Map([...lines].map(([id, l]) => [id, l.curve ? sampled(l.points[0], l.curve, config.curve.samples) : l.points])) });
-    return { lines, placed, held, lost: placed.homeless.filter((id) => kept.has(id)) };
+    const placed = placeTexts({ texts, bodies, walls, fixed, arrows, text: config.text, lines: new Map([...lines].map(([id, l]) => [id, l.curve ? sampled(l.points[0], l.curve, config.curve.samples) : l.points])) });
+    return { lines, placed };
   };
-  const rounds = (held, last, how) => {
-    const start = once(held, last || new Map(), how);
-    let r = start;
-    // Com a cena em movimento, o que falta fica para o passo seguinte.
-    for (let n = moving ? config.router.roundsMoving : config.router.rounds; n > 1 && r.lost.length; n--) r = once(new Set([...r.held, ...r.lost]), r.placed.boxes, how);
-    if (moving || how.pairs || r.lost.length) return r;
-    // Quem foi preso ao espaço guardado, e ainda sai dos mesmos lados dos nós, pode caber na
-    // linha agora que a ordem das pontas é outra: solta-se, e fica assim se todos cabem e
-    // custa menos.
-    const sides = (o, id) => { const { A, B } = o.lines.get(id).pair; return `${A.pt.side} ${B.pt.side}`; };
-    const tied = new Set([...r.held].filter((id) => loops.has(id) || sides(r, id) !== sides(start, id)));
-    if (tied.size === r.held.size) return r;
-    const loose = once(tied, r.placed.boxes, { ...how, pairs: [...r.lines.values()].map((l) => l.pair) });
-    return !loose.lost.length && priceOf(loose.lines) < priceOf(r.lines) - NEAR ? loose : r;
-  };
-  let done = rounds(held, last, { mode: MEASURE });
-  if (memory) { memory.texts = done.placed.boxes; memory.held = done.held; }
+  let done = draw(kept, { mode: MEASURE });
+  const homeless = new Map(done.placed.homeless.map((id) => [id, pathLength(done.lines.get(id).points) / scaleOf(done.lines.get(id).pair.e)]));
   if (edges.some((e) => (e.mode ?? config.router.mode) !== MEASURE)) {
-    done = rounds(new Set(done.held), done.placed.boxes, { pairs: [...done.lines.values()].map((l) => l.pair) });
+    // No modo dela, a linha é outra. O texto que não cabe ali fica onde coube na rota de
+    // medida, e a linha passa por ele.
+    const pairs = [...done.lines.values()].map((l) => l.pair), spots = done.placed.boxes;
+    let fixed = kept;
+    for (let n = config.router.rounds; n > 0; n--) {
+      done = draw(fixed, { pairs });
+      const lost = done.placed.homeless.filter((id) => !homeless.has(id));
+      if (!lost.length) break;
+      fixed = new Map([...fixed, ...lost.map((id) => [id, spots.get(id)])]);
+    }
   }
   const { lines, placed } = done;
 
@@ -96,6 +91,7 @@ export function routeAll(ir, scene, { config = DEFAULT_CONFIG, resolver, detour 
     if (loop) re.loop = { corner: loop.corner, ring: loop.ring, pad: loop.pad };
     if (step !== undefined) re.step = step;   // a folga do desvio, para a depuração
     if (placed.boxes.has(id)) re.text = placed.boxes.get(id);
+    if (homeless.has(id)) re.homeless = homeless.get(id);
     if (curve) re.curve = curve;
     else re.radii = cornerRadii(points, (e.radius ?? config.router.radius) * k, [A.arrow, B.arrow], near, config.view.seen * k);
     out.set(id, re);
@@ -103,13 +99,9 @@ export function routeAll(ir, scene, { config = DEFAULT_CONFIG, resolver, detour 
   return out;
 }
 
-// O que as linhas custam, juntas: comprimento e dobras.
-const priceOf = (lines) => [...lines.values()].reduce((s, { pair, points }) => s + costOf(points, pair.A.config.cost.turn * pair.k), 0);
-
-// As linhas da cena, com os textos em `texts` (as outras arestas os contornam); as de
-// `held` passam pelo seu. `mode` vale para todas; com `known`, as pontas já estão
-// decididas. → Map<id, { pair, points, curve, near }>
-function routeLines({ ir, rects, titles, scaleOf, kOf, config, resolver, detour, contacts }, texts, held, { mode: forced, pairs: known }) {
+// As linhas da cena. Cada uma passa pelo seu texto em `held` (Map<id, caixa>) e contorna os
+// das outras. `mode` vale para todas; com `known`, as pontas já estão decididas. → Map<id, { pair, points, curve, near }>
+function routeLines({ ir, rects, titles, walls, scaleOf, kOf, config, resolver, detour, contacts }, held, { mode: forced, pairs: known }) {
   const { router, collision, live: { textGap } } = config, { ancestors } = resolver;
   const pairs = known ? known.map((p) => ({ ...p, label: held.get(p.e.id) || null })) : endsOf(ir, rects, { config, labels: held, titles, scaleOf, kOf, ancestors });
   const between = pairs.filter((p) => !isLoop(p.e)), loops = pairs.filter((p) => isLoop(p.e));
@@ -130,7 +122,7 @@ function routeLines({ ir, rects, titles, scaleOf, kOf, config, resolver, detour,
       // quem termina nele chega até ele: a folga não passa do toco
       out.push({ rect, pad: end ? Math.min(pad, end.stub) : pad });
     }
-    for (const [id, rect] of texts) if (id !== e.id) out.push({ rect, pad: pad * textGap });
+    for (const [id, rect] of held) if (id !== e.id) out.push({ rect, pad: pad * textGap });
     return out;
   };
   const others = new Map();
@@ -161,6 +153,6 @@ function routeLines({ ir, rects, titles, scaleOf, kOf, config, resolver, detour,
     }
     out.set(e.id, line);
   }
-  if (detour) for (const [id, points] of separate(lanes, (l) => l.bodies, config)) out.get(id).points = points;
+  if (detour) for (const [id, points] of separate(lanes, (l) => l.bodies, config, walls)) out.get(id).points = points;
   return out;
 }

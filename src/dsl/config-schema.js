@@ -49,7 +49,7 @@ const KEYS = [
     slack: number(0, 1, 0.05, SPACE), finish: number(0, 1, 0.05, SPACE), grazing: number(0, 45, 1),
     stubShrink: number(0, 1, 0.05, SPACE), stubHead: arrow(0, 2, 0.05, SPACE), stubLeast: arrow(0.05, 2, 0.05, SPACE),
     textGate: line(0, 2, 0.0625, SPACE), textMiddle: number(0, 0.5, 0.05, SPACE),
-    sweeps: whole(1, 20), rounds: whole(1, 50), roundsMoving: whole(1, 50),
+    sweeps: whole(1, 20), rounds: whole(1, 50),
   }),
   ...block('cost', {
     turn: line(0, 100, 0.25), keep: line(0, 100, 0.25), sideways: line(0, 100, 0.25), closer: line(0, 1000, 1),
@@ -77,7 +77,7 @@ const KEYS = [
     node: line(0.1, 4, 0.0625), edge: line(0.1, 4, 0.0625), title: line(0.1, 4, 0.0625), detail: line(0.05, 4, 0.025),
     detailLine: line(0.05, 4, 0.025, SPACE), detailPadding: line(0, 4, 0.0625, SPACE), titleSpacing: number(0, 1, 0.01),
     edgeHeight: number(1, 3, 0.05), baseline: number(0, 1, 0.01), cutX: line(0, 2, 0.0625, SPACE), cutY: line(0, 2, 0.0625, SPACE),
-    fromNode: line(0, 4, 0.0625, SPACE), fromLine: line(0, 4, 0.0625, SPACE), step: line(0.01, 4, 0.0625),
+    fromNode: line(0, 4, 0.0625, SPACE), fromLine: line(0, 4, 0.0625, SPACE), enter: { type: 'boolean' }, step: line(0.01, 4, 0.0625),
   }),
   ...block('region', { reach: line(0, 100, 0.5, SPACE), k: number(0, 100, 0.5), point: line(0, 4, 0.0625), label: line(0, 4, 0.0625, SPACE) }),
 
@@ -113,6 +113,7 @@ const KEYS = [
     help: 'Calor do reinício quando algum nó sai (removido, escondido, recolhido): os que sobram se reorganizam.' },
   { path: ['live', 'warmKick'], type: 'number', min: 0, max: 1, step: 0.005,
     help: 'Calor mínimo ao reabrir a cena depois de editar a descrição ou a config.' },
+  ...block('live', { roomKick: number(0.005, 1, 0.005) }),
   { path: ['live', 'interactionMode'], type: 'enum', values: ['frozen', 'flow'],
     help: 'frozen: durante o arrasto os outros nós ficam suspensos. flow: simulação contínua, nada é suspenso.' },
   ...block('live', {

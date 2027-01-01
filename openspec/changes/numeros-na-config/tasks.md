@@ -28,5 +28,5 @@
 
 ## 5. Publicar
 
-- [ ] 5.1 Unit verde, diff revisado, commit e push, com o sim do autor
-- [ ] 5.2 E2E, publicação e smoke no CI
+- [x] 5.1 Unit verde, diff revisado, commit e push, com o sim do autor
+- [x] 5.2 E2E, publicação e smoke no CI (`0488359`)

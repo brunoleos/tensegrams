@@ -14,6 +14,20 @@ const mid = (points, k) => points[2][k];
 describe('trechos sobrepostos', () => {
   const Z = (y0, y1, x0 = 0, x1 = 400) => P([x0, y0], [200, y0], [200, y1], [x1, y1]);
 
+  test('a parede de um container conta como uma linha que não anda', () => {
+    const wall = P([202, -100], [600, -100], [600, 500], [202, 500], [202, -100]), out = separate([line('a', Z(0, 300))], () => [], DEFAULT_CONFIG, [wall]);
+    assert.deepEqual([...out.keys()], ['a']);
+    assert.ok(Math.abs(mid(out.get('a'), 'x') - 184) < 0.2, JSON.stringify(out.get('a')));
+    // bem em cima dela, a linha sai para o lado em que tem mais lugar
+    const on = P([200, -100], [600, -100], [600, 500], [200, 500], [200, -100]);
+    for (const [x, side] of [[150, 1], [210, -1]]) {
+      const moved = mid(separate([line('a', Z(0, 300))], () => [{ rect: { x, y: 100, width: 40, height: 40 }, pad: 0 }], DEFAULT_CONFIG, [on]).get('a'), 'x');
+      assert.ok(Math.abs(moved - 200 - 18 * side) < 0.2, `${x}: ${moved}`);
+    }
+    // quem só a atravessa não se mexe
+    assert.deepEqual(separate([line('b', Z(0, 300, 0, 400).map((p) => (p.x === 200 ? { ...p, x: 120 } : p)))], () => [], DEFAULT_CONFIG, [wall]).get('b')[1], { x: 120, y: 0 });
+  });
+
   test('afastam-se até a distância pedida, metade cada um, sem mexer nas pontas', () => {
     const [a, b] = run([line('a', Z(0, 300)), line('b', Z(50, 350))]);
     assert.ok(Math.abs(Math.abs(mid(a, 'x') - mid(b, 'x')) - 18) < 0.2, JSON.stringify([a, b]));

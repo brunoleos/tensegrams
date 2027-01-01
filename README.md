@@ -349,7 +349,7 @@ O renderer faz **culling por viewport** (só desenha elementos dentro do retâng
 │   │   ├── finish.js        # raio dos vértices e curva
 │   │   ├── loops.js         # laço
 │   │   ├── lanes.js         # linhas no mesmo corredor, lado a lado
-│   │   ├── texts.js         # o texto desliza na linha
+│   │   ├── texts.js         # o lugar do texto na linha
 │   │   ├── titles.js        # o título do container, que é um nó para as arestas
 │   │   └── polyline.js
 │   ├── renderer/{index,nodes,edges,edge-end-styles,regions,debug,ensure-el}.js
@@ -480,7 +480,9 @@ collision:
 
 **A aresta é um cabo esticado.** Ela custa o seu comprimento mais uma linha de texto por dobra. Por isso puxa os seus dois nós até eles se alinharem, a rota é a mais barata, e a ponta desliza pelo lado do nó quando isso poupa uma dobra.
 
-Arestas podem se cruzar, mas não correm uma sobre a outra: em `manhattan`, as que passam pelo mesmo corredor ficam lado a lado, a `spacing` uma da outra, ou mais perto onde não cabe. O texto desliza na própria linha até um lugar livre; se não há, a linha passa pelo espaço que o motor guardou para ele entre os dois nós.
+Arestas podem se cruzar, mas não correm uma sobre a outra: em `manhattan`, as que passam pelo mesmo corredor ficam lado a lado, a `spacing` uma da outra, ou mais perto onde não cabe. A parede de um container aberto conta como mais uma linha: nenhuma corre em cima dela.
+
+**O texto de uma aresta é um corpo do tamanho do seu retângulo, no lugar em que aparece.** Nunca fica sobre um nó, um título, uma parede ou outro texto, seja qual for a camada de sobreposição: `overlap` libera nós e linhas, não o texto. Ele vai para o lugar livre da linha mais perto do meio dela. Se não há, os dois nós se afastam quando a cena para, um texto por vez em cada nó, e a linha passa por ele (`src/layout/text-room.js`). O texto pode ficar dentro de um container em que a aresta entra; com `text.enter: false`, fica fora. Quem pede espaço não depende do modo da linha: trocar o modo não move nó.
 
 ### Modos de roteamento
 
@@ -632,8 +634,7 @@ router:
   textGate: 0.25 * line # a que distância do texto a linha se alinha para entrar nele
   textMiddle: 0.25 # beirada do texto por onde a linha não entra, em fração do lado
   sweeps: 3 # repassadas para repartir os vértices de um nó
-  rounds: 8 # vezes que a rota se refaz porque um texto não coube
-  roundsMoving: 2 # idem, com a cena em movimento
+  rounds: 8 # vezes que straight e curved se refazem porque um texto não coube na linha
 cost:
   # quanto cada coisa custa numa rota, em comprimento de linha
   turn: 1 * line # uma dobra
@@ -706,7 +707,8 @@ text:
   cutX: 0.25 * line # recorte da linha ao lado do texto
   cutY: 0.0625 * line # e acima e abaixo dele
   fromNode: 0.25 * line # distância mínima do texto a um nó
-  fromLine: 0.125 * line # e a outra linha ou outro texto
+  fromLine: 0.125 * line # e a outra linha, a uma parede ou a outro texto
+  enter: true # o texto pode ficar dentro de um container em que a aresta entra
   step: 0.25 * line # de quanto em quanto se procura lugar na linha
 region:
   # as regiões que não dizem o seu
@@ -742,6 +744,7 @@ live:
   alphaKick: 0.5
   reflowKick: 0.1
   warmKick: 0.01
+  roomKick: 0.04 # calor com que os nós se afastam por um texto que não coube na linha
   interactionMode: frozen # frozen | flow
   routeBudget: 12 # ms por quadro para as arestas desviarem com a cena em movimento
   routeRetry: 5 # quadros até tentar de novo, dobrando a cada vez

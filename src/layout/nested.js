@@ -19,7 +19,8 @@
 //   scales    Map<id, escala do nível em que o nó vive> (1 na raiz)
 //   seeds     Map<id, rect LOCAL> — o que o pipeline devolve em
 //             `live.seedPositions` na próxima sessão (warm start por nível)
-//   labels    Map<id da aresta, caixa do texto>; textSeeds, o centro LOCAL
+//   labels    Map<id da aresta, caixa do texto> dos que têm um corpo; textSeeds, o centro
+//             LOCAL; room(ids) abre espaço para mais textos (text-room.js)
 //   frames    Map<container, [x, y]>: o ponto LOCAL do conteúdo no centro da
 //             caixa automática (volta em `live.frames` numa edição)
 //   userPins  Map<id, {x, y} LOCAL>; sceneCenter  Map<nível, [x, y]>
@@ -91,11 +92,12 @@ export function startNested(ir, opts = {}) {
   const regions = ir.regions ? [...ir.regions.values()] : [];
   const levelOfRegion = (r) => (r.parent && byId.has(r.parent) ? r.parent : ROOT);
 
-  function levelIR(key) {
+  const textLevel = new Map();      // id da aresta → nível em que o texto dela vive
+  function levelIR(key, sizes = seedsIn) {
     // A caixa automática começa do tamanho que tinha; do zero, o conteúdo dá o
     // tamanho antes do primeiro quadro (settleBoxes).
     const nodes = (childrenOf.get(key) || []).map((n) => {
-      const was = grows(n.id) && seedsIn?.get(n.id);
+      const was = grows(n.id) && sizes?.get(n.id);
       return { ...n, parent: null, hasChildren: false, ...(was ? { width: was.width, height: was.height } : {}) };
     });
     const seen = new Set();
@@ -128,6 +130,7 @@ export function startNested(ir, opts = {}) {
       if (!a || !b || (loop ? a !== e.source : a === b)) continue;
       texts.push(textOf(e, a, b, byId, config));
     }
+    for (const t of texts) textLevel.set(t.id, key);
     return { ...ir, nodes, edges, texts, regions: regs };
   }
 
@@ -344,6 +347,27 @@ export function startNested(ir, opts = {}) {
         }
         if (byLevel.size) { endEmitted = false; ensureRunning(); }
       }
+    },
+    // Abre espaço para os textos destas arestas: o nível de cada uma segue de onde está, com
+    // um corpo a mais. → algum foi aberto? (Com um nó na mão da pessoa, não.)
+    room(ids) {
+      const byLevel = new Map();
+      if (!dragging.size) for (const id of ids) {
+        const key = textLevel.get(id);
+        if (key === undefined || subs.get(key).textSeeds.has(id)) continue;
+        if (!byLevel.has(key)) byLevel.set(key, []);
+        byLevel.get(key).push(id);
+      }
+      for (const [key, list] of byLevel) {
+        const sub = subs.get(key), seeds = new Map([...sub.containers, ...sub.positions]);
+        sub.stop();
+        subs.set(key, startLayoutV2(levelIR(key, seeds), {
+          ...opts,
+          live: { ...cfg, manual: true, seedPositions: seeds, seedAlpha: cfg.alphaMin + cfg.roomKick, userPins: sub.userPins, sceneCenter: sub.sceneCenter, textSeeds: new Map([...sub.textSeeds, ...list.map((id) => [id, null])]) },
+        }));
+      }
+      if (byLevel.size) { commit(); endEmitted = false; ensureRunning(); }
+      return byLevel.size > 0;
     },
     tick() { stepOnce(); },
     stop() { stopped = true; cancelLoop(); for (const s of subs.values()) s.stop(); },

@@ -22,6 +22,8 @@
 //   live.velocityCap  sem limite o pico chegava a 368 com nós empilhados.
 //   live.textGap a folga do nó já guarda o lugar da seta; o texto só precisa não
 //                encostar nos outros.
+//   live.roomKick     com 0,012, os nós afastados não voltavam a se alinhar; com 0,1, a cena
+//                leva 20% mais passos, e A4 não para em 3.000.
 //   live.warmKick     com 0,05, reabrir a mesma cena de 100 nós a deslocava em até 2
 //                linhas; com 0,01, um terço de linha.
 //   cost.turn    sem o custo da dobra, um Z limpo perdia para três dobras que poupavam
@@ -44,8 +46,7 @@ router:
   textGate: 0.25 * line # a que distância do texto a linha se alinha para entrar nele
   textMiddle: 0.25 # beirada do texto por onde a linha não entra, em fração do lado
   sweeps: 3 # repassadas para repartir os vértices de um nó
-  rounds: 8 # vezes que a rota se refaz porque um texto não coube
-  roundsMoving: 2 # idem, com a cena em movimento
+  rounds: 8 # vezes que straight e curved se refazem porque um texto não coube na linha
 cost:
   # quanto cada coisa custa numa rota, em comprimento de linha
   turn: 1 * line # uma dobra
@@ -118,7 +119,8 @@ text:
   cutX: 0.25 * line # recorte da linha ao lado do texto
   cutY: 0.0625 * line # e acima e abaixo dele
   fromNode: 0.25 * line # distância mínima do texto a um nó
-  fromLine: 0.125 * line # e a outra linha ou outro texto
+  fromLine: 0.125 * line # e a outra linha, a uma parede ou a outro texto
+  enter: true # o texto pode ficar dentro de um container em que a aresta entra
   step: 0.25 * line # de quanto em quanto se procura lugar na linha
 region:
   # as regiões que não dizem o seu
@@ -154,6 +156,7 @@ live:
   alphaKick: 0.5
   reflowKick: 0.1
   warmKick: 0.01
+  roomKick: 0.04 # calor com que os nós se afastam por um texto que não coube na linha
   interactionMode: frozen # frozen | flow
   routeBudget: 12 # ms por quadro para as arestas desviarem com a cena em movimento
   routeRetry: 5 # quadros até tentar de novo, dobrando a cada vez

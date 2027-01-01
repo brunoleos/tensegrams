@@ -257,11 +257,12 @@ export function startLayoutV2(ir, opts = {}) {
   });
   for (const slot of userPinned) world.data[slot * STRIDE + INV_MASS] = 0;
 
-  // ---- textos das arestas (spec arestas): um corpo cada ----
-  const texts = (ir.texts || textsOf(ir, config)).filter((t) => idToSlot.has(t.a) && idToSlot.has(t.b));
+  // ---- textos das arestas (spec arestas): um corpo para o de cada laço e para os que pediram
+  // espaço, que são as chaves de `textSeeds` ----
+  const textSeeds = cfg.textSeeds instanceof Map ? cfg.textSeeds : null;
+  const texts = (ir.texts || textsOf(ir, config)).filter((t) => idToSlot.has(t.a) && idToSlot.has(t.b) && ((t.a === t.b && !t.beside) || textSeeds?.has(t.id)));
   const textPad = nodePad * cfg.textGap;
   const textSlots = new Map();      // slot → texto
-  const textSeeds = cfg.textSeeds instanceof Map ? cfg.textSeeds : null;
   {
     const pairs = new Map();        // textos do mesmo par nascem lado a lado
     const pairOf = (t) => (t.a < t.b ? `${t.a}\u0000${t.b}` : `${t.b}\u0000${t.a}`);
@@ -559,7 +560,9 @@ export function startLayoutV2(ir, opts = {}) {
       const o = slot * STRIDE;
       const r = { x: d[o + X] - d[o + HALF_W], y: d[o + Y] - d[o + HALF_H], width: t.width, height: t.height };
       labels.set(t.id, r);
-      merge(r.x, r.y, r.width, r.height);
+      // entre ele e a parede do próprio container ainda cabe a seta
+      const room = t.beside ? t.arrow : 0;
+      merge(r.x - room, r.y - room, r.width + 2 * room, r.height + 2 * room);
     }
     const bounds = Number.isFinite(minX)
       ? { x: minX, y: minY, width: maxX - minX, height: maxY - minY }

@@ -12,7 +12,7 @@
 //   3. sem caminho nenhum, fica a simples.
 
 import { search, crosses } from './search.js';
-import { along, centerOf, clampToward, angleBetween, cross, dist, dot, gapTo, grow, holds, simplify, sub, unit } from './polyline.js';
+import { along, arrowHead, centerOf, clampToward, angleBetween, cross, dist, dot, gapTo, grow, holds, simplify, sub, unit } from './polyline.js';
 import { EPS, NEAR, THIN } from '../rounding.js';
 
 // Até onde um toco encurta para a linha não passar do alvo: `router.stubShrink` dele. A
@@ -30,8 +30,8 @@ const opposite = (a, b) => facing(a, b) === -1;
 
 // As direções em que uma ponta pode sair do contato `pt`, dentro do seu ângulo.
 // Em `manhattan`, os eixos que cabem nele; se nenhum cabe, a mais perto de um
-// eixo. Nos outros modos, a que aponta para `toward`. Um toco que entraria em
-// alguém de `others` para no meio do caminho até ele.
+// eixo. Nos outros modos, a que aponta para `toward`, se a seta não cobre ninguém de
+// `others`. Um toco que entraria em alguém deles para no meio do caminho até ele.
 export function legsOf(E, pt, mode, toward, others = []) {
   const n = { x: pt.nx, y: pt.ny };
   let dirs;
@@ -40,8 +40,8 @@ export function legsOf(E, pt, mode, toward, others = []) {
     dirs = near.filter((a) => angleBetween(a, n) <= E.angle + NEAR && dot(a, n) > Math.sin(grazing(E)));
     if (!dirs.length) dirs = [clampToward(n, near.sort((a, b) => dot(b, n) - dot(a, n))[0], E.angle)];
   } else {
-    const u = E.angle > 0 && toward ? unit(sub(toward, pt)) : null;
-    dirs = [u ? clampToward(n, u, steepest(E)) : n];
+    const u = E.angle > 0 && toward ? unit(sub(toward, pt)) : null, v = u && clampToward(n, u, steepest(E));
+    dirs = [v && !(E.style !== 'none' && others.some(({ rect }) => crosses(arrowHead(pt, v, E.arrow), rect))) ? v : n];
   }
   return dirs.map((v) => {
     // a um fio do eixo, é o eixo: inclinada, a linha inteira iria junto
@@ -185,7 +185,8 @@ function outside(mode, As, Bs, label, via, obstacles, gap, k, { cost: { turn: be
 // de um nó à do outro, quanto ela custa, se contorna alguém e com que folga (`step`, a
 // posição dela em `router.clearance`). Passar sobre alguém
 // custa mais que qualquer desvio.
-export function connect({ mode, A, B, label, others: all, via = label && centerOf(label) }, As, Bs) {
+export function connect({ mode, A, B, others: all, ...o }, As, Bs) {
+  let { label, via = label && centerOf(label) } = o;
   const { k, config } = A, { router, cost: price } = config, turn = turnOf(A);
   let first = null;
   for (const a of As) for (const b of Bs) {
@@ -193,16 +194,19 @@ export function connect({ mode, A, B, label, others: all, via = label && centerO
     if (!first || cost < first.cost - EPS) first = { a, b, cost };
   }
   const { a, b } = first;
+  // O texto que fica num toco já tem a linha por ele.
+  if (via && [a, b].some((q) => crosses([q.p, q.at], grow(label, -router.textMiddle * Math.min(label.width, label.height))))) label = via = null;
   // Com um contato só de cada lado, a folga de quem está perto deles se aperta
   // para que caibam; com vários, quem está apertado fica de fora.
   const one = As.every((q) => q.pt === a.pt) && Bs.every((q) => q.pt === b.pt);
   const keep = [...(one ? [a.at, b.at] : []), ...(via ? [via] : [])];
   // Quem está por cima de um deles fica de fora.
   const room = (rect, pad) => (keep.some((q) => within(q, rect)) ? null : grow(rect, Math.min(pad, ...keep.map((q) => gapTo(q, rect)))));
-  const own = [[A, As], [B, Bs]].filter(([E]) => !E.inward).map(([E, legs]) => {
+  // Os dois nós da aresta guardam dela o comprimento dos tocos; sem caminho assim, menos.
+  const ownAt = (ease) => [[A, As], [B, Bs]].filter(([E]) => !E.inward).map(([E, legs]) => {
     const p = Math.min(...legs.map((q) => gapTo(q.at, E.geo.rect)));
-    return room(E.geo.rect, p) || E.geo.rect;
-  });
+    return room(E.geo.rect, p * ease) || E.geo.rect;
+  }), own = ownAt(1);
   // Quem cobre um dos dois nós inteiro (um fixado sobre um container alheio) não tem
   // como ser contornado.
   const others = all.filter((o) => !holds(o.rect, A.geo.rect) && !holds(o.rect, B.geo.rect));
@@ -219,7 +223,7 @@ export function connect({ mode, A, B, label, others: all, via = label && centerO
     const extra = price.closer * k * i;
     // com menos folga ainda, só se a volta que esta exige custa mais que isso
     if (best && best.cost <= first.cost + extra) break;
-    const r = outside(mode, As, Bs, label, via, [...own, ...obstacles(ease)], router.textGate * ease * k, k, config);
+    const r = outside(mode, As, Bs, label, via, [...(i ? ownAt(ease) : own), ...obstacles(ease)], router.textGate * ease * k, k, config);
     if (!r) continue;
     const points = join(r.a, r.line, r.b), cost = costOf(points, turn) + r.a.cost + r.b.cost + extra;
     if (!best || cost < best.cost) best = { a: r.a, b: r.b, points, cost, around: true, step: i };
@@ -236,7 +240,8 @@ function middle(line, a, b) {
 // dobra: a ponta vai direto ao vértice seguinte.
 export function absorb(points, A, B, a, b, blocked) {
   const cut = (line, E, leg) => {
-    if (line.length <= 2 || E.angle <= 0) return line;
+    // alinhado com o toco, o primeiro vértice já é outro: a dobra num nó, ou o texto
+    if (line.length <= 2 || E.angle <= 0 || dist(line[1], leg.at) > THIN) return line;
     const [p, , w] = line, u = unit(sub(w, p));
     if (!u || angleBetween(leg.n, u) > steepest(E) + NEAR || dist(p, w) < E.stub || blocked([p, w])) return line;
     return [p, ...line.slice(2)];

@@ -1,8 +1,10 @@
-// O texto desliza na linha da sua aresta (spec arestas): lugar livre mais perto do
-// meio; sem lugar, a linha passa pelo espaço que o motor guardou.
+// O lugar do texto na linha da sua aresta (spec arestas): o livre mais perto do meio; sem
+// nenhum, a rota o marca, e a linha passa pelo corpo que o motor lhe der. `texts` são esses
+// corpos.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { routesOf, box, enters } from '../_util/routes.js';
+import { edgeTextSize } from '../../src/dsl/text-metrics.js';
 import { placeTexts as place } from '../../src/routing/texts.js';
 import { DEFAULT_CONFIG } from '../_util/config.js';
 import { MODES } from '../../src/dsl/config-schema.js';
@@ -13,51 +15,95 @@ const mid = (r) => [r.x + r.width / 2, r.y + r.height / 2];
 const cover = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 const near = (got, want, eps = 3) => assert.ok(Math.hypot(got[0] - want[0], got[1] - want[1]) <= eps, `${got} em vez de ${want}`);
 
+const label = 'enviar a confirmação', size = edgeTextSize(label);
+
 describe('com lugar livre na linha', () => {
-  // o motor guardou o espaço longe da linha reta entre os dois
-  const scene = { nodes: { a: [0, 0], b: [0, 300] }, edges: [['a', 'b']], texts: { 0: [120, 160, 60, 14] } };
+  const scene = { nodes: { a: [0, 0], b: [0, 300] }, edges: [['a', 'b', { label }]] };
   for (const mode of MODES) {
     test(`${mode}: o texto fica no meio dela, e ela não dobra por causa dele`, () => {
       const [re] = routesOf({ ...scene, config: `router: { mode: ${mode} }` });
       assert.equal(re.points.length, 2);
       near(mid(re.text), [72, 174]);
-      assert.deepEqual([re.text.width, re.text.height], [60, 14]);
+      assert.deepEqual([re.text.width, re.text.height], [size.width, size.height]);
+      assert.equal(re.homeless, undefined);
     });
   }
   test('outra linha passa pelo meio: o texto fica ao lado dela', () => {
-    const [ab] = routesOf({ nodes: { a: [0, 0], b: [0, 300], c: [-300, 150], d: [300, 150] }, edges: [['a', 'b'], ['c', 'd']], texts: { 0: [40, 160, 60, 14] } });
-    const [cd] = routesOf({ nodes: { a: [0, 0], b: [0, 300], c: [-300, 150], d: [300, 150] }, edges: [['c', 'd'], ['a', 'b']], texts: { 1: [40, 160, 60, 14] } });
+    const [ab, cd] = routesOf({ nodes: { a: [0, 0], b: [0, 300], c: [-300, 150], d: [300, 150] }, edges: [['a', 'b', { label }], ['c', 'd']] });
     assert.equal(ab.points.length, 2);
     assert.equal(enters(cd.points, ab.text), false, JSON.stringify([ab.text, cd.points]));
     assert.ok(Math.abs(mid(ab.text)[1] - 174) < 30, 'o mais perto do meio que dá');
   });
   test('duas linhas vizinhas com texto: um não encosta no outro', () => {
-    const [p, q] = routesOf({ nodes: { a: [0, 0], b: [0, 300] }, edges: [['a', 'b'], ['a', 'b']], texts: { 0: [0, 160, 60, 14], 1: [80, 160, 60, 14] } });
+    const [p, q] = routesOf({ nodes: { a: [0, 0], b: [0, 300] }, edges: [['a', 'b', { label: 'vai' }], ['a', 'b', { label: 'vem' }]] });
     assert.equal(cover(p.text, q.text), false, JSON.stringify([p.text, q.text]));
+    assert.deepEqual([p.homeless, q.homeless], [undefined, undefined]);
   });
 });
 
 describe('sem lugar livre na linha', () => {
-  // O caminho mais curto passa por um vão de 60, e o texto tem 200.
-  const nodes = { a: [0, 0], b: [0, 300], e: [-132, 60, 174, 228], d: [102, 60, 174, 228] };
-  test('a linha passa pelo espaço que o motor guardou', () => {
-    const [re] = routesOf({ nodes, edges: [['a', 'b']], texts: { 0: [310, 160, 200, 14] } });
-    assert.deepEqual(mid(re.text), [410, 167]);
-    assert.ok(enters(re.points, re.text), JSON.stringify(re.points));
-    for (const id of ['e', 'd']) assert.equal(enters(re.points, box(nodes[id])), false, id);
-  });
-  test('com um texto que cabe no vão, ela segue reta', () => {
-    const [re] = routesOf({ nodes, edges: [['a', 'b']], texts: { 0: [310, 160, 20, 14] } });
+  // O caminho mais curto passa por um vão de 60, e o texto tem mais de 100.
+  const nodes = { a: [0, 0], b: [0, 300], e: [-132, 40, 174, 268], d: [102, 40, 174, 268] };
+  test('a rota o marca, com o comprimento da linha: é quem pede espaço', () => {
+    const [re] = routesOf({ nodes, edges: [['a', 'b', { label }]] });
     assert.equal(re.points.length, 2);
+    assert.ok(Math.abs(re.homeless - 252) < 1, `${re.homeless}`);
+  });
+  for (const mode of MODES) test(`${mode}: com um corpo no motor, a linha passa por ele`, () => {
+    const body = [310, 160, 100, 14], [re] = routesOf({ nodes, edges: [['a', 'b', { label }]], texts: { 0: body }, config: `router: { mode: ${mode} }` });
+    assert.deepEqual(re.text, box(body), 'o texto não sai do seu colisor');
+    assert.equal(re.homeless, undefined);
+    assert.ok(enters(re.points, re.text), JSON.stringify(re.points));
+    if (mode !== 'curved') for (const id of ['e', 'd']) assert.equal(enters(re.points, box(nodes[id])), false, id);
+  });
+  test('quem pede não depende do modo: noutro, o texto fica onde coube na rota de medida', () => {
+    // Em manhattan a linha desce rente a `b`, com o texto justo ao lado dele; reta, ela se
+    // inclina para `b` logo depois do toco, e o texto o cobriria.
+    const b = [Math.ceil(72 + size.width / 2 + DEFAULT_CONFIG.text.fromNode) + 1, 52, 144, 200];
+    const at = (mode) => routesOf({ nodes: { a: [0, 0], b }, edges: [['a', 'b', { label }]], config: `router: { mode: ${mode} }\nendpoints: { stub: 0.5 * arrow }` })[0];
+    const measured = at('manhattan');
+    for (const mode of MODES) {
+      const re = at(mode);
+      assert.equal(re.homeless, undefined, mode);
+      assert.equal(cover(re.text, box(b)), false, `${mode}: ${JSON.stringify([re.text, b, re.points])}`);
+      assert.deepEqual(re.text, measured.text, mode);
+    }
   });
 });
 
-describe('em movimento', () => {
-  test('parte dos textos do passo anterior: quem não coube continua no espaço guardado', () => {
-    const memory = {}, scene = { nodes: { a: [0, 0], b: [0, 300], e: [-132, 60, 174, 228], d: [102, 60, 174, 228] }, edges: [['a', 'b']], texts: { 0: [310, 160, 200, 14] }, memory };
-    const [still] = routesOf(scene), [moved] = routesOf({ ...scene, moving: true });
-    assert.deepEqual(moved.points, still.points);
-    assert.deepEqual([...memory.held], ['e0']);
+describe('containers', () => {
+  const inside = (r, o) => r.x >= o.x && r.y >= o.y && r.x + r.width <= o.x + o.width && r.y + r.height <= o.y + o.height;
+  // `a` fica fora, e `b`, dentro de `c`: a linha entra pela esquerda
+  const nodes = { a: [-400, 100, 60, 48], c: [0, 0, 900, 260], b: [700, 100, 144, 48, { parent: 'c' }] }, wall = box(nodes.c);
+  const textIn = (config, more = {}) => routesOf({ nodes: { ...nodes, ...more }, edges: [['a', 'b', { label }]], config })[0].text;
+  test('o texto entra no container em que a aresta entra, sem tocar a parede', () => {
+    const t = textIn('');
+    assert.ok(inside(t, wall), JSON.stringify(t));
+    // com o meio da linha em cima da parede, ele fica de um lado dela
+    const u = textIn('', { a: [-760, 100, 60, 48] });
+    assert.ok(inside(u, wall) || u.x + u.width <= 0, JSON.stringify(u));
+  });
+  test('com `text.enter: false`, fica fora', () => {
+    const t = textIn('text: { enter: false }');
+    assert.ok(t.x + t.width <= 0, JSON.stringify(t));
+  });
+  test('entre dois nós do mesmo container, fica dentro dele', () => {
+    const [re] = routesOf({ nodes: { c: [0, 0, 400, 400], a: [20, 60, 144, 48, { parent: 'c' }], b: [20, 300, 144, 48, { parent: 'c' }] }, edges: [['a', 'b', { label }]] });
+    assert.ok(inside(re.text, box([0, 0, 400, 400])), JSON.stringify(re.text));
+    // a linha sai dele para contornar `m`; o texto, não
+    const c = [0, 0, 300, 440], [out] = routesOf({ nodes: { c, a: [80, 60, 144, 48, { parent: 'c' }], m: [5, 200, 290, 40, { parent: 'c' }], b: [80, 330, 144, 48, { parent: 'c' }] }, edges: [['a', 'b', { label: 'vai' }]] });
+    assert.ok(out.points.some((p) => p.x < 0 || p.x > 300), JSON.stringify(out.points));
+    assert.ok(inside(out.text, box(c)), JSON.stringify(out.text));
+  });
+  test('a camada de sobreposição libera a linha, e não o texto', () => {
+    const m = [-20, 60, 184, 220, { overlap: ['x'] }], [re] = routesOf({ nodes: { a: [0, 0], b: [0, 500], m }, edges: [['a', 'b', { label, overlap: ['x'] }]] });
+    assert.ok(enters(re.points, box(m)), 'a linha passa sobre o nó');
+    assert.equal(cover(re.text, box(m)), false, JSON.stringify(re.text));
+  });
+  test('nem sobre um container aberto: por cima dele, a linha passa; dentro dele, só entra o texto de quem entra', () => {
+    const c = [-60, 60, 264, 300, { overlap: ['x'] }], [re] = routesOf({ nodes: { a: [0, 0], b: [0, 560], c, d: [-50, 300, 40, 40, { parent: 'c' }] }, edges: [['a', 'b', { label, overlap: ['x'] }]] });
+    assert.ok(enters(re.points, box(c)), 'a linha passa sobre o container');
+    assert.equal(cover(re.text, box(c)), false, JSON.stringify(re.text));
   });
 });
 
@@ -86,16 +132,8 @@ test('o texto não cobre as setas da própria linha', () => {
   assert.ok(boxes.get('e').x + 70 <= 88 + 1e-6);
 });
 
-describe('espaço guardado e seta', () => {
-  const line = [{ x: 0, y: 0 }, { x: 0, y: 200 }], t = { id: 't', width: 40, height: 14, k: 1 };
-  test('no espaço guardado, só sai dele, pela linha, se outro texto o cobre', () => {
-    const at = { x: -20, y: 143, width: 40, height: 14 }, put = (other) => placeTexts({ texts: [t], lines: new Map([['t', line]]), bodies: [], fixed: new Map([['u', other]]), held: new Map([['t', at]]) }).boxes.get('t');
-    assert.deepEqual(put({ x: 60, y: 143, width: 40, height: 14 }), at);
-    const other = { x: 10, y: 148, width: 40, height: 14 }, moved = put(other);
-    assert.equal(cover(moved, other), false, JSON.stringify(moved));
-    assert.equal(mid(moved)[0], 0, 'continua na linha');
-    assert.ok(Math.abs(mid(moved)[1] - 150) < 20, 'perto de onde estava');
-  });
+describe('texto e seta', () => {
+  const t = { id: 't', width: 40, height: 14, k: 1 };
   test('a seta é reta: o texto não a cobre nem depois da dobra', () => {
     // toco de 8, seta de 32: a linha dobra, e passa de novo embaixo da seta
     const bent = [[0, 0], [0, 8], [-40, 8], [-40, 24], [10, 24], [10, 90]].map(([x, y]) => ({ x, y }));
@@ -112,14 +150,4 @@ test('o texto não cobre a seta de outra aresta, que é mais larga que a linha',
   assert.deepEqual(mid(put(0)), [0, 100]);
   const box = put(32);
   assert.ok(box.y + box.height <= 80 + 32 * (6 / 16) + 1 || box.y >= 112 - 1e-6, JSON.stringify(box));
-});
-
-test('quem não coube na primeira tentativa volta para a linha, se cabe nela depois', () => {
-  // três paralelas: na primeira ordem, `leitura` fica apertada contra uma vizinha
-  const scene = { nodes: { a: [36, -24], b: [-215, -24] }, edges: [['a', 'b', { thickness: 3 }], ['a', 'b'], ['b', 'a']], texts: { 0: [-36, 19, 37, 14], 1: [-34.4, -33, 34, 14], 2: [-41, -7, 47, 14] } };
-  for (const mode of MODES) {
-    const all = routesOf({ ...scene, config: `router: { mode: ${mode} }` });
-    for (const { points } of all) assert.equal(points.length, 2, `${mode}: ${JSON.stringify(points)}`);
-    all.forEach((p, i) => all.slice(i + 1).forEach((q) => assert.equal(cover(p.text, q.text), false, mode)));
-  }
 });

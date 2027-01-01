@@ -1,5 +1,5 @@
 # Uma máquina de estados: laços, ida e volta entre o mesmo par, e textos em toda aresta.
-# Tente: Debug > Textos, para ver o lugar reservado e o lugar final de cada texto.
+# Tente: Debug > Textos, para ver por quais textos os nós abriram espaço.
 
 options:
   title: Pedido

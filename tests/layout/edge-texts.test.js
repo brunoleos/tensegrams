@@ -1,15 +1,20 @@
-// O texto da aresta é um corpo do motor (specs arestas e sobreposicao): afasta
-// quem o cobriria e guarda lugar entre os dois nós da aresta. No desenho, ele
-// desliza na linha (tests/routing/texts.test.js).
+// O texto da aresta (specs arestas e sobreposicao): fica na linha dela, e só quando não
+// cabe ali vira um corpo do motor, entre os dois nós, que se afastam. O lugar dele na linha
+// está em tests/routing/texts.test.js.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { adapter } from '../../src/layout/adapters/live/index.js';
 import { buildCollisionResolver } from '../../src/layout/collision.js';
 import { routeAll } from '../../src/routing/route-all.js';
 import { edgeTextSize } from '../../src/dsl/text-metrics.js';
-import { DEFAULT_CONFIG, parseConfig } from '../../src/dsl/config.js';
+import { DEFAULT_CONFIG, parseConfig, withDefaults } from '../../src/dsl/config.js';
 import { MODES } from '../../src/dsl/config-schema.js';
+import { LINE } from '../../src/dsl/line.js';
 import { sampled } from '../../src/routing/finish.js';
+import { asksForRoom } from '../../src/layout/text-room.js';
+import { assentar, desenhar } from '../../bench/desenhar.mjs';
+import { CONJUNTOS } from '../../bench/dsl/conjuntos.mjs';
+import { conferir } from '../../bench/dsl/regras.mjs';
 import { pinnedIR, startPinned } from '../_util/session-pins.js';
 
 const NODE_GAP = DEFAULT_CONFIG.collision.nodePad;
@@ -18,27 +23,25 @@ const route = (s, mode) => routeAll(s.ir, s, { config: parseConfig(`router: { mo
 
 function run(src, opts = {}) {
   const ir = pinnedIR(src), s = startPinned(adapter.start, ir, opts);
-  return Object.assign(settle(s), { ir });
-}
-function settle(s) {
-  let n = 0;
-  for (; !s.settled && n < 1500; n++) s.tick();
+  assentar(ir, withDefaults(opts), s);
   assert.ok(s.settled, 'o motor para');
-  return s;
+  return Object.assign(s, { ir });
 }
 const rectOf = (s, id) => s.positions.get(id) || s.containers.get(id);
 const mid = (r) => [r.x + r.width / 2, r.y + r.height / 2];
 const cover = (a, b) => Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) > 0.5 && Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) > 0.5;
-const textOf = (s, label) => s.labels.get(s.ir.edges.find((e) => e.label === label).id);
+const idOf = (s, label) => s.ir.edges.find((e) => e.label === label).id;
+const textOf = (s, label) => route(s, 'manhattan').get(idOf(s, label)).text;
+const hasBody = (s, label) => s.labels.has(idOf(s, label));
 // Nenhum nó cobre um texto, e nenhum texto cobre outro.
 function assertLegible(s) {
-  const texts = [...s.labels];
+  const texts = [...route(s, 'manhattan')].filter(([, re]) => re.text).map(([id, re]) => [id, re.text]);
   assert.ok(texts.length > 0);
   for (const [id, t] of texts) for (const [n, r] of s.positions) assert.ok(!cover(t, r), `${id} coberto por ${n}`);
   texts.forEach(([id, t], i) => texts.slice(i + 1).forEach(([other, u]) => assert.ok(!cover(t, u), `${id} e ${other} se cobrem`)));
 }
 
-describe('texto de aresta como corpo', () => {
+describe('o texto tem um lugar só', () => {
   test('um nó livre que começa sobre o texto sai de cima dele', () => {
     const s = run(`
 connections:
@@ -52,36 +55,43 @@ c: {}
     assertLegible(s);
   });
 
-  test('sem vão que baste, os dois nós se afastam até o texto caber', () => {
-    const label = 'um texto bem mais largo que a distância de repouso entre dois nós';
-    const s = run(`connections:\n  - [a, b]\n? [a, b]\n: { label: "${label}" }\na: {}\nb: {}\n`);
-    const [a, b] = ['a', 'b'].map((id) => rectOf(s, id)), t = textOf(s, label), size = edgeTextSize(label);
+  const ROW = 'regions:\n  fila: { shape: line, y: 0, anchor: members, k: rigid, order: x }\n';
+  const pair = (label) => `${ROW}connections:\n  - [a, b]\n? [a, b]\n: { label: "${label}" }\na: { region: fila, order: 1 }\nb: { region: fila, order: 2 }\n`;
+  const apart = (s) => rectOf(s, 'b').x - rectOf(s, 'a').x - rectOf(s, 'a').width;
+
+  test('o texto que cabe na linha não afasta nó nenhum', () => {
+    const s = run(pair('oi'));
+    assert.equal(hasBody(s, 'oi'), false);
+    assert.ok(Math.abs(apart(s) - 2 * NODE_GAP) < 1, `${apart(s)}`);
     assertLegible(s);
-    const gapY = Math.max(a.y, b.y) - Math.min(a.y + a.height, b.y + b.height), gapX = Math.max(a.x, b.x) - Math.min(a.x + a.width, b.x + b.width);
-    assert.ok(gapY >= size.height + 2 * NODE_GAP - 1 || gapX >= size.width + 2 * NODE_GAP - 1, `vão ${gapX} × ${gapY}`);
-    assert.ok(t.width === size.width && t.height === size.height);
   });
 
-  test('decisão com duas saídas: cada texto abaixo do losango e acima do seu nó', () => {
-    const s = run(`
-regions:
-  fluxo: { shape: line, x: 0, anchor: members, k: 1, order: y }
-connections:
-  - [d, a]
-  - [d, b]
-d: { label: "Decide?", shape: diamond, region: fluxo, order: 1 }
-a: { region: fluxo, order: 2 }
-b: { region: fluxo, order: 2 }
-? [d, a]
-: { label: "sim" }
-? [d, b]
-: { label: "não" }
-`);
+  test('sem lugar na linha, os dois nós se afastam até ele caber, e a linha passa por ele', () => {
+    const label = 'um texto bem mais largo que a folga entre dois nós', s = run(pair(label)), size = edgeTextSize(label), t = textOf(s, label);
     assertLegible(s);
-    for (const [label, id] of [['sim', 'a'], ['não', 'b']]) {
-      const t = textOf(s, label), d = rectOf(s, 'd'), n = rectOf(s, id);
-      assert.ok(t.y >= d.y + d.height && t.y + t.height <= n.y, `${label}: ${JSON.stringify([d, t, n])}`);
-    }
+    assert.ok(apart(s) >= size.width + 2 * NODE_GAP - 1, `vão ${apart(s)}`);
+    assert.ok(t.width === size.width && t.height === size.height);
+    assert.deepEqual(t, s.labels.get(idOf(s, label)), 'o texto está no seu colisor');
+    const { points } = route(s, 'manhattan').get(idOf(s, label));
+    assert.ok(points.length === 2 && points.every((p) => Math.abs(p.y - mid(t)[1]) < 1), `a linha é reta: ${JSON.stringify(points)}`);
+  });
+
+  test('em cada nó, um texto pede espaço por vez, o de linha mais curta primeiro', () => {
+    const ir = { edges: [{ id: 'longa', source: 'a', target: 'b' }, { id: 'curta', source: 'b', target: 'c' }, { id: 'solta', source: 'd', target: 'e' }, { id: 'cabe', source: 'f', target: 'g' }] };
+    const routes = new Map([['longa', { homeless: 90 }], ['curta', { homeless: 30 }], ['solta', { homeless: 200 }], ['cabe', {}]]);
+    assert.deepEqual(asksForRoom(ir, routes), ['curta', 'solta']);
+    assert.deepEqual(asksForRoom(ir, new Map([['cabe', {}]])), []);
+  });
+
+  test('quem está com um nó na mão não vê os outros se afastarem', () => {
+    const label = 'um texto bem mais largo que a folga entre dois nós', ir = pinnedIR(pair(label)), s = adapter.start(ir, {}), id = ir.edges[0].id;
+    while (!s.settled) s.tick();
+    const { x, y } = s.positions.get('a');
+    s.update({ drag: { id: 'a', x, y } });
+    assert.equal(s.room([id]), false);
+    s.update({ release: 'a' });
+    assert.equal(s.room([id]), true);
+    assert.equal(s.room([id]), false, 'um pedido só');
   });
 
   test('duas arestas entre o mesmo par: os dois textos à vista, sem se tocar', () => {
@@ -96,7 +106,6 @@ connections:
 a: {}
 b: {}
 `);
-    assert.equal(s.labels.size, 2);
     assertLegible(s);
   });
 
@@ -145,13 +154,43 @@ b: { parent: c }
     assertLegible(s);
   });
 
-  test('numa edição, o texto parte de onde estava', () => {
-    const src = 'connections:\n  - [a, b]\n? [a, b]\n: { label: "oi" }\na: {}\nb: {}\n';
-    const s = run(src);
-    const again = adapter.start(pinnedIR(src), { live: { seedPositions: s.seeds, sceneCenter: s.sceneCenter, textSeeds: s.textSeeds } });
+  test('o texto anda com os seus dois nós: a linha não faz degrau até ele', () => {
+    // o centro da cena sobe, e leva o par que já tinha o texto
+    const label = 'um texto bem mais largo que a folga', ir = pinnedIR(pair(label)), s = adapter.start(ir, {});
+    while (!s.settled) s.tick();
+    assert.ok(s.room([ir.edges[0].id]));
+    while (!s.settled) s.tick();
+    const t0 = mid(s.labels.get(ir.edges[0].id)), a0 = mid(s.positions.get('a')), b0 = mid(s.positions.get('b'));
+    const again = adapter.start(ir, { live: { seedPositions: new Map([...s.seeds].map(([id, r]) => [id, r])), sceneCenter: new Map([...s.sceneCenter].map(([k, [x, y]]) => [k, [x, y - 20 * LINE]])), textSeeds: s.textSeeds } });
+    for (let n = 0; n < 30; n++) again.tick();
+    const t1 = mid(again.labels.get(ir.edges[0].id)), a1 = mid(again.positions.get('a')), b1 = mid(again.positions.get('b'));
+    assert.ok(Math.abs(a1[1] - a0[1]) > 0.5, 'o par andou');
+    assert.ok(Math.abs((t1[1] - t0[1]) - (a1[1] + b1[1] - a0[1] - b0[1]) / 2) < 0.05, JSON.stringify([t0, t1, a0, a1]));
+  });
+
+  test('numa edição, o espaço continua aberto, e o texto parte de onde estava', () => {
+    const label = 'um texto bem mais largo que a folga entre dois nós', s = run(pair(label));
+    const again = adapter.start(pinnedIR(pair(label)), { live: { seedPositions: s.seeds, sceneCenter: s.sceneCenter, textSeeds: s.textSeeds } });
     const [x, y] = mid([...s.labels.values()][0]), [u, v] = mid([...again.labels.values()][0]);
     assert.ok(Math.hypot(u - x, v - y) < 1e-3);
   });
+});
+
+test('trocar o modo da linha não move nó: quem pede espaço sai da rota de medida', () => {
+  const reais = new Map(CONJUNTOS.reais().map((s) => [s.id, s.dsl]));
+  for (const id of ['estados-1', 'E4', 'arquitetura-4']) {
+    const [base, ...others] = MODES.map((mode) => desenhar(reais.get(id), { config: `router: { mode: ${mode} }` }).sessao);
+    assert.ok(base.labels.size > 1, `${id}: alguém pede espaço`);
+    for (const s of others) assert.deepEqual([...s.positions], [...base.positions], id);
+  }
+});
+
+test('a camada de sobreposição não vale para o texto: os dois nós se separam, com aviso', () => {
+  const src = (label) => `regions:\n  r: { shape: point, anchor: { node: c }, k: rigid }\nconnections:\n  - [a, b]\nc: { overlap: [x] }\na: { overlap: [x], region: r }\nb: { overlap: [x], region: r }\n${label}`;
+  const bare = run(src('')), s = run(src('? [a, b]\n: { label: texto }\n'));
+  assert.ok(cover(rectOf(bare, 'a'), rectOf(bare, 'b')) && !bare.conflicts().length, 'sem texto, um fica sobre o outro');
+  assertLegible(s);
+  assert.ok(s.conflicts().length > 0, 'a região não vale, e o aviso diz');
 });
 
 describe('decisão com duas saídas, no desenho', () => {
@@ -247,6 +286,11 @@ describe('texto preso a um nó só', () => {
     assert.ok(!cover(re.text, rectOf(s, 'a')));
     assert.ok(re.text.x > box.x && re.text.y > box.y && re.text.x + re.text.width < box.x + box.width && re.text.y + re.text.height < box.y + box.height, 'dentro da caixa');
     assert.ok(box.width * box.height > rectOf(run(src(false)), 'c').width * rectOf(run(src(false)), 'c').height);
+  });
+  test('entre ele e a parede ainda cabe a seta, também sem folga interna', () => {
+    const d = desenhar('connections:\n  - [a, c]\na: { parent: c }\nc: { padding: 0 }\n? [a, c]\n: { label: sim, thickness: 4 }\n');
+    assert.equal(d.sessao.labels.size, 1);
+    assert.deepEqual(conferir(d), []);
   });
   test('seis laços com texto: cada texto na sua linha, e nenhum sobre outro', () => {
     const s = run(`connections:\n${[1, 2, 3, 4, 5, 6].map((i) => `  - [a, a, ${i}]`).join('\n')}\n${[1, 2, 3, 4, 5, 6].map((i) => `? [a, a, ${i}]\n: { label: laço ${i} }`).join('\n')}\n`);

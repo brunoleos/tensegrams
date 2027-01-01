@@ -76,7 +76,7 @@ test('todo comprimento da config ou é espaçamento, ou está nesta lista', () =
 });
 
 describe('cada espaçamento da config muda a marca que o mostra', () => {
-  const DSL = 'connections:\n  - [a, b, 1]\n  - [a, b, 2]\n  - [a, d]\n  - [a, a]\n  - [c, c]\nregions:\n  r: { shape: line, y: 9 * line, anchor: a, k: rigid, order: x }\na: { label: um, detail: mais }\nb: { region: r, order: 1 }\nc: { shape: diamond, region: r, order: 2 }\nd: { parent: caixa }\ncaixa: {}\n? [a, b, 1]\n: { label: sim }\n';
+  const DSL = 'connections:\n  - [a, b, 1]\n  - [a, b, 2]\n  - [a, d]\n  - [a, a]\n  - [c, c]\nregions:\n  r: { shape: line, y: 9 * line, anchor: a, k: rigid, order: x }\na: { label: um, detail: mais }\nb: { region: r, order: 1 }\nc: { shape: diamond, region: r, order: 2 }\nd: { parent: caixa }\ncaixa: {}\n? [a, b, 1]\n: { label: um texto que não cabe na linha }\n? [a, d]\n: { label: sim }\n';
   // Dois nós fixados com um terceiro no caminho: a linha desvia dele, com pouca folga.
   const pins = new Map([['a', { x: 0, y: 0 }], ['b', { x: 0, y: 260 }], ['m', { x: 0, y: 130 }], ['n', { x: 190, y: 130 }]]);
   const scenes = [sceneOf(DSL), sceneOf('connections:\n  - [a, b]\nm: {}\nn: {}\n', { live: { userPins: pins } }), sceneOf('connections:\n  - [a, b]\nb: {}\nm: {}\n', { live: { userPins: new Map([['a', { x: 0, y: 0 }], ['b', { x: 0, y: 260 }], ['m', { x: 92, y: 130 }]]) } })];
@@ -154,7 +154,15 @@ test('rotas, textos e nomes', () => {
   assert.match(having(marks('rotas', dsl), 'data-mode')[0].text, /só esta: curved/);
   assert.ok(having(marks('rotas', dsl), 'data-control').length > 0);
   assert.equal(having(marks('textos', dsl), 'data-text').length, 1);
-  assert.equal(having(marks('textos', dsl), 'data-held').length, 1);
+  assert.equal(having(marks('textos', dsl), 'data-room').length, 0);
+  const wide = `regions:\n  fila: { shape: line, y: 0, anchor: members, k: rigid, order: x }\na: { region: fila, order: 1 }\nb: { region: fila, order: 2 }\n${dsl.replace('a: { viewLayers: [base] }\n', '').replace('sim', 'um texto mais largo que a folga')}`, scene = sceneOf(wide);
+  assert.deepEqual(having(debugMarks('textos', scene), 'data-room').map((m) => m.text), ['abriu espaço']);
+  // a caixa do texto é o colisor dele, onde ele está
+  for (const s of [scene, sceneOf(dsl)]) {
+    const [e] = s.layout.routedEdges.keys(), t = s.layout.routedEdges.get(e).text, list = having(debugMarks('caixas', s), 'data-kind', 'text');
+    assert.equal(list.length, 1);
+    assert.ok(Math.abs(list[0].x + list[0].width / 2 - t.x - t.width / 2) < 1e-6 && Math.abs(list[0].y + list[0].height / 2 - t.y - t.height / 2) < 1e-6, JSON.stringify([list[0], t]));
+  }
   assert.deepEqual(having(marks('nomes', dsl), 'data-name').map((m) => m.text), ['a · visão: base', 'b', 'a–b · promote']);
 });
 
