@@ -6,10 +6,11 @@
 // "Ajustar" (a cena inteira) e "Tamanho de leitura" (o texto do lugar onde a
 // câmera está no tamanho natural: zoom × escala do lugar = 1).
 
-const DOMINANT = 0.6; // fração da tela que o container precisa ocupar (largura ou altura)
+import { DEFAULT_CONFIG } from '../dsl/config.js';
 
 // → { path: [ids, de fora para dentro], scale: escala do conteúdo do lugar }
-export function locate(ir, layout, vp, size) {
+// `inside`: a fração da tela que o container precisa ocupar (largura ou altura).
+export function locate(ir, layout, vp, size, { inside } = DEFAULT_CONFIG.view) {
   const out = { path: [], scale: 1 };
   if (!ir || !layout || !vp || !size || !(vp.zoom > 0)) return out;
   const cx = (size.width / 2 - vp.x) / vp.zoom, cy = (size.height / 2 - vp.y) / vp.zoom;
@@ -26,7 +27,7 @@ export function locate(ir, layout, vp, size) {
       const r = layout.containers.get(n.id);
       if (!r) return false;
       if (cx < r.x || cx > r.x + r.width || cy < r.y || cy > r.y + r.height) return false;
-      return r.width * vp.zoom >= DOMINANT * size.width || r.height * vp.zoom >= DOMINANT * size.height;
+      return r.width * vp.zoom >= inside * size.width || r.height * vp.zoom >= inside * size.height;
     });
     if (!next) break;
     out.path.push(next.id);

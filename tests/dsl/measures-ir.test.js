@@ -4,7 +4,8 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { parse } from '../../src/dsl/parser.js';
 import { buildIR } from '../../src/dsl/ir.js';
-import { LINE, NODE_MIN, autoNodeSize } from '../../src/dsl/text-metrics.js';
+import { LINE, autoNodeSize } from '../../src/dsl/text-metrics.js';
+import { NODE_MIN } from '../_util/config.js';
 
 const ir = (src) => buildIR(parse(src));
 const node = (g, id) => g.nodes.find((n) => n.id === id);

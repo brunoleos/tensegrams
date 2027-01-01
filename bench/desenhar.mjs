@@ -18,9 +18,9 @@ const MAX_TICKS = 3000;
 
 // vista: { entrar: container, esconder: [camadas de visão], recolher: [containers] }
 export function desenhar(dsl, { config: texto = '', vista = {}, live } = {}) {
-  const lida = buildIR(parse(dsl)), lidaConfig = parseConfig(texto), config = lidaConfig.options;
+  const lidaConfig = parseConfig(texto), config = lidaConfig.options, lida = buildIR(parse(dsl), config);
   Object.assign(config.live, live);
-  const ir = applyCollapseFilter(applyLayerFilter(projectIR(lida, vista.entrar || null), new Set(vista.esconder)), new Set(vista.recolher));
+  const ir = applyCollapseFilter(applyLayerFilter(projectIR(lida, vista.entrar || null), new Set(vista.esconder)), new Set(vista.recolher), config);
   const t0 = performance.now(), sessao = adapter.start(ir, config);
   let passos = 0;
   while (!sessao.settled && passos < MAX_TICKS) { sessao.tick(); passos++; }
@@ -34,7 +34,7 @@ export function comRotas({ lida, ir, config: base, sessao }, modo) {
   const resolver = buildCollisionResolver(ir, { avoidAllNodes: config.collision.avoidNodes, defaultWeight: config.collision.weight });
   const t0 = performance.now(), rotas = routeAll(ir, sessao, { config, resolver }), rota = performance.now() - t0;
   const scaleOf = edgeScaleFn(ir, sessao.scales);
-  const titles = titlesOf(ir, sessao.containers, (id) => sessao.scales.get(id) ?? 1);
+  const titles = titlesOf(ir, sessao.containers, (id) => sessao.scales.get(id) ?? 1, config);
   const nodes = ir.nodes.map((n) => {
     const rect = sessao.positions.get(n.id) || sessao.containers.get(n.id), scale = sessao.scales.get(n.id) ?? 1;
     const title = titles.get(n.id) || null;
@@ -42,7 +42,7 @@ export function comRotas({ lida, ir, config: base, sessao }, modo) {
   });
   const edges = ir.edges.filter((e) => rotas.has(e.id)).map((e) => {
     const r = rotas.get(e.id);
-    return { id: e.id, source: e.source, target: e.target, scale: scaleOf(e), points: r.curve ? sampled(r.points[0], r.curve) : r.points, text: e.label ? r.text || sessao.labels.get(e.id) : null, curve: !!r.curve };
+    return { id: e.id, source: e.source, target: e.target, scale: scaleOf(e), points: r.curve ? sampled(r.points[0], r.curve, config.curve.samples) : r.points, text: e.label ? r.text || sessao.labels.get(e.id) : null, curve: !!r.curve };
   });
   return { lida, ir, config, sessao, rotas, nodes, edges, rota };
 }

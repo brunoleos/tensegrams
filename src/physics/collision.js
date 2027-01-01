@@ -33,7 +33,7 @@ export function layersIntersect(a, b) {
 // `pairFilter(world, a, b) => boolean` (opcional) aplica exclusões de domínio
 // após o gate de camada.
 export function createCollision(opts = {}) {
-  const Kp = opts.Kp ?? 0.5;
+  const Kp = opts.Kp ?? 1;
   const pad = opts.pad ?? 0;
   const pairFilter = opts.pairFilter ?? null;
   const split = opts.split ?? null;

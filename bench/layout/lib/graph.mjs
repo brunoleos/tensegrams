@@ -16,10 +16,10 @@
 //                                              // se ausente, deriveContainers() calcula)
 // }
 
-import { CONTAINER_HEADER, CONTAINER_PADDING } from '../../../src/dsl/text-metrics.js';
+import { DEFAULT_CONFIG } from '../../../src/dsl/config.js';
 
-export const HEADER = CONTAINER_HEADER;       // o mesmo do motor
-export const DEFAULT_PAD = CONTAINER_PADDING; // padding default de container (motor)
+export const HEADER = DEFAULT_CONFIG.container.header;       // o mesmo do motor
+export const DEFAULT_PAD = DEFAULT_CONFIG.container.padding; // padding default de container (motor)
 
 export function graphFromIR(ir) {
   const childIdSet = new Set(ir.nodes.filter((n) => n.parent).map((n) => n.parent));

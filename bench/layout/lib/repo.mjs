@@ -21,7 +21,8 @@ export const parse = parser.parse;
 export const buildIR = ir.buildIR;
 export const EXAMPLES = examples.EXAMPLES;
 export const ADAPTERS = { live: live.adapter };
-export const ARROW_PER_THICKNESS = ends.ARROW_PER_THICKNESS;
+// O tamanho da seta de uma aresta, com a config dos padrões.
+export const arrowOf = (e) => ends.arrowOf(e, config.DEFAULT_CONFIG);
 
 // As rotas do app no modo reto, sem desvio: a bancada mede o arranjo dos nós, e a
 // linha direta entre os dois contatos é o que ele oferece às arestas.

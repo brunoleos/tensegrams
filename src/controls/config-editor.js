@@ -1,11 +1,12 @@
 // O painel da configuração (spec configuracao): todas as chaves, cada uma com o
 // valor em uso num botão que abre um editor do tipo dela (número com limites,
-// sim ou não, lista). O × devolve a chave ao padrão.
+// sim ou não, lista). O × devolve a chave ao padrão. Cada bloco se recolhe com um toque no
+// nome dele, e começa aberto.
 //
 // O painel não guarda nem escreve o texto: avisa qual chave mudou, e quem chama
 // a troca no YAML, com os comentários no lugar (dsl/config.js, editConfig).
 
-import { schemaAt, knownChildrenAt } from '../dsl/config-schema.js';
+import { blockHelp, schemaAt, knownChildrenAt } from '../dsl/config-schema.js';
 import { defaultAt } from '../dsl/config.js';
 
 const INDENT = '  ';
@@ -16,6 +17,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 export function createStructuredConfigEditor(root, { onChange }) {
   let current = {};
   let popover = null;
+  const folded = new Set();   // os blocos que o usuário recolheu
 
   // `obj`: a config completa, como escrita; null se o YAML está quebrado.
   function setValue(obj) {
@@ -48,6 +50,7 @@ export function createStructuredConfigEditor(root, { onChange }) {
     parent.appendChild(br());
     keys.forEach((k, i) => {
       const at = [...path, k];
+      if (!indent && isBlock(at) && value[k] && typeof value[k] === 'object') { parent.appendChild(foldable(k, value[k], i < keys.length - 1)); return; }
       parent.appendChild(text(repeat(INDENT, indent + 1)));
       parent.appendChild(text(`"${k}": `));
       renderNode(parent, value[k], at, indent + 1);
@@ -57,6 +60,22 @@ export function createStructuredConfigEditor(root, { onChange }) {
       parent.appendChild(br());
     });
     parent.appendChild(text(repeat(INDENT, indent) + '}'));
+  }
+
+  function foldable(name, value, comma) {
+    const box = document.createElement('details'), head = document.createElement('summary');
+    box.className = 'cfg-block';
+    box.open = !folded.has(name);
+    box.addEventListener('toggle', () => { if (box.open) folded.delete(name); else folded.add(name); });
+    const note = document.createElement('span');
+    note.className = 'cfg-note';
+    note.textContent = blockHelp(name) || '';
+    head.append(text(`${INDENT}"${name}": `), note);
+    box.appendChild(head);
+    box.appendChild(text(INDENT));
+    renderNode(box, value, [name], 1);
+    if (comma) box.appendChild(text(','));
+    return box;
   }
 
   function renderLeaf(parent, value, path, schema) {
@@ -101,6 +120,7 @@ export function createStructuredConfigEditor(root, { onChange }) {
       case 'length':    getValue = lengthEditor(pop, schema, value, standard); break;
       case 'boolean':   getValue = boolEditor(pop, value); break;
       case 'enum':      getValue = enumEditor(pop, schema, value);   break;
+      case 'list':      getValue = listEditor(pop, value);           break;
       case 'text':      getValue = textEditor(pop, value);           break;
       default:          getValue = () => value;
     }
@@ -215,6 +235,13 @@ function textEditor(pop, value) {
   return () => inp.value;
 }
 
+// Lista de números, separados por vírgula. O que não se lê volta como estava.
+export const listOf = (written, before) => { const list = String(written).replace(/[[\]]/g, '').split(',').map((v) => Number(v.trim() || NaN)); return list.every(Number.isFinite) ? list : before; };
+function listEditor(pop, value) {
+  const read = textEditor(pop, value.join(', '));
+  return () => listOf(read(), value);
+}
+
 function choiceEditor(pop, current, options) {
   const wrap = document.createElement('div');
   wrap.className = 'cfg-choices';
@@ -246,6 +273,7 @@ function eqValue(a, b) {
 function formatValue(v) {
   if (v === null) return 'null';
   if (typeof v === 'string') return `"${v}"`;
+  if (Array.isArray(v)) return `[${v.join(', ')}]`;
   return String(v);
 }
 

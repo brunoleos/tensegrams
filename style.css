@@ -380,6 +380,9 @@ textarea#config-editor.editor-input::selection {
   white-space: pre-wrap;
   word-break: break-word;
 }
+.cfg-block > summary { cursor: pointer; }
+.cfg-block > summary::marker { color: var(--muted); }
+.cfg-note { color: var(--muted); font-size: 11px; }
 .cfg-chip {
   display: inline-flex;
   align-items: center;
@@ -838,7 +841,7 @@ textarea#config-editor.editor-input::selection {
 .node[data-kind="container"] > .node-rect {
   fill: var(--container-fill);
   stroke: var(--container-stroke);
-  stroke-width: 1;   /* a unidade do diagrama: a borda mais fina (P8) */
+  stroke-width: var(--node-border);
   stroke-dasharray: 4 2;
 }
 .node[data-kind="container"] > .container-header {
@@ -849,7 +852,7 @@ textarea#config-editor.editor-input::selection {
 .node[data-kind="leaf"] > .node-rect {
   fill: var(--node-fill);
   stroke: var(--node-stroke);
-  stroke-width: 1;   /* a unidade do diagrama: a borda mais fina (P8) */
+  stroke-width: var(--node-border);
 }
 .node.selected > .node-rect {
   stroke: var(--accent, #38bdf8);
@@ -862,7 +865,7 @@ textarea#config-editor.editor-input::selection {
 #canvas.dragging-node .node[data-kind="leaf"] > .node-rect { filter: brightness(1.1); }
 .node-label {
   font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
-  font-size: 13px;
+  font-size: var(--font-node);   /* os tamanhos vêm da config (renderer/index.js) */
   font-weight: 500;
   fill: var(--text);
   text-anchor: middle;
@@ -872,9 +875,9 @@ textarea#config-editor.editor-input::selection {
    text-anchor do SVG perde para o `middle` de .node-label). */
 .node[data-kind="container"]:not(.collapsed) > .node-label { text-anchor: start; }
 .node[data-kind="container"] > .node-label {
-  font-size: 11px;
+  font-size: var(--font-title);
   font-weight: 700;
-  letter-spacing: .04em;
+  letter-spacing: var(--title-spacing);
   text-transform: uppercase;
   fill: var(--container-label);
 }
@@ -894,7 +897,7 @@ textarea#config-editor.editor-input::selection {
 .regions .region-repel .region-area { fill: var(--danger-soft); fill-opacity: 0.25; }
 .regions .region-label {
   fill: var(--muted);
-  font-size: 11px;
+  font-size: var(--font-edge);
   opacity: 0.8;
 }
 .lod-no-labels .regions .region-label { display: none; }
@@ -905,7 +908,6 @@ textarea#config-editor.editor-input::selection {
 
 .edge-path {
   stroke: currentColor;
-  stroke-width: 1.5;
   fill: none;
   /* Edges are pure visual paths — never targets of pointer events.
      Without this, an edge that crosses a container intercepts clicks
@@ -914,7 +916,6 @@ textarea#config-editor.editor-input::selection {
 }
 .edge-label {
   font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
-  font-size: 11px;
   fill: var(--muted);
   pointer-events: none;
 }
@@ -928,7 +929,7 @@ textarea#config-editor.editor-input::selection {
 .node-detail {
   display: none;
   font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
-  font-size: 11px;
+  font-size: var(--font-node);
   fill: var(--muted);
   text-anchor: middle;
   pointer-events: none;

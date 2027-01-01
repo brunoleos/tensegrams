@@ -29,14 +29,12 @@
 // (senão o conteúdo se reescalaria debaixo do cursor).
 
 import { startLayoutV2 } from './compile-world.js';
-import { CONTAINER_HEADER, CONTAINER_PADDING, containerTitleSize } from '../dsl/text-metrics.js';
+import { containerTitleSize } from '../dsl/text-metrics.js';
 import { textOf } from './edge-texts.js';
-import { DEFAULT_CONFIG } from '../dsl/config.js';
+import { withDefaults } from '../dsl/config.js';
+import { NEAR, THIN } from '../rounding.js';
 
-export const HEADER = CONTAINER_HEADER; // altura do cabeçalho do container (unidades do nível dele)
-export const DEFAULT_PADDING = CONTAINER_PADDING;
 const ROOT = '';
-const SAME = 0.5; // diferença de tamanho que não vale mover os vizinhos
 
 // Zona (já no mundo local do nível) → coordenadas da raiz.
 function zoneToRoot(z, t) {
@@ -55,7 +53,8 @@ const pointToRoot = ([x, y], t) => [t.ox + (x - t.cx) * t.s, t.oy + (y - t.cy) *
 const regionToRoot = (r, t) => ({ ...r, zone: zoneToRoot(r.zone, t), anchor: pointToRoot(r.anchor, t), reach: r.reach * t.s, scale: t.s });
 
 export function startNested(ir, opts = {}) {
-  const cfg = opts.live || {};
+  const config = withDefaults(opts), cfg = config.live, { seen } = config.view;
+  const HEADER = config.container.header, paddingOf = (n) => n.padding ?? config.container.padding;
   const byId = new Map(ir.nodes.map((n) => [n.id, n]));
   const levelOf = (n) => (n.parent && byId.has(n.parent) ? n.parent : ROOT);
   const childrenOf = new Map([[ROOT, []]]);
@@ -125,9 +124,9 @@ export function startNested(ir, opts = {}) {
       if (!e.label) continue;
       const loop = e.source === e.target;
       const a = unitAt(e.source, key), b = unitAt(e.target, key), wall = e.source === key ? b : e.target === key ? a : null;
-      if (wall && !loop) { texts.push({ ...textOf(e, wall, wall, byId, opts.endpoints), beside: true }); continue; }
+      if (wall && !loop) { texts.push({ ...textOf(e, wall, wall, byId, config), beside: true }); continue; }
       if (!a || !b || (loop ? a !== e.source : a === b)) continue;
-      texts.push(textOf(e, a, b, byId, opts.endpoints));
+      texts.push(textOf(e, a, b, byId, config));
     }
     return { ...ir, nodes, edges, texts, regions: regs };
   }
@@ -158,7 +157,7 @@ export function startNested(ir, opts = {}) {
         if (uo && uo !== box) {
           const p = centerIn_(subs.get(L), box), q = centerIn_(subs.get(L), uo);
           const d = p && q ? Math.hypot(q[0] - p[0], q[1] - p[1]) : 0;
-          if (d > 1e-6) {
+          if (d > NEAR) {
             const v = out.get(inner) || [0, 0];
             v[0] += (q[0] - p[0]) / d; v[1] += (q[1] - p[1]) / d;
             out.set(inner, v);
@@ -203,8 +202,8 @@ export function startNested(ir, opts = {}) {
   }
   // Quanto o conteúdo é reduzido: só pelas dimensões declaradas.
   function shrinkOf(key, width, height) {
-    const n = byId.get(key), b = subs.get(key).bounds, pad = n.padding ?? DEFAULT_PADDING, free = n.fromContent || {};
-    const iw = Math.max(1e-6, width - 2 * pad), ih = Math.max(1e-6, height - 2 * pad - HEADER);
+    const n = byId.get(key), b = subs.get(key).bounds, pad = paddingOf(n), free = n.fromContent || {};
+    const iw = Math.max(NEAR, width - 2 * pad), ih = Math.max(NEAR, height - 2 * pad - HEADER);
     return Math.min(1, !free.width && b.width > 0 ? iw / b.width : 1, !free.height && b.height > 0 ? ih / b.height : 1);
   }
   // De dentro para fora: cada caixa pega o tamanho do conteúdo, no primeiro
@@ -216,24 +215,24 @@ export function startNested(ir, opts = {}) {
       const sub = subs.get(key), first = fresh.has(key);
       if (!first && !sub.settled) continue;
       const n = byId.get(key), up = levelOf(n), r = localRect(up, key), at = boxes.get(key), b = sub.bounds;
-      const pad = n.padding ?? DEFAULT_PADDING, f = shrinkOf(key, r.width, r.height);
-      const width = n.fromContent.width ? Math.max(b.width * f + 2 * pad, containerTitleSize(n.label).width) : r.width;
+      const pad = paddingOf(n), f = shrinkOf(key, r.width, r.height);
+      const width = n.fromContent.width ? Math.max(b.width * f + 2 * pad, containerTitleSize(n.label, config).width) : r.width;
       const height = n.fromContent.height ? b.height * f + 2 * pad + HEADER : r.height;
       const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
       if (first && sub.settled) fresh.delete(key);
       const moved = Math.max(Math.abs(width - r.width), Math.abs(height - r.height), Math.abs(cx - at.cx), Math.abs(cy - at.cy));
-      if (moved > (first ? SAME / 100 : SAME)) {
+      if (moved > (first ? THIN : seen)) {
         // o centro da caixa anda com o do conteúdo: quem está dentro não pula
-        subs.get(up).update({ resize: [{ id: key, width, height, dx: first ? 0 : (cx - at.cx) * f, dy: first ? 0 : (cy - at.cy) * f }], heat: first && cold.has(up) ? 1 : cfg.reflowKick ?? DEFAULT_CONFIG.live.reflowKick });
+        subs.get(up).update({ resize: [{ id: key, width, height, dx: first ? 0 : (cx - at.cx) * f, dy: first ? 0 : (cy - at.cy) * f }], heat: first && cold.has(up) ? 1 : cfg.reflowKick });
         at.cx = cx; at.cy = cy;
       } else if (first && cold.has(up)) subs.get(up).update({ resize: [], heat: 1 });
     }
   }
 
   function fit(key, g, node, parentScale) {
-    const pad = (node.padding ?? DEFAULT_PADDING) * parentScale;
+    const pad = paddingOf(node) * parentScale;
     const head = HEADER * parentScale;
-    const ih = Math.max(1e-6, g.height - 2 * pad - head);
+    const ih = Math.max(NEAR, g.height - 2 * pad - head);
     let fr = frozen.get(key);
     if (!fr) {
       const b = subs.get(key).bounds, at = boxes.get(key);
@@ -260,7 +259,7 @@ export function startNested(ir, opts = {}) {
           width: r.width * t.s, height: r.height * t.s,
         };
         scales.set(n.id, t.s);
-        if (n.hasChildren) containers.set(n.id, { ...g, padding: (n.padding ?? DEFAULT_PADDING) * t.s });
+        if (n.hasChildren) containers.set(n.id, { ...g, padding: paddingOf(n) * t.s });
         else positions.set(n.id, g);
         if (levelSet.has(n.id)) T.set(n.id, fit(n.id, g, n, t.s));
       }

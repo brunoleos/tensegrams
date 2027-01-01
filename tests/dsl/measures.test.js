@@ -5,7 +5,8 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { resolveMeasures } from '../../src/dsl/measures.js';
-import { LINE, NODE_MIN, autoNodeSize, containerTitleSize } from '../../src/dsl/text-metrics.js';
+import { LINE, autoNodeSize, containerTitleSize } from '../../src/dsl/text-metrics.js';
+import { NODE_MIN } from '../_util/config.js';
 
 function run({ vars = {}, nodes = {}, regions = {}, edges = {}, connections = [] }) {
   const parsed = {

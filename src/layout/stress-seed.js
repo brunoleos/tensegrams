@@ -10,7 +10,11 @@
 // `initial` (a semente em círculo por BFS ordenada por id) e itera sobre os
 // ids em ordem.
 
-export function stressSeed(ids, edges, { initial, length = 160, iterations } = {}) {
+import { EPS, NEAR } from '../rounding.js';
+
+// `length`: a distância entre dois nós ligados; `rounds`: as iterações (bloco `seed` da
+// config). O custo é O(N²) em cada uma.
+export function stressSeed(ids, edges, { initial, length, rounds }) {
   const order = [...ids].sort();
   const N = order.length;
   const out = new Map();
@@ -45,9 +49,7 @@ export function stressSeed(ids, edges, { initial, length = 160, iterations } = {
     const a = (i / N) * Math.PI * 2;
     return [Math.cos(a) * length, Math.sin(a) * length];
   });
-  // Iterações: 60 bastam até algumas centenas de nós; o custo é O(N²) cada.
-  const iters = iterations ?? (N <= 400 ? 60 : N <= 1000 ? 25 : 10);
-  for (let it = 0; it < iters; it++) {
+  for (let it = 0; it < rounds; it++) {
     const Y = new Array(N);
     for (let i = 0; i < N; i++) {
       let wsum = 0, sx = 0, sy = 0;
@@ -57,7 +59,7 @@ export function stressSeed(ids, edges, { initial, length = 160, iterations } = {
         const dij = Di[j] * length;
         const w = 1 / (dij * dij);
         const dx = xi[0] - X[j][0], dy = xi[1] - X[j][1];
-        const dist = Math.hypot(dx, dy) || 1e-6;
+        const dist = Math.hypot(dx, dy) || NEAR;
         sx += w * (X[j][0] + (dij * dx) / dist);
         sy += w * (X[j][1] + (dij * dy) / dist);
         wsum += w;
@@ -100,8 +102,8 @@ export function orientSeeds(seeds, toward) {
     return { A, B, v: Math.hypot(A, B) };
   };
   const plain = score(false), flipped = score(true);
-  if (plain.v < 1e-9 && flipped.v < 1e-9) return seeds;
-  const mirror = flipped.v > plain.v * (1 + 1e-9);
+  if (plain.v < EPS && flipped.v < EPS) return seeds;
+  const mirror = flipped.v > plain.v * (1 + EPS);
   const { A, B } = mirror ? flipped : plain;
   const th = Math.atan2(B, A), c = Math.cos(th), sn = Math.sin(th);
   const out = new Map();

@@ -1,7 +1,8 @@
 // Tamanho automático do nó pelo texto (src/dsl/text-metrics.js; P8).
 import { test, describe, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { autoNodeSize, textWidth, setTextMeasurer, LINE, NODE_MIN } from '../../src/dsl/text-metrics.js';
+import { autoNodeSize, textWidth, setTextMeasurer, LINE } from '../../src/dsl/text-metrics.js';
+import { NODE_MIN } from '../_util/config.js';
 
 afterEach(() => setTextMeasurer(null));
 

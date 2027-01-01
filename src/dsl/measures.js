@@ -35,7 +35,7 @@ const NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 // Atributos de região que são medidas (escalares ou pares).
 const REGION_MEASURES = ['x', 'y', 'r', 'w', 'h', 'from', 'to', 'band', 'reach'];
 
-export function resolveMeasures(parsed, ir) {
+export function resolveMeasures(parsed, ir, config) {
   const warn = (line, msg) => ir.warnings.push({ line: line || 0, msg });
 
   // ---- 1. variáveis ----
@@ -134,7 +134,7 @@ export function resolveMeasures(parsed, ir) {
   const autoOf = (id) => {
     if (!autos.has(id)) {
       const n = info.get(id);
-      autos.set(id, childCount.has(id) ? containerTitleSize(n.label) : autoNodeSize(n.label, n.shape, n.sides));
+      autos.set(id, childCount.has(id) ? containerTitleSize(n.label, config) : autoNodeSize(n.label, n.shape, n.sides, config));
     }
     return autos.get(id);
   };

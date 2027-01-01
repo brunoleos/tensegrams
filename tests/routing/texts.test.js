@@ -3,8 +3,11 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { routesOf, box, enters } from '../_util/routes.js';
-import { placeTexts } from '../../src/routing/texts.js';
+import { placeTexts as place } from '../../src/routing/texts.js';
+import { DEFAULT_CONFIG } from '../_util/config.js';
 import { MODES } from '../../src/dsl/config-schema.js';
+
+const placeTexts = (scene) => place({ text: DEFAULT_CONFIG.text, ...scene });
 
 const mid = (r) => [r.x + r.width / 2, r.y + r.height / 2];
 const cover = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;

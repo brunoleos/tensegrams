@@ -1,7 +1,7 @@
 // End-to-end: DSL text → parser → IR → layout adapter → router → final positions.
 // No DOM; tests the pipeline as wired in main.js.
 
-import { NODE_MIN } from '../src/dsl/text-metrics.js';
+import { NODE_MIN } from './_util/config.js';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { getLayoutAdapter } from '../src/layout/registry.js';

@@ -49,8 +49,9 @@ const MARKERS = {
 
 // Build all marker elements once and append them to <defs>. Safe to
 // call multiple times — idempotent (each marker has a stable id and
-// we don't recreate one that already exists).
-export function ensureMarkers(svg) {
+// we don't recreate one that already exists); só o tamanho acompanha a config.
+// `size`: o tamanho da seta, em espessuras da linha (`edge.arrow` da config).
+export function ensureMarkers(svg, size) {
   let defs = svg.querySelector(':scope > defs');
   if (!defs) {
     defs = document.createElementNS(SVG_NS, 'defs');
@@ -59,8 +60,8 @@ export function ensureMarkers(svg) {
   for (const [name, spec] of Object.entries(MARKERS)) {
     if (!spec) continue;
     const id = markerIdFor(name);
-    if (defs.querySelector(`#${CSS.escape(id)}`)) continue;
-    defs.appendChild(buildMarker(id, spec));
+    const marker = defs.querySelector(`#${CSS.escape(id)}`) || defs.appendChild(buildMarker(id, spec));
+    for (const side of ['markerWidth', 'markerHeight']) marker.setAttribute(side, String(size));
   }
 }
 
@@ -70,8 +71,6 @@ function buildMarker(id, spec) {
   marker.setAttribute('viewBox', '0 0 10 10');
   marker.setAttribute('refX', String(spec.refX));
   marker.setAttribute('refY', String(spec.refY));
-  marker.setAttribute('markerWidth', '8');
-  marker.setAttribute('markerHeight', '8');
   marker.setAttribute('orient', 'auto-start-reverse');
   for (const p of spec.paths) {
     const path = document.createElementNS(SVG_NS, 'path');

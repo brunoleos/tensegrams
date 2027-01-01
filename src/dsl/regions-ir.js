@@ -26,7 +26,6 @@
 // âncora é um nó ou região desse container, ou o próprio container; e
 // `targets` age só nos nós dele.
 
-import { DEFAULT_REACH, DEFAULT_K } from '../layout/regions.js';
 import { didYouMean } from './diagnostics.js';
 
 export const REGION_KEYS = new Set([
@@ -43,7 +42,8 @@ const pair = (v) => (Array.isArray(v) && v.length === 2 ? [num(v[0]), num(v[1])]
 //   anchor ({ node } | { layer } | { region } | { members: true }),
 //   targets (null | 'all' | { layers }),
 //   order (null | 'x' | 'y'), draw }
-export function parseRegion(name, attrs, line, ir) {
+// `config.region`: o `reach` e o `k` de quem não os declara.
+export function parseRegion(name, attrs, line, ir, { region: standard }) {
   const warn = (msg) => ir.warnings.push({ line, msg: `região "${name}": ${msg}` });
   if (!attrs || typeof attrs !== 'object' || Array.isArray(attrs)) {
     warn('deve ser um mapa (shape, …)');
@@ -60,16 +60,16 @@ export function parseRegion(name, attrs, line, ir) {
     warn(`effect "${attrs.effect}" inválido (attract | repel)`);
     return null;
   }
-  let k = DEFAULT_K;
+  let k = standard.k;
   if (attrs.k === 'rigid') k = 'rigid';
   else if (attrs.k != null) {
     k = num(attrs.k);
-    if (!Number.isFinite(k) || k < 0) { warn(`k "${attrs.k}" inválido (número ≥ 0 ou rigid)`); k = DEFAULT_K; }
+    if (!Number.isFinite(k) || k < 0) { warn(`k "${attrs.k}" inválido (número ≥ 0 ou rigid)`); k = standard.k; }
   }
-  let reach = DEFAULT_REACH;
+  let reach = standard.reach;
   if (attrs.reach != null) {
     reach = num(attrs.reach);
-    if (!Number.isFinite(reach) || reach < 0) { warn(`reach "${attrs.reach}" inválido (número ≥ 0, em unidades)`); reach = DEFAULT_REACH; }
+    if (!Number.isFinite(reach) || reach < 0) { warn(`reach "${attrs.reach}" inválido (número ≥ 0, em unidades)`); reach = standard.reach; }
   }
 
   let anchor = null;
@@ -200,14 +200,14 @@ export function zoneRef(z) {
 
 // `region:` do nó: nome, lista de nomes, região anônima (mapa) ou lista
 // mista. Regiões anônimas entram em ir.regions como `<id>#<i>`.
-export function parseNodeRegions(v, line, ir, node) {
+export function parseNodeRegions(v, line, ir, node, config) {
   const out = [];
   const items = Array.isArray(v) ? v : [v];
   items.forEach((it, i) => {
     if (typeof it === 'string') out.push(it);
     else if (it && typeof it === 'object') {
       const name = `${node.id}#${i}`;
-      const r = parseRegion(name, it, line, ir);
+      const r = parseRegion(name, it, line, ir, config);
       if (r && r.parent != null) {
         ir.warnings.push({ line, msg: `região "${name}": parent não vale na região escrita no nó (ela é do container do nó)` });
         r.parent = null;

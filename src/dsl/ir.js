@@ -20,6 +20,7 @@ import {
   NODE_ATTRS,
   EDGE_ATTRS,
   ON_HIDDEN_VALUES,
+  SIDES_RANGE,
 } from './attr-set.js';
 import { didYouMean } from './diagnostics.js';
 import { readEndBlock } from './endpoint-params.js';
@@ -27,13 +28,11 @@ import { MODES } from './config-schema.js';
 import { snapFor } from '../shapes/snap-points.js';
 import { parseRegion, parseNodeRegions, resolveNodeRegions } from './regions-ir.js';
 import { resolveMeasures } from './measures.js';
-import { CONTAINER_PADDING } from './text-metrics.js';
-import { SHAPES, SIDES_RANGE } from '../shapes/outline.js';
+import { DEFAULT_CONFIG } from './config.js';
+import { SHAPES } from '../shapes/outline.js';
 
-const DEFAULT_NODE_SIZE = { width: 140, height: 48 };
-const DEFAULT_CONTAINER_PADDING = CONTAINER_PADDING;
-
-export function buildIR(parsed) {
+// `config`: a dos padrões ou a do usuário, inteira (dsl/config.js).
+export function buildIR(parsed, config = DEFAULT_CONFIG) {
   const ir = {
     nodes: [],
     edges: [],
@@ -49,12 +48,12 @@ export function buildIR(parsed) {
 
   // --- medidas (P8): vars, expressões e tamanho dos nós. Troca, em `parsed`,
   // cada expressão pelo número; daqui para baixo só há números. ---
-  const measures = resolveMeasures(parsed, ir);
+  const measures = resolveMeasures(parsed, ir, config);
   ir.vars = measures.vars;
 
   // --- regions (antes dos nós: o nó pode citar regiões por nome) ---
   for (const [name, def] of parsed.regions || []) {
-    const r = parseRegion(name, def.attrs, def.line, ir);
+    const r = parseRegion(name, def.attrs, def.line, ir, config);
     if (r) ir.regions.set(name, r);
   }
 
@@ -89,7 +88,7 @@ export function buildIR(parsed) {
 
   for (const [id, def] of parsed.nodes) {
     ensureNode(id, def.line);
-    applyNodeAttrs(nodeIndex.get(id), def.attrs, def.line, ir);
+    applyNodeAttrs(nodeIndex.get(id), def.attrs, def.line, ir, config);
   }
 
   // --- edge materialization ---
@@ -202,15 +201,15 @@ function makeNode(id, label, line, ir) {
     layers: [],
     overlap: new Set(),         // camadas de sobreposição (spec sobreposicao)
     weight: null,               // peso na separação, 0..1; null = padrão da config (spec sobreposicao)
-    width: DEFAULT_NODE_SIZE.width,
-    height: DEFAULT_NODE_SIZE.height,
+    width: 0,                   // dsl/measures.js
+    height: 0,
     regions: [],                // nomes em ir.regions
     order: null,                // posição numa região ordenável
     padding: undefined,
   };
 }
 
-function applyNodeAttrs(node, attrs, line, ir) {
+function applyNodeAttrs(node, attrs, line, ir, config) {
   for (const [k, v] of Object.entries(attrs)) {
     if (!NODE_ATTRS.has(k)) {
       ir.warnings.push({
@@ -233,7 +232,7 @@ function applyNodeAttrs(node, attrs, line, ir) {
       case 'border':      if (v != null && typeof v !== 'boolean' && Number(v) >= 0) node.border = Number(v);
                           else ir.warnings.push({ line, msg: `border em "${node.id}" deve ser um número ≥ 0` });
                           break;
-      case 'region':      node.regions.push(...parseNodeRegions(v, line, ir, node)); break;
+      case 'region':      node.regions.push(...parseNodeRegions(v, line, ir, node, config)); break;
       case 'order':       { const o = Number(v);
                             if (v == null || typeof v === 'boolean' || !Number.isFinite(o)) {
                               ir.warnings.push({ line, msg: `order em "${node.id}" deve ser um número` });
@@ -293,7 +292,6 @@ function finalizeContainerFlags(nodes, ir) {
     }
     delete n._isContainerSyntax;
     delete n._hasChildIntent;
-    if (n.hasChildren && n.padding == null) n.padding = DEFAULT_CONTAINER_PADDING;
   }
 }
 

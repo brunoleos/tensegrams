@@ -5,16 +5,14 @@
 // bench/prova/medidas.mjs.
 import { analyze } from '../prova/geometria.mjs';
 import { comRotas } from '../desenhar.mjs';
-import { endParams, lengthOf, ARROW_PER_THICKNESS } from '../../src/dsl/endpoint-params.js';
-import { DEFAULT_THICKNESS } from '../../src/dsl/attr-set.js';
+import { arrowOf, endParams, lengthOf } from '../../src/dsl/endpoint-params.js';
 import { LINE } from '../../src/dsl/line.js';
-import { outline, RECT_ROUND } from '../../src/shapes/outline.js';
+import { formOf, outline } from '../../src/shapes/outline.js';
 import { perimeter } from '../../src/shapes/perimeter.js';
 import { snapPoints } from '../../src/shapes/snap-points.js';
 import { shareOverlap } from '../../src/layout/collision.js';
 import { queryZone } from '../../src/layout/regions.js';
 import { segmentHits } from '../../src/routing/search.js';
-import { TOLERANCE } from '../../src/layout/conflicts.js';
 
 const MODOS = ['manhattan', 'straight', 'curved'];
 const EPS = 0.6;           // menos que isto não se vê (uma borda fina vale 1)
@@ -45,18 +43,18 @@ function pontasDe(d) {
   if (d.pontas) return d.pontas;
   const nos = porId(d.ir.nodes), desenho = porId(d.nodes);
   d.pontas = julgaveis(d).flatMap((g) => {
-    const e = d.ir.edges.find((x) => x.id === g.id), r = d.rotas.get(g.id), k = g.scale, arrow = ARROW_PER_THICKNESS * (e.thickness ?? DEFAULT_THICKNESS) * k;
+    const e = d.ir.edges.find((x) => x.id === g.id), r = d.rotas.get(g.id), k = g.scale, arrow = arrowOf(e, d.config) * k;
     return ['start', 'end'].map((lado) => {
       const id = lado === 'start' ? e.source : e.target, outro = lado === 'start' ? e.target : e.source, n = nos.get(id), { rect, scale } = desenho.get(id);
-      const forma = (!n.hasChildren && n.shape) || 'rect', p = endParams(d.config.endpoints, n.endpoints, e.ends[lado], lado);
+      const form = formOf(n, d.config), forma = form.shape, p = endParams(d.config.endpoints, n.endpoints, e.ends[lado], lado);
       const linha = lado === 'start' ? r.points : [...r.points].reverse(), curva = r.curve && (lado === 'start' ? r.curve[0][0] : r.curve.at(-1)[1]);
-      const per = perimeter(forma, n.sides, rect, RECT_ROUND * scale);
+      const per = perimeter(form, rect, d.config.node.round * scale);
       let dentro = false;
       for (let x = nos.get(outro); x && !dentro; x = nos.get(x.parent)) dentro = x.parent === id;
       const t = dentro && desenho.get(id).title, pousa = linha[0];
       return {
         e, g, r, id, outro, lado, k, arrow, escala: Math.min(1, scale), per, rect, forma, dentro, em: t ? naBorda(t, rect, pousa) : pousa, linha, para: curva || linha.find((q) => dist(q, linha[0]) > 1e-6) || linha[0],
-        contatos: snapPoints(per, forma, n.sides, rect, p.snap), angle: p.angle, spacing: lengthOf(p.spacing, arrow, k), stub: lengthOf(p.stub, arrow, k), style: p.style,
+        contatos: snapPoints(per, form, rect, p.snap), angle: p.angle, spacing: lengthOf(p.spacing, arrow, k), stub: lengthOf(p.stub, arrow, k), style: p.style,
         nome: `${nome(e)}, ${lado === 'start' ? 'início' : 'fim'} em ${id}`,
       };
     });
@@ -80,13 +78,13 @@ function barrado(d) {
   if (d.barrado) return d.barrado;
   const nos = porId(d.ir.nodes), pts = (ps) => ps.map((p) => [p.x, p.y]);
   const nodes = d.nodes.map((n) => {
-    const x = nos.get(n.id), o = n.container ? null : outline(x.hasChildren ? 'rect' : x.shape, n.rect.width, n.rect.height, x.sides);
+    const x = nos.get(n.id), o = n.container ? null : outline(formOf(x, d.config), n.rect.width, n.rect.height);
     const poly = !o || o.kind === 'rect' ? null : (o.points || Array.from({ length: 48 }, (_, i) => [o.cx + o.rx * Math.cos((i * Math.PI) / 24), o.cy + o.ry * Math.sin((i * Math.PI) / 24)])).map(([a, b]) => [n.rect.x + a, n.rect.y + b]);
     return { ...n, poly, header: n.title, overlap: [...(x.overlap || [])] };
   });
   const edges = julgaveis(d).map((g) => {
     const e = d.ir.edges.find((x) => x.id === g.id), estilos = d.rotas.get(g.id).styles;
-    return { ...g, points: pts(g.points), heads: ['start', 'end'].filter((l) => estilos[l] !== 'none'), thickness: e.thickness ?? DEFAULT_THICKNESS };
+    return { ...g, points: pts(g.points), heads: ['start', 'end'].filter((l) => estilos[l] !== 'none'), thickness: e.thickness ?? d.config.edge.thickness };
   });
   const labels = julgaveis(d).filter((g) => g.text).map((g) => ({ edge: g.id, text: d.ir.edges.find((e) => e.id === g.id).label, rect: g.text }));
   return (d.barrado = analyze({ nodes, edges, labels }).barrado);
@@ -160,7 +158,7 @@ export const REGRAS = {
         if (!r || r.k !== 'rigid') return [];
         return alvosDe(d, r).filter((n) => {
           const c = centro(d.nodes.find((g) => g.id === n.id).rect), q = queryZone(desenhada.zone, c.x, c.y);
-          const ok = r.effect === 'repel' ? !q.inside && q.d >= (r.reach - TOLERANCE) * k - EPS : q.inside || q.d <= TOLERANCE * k + EPS;
+          const ok = r.effect === 'repel' ? !q.inside && q.d >= (r.reach - d.config.rules.tolerance) * k - EPS : q.inside || q.d <= d.config.rules.tolerance * k + EPS;
           return !ok && !conflitos(d).some((x) => x.kind === 'rigid' && x.node === n.id && x.broken.includes(r.name));
         }).map((n) => `${n.id} fora de ${r.name}, sem aviso`);
       });
@@ -274,7 +272,7 @@ export const REGRAS = {
       const nos = porId(d.ir.nodes);
       return julgaveis(d).flatMap((g) => d.nodes.filter((n) => n.title && !shareOverlap(d.ir.edges.find((e) => e.id === g.id).overlap, nos.get(n.id).overlap) && g.points.slice(1).some((q, i) => {
         // no canto arredondado, o contato fica um fio para dentro da caixa
-        const p = g.points[i], t = n.title, e = Math.max(EPS, RECT_ROUND * 0.42 + 0.1) * n.scale, passos = Math.max(1, Math.ceil(dist(p, q) / (2 * n.scale)));
+        const p = g.points[i], t = n.title, e = Math.max(EPS, d.config.node.round * 0.42 + 0.1) * n.scale, passos = Math.max(1, Math.ceil(dist(p, q) / (2 * n.scale)));
         for (let j = 0; j <= passos; j++) { const x = p.x + ((q.x - p.x) * j) / passos, y = p.y + ((q.y - p.y) * j) / passos; if (x > t.x + e && x < t.x + t.width - e && y > t.y + e && y < t.y + t.height - e) return true; }
         return false;
       })).map((n) => `${nome(g)} sobre o título de ${n.id}`));

@@ -1,12 +1,14 @@
 // A rota mais curta por fora dos obstáculos (spec desvio-de-nos).
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { search, crosses, TURN_PENALTY } from '../../src/routing/search.js';
+import { search as find, crosses } from '../../src/routing/search.js';
+import { DEFAULT_CONFIG } from '../_util/config.js';
 import { straighten } from '../../src/routing/polyline.js';
 import { enters } from '../_util/routes.js';
 
 const P = (x, y, dir = null, cost = 0) => ({ at: { x, y }, dir, cost });
 const B = (x, y, width, height) => ({ x, y, width, height });
+const TURN = DEFAULT_CONFIG.cost.turn, search = (mode, from, to, obs, how) => find(mode, from, to, obs, { turn: TURN, seen: DEFAULT_CONFIG.view.seen, ...how });
 const one = (mode, from, to, obs) => search(mode, [from].flat(), [to].flat(), obs)[0] || null;
 const price = (path, manhattan) => path.slice(1).reduce((s, q, i) => s + (manhattan ? Math.abs(q.x - path[i].x) + Math.abs(q.y - path[i].y) : Math.hypot(q.x - path[i].x, q.y - path[i].y)), 0);
 
@@ -33,7 +35,7 @@ function bestGrid(S, T, obs) {
     [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy], e) => {
       const u = i + dx, v = j + dy;
       if (u < 0 || v < 0 || u >= xs.length || v >= ys.length || blocked((xs[i] + xs[u]) / 2, (ys[j] + ys[v]) / 2)) return;
-      todo.push([u, v, e, c + Math.abs(xs[u] - xs[i]) + Math.abs(ys[v] - ys[j]) + (d !== 4 && d !== e ? TURN_PENALTY : 0)]);
+      todo.push([u, v, e, c + Math.abs(xs[u] - xs[i]) + Math.abs(ys[v] - ys[j]) + (d !== 4 && d !== e ? TURN : 0)]);
     });
   }
   return best;
@@ -49,7 +51,7 @@ function shortestFree(S, T, obs) {
     }));
     if (!any) break;
   }
-  return g[1] + TURN_PENALTY * hops[1];
+  return g[1] + TURN * hops[1];
 }
 
 describe('manhattan', () => {

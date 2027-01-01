@@ -11,38 +11,34 @@
 //   - entre um nó e o próprio container: fica ao lado do nó, e a caixa cresce.
 
 import { STRIDE, X, Y, VX, VY, FX, FY, HALF_W, HALF_H, INV_MASS } from '../physics/world.js';
-import { LINE, edgeTextSize } from '../dsl/text-metrics.js';
-import { DEFAULT_THICKNESS } from '../dsl/attr-set.js';
-import { DEFAULT_CONFIG } from '../dsl/config.js';
-import { ARROW_PER_THICKNESS, endParams } from '../dsl/endpoint-params.js';
+import { edgeTextSize } from '../dsl/text-metrics.js';
+import { arrowOf, endParams } from '../dsl/endpoint-params.js';
+import { EPS, NEAR } from '../rounding.js';
 import { LOOP_CORNERS, loopReach } from '../routing/loops.js';
 
-// Quanto o texto puxa para o meio do vão: força linear, limitada além de duas
-// linhas, e que esfria com o motor como as outras forças. Constante, ela
+// O texto puxa para o meio do vão: força linear (`live.textPull`), limitada além de
+// `live.textReach`, e que esfria com o motor como as outras forças. Constante, ela
 // empurrava os vizinhos para sempre à medida que as outras esfriavam, e a cena
-// não parava.
-const HOLD = 0.1, HOLD_REACH = 2 * LINE;
-const hold = (d) => HOLD * Math.max(-HOLD_REACH, Math.min(HOLD_REACH, d));
-// Só troca de eixo (vertical ou horizontal) quando o outro poupa mais que isto:
-// sem a diferença, um par na diagonal ficaria trocando a cada passo.
-const SWITCH = LINE;
+// não parava. Só troca de eixo (vertical ou horizontal) quando o outro poupa mais que
+// `live.textSwitch`: sem a diferença, um par na diagonal ficaria trocando a cada passo.
 
 // O texto da aresta `e` como corpo, entre `a` e `b`. `arrow` é a maior seta dela: o vão
 // de cada lado do texto a deixa à vista.
-export function textOf(e, a, b, nodes, endpoints = DEFAULT_CONFIG.endpoints) {
-  const drawn = [['start', e.source], ['end', e.target]].some(([which, id]) => endParams(endpoints, nodes.get(id)?.endpoints, e.ends?.[which], which).style !== 'none');
-  return { id: e.id, a, b, label: e.label, ...edgeTextSize(e.label), arrow: drawn ? ARROW_PER_THICKNESS * (e.thickness ?? DEFAULT_THICKNESS) : 0 };
+export function textOf(e, a, b, nodes, config) {
+  const drawn = [['start', e.source], ['end', e.target]].some(([which, id]) => endParams(config.endpoints, nodes.get(id)?.endpoints, e.ends?.[which], which).style !== 'none');
+  return { id: e.id, a, b, label: e.label, ...edgeTextSize(e.label, config), arrow: drawn ? arrowOf(e, config) : 0 };
 }
 // Os textos de um diagrama de um nível só.
-export function textsOf(ir, endpoints) {
+export function textsOf(ir, config) {
   const nodes = new Map(ir.nodes.map((n) => [n.id, n]));
-  return ir.edges.filter((e) => e.label && nodes.has(e.source) && nodes.has(e.target)).map((e) => textOf(e, e.source, e.target, nodes, endpoints));
+  return ir.edges.filter((e) => e.label && nodes.has(e.source) && nodes.has(e.target)).map((e) => textOf(e, e.source, e.target, nodes, config));
 }
 
 // Texto entre os nós `a` e `b`. `gap` é a distância mínima entre o texto e cada
 // um; `axis` ('x' | 'y') quando a ordem declarada já decide de que lado cada um
-// fica; `share(a, b, axis, dir, lack)` reparte o afastamento.
-export function createTextBetween({ a, b, t, gap, axis = null, share, push = true }) {
+// fica; `share(a, b, axis, dir, lack)` reparte o afastamento; `live`: o bloco da config.
+export function createTextBetween({ a, b, t, gap, axis = null, share, push = true, live }) {
+  const hold = (d) => live.textPull * Math.max(-live.textReach, Math.min(live.textReach, d));
   let current = axis === 'x' ? X : axis === 'y' ? Y : null;
   const H = (P) => (P === X ? HALF_W : HALF_H);
   const A = a * STRIDE, B = b * STRIDE, T = t * STRIDE;
@@ -51,7 +47,7 @@ export function createTextBetween({ a, b, t, gap, axis = null, share, push = tru
   const pick = (d) => {
     if (axis) return current;
     const other = lack(d, Y) <= lack(d, X) ? Y : X;
-    if (current === null || lack(d, other) + SWITCH < lack(d, current)) current = other;
+    if (current === null || lack(d, other) + live.textSwitch < lack(d, current)) current = other;
     return current;
   };
   // O vão, no eixo: de onde a onde o centro do texto pode ir (em ordem).
@@ -63,7 +59,7 @@ export function createTextBetween({ a, b, t, gap, axis = null, share, push = tru
   return {
     get axis() { return current; },
     // Nem com `least` da folga o texto cabe entre os dois?
-    squeezed(world, least) { const d = world.data; return lack(d, current ?? pick(d)) > 2 * gap * (1 - least) + 1e-6; },
+    squeezed(world, least) { const d = world.data; return lack(d, current ?? pick(d)) > 2 * gap * (1 - least) + NEAR; },
     // Quanto falta de vão, mais quanto o texto está fora dele.
     residual(world) {
       // Chamado muitas vezes por passo: sem alocar. É a soma do que falta de cada
@@ -82,7 +78,7 @@ export function createTextBetween({ a, b, t, gap, axis = null, share, push = tru
     apply(world) {
       const d = world.data, P = pick(d), V = P === X ? VX : VY;
       const D = lack(d, P);
-      if (D > 1e-9 && push) {
+      if (D > EPS && push) {
         const s = d[B + P] >= d[A + P] ? 1 : -1;
         const [sa, sb] = share(a, b, P, s, D);
         d[A + P] -= s * D * sa; d[B + P] += s * D * sb;
@@ -101,10 +97,10 @@ export function createTextBetween({ a, b, t, gap, axis = null, share, push = tru
 // `taken` são os textos em cada lugar (Map lugar → [t]), do de dentro para o de fora;
 // `busy(x, y, hw, hh)` diz se há alguém ali; `at(d, lugar, i)`, onde fica o i-ésimo.
 const SIDES = [{ sx: 1, sy: 0 }, { sx: -1, sy: 0 }, { sx: 0, sy: 1 }, { sx: 0, sy: -1 }];
-export function createTextOnLoop({ pad, ...o }) {
+export function createTextOnLoop({ pad, loop, ...o }) {
   const A = o.a * STRIDE;
   return holdText({ ...o, places: LOOP_CORNERS, at: (d, c, ring) => {
-    const reach = loopReach(2 * d[A + HALF_W], 2 * d[A + HALF_H], pad, 1, ring);
+    const reach = loopReach(2 * d[A + HALF_W], 2 * d[A + HALF_H], pad, loop, 1, ring);
     return [d[A + X] + c.sx * (d[A + HALF_W] + reach), d[A + Y] + c.sy * (d[A + HALF_H] + reach)];
   } });
 }
@@ -145,7 +141,7 @@ function holdText({ a, t, taken, busy, places, at }) {
       choose(d);
       const [x, y] = spot(d, place), cx = x - d[T + X], cy = y - d[T + Y];
       // o par anda junto: quem é empurrado leva o outro
-      const back = d[A + INV_MASS] === 0 ? 0 : 0.5;
+      const back = d[A + INV_MASS] === 0 ? 0 : 1 / 2;
       d[T + X] += cx * (1 - back); d[T + Y] += cy * (1 - back);
       d[A + X] -= cx * back; d[A + Y] -= cy * back;
       for (const V of [VX, VY]) { const v = back ? (d[T + V] + d[A + V]) / 2 : d[A + V]; d[T + V] = v; if (back) d[A + V] = v; }

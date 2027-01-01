@@ -7,6 +7,8 @@ import { CONJUNTOS } from '../../bench/dsl/conjuntos.mjs';
 import { NODE_ATTRS, EDGE_ATTRS } from '../../src/dsl/attr-set.js';
 import { END_PARAMS } from '../../src/dsl/endpoint-params.js';
 import { REGION_KEYS } from '../../src/dsl/regions-ir.js';
+import { SCHEMA } from '../../src/dsl/config-schema.js';
+import { parseConfig } from '../../src/dsl/config.js';
 import { LINE } from '../../src/dsl/line.js';
 
 installDOM();
@@ -20,9 +22,11 @@ const sceneOf = (dsl, more = {}) => {
 const marks = (layer, dsl, more) => debugMarks(layer, sceneOf(dsl, more));
 const having = (list, key, value) => list.filter((m) => key in m && (value === undefined || m[key] === value));
 
-test('toda chave da DSL se vê no desenho ou numa camada', () => {
+const SPACES = SCHEMA.filter((s) => s.space && !s.optional).map((s) => `config.${s.path.join('.')}`);
+test('toda chave da DSL, e todo espaçamento da config, se vê no desenho ou numa camada', () => {
   const shown = new Set([...SEEN, ...Object.values(DEBUG_LAYERS).flatMap((l) => l.mostra)]);
-  const keys = [...[...NODE_ATTRS].map((k) => `nó.${k}`), ...[...EDGE_ATTRS].map((k) => `aresta.${k}`), ...END_PARAMS.map((k) => `ponta.${k}`), ...[...REGION_KEYS].map((k) => `região.${k}`)];
+  assert.ok(SPACES.length > 30);
+  const keys = [...[...NODE_ATTRS].map((k) => `nó.${k}`), ...[...EDGE_ATTRS].map((k) => `aresta.${k}`), ...END_PARAMS.map((k) => `ponta.${k}`), ...[...REGION_KEYS].map((k) => `região.${k}`), ...SPACES];
   assert.deepEqual(keys.filter((k) => !shown.has(k)), [], 'sem lugar para ver');
   assert.deepEqual([...shown].filter((k) => !keys.includes(k)), [], 'não existe na DSL');
 });
@@ -54,6 +58,61 @@ describe('caixas', () => {
     const list = marks('caixas', 'connections:\n  - [a, b]\na: { parent: c, weight: 0.8 }\nb: { parent: c }\nc: {}\n? [a, b]\n: { label: sim }\n');
     assert.deepEqual([...new Set(having(list, 'data-kind').map((m) => m['data-kind']))].sort(), ['container', 'node', 'text']);
     assert.equal(having(list, 'data-weight', 'a')[0].text, 'peso 0,8');
+  });
+});
+
+// Um comprimento da config que não é distância (tamanho, alcance de força, custo, velocidade)
+// não precisa de marca. Um novo tem de dizer o que é: `space: true` no esquema, ou aqui.
+test('todo comprimento da config ou é espaçamento, ou está nesta lista', () => {
+  const NOT = {
+    tamanho: ['router.radius', 'node.width', 'node.height', 'node.round', 'text.node', 'text.edge', 'text.title', 'text.detail', 'region.point', 'debug.mark', 'debug.font'],
+    custo: ['cost.turn', 'cost.keep', 'cost.sideways', 'cost.closer', 'cost.over', 'cost.covered', 'cost.shared', 'live.textSwitch'],
+    movimento: ['live.slack', 'live.centerReach', 'live.textReach', 'live.velocityCap', 'live.restSpeed', 'rules.creep', 'seed.length', 'seed.radius', 'seed.ring'],
+    'o que não se vê': ['view.seen', 'lanes.over', 'text.step'],
+    tela: ['view.fitMargin', 'view.around', 'view.tapMove'],
+  };
+  const lengths = SCHEMA.filter((s) => s.type === 'length' && !s.space).map((s) => s.path.join('.'));
+  assert.deepEqual(lengths.sort(), Object.values(NOT).flat().sort());
+});
+
+describe('cada espaçamento da config muda a marca que o mostra', () => {
+  const DSL = 'connections:\n  - [a, b, 1]\n  - [a, b, 2]\n  - [a, d]\n  - [a, a]\n  - [c, c]\nregions:\n  r: { shape: line, y: 9 * line, anchor: a, k: rigid, order: x }\na: { label: um, detail: mais }\nb: { region: r, order: 1 }\nc: { shape: diamond, region: r, order: 2 }\nd: { parent: caixa }\ncaixa: {}\n? [a, b, 1]\n: { label: sim }\n';
+  // Dois nós fixados com um terceiro no caminho: a linha desvia dele, com pouca folga.
+  const pins = new Map([['a', { x: 0, y: 0 }], ['b', { x: 0, y: 260 }], ['m', { x: 0, y: 130 }], ['n', { x: 190, y: 130 }]]);
+  const scenes = [sceneOf(DSL), sceneOf('connections:\n  - [a, b]\nm: {}\nn: {}\n', { live: { userPins: pins } }), sceneOf('connections:\n  - [a, b]\nb: {}\nm: {}\n', { live: { userPins: new Map([['a', { x: 0, y: 0 }], ['b', { x: 0, y: 260 }], ['m', { x: 92, y: 130 }]]) } })];
+  for (const key of SPACES) test(key.slice(7), () => {
+    const path = key.split('.').slice(1), { type, unit, min, max } = SCHEMA.find((s) => s.path.join('.') === path.join('.'));
+    if (key === 'config.region.label') return;   // o próprio desenho (tests/renderer/regions.test.js)
+    const value = type === 'list' ? [min, max, max, max] : unit ? `${max} * ${unit}` : max;
+    const changed = parseConfig(path.reduceRight((o, k) => ({ [k]: o }), value) && JSON.stringify(path.reduceRight((o, k) => ({ [k]: o }), value))).options;
+    const [layer] = Object.keys(DEBUG_LAYERS).filter((l) => DEBUG_LAYERS[l].mostra.includes(key));
+    // As regiões trazem o alcance da descrição já lida.
+    const again = (s) => (key === 'config.region.reach' ? sceneOf(DSL, { config: `region: { reach: ${max} * line }` }) : { ...s, opts: changed });
+    assert.ok(scenes.some((s) => JSON.stringify(debugMarks(layer, s)) !== JSON.stringify(debugMarks(layer, again(s)))), `«${DEBUG_LAYERS[layer].label}» não muda`);
+  });
+});
+
+describe('espaços', () => {
+  test('a cota entre dois nós ligados mede o vão, em linhas', () => {
+    const scene = sceneOf('connections:\n  - [a, b]\n'), [gap] = having(debugMarks('espacos', scene), 'data-gap'), [a, b] = ['a', 'b'].map((id) => scene.layout.positions.get(id));
+    const along = Math.abs(a.x - b.x) > Math.abs(a.y - b.y) ? Math.abs(a.x - b.x) - a.width : Math.abs(a.y - b.y) - a.height;
+    assert.ok(Math.abs(Math.hypot(gap.x2 - gap.x1, gap.y2 - gap.y1) - along) < 1e-6);
+    assert.match(debugMarks('espacos', scene).find((m) => / lin/.test(m.text)).text, /^[\d,]+ lin · folga$/);
+  });
+  test('duas linhas no mesmo corredor têm uma cota, do tamanho do espaço entre elas', () => {
+    const list = marks('espacos', 'connections:\n  - [a, b, 1]\n  - [a, b, 2]\n'), [lane, ...more] = having(list, 'data-lane');
+    assert.equal(more.length, 0);
+    assert.ok(Math.abs(Math.hypot(lane.x2 - lane.x1, lane.y2 - lane.y1) - 18) < 0.1, JSON.stringify(lane));
+  });
+  test('com alguém no meio, não há cota entre os dois', () => {
+    const pins = (y) => ({ live: { userPins: new Map([['a', { x: 0, y: 0 }], ['b', { x: 0, y: 260 }], ['m', { x: 0, y }]]) } }), dsl = 'connections:\n  - [a, b]\nm: {}\n';
+    const between = (y) => having(marks('espacos', dsl, pins(y)), 'data-gap', 'a b').length;
+    assert.deepEqual([between(130), between(600)], [0, 1]);
+  });
+  test('o desvio diz com que folga passou, e o laço, que medida o decidiu', () => {
+    const list = marks('espacos', 'connections:\n  - [a, a]\n');
+    assert.equal(having(list, 'data-loop').length, 1);
+    assert.match(list.find((m) => m.title).title, /do lado .* da folga, .* do vão/);
   });
 });
 

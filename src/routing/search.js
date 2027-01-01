@@ -8,7 +8,7 @@
 //
 // As duas recebem várias partidas e várias chegadas, [{ at: {x, y}, dir }], e
 // devolvem a melhor rota entre elas, ou, com `all`, a melhor até cada chegada;
-// `turn` é quanto custa uma dobra:
+// `turn` é quanto custa uma dobra, e `seen`, o menor degrau que se vê (uma linha não o faz):
 // [{ from, to, path, cost }]. `dir` (0 = +x, 1 = -x, 2 = +y, 3 = -y, null) é a
 // direção do toco, para contar a dobra junto dele; `cost`, quanto custa usar
 // aquela ponta, antes de andar.
@@ -20,32 +20,25 @@
 // Módulo puro.
 
 import { simplify, straighten } from './polyline.js';
-import { LINE } from '../dsl/line.js';
+import { NEAR, round } from '../rounding.js';
 
-// O custo do cabo (spec posicionamento): o comprimento, mais uma linha de texto por
-// dobra. Sem ela, um Z limpo perdia para três dobras que poupavam poucas unidades.
-export const TURN_PENALTY = LINE;
-const STEP_SEEN = 1 / 28;  // um degrau menor que isto, em dobras, não se vê: meia unidade
-const ROUNDS = 8;
-
-export function search(mode, starts, goals, boxes, { all = false, turn = TURN_PENALTY } = {}) {
+export function search(mode, starts, goals, boxes, { all = false, turn, seen }) {
   // Coordenadas que deviam ser iguais (o fim de um toco e a borda da folga de onde
   // ele sai) diferem na última casa, e a ponta cairia dentro do obstáculo.
   const even = (list) => list.map((q) => ({ of: q, at: { x: round(q.at.x), y: round(q.at.y) }, dir: q.dir, cost: q.cost || 0 }));
   const from = even(starts), to = even(goals);
   const obstacles = boxes.map((o) => { const x = round(o.x), y = round(o.y), x1 = round(o.x + o.width), y1 = round(o.y + o.height); return { x, y, x1, y1, width: x1 - x, height: y1 - y }; });
-  return routes(mode === 'manhattan' ? gridSearch : freeSearch, from, to, obstacles, all, turn).map((r) => ({ ...r, from: r.from.of, to: r.to.of }));
+  return routes(mode === 'manhattan' ? gridSearch : freeSearch, from, to, obstacles, { all, turn, seen }).map((r) => ({ ...r, from: r.from.of, to: r.to.of }));
 }
-const round = (v) => Math.round(v * 1e4) / 1e4;
 
-function routes(run, from, to, obstacles, all, turn) {
+function routes(run, from, to, obstacles, how) {
   // Uma ponta dentro de um obstáculo não serve, e isso não depende da rota.
   const free = (q) => !obstacles.some((o) => inside(q.at, o));
   const A = from.filter(free), B = to.filter(free);
   if (!A.length || !B.length) return [];
   const used = new Set();
-  for (let round = 0; round < ROUNDS; round++) {
-    const found = run(A, B, [...used].map((i) => obstacles[i]), all, turn);
+  for (;;) {
+    const found = run(A, B, [...used].map((i) => obstacles[i]), how);
     if (!found.length) return found; // mais obstáculos não abrem caminho
     let added = false;
     obstacles.forEach((o, i) => {
@@ -53,10 +46,9 @@ function routes(run, from, to, obstacles, all, turn) {
     });
     if (!added) return found;
   }
-  return run(A, B, obstacles, all, turn);
 }
 
-const inside = (p, o) => p.x > o.x + 1e-6 && p.x < o.x1 - 1e-6 && p.y > o.y + 1e-6 && p.y < o.y1 - 1e-6;
+const inside = (p, o) => p.x > o.x + NEAR && p.x < o.x1 - NEAR && p.y > o.y + NEAR && p.y < o.y1 - NEAR;
 
 // Algum trecho da linha passa pelo INTERIOR do retângulo? (Tocar a borda pode.)
 export function crosses(line, r) {
@@ -66,7 +58,7 @@ export function crosses(line, r) {
 
 // Liang–Barsky contra o interior do retângulo.
 export function segmentHits(s, e, r) {
-  const x0 = r.x + 1e-6, y0 = r.y + 1e-6, x1 = r.x + r.width - 1e-6, y1 = r.y + r.height - 1e-6;
+  const x0 = r.x + NEAR, y0 = r.y + NEAR, x1 = r.x + r.width - NEAR, y1 = r.y + r.height - NEAR;
   if ((s.x <= x0 && e.x <= x0) || (s.x >= x1 && e.x >= x1) || (s.y <= y0 && e.y <= y0) || (s.y >= y1 && e.y >= y1)) return false;
   let t0 = 0, t1 = 1;
   for (const [p, d, lo, hi] of [[s.x, e.x - s.x, x0, x1], [s.y, e.y - s.y, y0, y1]]) {
@@ -80,7 +72,7 @@ export function segmentHits(s, e, r) {
 
 // ---- qualquer direção ------------------------------------------------
 
-function freeSearch(from, to, obstacles, all, turn) {
+function freeSearch(from, to, obstacles, { all, turn }) {
   const V = [...from.map((q) => q.at), ...to.map((q) => q.at)];
   for (const o of obstacles) {
     for (const p of [{ x: o.x, y: o.y }, { x: o.x1, y: o.y }, { x: o.x1, y: o.y1 }, { x: o.x, y: o.y1 }]) {
@@ -116,10 +108,12 @@ function freeSearch(from, to, obstacles, all, turn) {
 // ---- horizontal e vertical -------------------------------------------
 
 const STEP = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+// Os estados de uma célula: as quatro direções e a partida sem direção, a última.
+const FREE = STEP.length, STATES = FREE + 1;
 
 // A grade é o produto das bordas dos obstáculos com as pontas. O estado é (célula,
 // direção de chegada): sem a direção, a rota com menos dobras se perderia.
-function gridSearch(from, to, obstacles, all, turn) {
+function gridSearch(from, to, obstacles, { all, turn, seen }) {
   // As pontas entram com o meio entre a primeira partida e a primeira chegada: sem voltar
   // sobre si, duas pontas de frente uma para a outra só se ligam virando entre elas.
   const sorted = (arr) => Float64Array.from(new Set(arr)).sort();
@@ -138,8 +132,7 @@ function gridSearch(from, to, obstacles, all, turn) {
   }
   const cellOf = (p) => index(ys, p.y) * nx + index(xs, p.x);
 
-  // 5 estados por célula: as 4 direções e a partida sem direção
-  const N = nx * ny * 5, g = new Float64Array(N).fill(Infinity), prev = new Int32Array(N).fill(-1), closed = new Uint8Array(N);
+  const N = nx * ny * STATES, g = new Float64Array(N).fill(Infinity), prev = new Int32Array(N).fill(-1), closed = new Uint8Array(N);
   const origin = new Map(), goals = new Map();
   for (const q of to) { const c = cellOf(q.at); if (!goals.has(c)) goals.set(c, []); goals.get(c).push(q); }
   // Com todas as chegadas pedidas, busca sem direção preferida (Dijkstra).
@@ -151,7 +144,7 @@ function gridSearch(from, to, obstacles, all, turn) {
   };
   const heap = new MinHeap();
   for (const q of from) {
-    const c = cellOf(q.at), u = c * 5 + (q.dir ?? 4);
+    const c = cellOf(q.at), u = c * STATES + (q.dir ?? FREE);
     if (g[u] <= q.cost) continue;
     g[u] = q.cost; origin.set(u, q);
     heap.push(q.cost + far(c), u);
@@ -163,29 +156,29 @@ function gridSearch(from, to, obstacles, all, turn) {
     if (closed[u]) continue;
     if (found.size && key >= (all ? (found.size === to.length ? Math.max(...[...found.values()].map((f) => f.cost)) : Infinity) : best())) break;
     closed[u] = 1;
-    const c = (u / 5) | 0, d0 = u % 5, x = c % nx, y = (c / nx) | 0;
+    const c = (u / STATES) | 0, d0 = u % STATES, x = c % nx, y = (c / nx) | 0;
     for (const q of goals.get(c) || []) {
       // a linha não volta sobre si; chegar de lado custa mais uma dobra
       if (q.dir !== null && d0 === q.dir) continue;
-      const cost = g[u] + q.cost + (q.dir !== null && d0 !== 4 && d0 !== (q.dir ^ 1) ? turn : 0);
+      const cost = g[u] + q.cost + (q.dir !== null && d0 !== FREE && d0 !== (q.dir ^ 1) ? turn : 0);
       if (cost < (found.get(q)?.cost ?? Infinity)) found.set(q, { cost, state: u });
     }
-    for (let d = 0; d < 4; d++) {
-      if (d0 !== 4 && d === (d0 ^ 1)) continue; // meia-volta
+    for (let d = 0; d < FREE; d++) {
+      if (d0 !== FREE && d === (d0 ^ 1)) continue; // meia-volta
       const vx = x + STEP[d][0], vy = y + STEP[d][1];
       if (vx < 0 || vx >= nx || vy < 0 || vy >= ny) continue;
       if (d < 2 ? blockedX[y * nx + Math.min(x, vx)] : blockedY[Math.min(y, vy) * nx + x]) continue;
-      const v = (vy * nx + vx) * 5 + d;
+      const v = (vy * nx + vx) * STATES + d;
       if (closed[v]) continue;
-      const cost = g[u] + Math.abs(xs[vx] - xs[x]) + Math.abs(ys[vy] - ys[y]) + (d0 !== 4 && d0 !== d ? turn : 0);
+      const cost = g[u] + Math.abs(xs[vx] - xs[x]) + Math.abs(ys[vy] - ys[y]) + (d0 !== FREE && d0 !== d ? turn : 0);
       if (cost < g[v]) { g[v] = cost; prev[v] = u; heap.push(cost + far(vy * nx + vx), v); }
     }
   }
   const list = [...found].map(([q, { cost, state }]) => {
     const path = [];
     let u = state;
-    for (;; u = prev[u]) { const c = (u / 5) | 0; path.push({ x: xs[c % nx], y: ys[(c / nx) | 0] }); if (prev[u] < 0) break; }
-    return { from: origin.get(u), to: q, cost, path: simplify(straighten(path.reverse(), STEP_SEEN * turn)) };
+    for (;; u = prev[u]) { const c = (u / STATES) | 0; path.push({ x: xs[c % nx], y: ys[(c / nx) | 0] }); if (prev[u] < 0) break; }
+    return { from: origin.get(u), to: q, cost, path: simplify(straighten(path.reverse(), seen)) };
   });
   return all ? list : list.sort((p, q) => p.cost - q.cost).slice(0, 1);
 }

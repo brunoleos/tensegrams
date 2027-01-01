@@ -106,7 +106,7 @@ describe('buildIR — parent / containers', () => {
     const g = ir(`a:\n  parent: b\nb:\n  label: B\n`);
     assert.equal(node(g, 'a').parent, 'b');
     assert.equal(node(g, 'b').hasChildren, true);
-    assert.equal(node(g, 'b').padding > 0, true);
+    assert.equal(node(g, 'b').padding, undefined, 'sem `padding`, quem desenha lê o da config');
   });
 
   test('unknown parent → warning, parent stays null', () => {

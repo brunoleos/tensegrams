@@ -1,14 +1,17 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { installDOM, makeSVG } from '../dom-mock.js';
+import { DEFAULT_CONFIG } from '../_util/config.js';
 
 installDOM();
 const { createRenderer, computeVisibleWorldRect, rectsIntersect, cullIR, lodLevel } = await import('../../src/renderer/index.js');
 
+const { view } = DEFAULT_CONFIG;
+
 describe('lodLevel', () => {
-  test('returns full at high zoom', () => assert.equal(lodLevel(1), 'full'));
-  test('returns no-labels mid-low zoom', () => assert.equal(lodLevel(0.3), 'no-labels'));
-  test('returns simple at very low zoom', () => assert.equal(lodLevel(0.1), 'simple'));
+  test('returns full at high zoom', () => assert.equal(lodLevel(1, view), 'full'));
+  test('returns no-labels mid-low zoom', () => assert.equal(lodLevel(0.3, view), 'no-labels'));
+  test('returns simple at very low zoom', () => assert.equal(lodLevel(0.1, view), 'simple'));
 });
 
 describe('rectsIntersect', () => {
@@ -26,14 +29,14 @@ describe('rectsIntersect', () => {
 describe('computeVisibleWorldRect', () => {
   test('zoom 1 returns SVG-sized rect plus margin', () => {
     const svg = makeSVG();
-    const r = computeVisibleWorldRect(svg, { x: 0, y: 0, zoom: 1 });
+    const r = computeVisibleWorldRect(svg, { x: 0, y: 0, zoom: 1 }, view);
     assert.ok(r.width >= 1000);
     assert.ok(r.height >= 600);
   });
 
   test('zoom 2 returns smaller world rect', () => {
     const svg = makeSVG();
-    const r = computeVisibleWorldRect(svg, { x: 0, y: 0, zoom: 2 });
+    const r = computeVisibleWorldRect(svg, { x: 0, y: 0, zoom: 2 }, view);
     assert.ok(r.width < 1000);
   });
 });

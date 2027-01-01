@@ -1,6 +1,8 @@
 import { ensureEl, createSvgEl, setStrokeWidth } from './ensure-el.js';
-import { LINE, CONTAINER_HEADER, textWidth } from '../dsl/text-metrics.js';
-import { outline, RECT_ROUND } from '../shapes/outline.js';
+import { LINE, textWidth } from '../dsl/text-metrics.js';
+import { DEFAULT_CONFIG } from '../dsl/config.js';
+import { formOf, outline } from '../shapes/outline.js';
+import { round } from '../rounding.js';
 
 // View-state is passed in by the pipeline. The renderer does NOT read
 // it from the IR — keeps the SVG layer agnostic of how selection /
@@ -8,6 +10,10 @@ import { outline, RECT_ROUND } from '../shapes/outline.js';
 //
 // `view` shape: { selectedId: string|null, collapsedIds: Set<string> }.
 
+// Conforme o tamanho na tela (zoom × escala; bloco `view` da config): o texto ilegível
+// some, o rótulo da folha primeiro (`textFrom`) e o título do container bem depois
+// (`titleFrom`); de perto (`detailFrom`) aparece o `detail` do nó (spec nos), texto pequeno
+// que não entra no tamanho dele, porque o zoom não muda o layout (spec navegacao).
 export function renderNodes(group, ir, positions, containers, view = {}) {
   const selectedId = view.selectedId ?? null;
   const collapsedIds = view.collapsedIds || EMPTY_SET;
@@ -16,7 +22,7 @@ export function renderNodes(group, ir, positions, containers, view = {}) {
   // desenhado nas medidas locais e reduzido por `scale(s)`; o texto some
   // quando o nó fica pequeno demais NA TELA (zoom × escala).
   const scaleOf = (id) => (view.scales && view.scales.get(id)) || 1;
-  const zoom = Number.isFinite(view.zoom) ? view.zoom : 1;
+  const zoom = Number.isFinite(view.zoom) ? view.zoom : 1, config = view.config || DEFAULT_CONFIG, from = config.view;
 
   // Container-shaped nodes first (z-order behind leaf-shaped ones).
   for (const node of ir.nodes) {
@@ -25,8 +31,8 @@ export function renderNodes(group, ir, positions, containers, view = {}) {
     if (!rect) continue;
     alive.add(node.id);
     const el = ensureNodeEl(group, node);
-    placeContainer(el, node, rect, collapsedIds.has(node.id), scaleOf(node.id));
-    el.classList.toggle('lod-far', zoom * scaleOf(node.id) < FAR_CONTAINER);
+    placeContainer(el, node, rect, collapsedIds.has(node.id), scaleOf(node.id), config);
+    el.classList.toggle('lod-far', zoom * scaleOf(node.id) < from.titleFrom);
     el.classList.toggle('selected', node.id === selectedId);
   }
   for (const node of ir.nodes) {
@@ -35,9 +41,9 @@ export function renderNodes(group, ir, positions, containers, view = {}) {
     if (!rect) continue;
     alive.add(node.id);
     const el = ensureNodeEl(group, node);
-    placeLeaf(el, node, rect, scaleOf(node.id));
-    el.classList.toggle('lod-far', zoom * scaleOf(node.id) < FAR_LEAF);
-    el.classList.toggle('lod-near', !!node.detail && zoom * scaleOf(node.id) >= NEAR_DETAIL);
+    placeLeaf(el, node, rect, scaleOf(node.id), config);
+    el.classList.toggle('lod-far', zoom * scaleOf(node.id) < from.textFrom);
+    el.classList.toggle('lod-near', !!node.detail && zoom * scaleOf(node.id) >= from.detailFrom);
     el.classList.toggle('selected', node.id === selectedId);
   }
 
@@ -48,18 +54,6 @@ export function renderNodes(group, ir, positions, containers, view = {}) {
 }
 
 const EMPTY_SET = new Set();
-// Abaixo destes tamanhos na tela (zoom × escala) o texto não é legível e
-// some: o rótulo da folha primeiro, o título do container bem depois.
-const FAR_LEAF = 0.4;
-const FAR_CONTAINER = 0.18;
-// A partir deste tamanho na tela aparece o `detail` do nó (spec nos): texto
-// pequeno, que não entra no tamanho do nó — o zoom não muda o layout (spec navegacao).
-const NEAR_DETAIL = 2.5;
-const DETAIL_SCALE = 0.4;  // o texto do detalhe é desenhado a 40% do tamanho
-const DETAIL_FONT = 11;    // ... de uma fonte 11 → 4,4 unidades
-const DETAIL_LINE = 15;    // altura da linha, nas unidades do próprio texto
-const DETAIL_PAD = 6;      // margem até a borda do nó (unidades do nó)
-
 // Retângulo na escala da raiz → transform do grupo + tamanho local.
 function frame(el, rect, s) {
   el.setAttribute('transform', s === 1
@@ -79,13 +73,11 @@ function ensureNodeEl(group, node) {
 
     const rect = createSvgEl('rect');
     rect.classList.add('node-rect');
-    rect.setAttribute('rx', RECT_ROUND);
     el.appendChild(rect);
 
     if (node.hasChildren) {
       const header = createSvgEl('rect');
       header.classList.add('container-header');
-      header.setAttribute('rx', RECT_ROUND);
       el.appendChild(header);
     }
 
@@ -99,45 +91,44 @@ function ensureNodeEl(group, node) {
 // Contorno da folha (spec nos): <rect> no retângulo, <ellipse> no círculo,
 // <polygon> no losango, polígono e estrela. Sempre com a classe node-rect
 // (o estilo e a seleção são os mesmos). Trocar a forma troca o elemento.
-function shapeOf(node) {
-  return node.hasChildren ? 'rect' : (node.shape || 'rect');
-}
-function ensureShapeEl(el, node) {
-  const kind = outline(shapeOf(node), 1, 1, node.sides).kind;
+function ensureShapeEl(el, form) {
+  const { kind } = outline(form, 1, 1);
   let r = el.querySelector('.node-rect');
   if (r && r.tagName.toLowerCase() === kind) return r;
   const next = createSvgEl(kind);
   next.classList.add('node-rect');
-  if (kind === 'rect') next.setAttribute('rx', RECT_ROUND);
   if (r) el.replaceChild(next, r); else el.insertBefore(next, el.firstChild);
   return next;
 }
 
-function placeLeaf(el, node, world, s = 1) {
+// Do meio de uma linha de texto à linha de base dela.
+const baseOf = (text, font) => text.baseline * text[font];
+
+function placeLeaf(el, node, world, s, config) {
   const rect = frame(el, world, s);
-  const r = ensureShapeEl(el, node);
-  const o = outline(shapeOf(node), rect.width, rect.height, node.sides);
+  const form = formOf(node, config), r = ensureShapeEl(el, form), o = outline(form, rect.width, rect.height);
   if (o.kind === 'ellipse') {
     r.setAttribute('cx', o.cx); r.setAttribute('cy', o.cy);
     r.setAttribute('rx', o.rx); r.setAttribute('ry', o.ry);
   } else if (o.kind === 'polygon') {
-    r.setAttribute('points', o.points.map((p) => `${+p[0].toFixed(3)},${+p[1].toFixed(3)}`).join(' '));
+    r.setAttribute('points', o.points.map((p) => p.map(round).join(',')).join(' '));
   } else {
     r.setAttribute('width', rect.width);
     r.setAttribute('height', rect.height);
+    r.setAttribute('rx', config.node.round);
   }
-  el.dataset.shape = shapeOf(node);
+  el.dataset.shape = form.shape;
   setBorder(r, node);
   const label = el.querySelector('.node-label');
   label.setAttribute('x', rect.width / 2);
-  setLabelLines(label, node.label, rect.width / 2, rect.height / 2);
-  setDetail(el, node, rect);
+  setLabelLines(label, node.label, rect.width / 2, rect.height / 2 + baseOf(config.text, 'node'));
+  setDetail(el, node, rect, config.text);
   el.setAttribute('data-layers', node.layers.join(' '));
 }
 
 // Quebra `text` em linhas de até `maxWidth` (unidades da fonte `font`), por
 // palavra; `\n` força a quebra. Passando de `maxLines`, corta com reticências.
-export function wrapLines(text, maxWidth, maxLines, font = DETAIL_FONT) {
+export function wrapLines(text, maxWidth, maxLines, font) {
   const out = [];
   for (const para of String(text ?? '').split('\n')) {
     let cur = '';
@@ -156,7 +147,7 @@ export function wrapLines(text, maxWidth, maxLines, font = DETAIL_FONT) {
 // `detail`: texto extra sob o rótulo, visível só de perto (classe lod-near).
 // Cabe no espaço que sobra entre o rótulo e a borda de baixo; o que não cabe
 // é cortado. Só refaz o texto quando o conteúdo ou o tamanho do nó mudam.
-function setDetail(el, node, rect) {
+function setDetail(el, node, rect, text) {
   let t = el.querySelector('.node-detail');
   if (!node.detail) { if (t) t.remove(); return; }
   if (!t) {
@@ -164,20 +155,21 @@ function setDetail(el, node, rect) {
     t.classList.add('node-detail');
     el.appendChild(t);
   }
-  const key = `${node.detail}\u0000${node.label}\u0000${rect.width}\u0000${rect.height}`;
+  const key = [node.detail, node.label, rect.width, rect.height, text.detail, text.detailLine, text.detailPadding, text.node].join('\u0000');
   if (t.dataset.key === key) return;
   t.dataset.key = key;
   const labelLines = String(node.label ?? '').split('\n').length;
-  const top = rect.height / 2 + 9 + ((labelLines - 1) * LINE) / 2; // base do rótulo
-  const room = rect.height - DETAIL_PAD - top;
-  const step = DETAIL_LINE * DETAIL_SCALE;
-  const lines = wrapLines(node.detail, (rect.width - 2 * DETAIL_PAD) / DETAIL_SCALE, Math.floor(room / step));
+  const top = (rect.height + labelLines * LINE) / 2; // embaixo do rótulo
+  const room = rect.height - text.detailPadding - top;
+  // Uma fonte tão pequena o navegador não aceita: escreve-se na do nó, e reduz-se o grupo.
+  const scale = text.detail / text.node, step = text.detailLine / scale;
+  const lines = wrapLines(node.detail, (rect.width - 2 * text.detailPadding) / scale, Math.floor(room / text.detailLine), text.node);
   t.textContent = '';
-  t.setAttribute('transform', `translate(${rect.width / 2} ${top}) scale(${DETAIL_SCALE})`);
+  t.setAttribute('transform', `translate(${rect.width / 2} ${top}) scale(${scale})`);
   lines.forEach((l, i) => {
     const s = createSvgEl('tspan');
     s.setAttribute('x', 0);
-    s.setAttribute('y', (i + 0.8) * DETAIL_LINE);
+    s.setAttribute('y', (i + 1 / 2) * step + baseOf(text, 'node'));
     s.textContent = l;
     t.appendChild(s);
   });
@@ -191,10 +183,10 @@ function setBorder(rectEl, node) {
 
 // Rótulo centrado no nó, uma linha de texto por linha do rótulo (`\n`).
 // A altura da linha é LINE (a mesma do tamanho automático do nó).
-function setLabelLines(label, text, cx, cy) {
+function setLabelLines(label, text, cx, base) {
   const lines = String(text ?? '').split('\n');
   if (lines.length === 1) {
-    label.setAttribute('y', cy + 5);
+    label.setAttribute('y', base);
     if (label.childElementCount || label.textContent !== lines[0]) label.textContent = lines[0];
     delete label.dataset.lines;
     return;
@@ -209,7 +201,7 @@ function setLabelLines(label, text, cx, cy) {
     }
     label.dataset.lines = key;
   }
-  const y0 = cy + 5 - ((lines.length - 1) * LINE) / 2;
+  const y0 = base - ((lines.length - 1) * LINE) / 2;
   label.removeAttribute('y');
   Array.from(label.children).forEach((t, i) => {
     t.setAttribute('x', cx);
@@ -217,16 +209,18 @@ function setLabelLines(label, text, cx, cy) {
   });
 }
 
-function placeContainer(el, node, world, isCollapsed, s = 1) {
+function placeContainer(el, node, world, isCollapsed, s, { node: { round: corner }, container, text }) {
   const rect = frame(el, world, s);
   const r = el.querySelector('.node-rect');
   r.setAttribute('width', rect.width);
   r.setAttribute('height', rect.height);
+  r.setAttribute('rx', corner);
   setBorder(r, node);
   const header = el.querySelector('.container-header');
   if (header) {
     header.setAttribute('width', rect.width);
-    header.setAttribute('height', CONTAINER_HEADER);
+    header.setAttribute('height', container.header);
+    header.setAttribute('rx', corner);
   }
   const label = el.querySelector('.node-label');
   // Two label positions for containers — chosen by collapse state so
@@ -238,12 +232,12 @@ function placeContainer(el, node, world, isCollapsed, s = 1) {
   //                descendants to compete with.
   if (isCollapsed) {
     label.setAttribute('x', rect.width / 2);
-    label.setAttribute('y', rect.height / 2 + 5);
+    label.setAttribute('y', rect.height / 2 + baseOf(text, 'title'));
     label.setAttribute('text-anchor', 'middle');
     label.textContent = `▸ ${node.label}`;
   } else {
-    label.setAttribute('x', 10);
-    label.setAttribute('y', 15);
+    label.setAttribute('x', container.titleInset);
+    label.setAttribute('y', container.header / 2 + baseOf(text, 'title'));
     label.setAttribute('text-anchor', 'start');
     label.textContent = node.label;
   }

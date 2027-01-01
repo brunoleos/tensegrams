@@ -14,17 +14,17 @@
 
 import { parse as parseYaml, parseDocument, isMap } from 'yaml';
 import { toTree, evaluate, dimensionOf } from './expr.js';
-import { LINE } from './text-metrics.js';
+import { LINE } from './line.js';
 import { didYouMean } from './diagnostics.js';
 import { CONFIG_TEXT } from './config-default.js';
 import { SCHEMA, schemaAt, knownChildrenAt } from './config-schema.js';
-import { readEndParam } from './endpoint-params.js';
+import { readEndParam, readLength } from './endpoint-params.js';
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const YAML = { schema: 'core' };
 const WRITE = { lineWidth: 0 };
 
-function resolveLength(raw) {
+function resolveLength(raw, { min, unit }) {
   const t = toTree(raw);
   if (!t || t.auto) throw new Error('precisa de um comprimento');
   const refDim = (name, prop) => {
@@ -39,14 +39,22 @@ function resolveLength(raw) {
   }
   const v = evaluate(t, () => LINE);
   if (v < 0) throw new Error('precisa ser zero ou positivo');
+  if (v < min * LINE) throw new Error(`precisa ser ao menos ${min} * ${unit}`);
   return v;
 }
+
+const inside = ({ min, max, whole }, v) => typeof v === 'number' && v >= min && v <= max && (!whole || Number.isInteger(v));
 
 // Valor de uma chave, pronto para uso; lança com a explicação se não vale.
 function readValue(schema, raw, warn) {
   if (schema.path[0] === 'endpoints') return readEndParam(schema.path.at(-1), raw, warn);
+  // O que cita `arrow` só tem valor na hora de rotear, quando se sabe a seta.
+  if (schema.unit === 'arrow') return readLength(raw);
   switch (schema.type) {
-    case 'length': return resolveLength(raw);
+    case 'length': return resolveLength(raw, schema);
+    case 'list':
+      if (!Array.isArray(raw) || !raw.length || !raw.every((v) => inside(schema, v))) throw new Error(`"${JSON.stringify(raw)}" não vale (lista de números de ${schema.min} a ${schema.max})`);
+      return raw;
     case 'boolean':
       if (typeof raw !== 'boolean') throw new Error(`"${raw}" não vale (true | false)`);
       return raw;
@@ -54,9 +62,7 @@ function readValue(schema, raw, warn) {
       if (!schema.values.includes(raw)) throw new Error(`"${raw}" não vale (${schema.values.join(' | ')})`);
       return raw;
     default:
-      if (typeof raw !== 'number' || !(raw >= schema.min && raw <= schema.max)) {
-        throw new Error(`"${raw}" não vale (número de ${schema.min} a ${schema.max})`);
-      }
+      if (!inside(schema, raw)) throw new Error(`"${raw}" não vale (número${schema.whole ? ' inteiro' : ''} de ${schema.min} a ${schema.max})`);
       return raw;
   }
 }
@@ -84,6 +90,11 @@ export const DEFAULT_RAW = parseYaml(CONFIG_TEXT, YAML);
 export const DEFAULT_CONFIG = readInto({}, DEFAULT_RAW, [], []);
 
 const copy = (v) => (isObject(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, copy(x)])) : v);
+
+// Uma config em que faltam blocos ou chaves, já lida (a do motor, na bancada e nos testes),
+// completa com os padrões.
+export const withDefaults = (config = {}) => Object.fromEntries([...new Set([...Object.keys(DEFAULT_CONFIG), ...Object.keys(config)])]
+  .map((k) => [k, isObject(DEFAULT_CONFIG[k]) ? { ...DEFAULT_CONFIG[k], ...config[k] } : config[k]]));
 
 export function parseConfig(text) {
   const out = { options: copy(DEFAULT_CONFIG), errors: [], warnings: [] };
@@ -146,7 +157,7 @@ export function editConfig(text, path, value) {
   if (value === undefined) {
     doc.deleteIn(path);
     for (let p = path.slice(0, -1); p.length && isMap(doc.getIn(p)) && !doc.getIn(p).items.length; p = p.slice(0, -1)) doc.deleteIn(p);
-  } else doc.setIn(path, value);
+  } else doc.setIn(path, Array.isArray(value) ? doc.createNode(value, { flow: true }) : value);
   return doc.toString(WRITE);
 }
 

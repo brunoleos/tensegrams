@@ -1,9 +1,14 @@
 // Pontos de contato das formas (spec pontas-de-aresta).
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { perimeter } from '../../src/shapes/perimeter.js';
-import { snapFor, snapPoints } from '../../src/shapes/snap-points.js';
-import { SHAPES } from '../../src/shapes/outline.js';
+import { perimeter as contour } from '../../src/shapes/perimeter.js';
+import { snapFor, snapPoints as points } from '../../src/shapes/snap-points.js';
+import { SHAPES, formOf } from '../../src/shapes/outline.js';
+import { DEFAULT_CONFIG } from '../_util/config.js';
+
+const form = (shape, sides) => formOf({ shape, sides: sides ?? undefined }, DEFAULT_CONFIG);
+const perimeter = (shape, sides, rect, round) => contour(form(shape, sides), rect, round);
+const snapPoints = (per, shape, sides, rect, snap) => points(per, form(shape, sides), rect, snap);
 
 const R = { x: 0, y: 0, width: 200, height: 100 };
 const n = (v) => Math.round(v * 100) / 100 + 0;

@@ -80,7 +80,7 @@ function* principais() {
 function* motor() {
   const base = cena({ container: 'aberto', regiao: 'circle', texto: 'curto' });
   for (const s of SCHEMA) {
-    const valores = s.type === 'enum' ? s.values : s.type === 'boolean' ? [true, false] : s.type === 'snap' ? ['any'] : [s.min, s.max];
+    const valores = s.type === 'enum' ? s.values : s.type === 'boolean' ? [true, false] : s.type === 'snap' ? ['any'] : s.type === 'list' ? [`[ ${s.min} ]`, `[ ${s.max} ]`] : [s.min, s.max];
     for (const v of valores) {
       const escrito = s.type === 'length' && v !== 0 ? `${v} * ${s.unit}` : String(v);
       yield [`${s.path.join('.')}: ${escrito}`, { ...base, config: s.path.reduceRight((o, k) => (o === null ? { [k]: escrito } : { [k]: o }), null) }];

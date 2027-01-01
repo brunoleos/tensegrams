@@ -1,6 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { installDOM, makeSVG } from '../dom-mock.js';
+import { DEFAULT_CONFIG } from '../_util/config.js';
 
 installDOM();
 const { renderEdges, roundedD } = await import('../../src/renderer/edges.js');
@@ -15,14 +16,14 @@ function makeG() {
 const TEXT = { x: 40, y: -7, width: 20, height: 14 };
 
 describe('renderEdges', () => {
-  test('thickness declarado vira espessura inline; sem ele volta ao tema (P8)', () => {
+  test('sem thickness, vale a espessura da config (P8)', () => {
     const g = makeG();
     const routed = new Map([['e1', { points: [{ x: 0, y: 0 }, { x: 100, y: 0 }], sourceAnchor: {}, targetAnchor: {} }]]);
     renderEdges(g, { edges: [{ id: 'e1', source: 'a', target: 'b', label: '', layers: [], thickness: 4 }] }, routed);
     const path = g.children[0].querySelector('path.edge-path');
     assert.equal(path.style.strokeWidth, '4');
     renderEdges(g, { edges: [{ id: 'e1', source: 'a', target: 'b', label: '', layers: [] }] }, routed);
-    assert.ok(!path.style.strokeWidth);
+    assert.equal(path.style.strokeWidth, String(DEFAULT_CONFIG.edge.thickness));
   });
 
   test('creates a path for each edge', () => {
@@ -100,7 +101,7 @@ describe('renderEdges', () => {
     assert.notEqual(occlusion.style.display, 'none');
   });
 
-  test('mask cobre o BBox dos pontos da edge + padding', () => {
+  test('a máscara cobre a linha e a seta, que passa dela para os lados', () => {
     const g = makeG();
     const ir = { edges: [{ id: 'e1', source: 'a', target: 'b', label: 'X', layers: [] }] };
     const routed = new Map([
@@ -108,11 +109,12 @@ describe('renderEdges', () => {
     ]);
     renderEdges(g, ir, routed);
     const mask = g.children[0].querySelector('mask.edge-mask');
-    // pad = 8 no sizeMask: cobre 10..110 → -8..118 em x, 20..80 → 12..88 em y
-    assert.equal(Number(mask.getAttribute('x')), -8 + 10);
-    assert.equal(Number(mask.getAttribute('y')), -8 + 20);
-    assert.equal(Number(mask.getAttribute('width')),  100 + 16);
-    assert.equal(Number(mask.getAttribute('height')), 60 + 16);
+    // a seta de espessura 1,5 tem 12; a de espessura 4, que antes saía cortada, 32
+    const area = () => ['x', 'y', 'width', 'height'].map((k) => Number(mask.getAttribute(k)));
+    assert.deepEqual(area(), [10 - 12, 20 - 12, 100 + 24, 60 + 24]);
+    ir.edges[0].thickness = 4;
+    renderEdges(g, ir, routed);
+    assert.deepEqual(area(), [10 - 32, 20 - 32, 100 + 64, 60 + 64]);
     assert.equal(mask.getAttribute('maskUnits'), 'userSpaceOnUse');
   });
 

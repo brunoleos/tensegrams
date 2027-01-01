@@ -17,13 +17,10 @@
 
 import { STRIDE, X, Y, INV_MASS, HALF_W, HALF_H } from '../physics/world.js';
 import { layersIntersect } from '../physics/collision.js';
-import { LINE } from '../dsl/text-metrics.js';
 
-// Folga do que conta como "não vale": o motor assenta perto, não exatamente,
-// do alvo. Na unidade do mundo (1 = borda mais fina).
-export const TOLERANCE = LINE / 8;
-
-export function findConflicts(world, { rigidRules = [], orderRules = [], slotToNode, collision = true }) {
+// `tolerance`: a folga do que conta como "não vale" (`rules.tolerance` da config): o motor
+// assenta perto, não exatamente, do alvo.
+export function findConflicts(world, { rigidRules = [], orderRules = [], slotToNode, collision = true, tolerance }) {
   const d = world.data, alive = world.alive;
   const idOf = (slot) => slotToNode.get(slot)?.id;
   const out = [];
@@ -34,7 +31,7 @@ export function findConflicts(world, { rigidRules = [], orderRules = [], slotToN
     if (!byNode.has(r.node)) byNode.set(r.node, { slot: r.slot, regions: [], broken: [] });
     const g = byNode.get(r.node);
     g.regions.push(r.region);
-    if (r.rule.residual(world) > TOLERANCE) g.broken.push(r.region);
+    if (r.rule.residual(world) > tolerance) g.broken.push(r.region);
   }
   for (const [node, g] of byNode) {
     if (!g.broken.length || !alive[g.slot]) continue;
@@ -52,7 +49,7 @@ export function findConflicts(world, { rigidRules = [], orderRules = [], slotToN
         if (found || !alive[a]) continue;
         for (const b of r.groups[i + 1]) {
           if (!alive[b]) continue;
-          if (d[a * STRIDE + P] - d[b * STRIDE + P] > TOLERANCE) { found = [idOf(a), idOf(b)]; break; }
+          if (d[a * STRIDE + P] - d[b * STRIDE + P] > tolerance) { found = [idOf(a), idOf(b)]; break; }
         }
       }
     }
@@ -70,7 +67,7 @@ export function findConflicts(world, { rigidRules = [], orderRules = [], slotToN
         const oa = a * STRIDE, ob = b * STRIDE;
         const ox = d[oa + HALF_W] + d[ob + HALF_W] - Math.abs(d[ob + X] - d[oa + X]);
         const oy = d[oa + HALF_H] + d[ob + HALF_H] - Math.abs(d[ob + Y] - d[oa + Y]);
-        if (ox > TOLERANCE && oy > TOLERANCE) out.push({ kind: 'overlap', nodes: [idOf(a), idOf(b)] });
+        if (ox > tolerance && oy > tolerance) out.push({ kind: 'overlap', nodes: [idOf(a), idOf(b)] });
       }
     }
   }

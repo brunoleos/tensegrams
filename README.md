@@ -44,7 +44,7 @@ O workflow [.github/workflows/deploy-tensegrams.yml](.github/workflows/deploy-te
    passar do tamanho de leitura — com um nó ou container selecionado,
    enquadra só ele, no tamanho de leitura dele; **Aa** põe o texto do lugar onde você está
    no tamanho natural — dentro de um container, o "100%" dele. É também a tecla `0`.
-7. **Debug**: mostra o que o motor sabe e o desenho não diz, em camadas que se ligam uma a uma: caixas, containers, regiões (também as sem `draw`), pontas, rotas, textos, forças, conflitos e nomes. Com um nó selecionado, pontas, rotas e forças são só as dele. Não mexe nos nós.
+7. **Debug**: mostra o que o motor sabe e o desenho não diz, em camadas que se ligam uma a uma: caixas, espaços (as distâncias, em cotas medidas em linhas de texto), containers, regiões (também as sem `draw`), pontas, rotas, textos, forças, conflitos e nomes. Com um nó selecionado, pontas, rotas e forças são só as dele. Não mexe nos nós.
 8. **Abrir e salvar**: ao lado das abas **DSL/Config**, dois botões agem na **aba aberta**.
    - **⤒ Abrir** mostra os exemplos do servidor: diagramas na aba DSL, configurações na aba Config. No fim da lista, **Escolher um arquivo do aparelho…**. Abrir arruma a cena do zero, e **Desfazer**, ao lado do título, devolve o texto e o arranjo de antes. Um YAML inválido aparece na barra de erros, sem quebrar a cena.
    - **⤓ Salvar** baixa a aba como `.yaml`, com o nome do diagrama (`options.title`): `loja-virtual.yaml`, ou `loja-virtual-config.yaml` na aba Config.
@@ -415,7 +415,7 @@ npm run bench:layout -- --scenarios ex:,syn:30 --variants live --seeds 1,2,3
 
 Além da DSL, o painel esquerdo tem uma aba **Config** com dois modos:
 
-- **Estruturado** (default): renderiza o YAML como uma árvore clicável. Cada valor abre um popover com o editor apropriado (toggle, dropdown, número com min/max). Adicionar/remover chaves via botões `+`/`×`.
+- **Estruturado** (default): renderiza o YAML como uma árvore clicável. Cada valor abre um editor do seu tipo (sim ou não, lista, número com mínimo e máximo) e diz o que a chave é. O `×` devolve a chave ao padrão. Um toque no nome de um bloco o recolhe.
 - **Texto**: textarea com o YAML cru — útil pra colar configs grandes.
 
 Os dois modos compartilham o mesmo estado: editar num atualiza o outro.
@@ -423,7 +423,7 @@ Os dois modos compartilham o mesmo estado: editar num atualiza o outro.
 ### Separação de responsabilidade — DSL vs config
 
 - **DSL — configs de alto nível.** Estrutura do diagrama (nós, arestas, containers, hierarquia) e regras de comportamento que mudam o *significado* da cena: quais elementos colidem entre si, se uma aresta atravessa a parede de um container, em qual face um anchor pousa, camadas, regiões.
-- **Config — configs de baixo nível.** Knobs algorítmicos do motor que não afetam topologia nem regra visível: feel da animação (`center`, `damping`, `collisionK`, resfriamento), `collision.nodePad`.
+- **Config — todos os números.** Tamanhos, folgas, custos da rota, forças do motor, câmera e toque: cada número que decide o desenho é uma chave, com o padrão e um comentário. No código não fica nenhum (`tests/docs/numbers-guard.test.js` confere e lista as exceções, com o motivo).
 
 ### Sobreposição
 
@@ -474,7 +474,7 @@ collision:
   avoidNodes: true   # arestas desviam de nós
 ```
 
-**Roteamento obstacle-aware.** Por padrão, toda aresta desvia dos nós que não são suas pontas (nem ancestrais delas), e dos títulos dos containers em que entra, por pathfinding A*, salvo os que estão numa camada de sobreposição da aresta (`overlap`); `collision.avoidNodes: false` desliga o desvio. O desvio é recalculado a cada quadro enquanto couber em 12 ms; em diagramas maiores, durante o movimento as arestas seguem a rota simples e o desvio é refeito quando o motor assenta.
+**Roteamento obstacle-aware.** Por padrão, toda aresta desvia dos nós que não são suas pontas (nem ancestrais delas), e dos títulos dos containers em que entra, por pathfinding A*, salvo os que estão numa camada de sobreposição da aresta (`overlap`); `collision.avoidNodes: false` desliga o desvio. O desvio é recalculado a cada quadro enquanto couber em `live.routeBudget`; em diagramas maiores, durante o movimento as arestas seguem a rota simples e o desvio é refeito quando o motor assenta.
 
 **O título de um container é um nó para as arestas.** Nenhuma o cruza, também as que saem do container. Quem termina no container pode terminar no título: por fora, na borda; por dentro, no lado de baixo dele. O título é o texto escrito, e a linha pode passar ao lado dele, pelo cabeçalho.
 
@@ -617,34 +617,181 @@ A config guarda os padrões do desenho e do motor; a exceção de um nó ou de u
 
 ```yaml
 # Padrões do desenho e do motor. A exceção de um nó ou de uma aresta vai no diagrama.
+# line = a altura de uma linha de texto; arrow = o tamanho da seta de cada aresta.
 router:
+  # por onde a aresta passa
   mode: manhattan # straight | manhattan | curved
   radius: 0.5 * line # 0 = canto vivo
+  clearance: [ 0.95, 0.5, 0.2, 0.05 ] # frações da folga do nó que o desvio tenta, da maior para a menor
+  slack: 0.6 # fração da folga que basta a uma linha que não desvia
+  finish: 0.25 # fração da folga que o canto, a curva e as linhas vizinhas não invadem
+  grazing: 5 # ângulo mínimo entre a linha e o contorno do nó, em graus
+  stubShrink: 0.5 # até que fração o toco encolhe num lugar apertado
+  stubHead: 0.8 * arrow # e, com seta, nunca menos que isto
+  stubLeast: 0.25 * arrow # o menor toco, mesmo com stub 0
+  textGate: 0.25 * line # a que distância do texto a linha se alinha para entrar nele
+  textMiddle: 0.25 # beirada do texto por onde a linha não entra, em fração do lado
+  sweeps: 3 # repassadas para repartir os vértices de um nó
+  rounds: 8 # vezes que a rota se refaz porque um texto não coube
+  roundsMoving: 2 # idem, com a cena em movimento
+cost:
+  # quanto cada coisa custa numa rota, em comprimento de linha
+  turn: 1 * line # uma dobra
+  keep: 1 * line # trocar de ponto de contato com a cena em movimento
+  sideways: 1 * line # entrar no texto por um lado e sair por outro que não o oposto
+  closer: 15 * line # cada passo de folga mais apertada
+  over: 625 * line # passar por cima de alguém
+  covered: 6250 * line # a seta sob um nó vizinho
+  shared: 625000 * line # repetir um vértice
+lanes:
+  # linhas no mesmo corredor
+  over: 0.0625 * line # mais perto que isto, uma está sobre a outra
+  together: 0.5 * line # juntas por menos que isto, não se confundem
+  window: 4 # até onde uma procura a outra, em distâncias pedidas
+  shrink: 0.85 # quanto a distância encolhe a cada vez que não cabe
+  passes: 30 # repassadas de cada vez
+  rounds: 12 # vezes que a distância pode encolher
+curve:
+  # router.mode curved
+  lever: 0.5 # quanto a curva de um trecho só segue os tocos
+  refine: 4 # vezes que ela se aproxima da linha para não encostar num nó
+  samples: 10 # pontos por trecho, para conferir onde ela passa
+loop:
+  # aresta de um nó para ele mesmo
+  reach: 0.6 # quanto se afasta do nó, em fração do menor lado
+  pads: 1.2 # e no máximo, em folgas do nó
+  least: 0.5 * line # e no mínimo
+  fit: 0.75 # fração do vão até o vizinho que ele pode ocupar
+  ring: 1.1 * line # entre um laço e o seguinte
 endpoints:
+  # como a aresta toca o nó
   snap: shape # o padrão de cada forma
   angle: 0 # 0 = perpendicular ao nó, 90 = livre
   stub: 2 * arrow # trecho reto junto ao nó
   spacing: 1.5 * arrow # entre pontas e entre linhas vizinhas; 0 = podem se sobrepor
   start: { style: none }
   end: { style: filledArrow }
+edge:
+  # o traço da aresta
+  thickness: 1.5 # em bordas (1 = a mais fina)
+  arrow: 8 # tamanho da seta, em espessuras da linha
+node:
+  # o tamanho e a forma do nó
+  width: 9 * line # largura mínima
+  height: 3 * line # altura mínima
+  padding: 1 * line # do texto à borda
+  shapePadding: 0.5 * line # do texto ao contorno, nas formas que não são retângulo
+  border: 1 # em bordas
+  round: 0.375 * line # raio do canto
+  polygon: 6 # lados
+  star: 5 # pontas
+  starValley: 0.5 # do centro ao vale, em fração do centro à ponta
+  circle: 96 # lados do polígono que faz as vezes do círculo na rota
+container:
+  # a caixa com nós dentro
+  header: 1.5 * line # altura do cabeçalho
+  padding: 1.5 * line # da borda ao conteúdo
+  titleInset: 0.625 * line # da borda ao título
+text:
+  # as fontes, e o lugar do texto da aresta
+  node: 0.8125 * line # tamanho da fonte
+  edge: 0.6875 * line # a do texto da aresta
+  title: 0.6875 * line # o título do container
+  detail: 0.275 * line # a do detalhe
+  detailLine: 0.375 * line # altura de uma linha do detalhe
+  detailPadding: 0.375 * line # do detalhe à borda
+  titleSpacing: 0.04 # entre as letras do título, em fontes
+  edgeHeight: 1.25 # altura da caixa do texto da aresta, em fontes
+  baseline: 0.36 # do meio do texto à linha de base, em fontes
+  cutX: 0.25 * line # recorte da linha ao lado do texto
+  cutY: 0.0625 * line # e acima e abaixo dele
+  fromNode: 0.25 * line # distância mínima do texto a um nó
+  fromLine: 0.125 * line # e a outra linha ou outro texto
+  step: 0.25 * line # de quanto em quanto se procura lugar na linha
+region:
+  # as regiões que não dizem o seu
+  reach: 7.5 * line # o reach de quem não o declara
+  k: 4 # a força de quem não a declara
+  point: 0.375 * line # raio do ponto desenhado
+  label: 0.375 * line # do contorno ao nome
 collision:
+  # ninguém cobre ninguém
   nodePad: 1.5 * line # folga de cada lado do nó
   avoidNodes: true
   weight: 0.5
+  tight: 0.25 # até que fração a folga aperta para uma região rígida valer
 live:
+  # o motor: as forças, o passo e quando ele para
   tension: 8 # quanto a aresta puxa os seus dois nós; 0 = não puxa
+  slack: 0.25 * line # a que distância do alinhamento ela começa a afrouxar
   center: 0.004
   centerReach: 125 * line
   damping: 0.82
   collision: true
   collisionK: 0.9
   textGap: 0.25 # folga do texto da aresta, em fração da folga do nó
+  textPull: 0.1 # quanto o texto é puxado para o meio do vão
+  textReach: 2 * line # até que distância essa força cresce
+  textSwitch: 1 * line # o que o texto poupa para trocar de eixo
+  substeps: 2 # partes em que cada passo se divide
+  velocityCap: 2 * line # o máximo que um nó anda por passo
+  restSpeed: 0.00625 * line # abaixo disto por passo, está parado
+  restTicks: 20 # passos parado até o motor desligar
   alphaDecay: 0.012
   alphaMin: 0.003
   alphaKick: 0.5
   reflowKick: 0.1
   warmKick: 0.01
   interactionMode: frozen # frozen | flow
+  routeBudget: 12 # ms por quadro para as arestas desviarem com a cena em movimento
+  routeRetry: 5 # quadros até tentar de novo, dobrando a cada vez
+  routeRetryMax: 160 # e no máximo
+rules:
+  # como as regras que não cabem juntas se resolvem
+  tolerance: 0.125 * line # quanto pode faltar numa regra que vale
+  passes: 6 # repassadas de todas as regras por passo
+  sweeps: 4 # repassadas de uma regra sobre os seus nós
+  hurt: 8 # peso de ferir uma regra diante de andar mais
+  wary: 12 # repassadas em que anda devagar quem foi posto em cima de alguém
+  creep: 0.0625 * line # o quanto ele anda em cada uma
+  lost: 120 # repassadas até desistir de uma regra que não cabe
+  loosen: 1.5 # com o vão deste tamanho, em folgas, ela volta a ser tentada
+seed:
+  # onde os nós nascem
+  length: 10 * line # distância entre dois nós ligados
+  rounds: 60 # iterações até o arranjo de partida
+  radius: 11.25 * line # o círculo de partida
+  ring: 2.1875 * line # entre um círculo e o seguinte
+  rings: 4 # quantos círculos
+  turns: 16 # direções em que um nó novo procura lugar
+  step: 0.5 # quanto ele se afasta a cada volta, em fração da primeira
+view:
+  # a câmera e o toque
+  seen: 0.03125 * line # diferença menor que isto não se vê, e não muda o desenho
+  textFrom: 0.4 # tamanho na tela a partir do qual o texto aparece (1 = o de leitura)
+  titleFrom: 0.18 # e o título de um container
+  detailFrom: 2.5 # e o detalhe de um nó
+  minZoom: 0.1 # o zoom mais afastado
+  maxZoom: 8 # vezes o tamanho de leitura do container mais fundo
+  deepZoom: 4096 # o teto, com containers muito reduzidos
+  fitZoom: 1 # o máximo do botão Ajustar
+  fitMargin: 2.5 * line # em volta da cena, ao ajustar
+  around: 12.5 * line # o que se desenha além da tela
+  inside: 0.6 # fração da tela que um container ocupa para se dizer que se está nele
+  wheel: 1.1 # um passo da roda do mouse
+  keys: 1.2 # e das teclas + e -
+  buttons: 1.25 # e dos botões
+  tapMove: 0.3125 * line # quanto o dedo pode andar num toque
+  doubleTap: 300 # ms
+  longPress: 450 # ms
+  buzz: 15 # ms que o celular vibra quando o toque longo vale
+debug:
+  # as marcas da depuração
+  mark: 0.1875 * line # tamanho das marcas
+  font: 0.625 * line # tamanho dos nomes e números
+  fill: 0.12 # opacidade dos fundos
+  faint: 0.45 # e das linhas de apoio
+  force: 4 # comprimento da flecha, por unidade de força
 ```
 
 No painel, cada valor abre um editor do seu tipo, e o × o devolve ao padrão. Chave que o app não lê ou valor que não vale dá aviso, e vale o padrão. Os comprimentos seguem a regra das medidas: citam `line` (ou `arrow`, nas pontas); um número solto dá aviso.

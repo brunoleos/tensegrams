@@ -2,7 +2,7 @@
 //
 // A unidade do diagrama é a espessura da borda mais fina; `LINE` é a altura
 // de uma linha de texto nessa unidade (o tema decide a razão texto/borda).
-// O texto do nó tem altura de fonte FONT (em unidades) e peso médio.
+// Os tamanhos de fonte e as margens vêm dos blocos `text`, `node` e `container` da config.
 //
 // Largura: no navegador, a app instala um medidor real (canvas) com
 // setTextMeasurer; sem ele (Node: testes, bancada), vale a tabela abaixo, de
@@ -11,13 +11,11 @@
 // qualquer máquina que não instale outro medidor.
 
 import { LINE } from './line.js';
-import { SHAPES, SIDES_RANGE, fitScale } from '../shapes/outline.js';
+import { DEFAULT_CONFIG } from './config.js';
+import { SIDES_RANGE } from './attr-set.js';
+import { SHAPES, fitScale, formOf } from '../shapes/outline.js';
 
 export { LINE };
-export const FONT = (13 / 16) * LINE; // tamanho da fonte do rótulo
-export const NODE_PAD = LINE;  // margem do texto à borda do nó, de cada lado
-// Tamanho mínimo do nó automático: rótulos curtos dão nós iguais.
-export const NODE_MIN = { width: 9 * LINE, height: 3 * LINE };
 
 const NARROW = new Set("iljI.,:;'|!".split(''));
 const SEMI = new Set('ftr()[]{}- "/\\*'.split(''));
@@ -44,7 +42,7 @@ let measurer = null;
 // para voltar à tabela.
 export function setTextMeasurer(fn) { measurer = typeof fn === 'function' ? fn : null; }
 
-export function textWidth(text, font = FONT) {
+export function textWidth(text, font = DEFAULT_CONFIG.text.node) {
   if (measurer) {
     const w = measurer(String(text), font);
     if (Number.isFinite(w) && w >= 0) return w;
@@ -52,47 +50,39 @@ export function textWidth(text, font = FONT) {
   return tableWidth(text, font);
 }
 
+const even = (v) => Math.ceil(v / 2) * 2;
+
 // Tamanho automático de um nó pelo rótulo: texto + margem, nunca menor que
 // o mínimo. Largura arredondada para cima, par (o centro cai em meia unidade
 // no máximo).
-export function autoNodeSize(label, shape = 'rect', sides) {
-  const lines = String(label ?? '').split('\n');
+export function autoNodeSize(label, shape = 'rect', sides, config = DEFAULT_CONFIG) {
+  const { node, text } = config, lines = String(label ?? '').split('\n');
   let tw = 0;
-  for (const l of lines) tw = Math.max(tw, textWidth(l));
-  // Forma (spec nos): a caixa cresce até o texto, com meia linha de margem, caber
-  // dentro do contorno. Círculo é quadrado: o diâmetro é a diagonal do texto.
+  for (const l of lines) tw = Math.max(tw, textWidth(l, text.node));
+  // Forma (spec nos): a caixa cresce até o texto, com a margem, caber dentro do
+  // contorno. Círculo é quadrado: o diâmetro é a diagonal do texto.
   if (shape && shape !== 'rect' && SHAPES.includes(shape)) {
-    const w0 = tw + LINE, h0 = lines.length * LINE + LINE;
-    const even = (v) => Math.ceil(v / 2) * 2;
-    const min = NODE_MIN.height;
+    const w0 = tw + 2 * node.shapePadding, h0 = lines.length * LINE + 2 * node.shapePadding, min = node.height;
     if (shape === 'circle') { const d = Math.max(min, even(Math.hypot(w0, h0))); return { width: d, height: d }; }
-    const n = Number.isInteger(sides) && sides >= SIDES_RANGE[0] && sides <= SIDES_RANGE[1] ? sides : undefined;
-    const s = fitScale(shape, n);
+    const valid = Number.isInteger(sides) && sides >= SIDES_RANGE[0] && sides <= SIDES_RANGE[1];
+    const s = fitScale(formOf({ shape, sides: valid ? sides : undefined }, config));
     return { width: Math.max(min, even(w0 * s)), height: Math.max(min, even(h0 * s)) };
   }
-  const w = Math.ceil((tw + 2 * NODE_PAD) / 2) * 2;
-  const h = lines.length * LINE + 2 * NODE_PAD;
-  return { width: Math.max(NODE_MIN.width, w), height: Math.max(NODE_MIN.height, h) };
+  return { width: Math.max(node.width, even(tw + 2 * node.padding)), height: Math.max(node.height, lines.length * LINE + 2 * node.padding) };
 }
 
-// Caixa do texto de uma aresta: uma linha, na fonte menor (`.edge-label`).
-export const EDGE_FONT = (11 / 16) * LINE;
-export function edgeTextSize(text) {
-  return { width: Math.ceil(textWidth(String(text).replace(/\s+/g, ' '), EDGE_FONT)), height: Math.ceil(EDGE_FONT * 1.25) };
+// Caixa do texto de uma aresta: uma linha, na fonte menor.
+export function edgeTextSize(text, { text: t } = DEFAULT_CONFIG) {
+  return { width: Math.ceil(textWidth(String(text).replace(/\s+/g, ' '), t.edge)), height: Math.ceil(t.edge * t.edgeHeight) };
 }
 
 // Container (spec containers). O automático com filhos tem o tamanho que o
 // conteúdo pede, e quem o sabe é o motor (layout/nested.js). Aqui, a caixa do
 // título: o mínimo de largura dele e o tamanho dele recolhido ou sem nada à
 // vista, quando é um nó como os outros.
-export const CONTAINER_HEADER = 1.5 * LINE;
-export const CONTAINER_PADDING = 1.5 * LINE; // folga interna padrão do container
-export const TITLE_FONT = (11 / 16) * LINE; // fonte do título do container
-const TITLE_X = (10 / 16) * LINE;  // onde ele começa (renderer/nodes.js), e a folga no fim
-// Até onde o título escrito vai, a partir do canto do container.
-export const titleWidth = (label = '') => Math.ceil(2 * TITLE_X + textWidth(String(label).toUpperCase(), TITLE_FONT) + 0.04 * TITLE_FONT * String(label).length);
+// Até onde o título escrito vai, a partir do canto do container: a margem sobra também no fim.
+export const titleWidth = (label = '', { text, container } = DEFAULT_CONFIG) => Math.ceil(2 * container.titleInset + textWidth(String(label).toUpperCase(), text.title) + text.titleSpacing * text.title * String(label).length);
 const FOLD_MARK = '\u25b8 '; // o ▸ do container recolhido
-export function containerTitleSize(label = '') {
-  const w = Math.ceil((textWidth(FOLD_MARK + String(label).toUpperCase(), TITLE_FONT) + 2 * NODE_PAD) / 2) * 2;
-  return { width: Math.max(NODE_MIN.width, w), height: NODE_MIN.height };
+export function containerTitleSize(label = '', { text, node } = DEFAULT_CONFIG) {
+  return { width: Math.max(node.width, even(textWidth(FOLD_MARK + String(label).toUpperCase(), text.title) + 2 * node.padding)), height: node.height };
 }

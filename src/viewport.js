@@ -1,13 +1,12 @@
 // Limites do zoom (spec navegacao). Sem escala aninhada: de 0,1 a 8 vezes
 // o tamanho de leitura. Com ela, dá para aproximar até 8 vezes o tamanho de
 // leitura do subdiagrama mais fundo (`minScale` = a menor escala desenhada).
-const MIN_ZOOM = 0.1;
-const MAX_ZOOM = 8;
-const MAX_ZOOM_CAP = 4096;
+// `view`: o bloco da config.
+import { DEFAULT_CONFIG } from './dsl/config.js';
 
-export function zoomLimits(minScale = 1) {
+export function zoomLimits(minScale = 1, { minZoom, maxZoom, deepZoom } = DEFAULT_CONFIG.view) {
   const s = minScale > 0 && minScale < 1 ? minScale : 1;
-  return { min: MIN_ZOOM, max: Math.min(MAX_ZOOM_CAP, MAX_ZOOM / s) };
+  return { min: minZoom, max: Math.min(deepZoom, maxZoom / s) };
 }
 
 export function createViewport() {
@@ -22,9 +21,8 @@ export function worldToScreen(vp, wx, wy) {
   return { x: wx * vp.zoom + vp.x, y: wy * vp.zoom + vp.y };
 }
 
-export function zoomAt(vp, sx, sy, factor, limits) {
+export function zoomAt(vp, sx, sy, factor, { min, max } = zoomLimits()) {
   const w = screenToWorld(vp, sx, sy);
-  const min = limits?.min ?? MIN_ZOOM, max = limits?.max ?? MAX_ZOOM;
   vp.zoom = Math.max(min, Math.min(max, vp.zoom * factor));
   vp.x = sx - w.x * vp.zoom;
   vp.y = sy - w.y * vp.zoom;

@@ -2,17 +2,24 @@ import { renderNodes } from './nodes.js';
 import { renderEdges } from './edges.js';
 import { renderRegions } from './regions.js';
 import { edgeScaleFn } from '../layout/scale-of.js';
+import { DEFAULT_CONFIG } from '../dsl/config.js';
+import { NEAR } from '../rounding.js';
 import { ensureMarkers } from './edge-end-styles.js';
 import { renderDebug } from './debug.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
-// LOD thresholds.
-const LOD_HIDE_LABELS_BELOW = 0.4;  // zoom factor
-const LOD_SIMPLE_BELOW = 0.18;       // render leaves as dots, drop labels entirely
+// Os tamanhos que o tema (style.css) lê da config: a fonte de cada texto e a borda do nó.
+const THEME = {
+  '--font-node': ({ text }) => `${text.node}px`,
+  '--font-edge': ({ text }) => `${text.edge}px`,
+  '--font-title': ({ text }) => `${text.title}px`,
+  '--title-spacing': ({ text }) => `${text.titleSpacing}em`,
+  '--node-border': ({ node }) => String(node.border),
+};
 
 export function createRenderer(svg) {
-  ensureMarkers(svg);
+  ensureMarkers(svg, DEFAULT_CONFIG.edge.arrow);
   const viewport = ensureGroup(svg, 'vp');
   const regionsGroup = ensureGroup(viewport, 'regions');
   const containersGroup = ensureGroup(viewport, 'containers');
@@ -31,21 +38,24 @@ export function createRenderer(svg) {
      */
     render(ir, layout, vp, view = {}) {
       viewport.setAttribute('transform', `translate(${vp.x} ${vp.y}) scale(${vp.zoom})`);
+      const config = view.mergedOpts || DEFAULT_CONFIG;
+      ensureMarkers(svg, config.edge.arrow);
+      for (const [name, of] of Object.entries(THEME)) viewport.style.setProperty(name, of(config));
 
       // Selective load: cull elements outside the visible viewport.
-      const visibleWorld = computeVisibleWorldRect(svg, vp);
+      const visibleWorld = computeVisibleWorldRect(svg, vp, config.view);
       const culled = cullIR(ir, layout, visibleWorld);
 
       // Level-of-detail flags.
-      const lod = lodLevel(vp.zoom);
+      const lod = lodLevel(vp.zoom, config.view);
       svg.classList.toggle('lod-no-labels', lod === 'no-labels' || lod === 'simple');
       svg.classList.toggle('lod-simple', lod === 'simple');
 
       // Escala aninhada (spec containers): cada nó é desenhado na escala do subdiagrama
       // em que vive; o detalhe (texto) aparece conforme o tamanho na TELA
       // (zoom × escala), não conforme o zoom sozinho (spec navegacao).
-      const nodeView = { ...view, scales: layout.scales || null, zoom: vp.zoom };
-      renderRegions(regionsGroup, layout.regions, visibleWorld);
+      const nodeView = { ...view, config, scales: layout.scales || null, zoom: vp.zoom };
+      renderRegions(regionsGroup, layout.regions, visibleWorld, config);
       renderNodes(
         containersGroup,
         { nodes: culled.containerNodes, edges: [] },
@@ -63,11 +73,12 @@ export function createRenderer(svg) {
       renderEdges(edgesGroup, { edges: culled.edges }, culled.routedEdges, {
         scaleOf: edgeScaleFn(ir, layout.scales),
         zoom: vp.zoom,
+        config,
       });
 
       // Depuração (spec depuracao): dentro do grupo que a câmera move, para andar
       // com os elementos.
-      renderDebug(viewport, view.debugLayers, { ir, layout, opts: view.mergedOpts, session: view.session, visible: visibleWorld, selectedId: view.selectedId }, vp.zoom);
+      renderDebug(viewport, view.debugLayers, { ir, layout, opts: config, session: view.session, visible: visibleWorld, selectedId: view.selectedId }, vp.zoom);
     },
 
     setLayerVisibility(visible) {
@@ -82,15 +93,15 @@ export function createRenderer(svg) {
   };
 }
 
-export function lodLevel(zoom) {
-  if (zoom < LOD_SIMPLE_BELOW) return 'simple';
-  if (zoom < LOD_HIDE_LABELS_BELOW) return 'no-labels';
+export function lodLevel(zoom, { titleFrom, textFrom }) {
+  if (zoom < titleFrom) return 'simple';
+  if (zoom < textFrom) return 'no-labels';
   return 'full';
 }
 
-export function computeVisibleWorldRect(svg, vp) {
-  const rect = (svg.getBoundingClientRect && svg.getBoundingClientRect()) || { width: 1000, height: 600 };
-  const margin = 200 / Math.max(vp.zoom, 0.05); // 200 screen px buffer in world units
+// `around`: quanto se desenha além da tela, no tamanho dela.
+export function computeVisibleWorldRect(svg, vp, { around }) {
+  const rect = svg.getBoundingClientRect(), margin = around / Math.max(vp.zoom, NEAR);
   return {
     x: (-vp.x) / vp.zoom - margin,
     y: (-vp.y) / vp.zoom - margin,

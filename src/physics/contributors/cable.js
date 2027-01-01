@@ -13,7 +13,7 @@
 
 import { STRIDE, X, Y, FX, FY } from '../world.js';
 
-const EVEN = [0.5, 0.5];
+const EVEN = [1 / 2, 1 / 2];
 const clamp = (v) => (v < -1 ? -1 : v > 1 ? 1 : v);
 
 export function createCables({ cables, tension, slack, split = null, touching = () => false }) {

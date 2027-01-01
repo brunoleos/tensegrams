@@ -7,7 +7,7 @@
 // um ponto que atrai, no mesmo perfil linear limitado.
 
 import { STRIDE, X, Y, VX, VY, FX, FY, HALF_W, HALF_H, INV_MASS } from '../physics/world.js';
-import { LINE } from '../dsl/line.js';
+import { EPS, TIE } from '../rounding.js';
 import { queryZone, regionForce, rigidTarget, shrinkForNode } from './regions.js';
 
 const ZERO = () => [0, 0];
@@ -101,12 +101,10 @@ export function createRegionForces({ entries }) {
 // puder andar, o nó faz a correção inteira, como antes.
 //
 // Com o nó ou alguém da âncora em `wary` (separation.js: uma regra acabou de pô-lo em cima
-// de outro), a correção é de no máximo CREEP por repassada: ela move os dois.
-const CREEP = LINE / 16;
-// Falta que não corrige a velocidade: a direção dela seria a do arredondamento, e a
-// mesma cena daria outro desenho num outro lugar do plano (P7).
-const TIE = LINE / 1000;
-export function createRigidRegion({ slot, zone, effect, reach, anchor = ZERO, share = 0.5, wary = null, drift = null }) {
+// de outro), a correção é de no máximo `creep` por repassada: ela move os dois.
+// Falta menor que TIE não corrige a velocidade: a direção dela seria a do arredondamento, e
+// a mesma cena daria outro desenho num outro lugar do plano (P7).
+export function createRigidRegion({ slot, zone, effect, reach, anchor = ZERO, share = 1 / 2, wary = null, creep = Infinity, drift = null }) {
   const all = anchor.slots || [];
   const self = all.includes(slot);
   const others = self ? all.filter((s) => s !== slot) : all;
@@ -122,8 +120,8 @@ export function createRigidRegion({ slot, zone, effect, reach, anchor = ZERO, sh
       const t = rigidTarget(effect, reach, queryZone(z, px, py, ox, oy), px, py);
       if (!t) return;
       const far = Math.hypot(t[0] - px, t[1] - py);
-      if (far < 1e-9) return;
-      const c = wary?.size && (wary.has(slot) || others.some((s) => wary.has(s))) ? Math.min(far, CREEP) : far;
+      if (far < EPS) return;
+      const c = wary?.size && (wary.has(slot) || others.some((s) => wary.has(s))) ? Math.min(far, creep) : far;
       const cx = ((t[0] - px) * c) / far, cy = ((t[1] - py) * c) / far;
       // quem da âncora pode andar
       let n = 0;
@@ -179,7 +177,7 @@ export function createRigidRegion({ slot, zone, effect, reach, anchor = ZERO, sh
 // na ordem e separado pela soma das meias-extensões + 2·pad ao longo do eixo
 // (sem sobreposição no eixo: a ordem fica limpa, sem depender da colisão).
 // Projeção em passes (Gauss-Seidel); corpo imóvel (pin, arrasto) não cede.
-export function createOrderConstraint({ axis, groups, pad = 0, passes = 4 }) {
+export function createOrderConstraint({ axis, groups, pad = 0, passes }) {
   const P = axis === 'x' ? X : Y, V = axis === 'x' ? VX : VY, H = axis === 'x' ? HALF_W : HALF_H;
   return {
     apply(world) {
@@ -194,10 +192,10 @@ export function createOrderConstraint({ axis, groups, pad = 0, passes = 4 }) {
               const oa = a * STRIDE, ob = b * STRIDE;
               const need = d[oa + H] + d[ob + H] + 2 * pad;
               const deficit = need - (d[ob + P] - d[oa + P]);
-              if (deficit <= 1e-9) continue;
+              if (deficit <= EPS) continue;
               const ma = d[oa + INV_MASS] !== 0, mb = d[ob + INV_MASS] !== 0;
               if (!ma && !mb) continue;
-              const sa = ma && mb ? 0.5 : (ma ? 1 : 0), sb = 1 - sa;
+              const sa = ma && mb ? 1 / 2 : (ma ? 1 : 0), sb = 1 - sa;
               d[oa + P] -= deficit * sa; d[ob + P] += deficit * sb;
               if (ma) d[oa + V] = Math.min(d[oa + V], 0);
               if (mb) d[ob + V] = Math.max(d[ob + V], 0);

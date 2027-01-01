@@ -8,7 +8,7 @@
 
 import { parse } from '../dsl/parser.js';
 import { buildIR } from '../dsl/ir.js';
-import { parseConfig, readRaw } from '../dsl/config.js';
+import { parseConfig, readRaw, DEFAULT_CONFIG } from '../dsl/config.js';
 import { getLayoutAdapter } from '../layout/registry.js';
 import { buildCollisionResolver } from '../layout/collision.js';
 import { restartAlpha } from '../layout/restart-alpha.js';
@@ -19,10 +19,6 @@ import { topLevelContainers } from '../controls/drill.js';
 import { conflictMessage } from '../layout/conflicts.js';
 import { routeAll } from '../routing/route-all.js';
 import { locate, locationText } from './view-location.js';
-
-// Teto do desvio de arestas por quadro (ms); ver route() em rerender.
-const ROUTE_BUDGET_MS = 12;
-const RETRY_FRAMES = 5, MAX_RETRY_FRAMES = 160;
 
 export function createPipeline(deps) {
   const {
@@ -77,11 +73,11 @@ export function createPipeline(deps) {
   }
 
   // Lê a DSL sem nunca lançar. `fatal` = não deu para ler o YAML.
-  function readDSL(text) {
+  function readDSL(text, config) {
     try {
       const ast = parse(text);
       if (ast.fatal) return { fatal: true, errors: ast.errors };
-      return { fatal: false, ir: buildIR(ast) };
+      return { fatal: false, ir: buildIR(ast, config) };
     } catch (err) {
       return { fatal: true, errors: [{ msg: `não foi possível ler a DSL: ${err && err.message ? err.message : err}` }] };
     }
@@ -115,8 +111,8 @@ export function createPipeline(deps) {
   async function rerender() {
     const from = next ? next.scene : scene();
     next = null;
-    const read = readDSL(store.state.dsl);
-    const configResult = parseConfig(store.state.config);
+    const configResult = parseConfig(store.state.config), config = configResult.options;
+    const read = readDSL(store.state.dsl, config);
     // YAML ilegível no meio da digitação: mostra o erro e mantém a cena e a
     // sessão como estão (spec descricao). Sem cena ainda, desenha vazio.
     if (read.fatal && currentSession) {
@@ -126,7 +122,7 @@ export function createPipeline(deps) {
       showErrors(baseDiagnostics.errors);
       return;
     }
-    const fullIR = read.fatal ? { ...buildIR(parse('')), errors: read.errors } : read.ir;
+    const fullIR = read.fatal ? { ...buildIR(parse(''), config), errors: read.errors } : read.ir;
     currentFullIR = fullIR;
     baseDiagnostics = { errors: [...fullIR.errors, ...configResult.errors], warnings: [...fullIR.warnings, ...configResult.warnings] };
     showErrors(baseDiagnostics.errors, baseDiagnostics.warnings);
@@ -148,7 +144,7 @@ export function createPipeline(deps) {
 
     const layered = applyLayerFilter(projected, hiddenSet);
     const collapsedSet = new Set(store.state.collapsedContainers);
-    const ir = applyCollapseFilter(layered, collapsedSet);
+    const ir = applyCollapseFilter(layered, collapsedSet, config);
     currentIR = ir;
 
     // Garbage-collect a stale selection: if the selected node vanished
@@ -174,7 +170,7 @@ export function createPipeline(deps) {
       prevAlpha: from.alpha,
       prevIds: seedPositions.keys(),
       nextIds: new Set(ir.nodes.map((n) => n.id)),
-      reflowKick: configResult.options.live.reflowKick,
+      reflowKick: config.live.reflowKick,
     }) : 0;
     currentSession?.stop();
     const turn = ++turns;
@@ -190,7 +186,7 @@ export function createPipeline(deps) {
     // Outra mudança já pediu um recomeço mais novo.
     if (turn !== turns) return;
 
-    const mergedOpts = { ...configResult.options };
+    const mergedOpts = { ...config };
     if (seedPositions && seedPositions.size) {
       mergedOpts.live = { ...(mergedOpts.live || {}), seedPositions, seedAlpha, textSeeds, frames };
       if (sceneCenter) mergedOpts.live.sceneCenter = sceneCenter;
@@ -220,11 +216,12 @@ export function createPipeline(deps) {
     const setLayoutState = (v) => { if (root && root.dataset.layout !== v) root.dataset.layout = v; };
     setLayoutState('running');
     // Desvio de arestas com orçamento: refeito a cada quadro enquanto cabe em
-    // ROUTE_BUDGET_MS; acima disso, durante o movimento as arestas seguem a rota
+    // `live.routeBudget`; acima disso, durante o movimento as arestas seguem a rota
     // simples, e o desvio é feito quando o motor assenta. Tenta de novo de tempos em
     // tempos, cada vez mais espaçados: a primeira rota, com o código ainda frio,
     // estoura o orçamento até numa cena de três nós.
-    let detourLive = true, untilRetry = 0, retryAfter = RETRY_FRAMES;
+    const { routeBudget, routeRetry, routeRetryMax } = mergedOpts.live;
+    let detourLive = true, untilRetry = 0, retryAfter = routeRetry;
     // O que a rota guarda de um passo para o outro: os contatos, para uma ponta não
     // ficar pulando entre dois pontos quase equivalentes, e o lugar dos textos.
     const memory = {};
@@ -271,8 +268,8 @@ export function createPipeline(deps) {
       const t0 = performance.now();
       const out = routeAll(ir, session, { config: mergedOpts, resolver: collisionResolver, detour: withDetour, memory, moving });
       if (withDetour && moving) {
-        detourLive = performance.now() - t0 <= ROUTE_BUDGET_MS;
-        retryAfter = detourLive ? RETRY_FRAMES : Math.min(2 * retryAfter, MAX_RETRY_FRAMES);
+        detourLive = performance.now() - t0 <= routeBudget;
+        retryAfter = detourLive ? routeRetry : Math.min(2 * retryAfter, routeRetryMax);
         untilRetry = retryAfter;
       }
       return out;
@@ -300,7 +297,7 @@ export function createPipeline(deps) {
     el.dataset.zoom = String(viewport.zoom);
     const size = deps.svg?.getBoundingClientRect?.();
     if (!size) return;
-    const { path } = locate(currentIR, currentLayout, viewport, size);
+    const { path } = locate(currentIR, currentLayout, viewport, size, currentMergedOpts?.view);
     const text = locationText(currentIR, path);
     if (text !== lastLocation) { el.textContent = text; lastLocation = text; }
   }
@@ -352,6 +349,7 @@ export function createPipeline(deps) {
       return {
         currentIR, currentFullIR, currentLayout,
         currentSession, currentAdapter,
+        config: currentMergedOpts || DEFAULT_CONFIG,
       };
     },
   };

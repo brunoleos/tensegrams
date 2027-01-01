@@ -9,9 +9,9 @@
 //
 //   - um corpo sobre o outro, nunca: os dois se afastam mesmo que uma regra fique
 //     de fora, pelo lado que menos a fere, e o aviso diz qual (conflicts.js). Sem uma
-//     região rígida no par, só depois de o contato ter a sua vez (LOST repassadas);
+//     região rígida no par, só depois de o contato ter a sua vez (`rules.lost` repassadas);
 //   - a folga entre eles, só se nenhuma região rígida sair ferida: ela aperta, até
-//     TIGHT, antes de a região ceder. Mas, se nem apertada a região vale, não há por
+//     `collision.tight`, antes de a região ceder. Mas, se nem apertada a região vale, não há por
 //     que apertar, e a folga volta. (A ordem e o texto já contam a folga.)
 //
 // E a regra não pode refazer a pilha a cada repassada. Quem ela pôs em cima de
@@ -27,23 +27,7 @@
 
 import { STRIDE, X, Y, VX, VY, HALF_W, HALF_H, INV_MASS } from '../physics/world.js';
 import { layersIntersect } from '../physics/collision.js';
-import { LINE } from '../dsl/text-metrics.js';
-
-const PASSES = 4;
-// Até que fração a folga aperta para uma regra valer.
-const TIGHT = 0.25;
-// Por quantas repassadas quem foi posto em cima de alguém anda aos poucos.
-const WARY = 12;
-// Depois de quantas repassadas uma regra que não vale nem com a folga no fim está
-// perdida, e dois corpos sobrepostos não se separam sozinhos.
-const LOST = 120;
-// Quanto pode faltar numa regra que vale.
-const HOLDS = LINE / 8;
-// Peso de ferir uma regra diante de andar um pouco mais.
-const RULE = 8;
-// Diferença que não conta: o arredondamento não pode decidir para que lado vai um
-// nó, ou a mesma cena daria outro desenho num outro lugar do plano (P7).
-const TIE = LINE / 1000;
+import { NEAR, TIE } from '../rounding.js';
 
 // `bound`: Map slot → [() => quanto falta para a regra valer]; `rigid`, só as regiões
 // rígidas. `share(a, b)`: quanto
@@ -51,8 +35,8 @@ const TIE = LINE / 1000;
 // corpo é levado de cada vez, para ninguém saltar pela tela. `wary`: Map slot →
 // repassadas que faltam, lido pelas regras rígidas. `drift`: [x, y], somado também por elas.
 // `between`: [{ a, b, squeezed(world, least) }], os pares com um texto no meio, que os afasta
-// sozinho.
-export function createSeparation({ slots, bound, rigid = new Map(), padOf, share, skip = () => false, reach = LINE, wary = new Map(), drift = [0, 0], between = [] }) {
+// sozinho. `tight`: até que fração a folga aperta; `rules`: o bloco da config.
+export function createSeparation({ slots, bound, rigid = new Map(), padOf, share, tight: TIGHT, rules, skip = () => false, reach, wary = new Map(), drift = [0, 0], between = [] }) {
   const missing = (world, rules, a, b) => {
     let s = 0;
     for (const slot of [a, b]) for (const f of rules.get(slot) || []) s += f(world);
@@ -60,8 +44,8 @@ export function createSeparation({ slots, bound, rigid = new Map(), padOf, share
   };
   const alarm = (a, b) => {
     const [sa, sb] = share(a, b);   // quem não cede não é o intruso
-    if (sa) wary.set(a, WARY);
-    if (sb) wary.set(b, WARY);
+    if (sa) wary.set(a, rules.wary);
+    if (sb) wary.set(b, rules.wary);
   };
   const pressed = between.filter(({ a, b }) => rigid.has(a) || rigid.has(b));
   const pairs = [];
@@ -99,7 +83,7 @@ export function createSeparation({ slots, bound, rigid = new Map(), padOf, share
         d[A + P] = pa - s * depth * way[0]; d[B + P] = pb + s * depth * way[1];
         const hurt = Math.max(0, missing(world, bound, a, b) - before), breaks = !force && missing(world, rigid, a, b) > firm + TIE;
         d[A + P] = pa; d[B + P] = pb;
-        const cost = depth + RULE * hurt;
+        const cost = depth + rules.hurt * hurt;
         if (!best || cost < best.cost - TIE) best = { cost, P, V, s, depth, way, breaks };
       }
     }
@@ -120,22 +104,22 @@ export function createSeparation({ slots, bound, rigid = new Map(), padOf, share
       for (const [s, n] of wary) if (n > 1) wary.set(s, n - 1); else wary.delete(s);
       for (const p of pairs) if (!p.held) p.over = lack(world, p.a, p.b, 0) ? p.over + 1 : 0;
       else {
-        const { a, b, pad } = p, broken = missing(world, rigid, a, b) > HOLDS;
+        const { a, b, pad } = p, broken = missing(world, rigid, a, b) > rules.tolerance;
         if (lack(world, a, b, pad * TIGHT)) { alarm(a, b); if (broken) p.tight++; }
-        if (!broken || !lack(world, a, b, pad * 1.5)) p.tight = 0;
+        if (!broken || !lack(world, a, b, pad * rules.loosen)) p.tight = 0;
       }
       for (const { a, b, squeezed } of pressed) if (squeezed(world, TIGHT)) alarm(a, b);
-      for (let pass = 0; pass < (ctx?.last === false ? 1 : PASSES); pass++) {
+      for (let pass = 0; pass < (ctx?.last === false ? 1 : rules.sweeps); pass++) {
         let moved = false;
         for (const { a, b, pad, held, tight, over } of pairs) {
-          if (part(world, a, b, pad, tight > LOST)) moved = true;
-          if ((held || over > LOST) && part(world, a, b, pad * TIGHT, true)) moved = true;
+          if (part(world, a, b, pad, tight > rules.lost)) moved = true;
+          if ((held || over > rules.lost) && part(world, a, b, pad * TIGHT, true)) moved = true;
         }
         if (!moved) break;
       }
       const d = world.data, [x, y] = drift;
       drift[0] = drift[1] = 0;
-      if (wary.size && Math.abs(x) + Math.abs(y) > 1e-6 && slots.every((s) => d[s * STRIDE + INV_MASS] !== 0)) for (const s of slots) { d[s * STRIDE + X] -= x / slots.length; d[s * STRIDE + Y] -= y / slots.length; }
+      if (wary.size && Math.abs(x) + Math.abs(y) > NEAR && slots.every((s) => d[s * STRIDE + INV_MASS] !== 0)) for (const s of slots) { d[s * STRIDE + X] -= x / slots.length; d[s * STRIDE + Y] -= y / slots.length; }
     },
   };
 }

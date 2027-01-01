@@ -12,27 +12,24 @@
 //
 // TAP RESOLUTION (pointerup, no movement):
 //   - container header → toggle collapse/expand
-//   - container body   → first tap: select; second tap within 300ms
-//                        on the SAME container: drill in (replaces select)
+//   - container body   → first tap: select; second tap within
+//                        `view.doubleTap` on the SAME container: drill in (replaces select)
 //   - leaf             → select
 //   - background       → clear selection
 //
-// 5px is the movement threshold to distinguish tap from drag/pan —
+// `view.tapMove` is the movement threshold to distinguish tap from drag/pan —
 // generous enough to forgive small touch jitter, tight enough that
 // real drags promote within a few millimeters.
 
 import { pan, zoomAt, zoomLimits, screenToWorld } from '../viewport.js';
 import { locate, minScale, frameBounds, selectionFrame } from './view-location.js';
 
-const TAP_MOVE_THRESHOLD = 5;
-const DOUBLE_TAP_MS = 300;
-const FIT_MAX = 1; // teto do "Ajustar": o tamanho de leitura
-const LONG_PRESS_MS = 450;
-
 export function createGestures(deps) {
   const { svg, viewport, store, pipeline, isTyping } = deps;
   // Até onde dá para aproximar depende do subdiagrama mais fundo (spec containers).
-  const limits = () => zoomLimits(minScale(pipeline.state.currentLayout));
+  const limits = () => zoomLimits(minScale(pipeline.state.currentLayout), view());
+  // Os números daqui vêm do bloco `view` da config.
+  const view = () => pipeline.state.config.view;
 
   const pointers = new Map();           // pointerId → { x, y }
   let single = null;                    // see TAP_* / DRAG / PAN modes below
@@ -49,7 +46,7 @@ export function createGestures(deps) {
     svg.addEventListener('wheel', (ev) => {
       ev.preventDefault();
       const { x: sx, y: sy } = svgCoords(ev);
-      const factor = ev.deltaY < 0 ? 1.1 : 1 / 1.1;
+      const factor = ev.deltaY < 0 ? view().wheel : 1 / view().wheel;
       zoomAt(viewport, sx, sy, factor, limits());
       pipeline.paint();
     }, { passive: false });
@@ -164,8 +161,8 @@ export function createGestures(deps) {
       if (single !== s || s.mode !== 'tap') return;
       s.pinOnRelease = true;
       svg.classList.add('pin-armed');
-      if (navigator.vibrate) { try { navigator.vibrate(15); } catch { /* sem vibração */ } }
-    }, LONG_PRESS_MS);
+      if (navigator.vibrate) { try { navigator.vibrate(view().buzz); } catch { /* sem vibração */ } }
+    }, view().longPress);
   }
 
   function onPointerMove(ev) {
@@ -191,7 +188,7 @@ export function createGestures(deps) {
   function promoteTap(ev) {
     const { x: sx, y: sy } = svgCoords(ev);
     const dx = sx - single.startX, dy = sy - single.startY;
-    if (Math.abs(dx) < TAP_MOVE_THRESHOLD && Math.abs(dy) < TAP_MOVE_THRESHOLD) return;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < view().tapMove) return;
     clearTimeout(single.longPressTimer);
     if ((single.kind === 'leaf' || single.kind === 'container') && single.dragId) {
       single.mode = 'drag';
@@ -287,7 +284,7 @@ export function createGestures(deps) {
       // select. Select immediately on the first tap (snappy single
       // action); a second tap replaces it with drill.
       const now = performance.now();
-      if (lastTap && lastTap.id === s.nodeId && now - lastTap.time < DOUBLE_TAP_MS) {
+      if (lastTap && lastTap.id === s.nodeId && now - lastTap.time < view().doubleTap) {
         store.setFocusedContainer(s.nodeId);
         lastTap = null;
       } else {
@@ -356,8 +353,8 @@ export function createGestures(deps) {
       }
     }
     if (ev.key === 'f' || ev.key === 'F') { fitToView(); return; }
-    if (ev.key === '+' || ev.key === '=') { centerZoom(1.2); return; }
-    if (ev.key === '-' || ev.key === '_') { centerZoom(1 / 1.2); return; }
+    if (ev.key === '+' || ev.key === '=') { centerZoom(view().keys); return; }
+    if (ev.key === '-' || ev.key === '_') { centerZoom(1 / view().keys); return; }
     if (ev.key === '0') { readingSize(); return; }
   }
 
@@ -368,12 +365,11 @@ export function createGestures(deps) {
     }
   }
 
-  let resizeTimer = null;
+  // Uma pintura por quadro, por mais eventos que venham.
+  let resizing = null;
   function onResize() {
-    clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => {
-      pipeline.paint();
-    }, 100);
+    cancelAnimationFrame(resizing);
+    resizing = requestAnimationFrame(() => pipeline.paint());
   }
 
   function centerZoom(factor) {
@@ -382,6 +378,9 @@ export function createGestures(deps) {
     pipeline.paint();
   }
 
+  // Um passo dos botões de zoom: 1 aproxima, -1 afasta.
+  const step = (way) => centerZoom(view().buttons ** way);
+
   // Tamanho de leitura (spec navegacao): o texto do lugar onde a câmera está fica no
   // tamanho natural — zoom × escala do subdiagrama = 1 —, sem tirar do
   // lugar o que está no centro da tela. Na raiz é o zoom 1; dentro de um
@@ -389,7 +388,7 @@ export function createGestures(deps) {
   function readingSize() {
     const { currentIR, currentLayout } = pipeline.state;
     const r = svg.getBoundingClientRect();
-    const { scale } = locate(currentIR, currentLayout, viewport, r);
+    const { scale } = locate(currentIR, currentLayout, viewport, r, view());
     zoomAt(viewport, r.width / 2, r.height / 2, (1 / scale) / viewport.zoom, limits());
     pipeline.paint();
   }
@@ -403,17 +402,16 @@ export function createGestures(deps) {
     const sel = selectionFrame(layout, currentIR, store.state.selectedNodeId);
     const b = sel ? sel.rect : frameBounds(layout);
     if (!b || !b.width || !b.height) return;
-    const cap = sel ? FIT_MAX / sel.scale : FIT_MAX;
+    const { fitZoom, fitMargin: padding, minZoom } = view(), cap = sel ? fitZoom / sel.scale : fitZoom;
     const r = svg.getBoundingClientRect();
-    const padding = 40;
     const scaleX = (r.width - padding * 2) / b.width;
     const scaleY = (r.height - padding * 2) / b.height;
-    const zoom = Math.min(cap, Math.max(0.1, Math.min(scaleX, scaleY)));
+    const zoom = Math.min(cap, Math.max(minZoom, Math.min(scaleX, scaleY)));
     viewport.zoom = zoom;
     viewport.x = padding - b.x * zoom + (r.width - padding * 2 - b.width * zoom) / 2;
     viewport.y = padding - b.y * zoom + (r.height - padding * 2 - b.height * zoom) / 2;
     pipeline.paint();
   }
 
-  return { bind, centerZoom, readingSize, fitToView };
+  return { bind, step, readingSize, fitToView };
 }

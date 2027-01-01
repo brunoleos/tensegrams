@@ -9,6 +9,7 @@
 // dela tiver.
 
 import { rayAt } from './outline.js';
+import { EPS, NEAR } from '../rounding.js';
 
 const CROSS = { angles: [0, 90, 180, 270] };
 const DEFAULT_SNAP = {
@@ -33,16 +34,16 @@ export function snapFor(shape, snap) {
 // Os pontos de um contorno (perimeter.js): [{ s, x, y, nx, ny, vertex, side }].
 // `side` é o lado em que a fila se forma, -1 num vértice. Com `any`, null: o
 // ponto depende de para onde a aresta vai.
-export function snapPoints(per, shape, sides, rect, snap) {
-  const { snap: use } = snapFor(shape, snap);
+export function snapPoints(per, form, rect, snap) {
+  const { snap: use } = snapFor(form.shape, snap);
   if (use === 'any') return null;
   const out = [];
   const vertex = (c) => out.push({ s: c.s, x: c.x, y: c.y, nx: c.nx, ny: c.ny, vertex: true, side: -1 });
   const inSide = (s) => out.push({ s, ...per.at(s), vertex: false, side: per.ellipse ? 0 : per.sideAt(s) });
   if (use.angles) {
     for (const a of use.angles) {
-      const s = hit(per, rayAt(shape, sides, rect.width, rect.height, a), rect);
-      const c = per.corners.find((q) => Math.min(Math.abs(q.s - s), per.length - Math.abs(q.s - s)) < 1e-6 * per.length);
+      const s = hit(per, rayAt(form, rect.width, rect.height, a), rect);
+      const c = per.corners.find((q) => Math.min(Math.abs(q.s - s), per.length - Math.abs(q.s - s)) < NEAR * per.length);
       if (c) vertex(c); else inSide(s);
     }
     return out;
@@ -58,9 +59,9 @@ function hit(per, ray, rect) {
   let best = 0, far = -Infinity;
   for (const g of per.segments) {
     const ex = g.b.x - g.a.x, ey = g.b.y - g.a.y, den = ray.dx * ey - ray.dy * ex;
-    if (Math.abs(den) < 1e-12) continue;
+    if (Math.abs(den) < EPS * EPS) continue;
     const t = ((g.a.x - ox) * ey - (g.a.y - oy) * ex) / den, u = ((g.a.x - ox) * ray.dy - (g.a.y - oy) * ray.dx) / den;
-    if (t > far && u >= -1e-9 && u <= 1 + 1e-9) { far = t; best = g.s0 + Math.max(0, Math.min(1, u)) * g.L; }
+    if (t > far && u >= -EPS && u <= 1 + EPS) { far = t; best = g.s0 + Math.max(0, Math.min(1, u)) * g.L; }
   }
   return per.wrap(best);
 }

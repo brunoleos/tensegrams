@@ -27,7 +27,7 @@
 // Calibração (massa/Kp/substeps) é deliberadamente provisória. Paridade é
 // por invariante + equivalência visual, não byte-a-byte.
 
-import { weightSplit as splitByWeight, DEFAULT_WEIGHT } from './collision.js';
+import { weightSplit as splitByWeight } from './collision.js';
 import { stressSeed, orientSeeds } from './stress-seed.js';
 import {
   createWorld, addBody, clearForces, STRIDE, X, Y, VX, VY, FX, FY, INV_MASS, HALF_W, HALF_H, SHAPE, DOF,
@@ -43,32 +43,16 @@ import { zoneRef } from '../dsl/regions-ir.js';
 import { createSeparation } from './separation.js';
 import { findConflicts } from './conflicts.js';
 import { textsOf, createTextBeside, createTextBetween, createTextOnLoop } from './edge-texts.js';
-import { CONTAINER_PADDING, LINE } from '../dsl/text-metrics.js';
-import { DEFAULT_CONFIG } from '../dsl/config.js';
+import { withDefaults } from '../dsl/config.js';
+import { THIN } from '../rounding.js';
 
-// Os parâmetros da config vêm dela (dsl/config-default.js, com os motivos dos
-// valores). Estes são constantes do motor: mexer neles só o desestabiliza. A
-// bancada pode trocá-los direto em `opts.live`; a config do usuário, não.
-const DEFAULTS = {
-  ...DEFAULT_CONFIG.live,
-  collisionPadding: DEFAULT_CONFIG.collision.nodePad,
-  // O atrator central é uma região interna: um ponto no CENTRO DA CENA (média
-  // dos corpos no início da sessão, não a origem do mundo: P7) que atrai todo
-  // corpo, no perfil linear limitado (spec regioes).
-  substeps: 2,
-  // Repouso cinético (R04): 'end' quando nenhum corpo móvel anda mais que
-  // restSpeed por passo por restTicks passos seguidos. Alpha vira só teto.
-  // restSpeed 0 desliga o critério (só o cronograma de alpha termina).
-  restSpeed: 0.1,
-  restTicks: 20,
-  // Limite de velocidade por eixo, por passo. Sem limite o pico chegava a 368 com
-  // nós empilhados.
-  velocityCap: 32,
-  seed: 'stress',   // partida a frio: 'stress' | 'circle'
-  // A que distância do alinhamento o cabo começa a afrouxar. Com uma linha inteira,
-  // os nós paravam quase alinhados, e a aresta ficava com um degrau.
-  cableSlack: LINE / 4,
-};
+// Todo número vem da config (dsl/config-default.js, com os motivos dos valores):
+//   - o atrator central é uma região interna: um ponto no CENTRO DA CENA (média
+//     dos corpos no início da sessão, não a origem do mundo: P7) que atrai todo
+//     corpo, no perfil linear limitado (spec regioes);
+//   - repouso cinético (R04): 'end' quando nenhum corpo móvel anda mais que
+//     `live.restSpeed` por passo por `live.restTicks` passos seguidos. Alpha vira só teto.
+//     Com 0, só o cronograma de alpha termina.
 
 // Hash FNV-1a (32 bits) do id: direção inicial da busca de lugar livre de um
 // nó novo, dependente só do id (não da ordem dos blocos no YAML).
@@ -86,7 +70,7 @@ function hashId(id) {
 // arestas, partindo do menor id e visitando vizinhos em ordem de id. Vizinhos
 // nascem lado a lado (a semente domina os cruzamentos finais) e a ordem dos
 // blocos no YAML não muda nada.
-function circleSeeds(ids, neighbors) {
+function circleSeeds(ids, neighbors, { radius, ring, rings }) {
   const sorted = [...ids].sort();
   const idSet = new Set(ids);
   const order = [], seen = new Set();
@@ -104,7 +88,7 @@ function circleSeeds(ids, neighbors) {
   const out = new Map();
   order.forEach((id, i) => {
     const a = (i / Math.max(1, order.length)) * Math.PI * 2;
-    const r = 180 + 35 * (i % 4);
+    const r = radius + ring * (i % rings);
     out.set(id, [Math.cos(a) * r, Math.sin(a) * r]);
   });
   return out;
@@ -112,25 +96,22 @@ function circleSeeds(ids, neighbors) {
 
 // Semente de cold start: stress (padrão) ou o círculo por BFS (`seed:
 // 'circle'`, mantido para comparação na bancada). Calculada sobre todos os
-// nós da IR.
-function coldSeed(ir, neighbors, kind = 'stress') {
+// nós da IR. `seed`: o bloco da config.
+function coldSeed(ir, neighbors, seed, kind) {
   const ids = ir.nodes.map((n) => n.id);
-  const circle = circleSeeds(ids, neighbors);
+  const circle = circleSeeds(ids, neighbors, seed);
   if (kind === 'circle') return circle;
   const links = ir.edges.map((e) => [e.source, e.target]);
-  return stressSeed(ids, links, { initial: circle });
+  return stressSeed(ids, links, { initial: circle, ...seed });
 }
 
 export function startLayoutV2(ir, opts = {}) {
-  const cfg = { ...DEFAULTS, ...(opts.live || {}) };
-  if (opts.collision?.nodePad != null) cfg.collisionPadding = opts.collision.nodePad;
-  const defaultWeight = Number.isFinite(opts.collision?.weight)
-    ? Math.min(1, Math.max(0, opts.collision.weight)) : DEFAULT_WEIGHT;
+  const config = withDefaults(opts), cfg = config.live, { nodePad, weight: defaultWeight } = config.collision;
 
   // Todo nó é um corpo (um nível só; a hierarquia é de layout/nested.js).
   const bodyNodes = ir.nodes;
 
-  const world = createWorld(Math.max(8, bodyNodes.length));
+  const world = createWorld(Math.max(1, bodyNodes.length));
   const idToSlot = new Map();
   const slotToNode = new Map();
   const originalInvMass = new Map();
@@ -173,7 +154,7 @@ export function startLayoutV2(ir, opts = {}) {
   // Corpo novo num warm restart: primeiro lugar livre (contrato padded) numa
   // espiral em volta do centróide dos vizinhos já posicionados, começando no
   // ângulo do hash do id. Nascer em cima de um vizinho empurraria a cena toda.
-  const pad = cfg.collisionPadding;
+  const pad = nodePad;
   const bodyById = new Map(bodyNodes.map((m) => [m.id, m]));
   const freeSpot = (n, cx0, cy0) => {
     const [w, h] = sizeOf(n);
@@ -186,16 +167,16 @@ export function startLayoutV2(ir, opts = {}) {
       }
       return true;
     };
-    const a0 = (hashId(n.id) / 4294967296) * Math.PI * 2;
+    const a0 = (hashId(n.id) / 2 ** 32) * Math.PI * 2;
     const R = Math.hypot(w, h) / 2 + 2 * pad;
-    for (const k of [1, 1.5, 2, 3, 4]) {
-      for (let i = 0; i < 16; i++) {
-        const a = a0 + (i / 16) * Math.PI * 2;
+    const { turns, step } = config.seed;
+    for (let k = 1; ; k += step) {
+      for (let i = 0; i < turns; i++) {
+        const a = a0 + (i / turns) * Math.PI * 2;
         const x = cx0 + Math.cos(a) * R * k, y = cy0 + Math.sin(a) * R * k;
         if (fits(x, y)) return [x, y];
       }
     }
-    return [cx0 + Math.cos(a0) * R * 5, cy0 + Math.sin(a0) * R * 5];
   };
   // Semente: stress no cold start; num warm restart (edição), o nó novo sem
   // vizinho posicionado usa o círculo barato — o stress do grafo inteiro
@@ -203,7 +184,7 @@ export function startLayoutV2(ir, opts = {}) {
   let coldSeeds = null;
   const seedOf = (id) => {
     if (!coldSeeds) {
-      coldSeeds = coldSeed(ir, neighbors, warmRestart ? 'circle' : cfg.seed);
+      coldSeeds = coldSeed(ir, neighbors, config.seed, warmRestart ? 'circle' : cfg.seed);
       // `live.seedToward` (layout/nested.js): vira o conteúdo de um container
       // para os vizinhos de fora. Só no cold start: numa edição o layout que
       // já existe manda.
@@ -277,8 +258,8 @@ export function startLayoutV2(ir, opts = {}) {
   for (const slot of userPinned) world.data[slot * STRIDE + INV_MASS] = 0;
 
   // ---- textos das arestas (spec arestas): um corpo cada ----
-  const texts = (ir.texts || textsOf(ir, opts.endpoints)).filter((t) => idToSlot.has(t.a) && idToSlot.has(t.b));
-  const textPad = cfg.collisionPadding * cfg.textGap;
+  const texts = (ir.texts || textsOf(ir, config)).filter((t) => idToSlot.has(t.a) && idToSlot.has(t.b));
+  const textPad = nodePad * cfg.textGap;
   const textSlots = new Map();      // slot → texto
   const textSeeds = cfg.textSeeds instanceof Map ? cfg.textSeeds : null;
   {
@@ -296,12 +277,12 @@ export function startLayoutV2(ir, opts = {}) {
     }
   }
   const isText = (slot) => textSlots.has(slot);
-  const padOf = (slot) => (isText(slot) ? textPad : cfg.collisionPadding);
+  const padOf = (slot) => (isText(slot) ? textPad : nodePad);
 
   // Split por par dos pesos dos nós (ADR-0021), memoizado por par de ids
   // (pesos são estáticos na sessão). Com um lado imóvel (fixado ou arrasto),
   // força igual e oposta: a massa infinita já decide quem cede.
-  const EVEN = [0.5, 0.5];
+  const EVEN = [1 / 2, 1 / 2];
   const splitMemo = new Map();
   const weightSplit = (idA, idB) => {
     const key = `${idA}\u0000${idB}`;
@@ -410,7 +391,7 @@ export function startLayoutV2(ir, opts = {}) {
   let contact = null, pull = null;
   if (cfg.collision !== false) {
     contributors.push(contact = createCollision({
-      Kp: cfg.collisionK, pad: textSlots.size ? padOf : cfg.collisionPadding, split: pairSplit,
+      Kp: cfg.collisionK, pad: textSlots.size ? padOf : nodePad, split: pairSplit,
       pairFilter: textSlots.size ? (w, a, b) => !ownText(a, b) && !ownText(b, a) && !sameLoops(a, b) : null,
       axisOf: textSlots.size ? (a, b) => {
         // dois textos: um deles, no laço, não anda (axis null)
@@ -429,8 +410,8 @@ export function startLayoutV2(ir, opts = {}) {
   if (cfg.tension > 0) {
     const cables = ir.edges.map((e) => ({ a: idToSlot.get(e.source), b: idToSlot.get(e.target) }))
       .filter(({ a, b }) => a !== undefined && b !== undefined && a !== b);
-    if (cables.length) contributors.push(pull = createCables({ cables, tension: cfg.tension, slack: cfg.cableSlack, split: cfg.collision !== false ? pairSplit : null, touching: (w, a, b) => {
-      const d = w.data, A = a * STRIDE, B = b * STRIDE, pad = 2 * cfg.collisionPadding;
+    if (cables.length) contributors.push(pull = createCables({ cables, tension: cfg.tension, slack: cfg.slack, split: cfg.collision !== false ? pairSplit : null, touching: (w, a, b) => {
+      const d = w.data, A = a * STRIDE, B = b * STRIDE, pad = 2 * nodePad;
       return Math.abs(d[A + X] - d[B + X]) < d[A + HALF_W] + d[B + HALF_W] + pad && Math.abs(d[A + Y] - d[B + Y]) < d[A + HALF_H] + d[B + HALF_H] + pad;
     } }));
   }
@@ -453,7 +434,7 @@ export function startLayoutV2(ir, opts = {}) {
       const one = anchor.slots && anchor.slots.length === 1 ? slotToNode.get(anchor.slots[0]) : null;
       const rule = createRigidRegion({
         slot: idToSlot.get(n.id), zone: r.zone, effect: r.effect, reach: r.reach, anchor,
-        share: one ? weightSplit(n.id, one.id)[1] : 0.5, wary, drift,
+        share: one ? weightSplit(n.id, one.id)[1] : 1 / 2, wary, creep: config.rules.creep, drift,
       });
       constraints.push(rule);
       rigidRules.push({ node: n.id, slot: idToSlot.get(n.id), region: r.name, rule });
@@ -462,7 +443,7 @@ export function startLayoutV2(ir, opts = {}) {
   for (const r of ordered) {
     const groups = orderGroups(r).map((g) => g.map((n) => idToSlot.get(n.id)));
     if (groups.length > 1) {
-      const rule = createOrderConstraint({ axis: r.order, groups, pad: cfg.collisionPadding });
+      const rule = createOrderConstraint({ axis: r.order, groups, pad: nodePad, passes: config.rules.sweeps });
       constraints.push(rule);
       orderRules.push({ region: r.name, axis: r.order, groups, rule });
     }
@@ -481,11 +462,11 @@ export function startLayoutV2(ir, opts = {}) {
     };
     const taken = new Map();        // nó → os textos em cada lugar em volta dele
     for (const t of texts) {
-      const a = idToSlot.get(t.a), b = idToSlot.get(t.b), gap = Math.max(cfg.collisionPadding + textPad, t.arrow);
+      const a = idToSlot.get(t.a), b = idToSlot.get(t.b), gap = Math.max(nodePad + textPad, t.arrow);
       let hold;
       if (a === b) {
         if (!taken.has(a)) taken.set(a, new Map());
-        hold = (t.beside ? createTextBeside : createTextOnLoop)({ a, t: t.slot, gap, taken: taken.get(a), pad: Math.max(cfg.collisionPadding, t.arrow), busy: (x, y, hw, hh) => {
+        hold = (t.beside ? createTextBeside : createTextOnLoop)({ a, t: t.slot, gap, taken: taken.get(a), pad: Math.max(nodePad, t.arrow), loop: config.loop, busy: (x, y, hw, hh) => {
           const d = world.data;
           for (const s of slotToNode.keys()) {
             if (s === a || s === t.slot) continue;
@@ -495,7 +476,7 @@ export function startLayoutV2(ir, opts = {}) {
           return false;
         } });
       } else {
-        hold = createTextBetween({ a, b, t: t.slot, gap, axis: orderedAxis(a, b), share: moveShare, push: cfg.collision !== false });
+        hold = createTextBetween({ a, b, t: t.slot, gap, axis: orderedAxis(a, b), share: moveShare, push: cfg.collision !== false, live: cfg });
       }
       holds.set(t.slot, hold);
       constraints.push(hold);
@@ -515,7 +496,7 @@ export function startLayoutV2(ir, opts = {}) {
       for (const id of new Set([t.a, t.b])) bind(idToSlot.get(id), f);
     }
     constraints.push(createSeparation({
-      slots: [...slotToNode.keys()], bound, rigid, padOf, share: moveShare, wary, drift,
+      slots: [...slotToNode.keys()], bound, rigid, padOf, share: moveShare, tight: config.collision.tight, rules: config.rules, wary, drift,
       between: texts.filter((t) => t.a !== t.b).map((t) => ({ a: idToSlot.get(t.a), b: idToSlot.get(t.b), squeezed: holds.get(t.slot).squeezed })),
       skip: (a, b) => ownText(a, b) || ownText(b, a) || sameLoops(a, b),
       reach: cfg.velocityCap / cfg.substeps,
@@ -538,7 +519,7 @@ export function startLayoutV2(ir, opts = {}) {
       substeps: cfg.substeps,
       // Regras rígidas repartem a correção com a âncora (ação e reação):
       // com mais de uma por âncora, ou encadeadas, um passe não fecha.
-      constraintPasses: constraints.length > 1 ? 6 : 1,
+      constraintPasses: constraints.length > 1 ? config.rules.passes : 1,
       // Warm restart parte do alpha anterior (no mínimo warmKick), não de 1:
       // a cena reajusta em vez de re-explodir.
       alpha0: anyMovable() ? (warmRestart ? Math.max(cfg.seedAlpha || 0, cfg.warmKick) : 1) : 0,
@@ -563,7 +544,7 @@ export function startLayoutV2(ir, opts = {}) {
       const o = idToSlot.get(n.id) * STRIDE;
       const hw = d[o + HALF_W], hh = d[o + HALF_H];
       const r = { x: d[o + X] - hw, y: d[o + Y] - hh, width: 2 * hw, height: 2 * hh };
-      if (n.hasChildren) containers.set(n.id, { ...r, padding: n.padding || CONTAINER_PADDING });
+      if (n.hasChildren) containers.set(n.id, { ...r, padding: n.padding ?? config.container.padding });
       else positions.set(n.id, r);
     }
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -609,7 +590,7 @@ export function startLayoutV2(ir, opts = {}) {
       if (im === 0) continue; // pinado ou congelado no drag
       const v2 = d[o + VX] * d[o + VX] + d[o + VY] * d[o + VY];
       if (v2 > vmax2) vmax2 = v2;
-      ke += 0.5 * v2 / im;
+      ke += v2 / im / 2;
     }
     maxSpeed = Math.sqrt(vmax2);
     kineticEnergy = ke;
@@ -662,7 +643,7 @@ export function startLayoutV2(ir, opts = {}) {
   const session = {
     // Regras que não valem agora (spec precedencia). Lido com o
     // motor parado: com o motor andando, quase toda regra está "a caminho".
-    conflicts() { return findConflicts(world, { rigidRules, orderRules, slotToNode, collision: cfg.collision !== false }); },
+    conflicts() { return findConflicts(world, { rigidRules, orderRules, slotToNode, collision: cfg.collision !== false, tolerance: config.rules.tolerance }); },
     // Regiões com `draw: true`, na posição atual (âncora aplicada).
     get regions() { return regionsNow().filter((r) => r.draw); },
     // O que o motor sabe e o desenho não mostra (spec depuracao): toda região, com
@@ -675,7 +656,7 @@ export function startLayoutV2(ir, opts = {}) {
         apply(world, { alpha: 1 });
         for (const [slot, n] of slotToNode) {
           const o = slot * STRIDE, d = world.data;
-          if (Math.hypot(d[o + FX], d[o + FY]) > 1e-3) forces.push({ cause, id: n.id, at: [d[o + X], d[o + Y]], force: [d[o + FX], d[o + FY]] });
+          if (Math.hypot(d[o + FX], d[o + FY]) > THIN) forces.push({ cause, id: n.id, at: [d[o + X], d[o + Y]], force: [d[o + FX], d[o + FY]] });
         }
       }
       clearForces(world);

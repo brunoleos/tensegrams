@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { parse } from '../../src/dsl/parser.js';
 import { buildIR } from '../../src/dsl/ir.js';
 import { startLayoutV2 } from '../../src/layout/compile-world.js';
-import { LINE, NODE_MIN } from '../../src/dsl/text-metrics.js';
+import { LINE } from '../../src/dsl/text-metrics.js';
+import { NODE_MIN } from '../_util/config.js';
 
 const run = (src, opts = {}) => {
   const s = startLayoutV2(buildIR(parse(src)), opts);

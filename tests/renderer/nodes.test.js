@@ -1,6 +1,9 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { installDOM, makeSVG } from '../dom-mock.js';
+import { DEFAULT_CONFIG } from '../_util/config.js';
+
+const BASE = DEFAULT_CONFIG.text.baseline * DEFAULT_CONFIG.text.node; // do meio do texto à linha de base
 
 installDOM();
 const { renderNodes, wrapLines } = await import('../../src/renderer/nodes.js');
@@ -82,13 +85,13 @@ describe('renderNodes — borda e rótulo de várias linhas (P8)', () => {
     assert.deepEqual(spans.map((t) => t.textContent), ['um', 'dois', 'três']);
     const ys = spans.map((t) => Number(t.getAttribute('y')));
     assert.equal(ys[1] - ys[0], 16);
-    assert.equal(ys[1], 80 / 2 + 5);                 // a linha do meio no centro do nó
+    assert.equal(ys[1], 80 / 2 + BASE);              // a linha do meio no centro do nó
     assert.ok(spans.every((t) => Number(t.getAttribute('x')) === 50));
     // voltar a uma linha desfaz os tspans
     renderNodes(g, { nodes: [leaf({ label: 'só' })], edges: [] }, pos, new Map());
     assert.equal(label.children.length, 0);
     assert.equal(label.textContent, 'só');
-    assert.equal(Number(label.getAttribute('y')), 45);
+    assert.equal(Number(label.getAttribute('y')), 40 + BASE);
   });
 });
 

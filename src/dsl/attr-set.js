@@ -54,9 +54,10 @@ export const EDGE_STYLE_PRESETS = [
   'circle',
 ];
 
-// Espessura do traço de uma aresta que não a declara, em bordas (a mesma de
-// `.edge-path` no style.css).
-export const DEFAULT_THICKNESS = 1.5;
+// Limites da linguagem: de quantos a quantos lados tem um polygon ou uma star, e
+// quantos pontos de contato um `snap: { count }` pode pedir.
+export const SIDES_RANGE = [3, 24];
+export const MAX_POINTS = 24;
 
 // onHidden: a aresta com ponta escondida sobe ao container visível ou some.
 export const ON_HIDDEN_VALUES = new Set(['promote', 'omit']);

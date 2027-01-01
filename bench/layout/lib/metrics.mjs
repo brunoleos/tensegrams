@@ -1,7 +1,7 @@
 // Métricas de qualidade de layout — funções PURAS sobre (graph neutro, layout).
 // Não dependem do motor que gerou as posições: servem para qualquer layout.
 import { ancestorsOf, deriveContainers } from './graph.mjs';
-import { straightRoutes, ARROW_PER_THICKNESS } from './repo.mjs';
+import { straightRoutes, arrowOf } from './repo.mjs';
 
 const EPS = 0.5; // tolerância em px (Float32 do motor v2 + arredondamentos)
 
@@ -133,7 +133,7 @@ export function computeMetrics(graph, layout) {
   // pontas sobrepostas: duas setas no mesmo nó, a menos de uma seta uma da outra
   const tips = [];
   for (const e of graph.edges) {
-    const re = routed.get(e.id), arrow = ARROW_PER_THICKNESS * (e.thickness ?? 1.5);
+    const re = routed.get(e.id), arrow = arrowOf(e);
     if (re && e.source !== e.target) tips.push({ id: e.source, p: re.sourceAnchor, arrow }, { id: e.target, p: re.targetAnchor, arrow });
   }
   let endOv = 0;

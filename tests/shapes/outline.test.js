@@ -1,7 +1,13 @@
 // Contorno do nó (spec nos).
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { outline, fitScale, rayAt, SHAPES } from '../../src/shapes/outline.js';
+import * as shapes from '../../src/shapes/outline.js';
+import { DEFAULT_CONFIG } from '../_util/config.js';
+
+const { SHAPES } = shapes, form = (shape, sides) => shapes.formOf({ shape, sides }, DEFAULT_CONFIG);
+const outline = (shape, w, h, sides) => shapes.outline(form(shape, sides), w, h);
+const fitScale = (shape, sides) => shapes.fitScale(form(shape, sides));
+const rayAt = (shape, sides, w, h, angle) => shapes.rayAt(form(shape, sides), w, h, angle);
 
 const near = (a, b, eps = 1e-6) => Math.abs(a - b) < eps;
 const bbox = (pts) => {

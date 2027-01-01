@@ -7,7 +7,7 @@ import { parse } from '../../src/dsl/parser.js';
 import { buildIR } from '../../src/dsl/ir.js';
 import { startLayoutV2 } from '../../src/layout/compile-world.js';
 import { EXAMPLES } from '../../src/dsl/examples.js';
-import { NODE_MIN } from '../../src/dsl/text-metrics.js';
+import { NODE_MIN } from '../_util/config.js';
 
 const settle = (s, max = 3000) => {
   let ended = false;

@@ -34,6 +34,31 @@ test.describe('structured config editor', () => {
     await expect(page.locator('#config-editor')).toHaveValue(CONFIG_TEXT);
   });
 
+  test('um bloco se recolhe com um toque, e continua assim depois de mudar uma chave de outro', async ({ page }) => {
+    await gotoFresh(page);
+    await page.click('#tab-config');
+    const block = (name) => page.locator('.cfg-block', { has: page.locator('summary', { hasText: `"${name}"` }) });
+    await expect(block('cost').locator('summary')).toContainText('quanto cada coisa custa');
+    await expect(key(page, 'sideways')).toBeVisible();
+    await block('cost').locator('summary').click();
+    await expect(key(page, 'sideways')).toBeHidden();
+    await key(page, 'avoidNodes').click();
+    await page.locator('.cfg-popover .cfg-choice', { hasText: 'false' }).click();
+    await page.locator('.cfg-popover button.primary').click();
+    await expect(key(page, 'avoidNodes')).toHaveText('false');
+    await expect(key(page, 'sideways')).toBeHidden();
+  });
+
+  test('lista de números: edita-se com vírgulas, e vai para o YAML como lista', async ({ page }) => {
+    await gotoFresh(page);
+    await page.click('#tab-config');
+    await key(page, 'clearance').click();
+    await page.locator('.cfg-popover input').fill('0.9, 0.5');
+    await page.locator('.cfg-popover button.primary').click();
+    await page.click('#cfg-mode-text');
+    expect(parseYaml(await page.locator('#config-editor').inputValue()).router.clearance).toEqual([0.9, 0.5]);
+  });
+
   test('sim ou não: o valor novo vai para o YAML, e os comentários ficam', async ({ page }) => {
     await gotoFresh(page);
     await page.click('#tab-config');

@@ -10,7 +10,7 @@ import { CONJUNTOS } from './conjuntos.mjs';
 import { conferir } from './regras.mjs';
 import { conflictMessage } from '../../src/layout/conflicts.js';
 import { desenhar } from '../desenhar.mjs';
-import { outline } from '../../src/shapes/outline.js';
+import { formOf, outline } from '../../src/shapes/outline.js';
 
 installDOM();
 const { DEBUG_LAYERS, debugMarks } = await import('../../src/renderer/debug.js');
@@ -28,7 +28,7 @@ function desenho(d) {
   const corpo = [...d.nodes].sort((a, b) => b.container - a.container).map((g) => {
     const n = nos.get(g.id), r = g.rect, k = g.scale, texto = (x, y, t, more) => el('text', { x, y, 'font-size': 13 * k, class: 'rotulo', ...more }, t);
     if (g.container) return el('rect', { ...r, rx: 6 * k, class: 'caixa' }) + texto(r.x + 8 * k, r.y + 16 * k, n.label);
-    const o = outline(n.hasChildren ? 'rect' : n.shape, r.width, r.height, n.sides);
+    const o = outline(formOf(n, d.config), r.width, r.height);
     const forma = o.kind === 'rect' ? el('rect', { ...r, rx: 6 * k, class: 'no' }) : o.kind === 'ellipse' ? el('ellipse', { cx: r.x + o.cx, cy: r.y + o.cy, rx: o.rx, ry: o.ry, class: 'no' }) : el('polygon', { points: o.points.map(([x, y]) => `${n1(r.x + x)},${n1(r.y + y)}`).join(' '), class: 'no' });
     return forma + texto(r.x + r.width / 2, r.y + r.height / 2 + 4 * k, `${n.collapsed ? '▸ ' : ''}${g.id}`, { 'text-anchor': 'middle' });
   });

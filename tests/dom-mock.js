@@ -41,7 +41,7 @@ class StubElement {
       },
       get: (obj, key) => obj[key],
     });
-    this.style = {};
+    this.style = { setProperty(k, v) { this[k] = v; } };
     this._textContent = '';
   }
 

@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { parse } from '../../src/dsl/parser.js';
 import { buildIR } from '../../src/dsl/ir.js';
 import { LINE, containerTitleSize } from '../../src/dsl/text-metrics.js';
-import { startNested, HEADER, DEFAULT_PADDING } from '../../src/layout/nested.js';
+import { startNested } from '../../src/layout/nested.js';
+import { HEADER, PADDING } from '../_util/config.js';
 import { edgeScaleFn } from '../../src/layout/scale-of.js';
 import { applyCollapseFilter } from '../../src/layout/collapse-filter.js';
 
@@ -55,10 +56,10 @@ describe('escala aninhada — geometria', () => {
     for (const [id, ids] of [['dados', ['db', 'cache', 'fila', 'interno']], ['interno', ['i1', 'i2']]]) {
       const c = s.containers.get(id), kids = ids.map((k) => rectOf(s, k));
       const near = (a, b, what) => assert.ok(Math.abs(a - b) < 0.6, `${id} ${what}: ${a} em vez de ${b}`);
-      near(Math.min(...kids.map((r) => r.x)) - c.x, DEFAULT_PADDING, 'esquerda');
-      near(c.x + c.width - Math.max(...kids.map((r) => r.x + r.width)), DEFAULT_PADDING, 'direita');
-      near(Math.min(...kids.map((r) => r.y)) - c.y, DEFAULT_PADDING + HEADER, 'cima');
-      near(c.y + c.height - Math.max(...kids.map((r) => r.y + r.height)), DEFAULT_PADDING, 'baixo');
+      near(Math.min(...kids.map((r) => r.x)) - c.x, PADDING, 'esquerda');
+      near(c.x + c.width - Math.max(...kids.map((r) => r.x + r.width)), PADDING, 'direita');
+      near(Math.min(...kids.map((r) => r.y)) - c.y, PADDING + HEADER, 'cima');
+      near(c.y + c.height - Math.max(...kids.map((r) => r.y + r.height)), PADDING, 'baixo');
     }
   });
 
@@ -66,7 +67,7 @@ describe('escala aninhada — geometria', () => {
     const s = settle(startNested(ir('g: { size: [9 * line, auto] }\na: { parent: g }\n'), {}));
     const c = s.containers.get('g'), a = s.positions.get('a'), k = s.scales.get('a');
     assert.equal(c.width, 9 * LINE);
-    assert.ok(k < 1 && Math.abs(c.height - (a.height + HEADER + 2 * DEFAULT_PADDING)) < 0.6, `${k} ${c.height}`);
+    assert.ok(k < 1 && Math.abs(c.height - (a.height + HEADER + 2 * PADDING)) < 0.6, `${k} ${c.height}`);
   });
 
   test('título longo: a caixa não é mais estreita que ele', () => {
@@ -79,8 +80,8 @@ describe('escala aninhada — geometria', () => {
     const s = settle(startNested(ir(SMALL), {}));
     const c = s.containers.get('dados');
     const interior = {
-      x: c.x + DEFAULT_PADDING, y: c.y + HEADER + DEFAULT_PADDING,
-      width: c.width - 2 * DEFAULT_PADDING, height: c.height - HEADER - 2 * DEFAULT_PADDING,
+      x: c.x + PADDING, y: c.y + HEADER + PADDING,
+      width: c.width - 2 * PADDING, height: c.height - HEADER - 2 * PADDING,
     };
     const kids = ['db', 'cache', 'fila', 'interno'].map((id) => rectOf(s, id));
     for (const r of kids) assert.ok(inside(r, interior, 1e-3), `filho fora do interior: ${JSON.stringify(r)}`);

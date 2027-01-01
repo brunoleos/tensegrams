@@ -15,23 +15,25 @@
 // `lengthOf` calcula.
 
 import { toTree, evaluate, dimensionOf } from './expr.js';
-import { LINE } from './text-metrics.js';
+import { LINE } from './line.js';
 import { didYouMean } from './diagnostics.js';
-import { EDGE_STYLE_PRESETS } from './attr-set.js';
+import { EDGE_STYLE_PRESETS, MAX_POINTS } from './attr-set.js';
 
 export const SNAP_KINDS = ['midpoint', 'outerVertex', 'innerVertex'];
 export const END_PARAMS = ['snap', 'angle', 'stub', 'spacing', 'style'];
-// A seta mede 8 espessuras do traço (o marker tem 8 em strokeWidth).
-export const ARROW_PER_THICKNESS = 8;
-const MAX_POINTS = 24;
+const FULL = 360;   // graus de uma volta
+
 
 const isMap = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isNumber = (v) => typeof v === 'number' && Number.isFinite(v);
 
+// O tamanho da seta de uma aresta, na escala dela.
+export const arrowOf = (e, { edge }) => edge.arrow * (e.thickness ?? edge.thickness);
+
 // O número de um comprimento de ponta, dado o tamanho da seta e a escala.
 export const lengthOf = (tree, arrow, scale = 1) => Math.max(0, evaluate(tree, (name) => (name === 'arrow' ? arrow : LINE * scale)));
 
-function readLength(raw) {
+export function readLength(raw) {
   const t = toTree(raw);
   if (!t || t.auto) throw new Error('precisa de um comprimento');
   const d = dimensionOf(t, (name, prop) => {
@@ -46,7 +48,7 @@ function readLength(raw) {
   return t;
 }
 
-const isAngle = (a) => isNumber(a) && a >= 0 && a < 360;
+const isAngle = (a) => isNumber(a) && a >= 0 && a < FULL;
 
 // → 'shape' | 'any' | [tipos] | { angles: [graus] }
 function readSnap(raw, warn) {
@@ -65,7 +67,7 @@ function readSnap(raw, warn) {
     const from = raw.from ?? 0;
     if (!Number.isInteger(raw.count) || raw.count < 1 || raw.count > MAX_POINTS) throw new Error(`count deve ser um inteiro de 1 a ${MAX_POINTS}`);
     if (!isAngle(from)) throw new Error('from deve ser um ângulo em graus, de 0 a 359');
-    return { angles: Array.from({ length: raw.count }, (_, i) => (from + (360 * i) / raw.count) % 360) };
+    return { angles: Array.from({ length: raw.count }, (_, i) => (from + (FULL * i) / raw.count) % FULL) };
   }
   const kinds = Array.isArray(raw) ? raw : [raw];
   const bad = kinds.find((k) => !SNAP_KINDS.includes(k));
@@ -80,7 +82,7 @@ export function readEndParam(key, raw, warn = () => {}) {
   switch (key) {
     case 'snap': return readSnap(raw, warn);
     case 'angle':
-      if (!isNumber(raw) || raw < 0 || raw > 90) throw new Error(`"${raw}" não vale (graus, de 0 a 90)`);
+      if (!isNumber(raw) || raw < 0 || raw > FULL / 4) throw new Error(`"${raw}" não vale (graus, de 0 a 90)`);
       return raw;
     case 'style':
       if (!EDGE_STYLE_PRESETS.includes(raw)) throw new Error(`"${raw}" não existe (${EDGE_STYLE_PRESETS.join(', ')})${didYouMean(raw, EDGE_STYLE_PRESETS)}`);

@@ -1,8 +1,11 @@
 // Raio dos vértices e curva (spec arestas).
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { cornerRadii, curveOf, sampled } from '../../src/routing/finish.js';
+import { cornerRadii as radii, curveOf as curve, sampled } from '../../src/routing/finish.js';
+import { DEFAULT_CONFIG } from '../_util/config.js';
 import { enters } from '../_util/routes.js';
+
+const cornerRadii = (...a) => radii(...a, DEFAULT_CONFIG.view.seen), curveOf = (...a) => curve(...a, DEFAULT_CONFIG.curve);
 
 const P = (x, y) => ({ x, y });
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} ≠ ${b}`);

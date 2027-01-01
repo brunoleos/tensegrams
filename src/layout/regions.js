@@ -15,11 +15,7 @@
 // Este módulo é puro (geometria e perfil); o motor monta os contribuintes em
 // compile-world.js.
 
-import { LINE } from '../dsl/text-metrics.js';
-
-export const DEFAULT_REACH = 7.5 * LINE;
-export const DEFAULT_K = 4;
-const EPS = 1e-9;
+import { EPS } from '../rounding.js';
 
 // Consulta à zona: `inside` (o ponto está no núcleo), `nx, ny` (o ponto mais
 // próximo do núcleo, ou, de dentro de um núcleo com área, o ponto mais

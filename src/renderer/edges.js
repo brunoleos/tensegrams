@@ -1,18 +1,15 @@
 import { ensureEl, createSvgEl, setStrokeWidth } from './ensure-el.js';
 import { markerUrl } from './edge-end-styles.js';
-import { DEFAULT_THICKNESS } from '../dsl/attr-set.js';
-
-const LABEL_FONT = 11;         // o mesmo de `.edge-label`
-const BASELINE = 0.35 * LABEL_FONT; // do centro do texto à linha de base
-const PAD_X = 4, PAD_Y = 1;    // entre o texto e o recorte da linha
-const FAR_EDGE_LABEL = 0.4;    // abaixo disso na tela (zoom × escala), o texto some
+import { DEFAULT_CONFIG } from '../dsl/config.js';
+import { arrowOf } from '../dsl/endpoint-params.js';
+import { THIN } from '../rounding.js';
 
 // `routedEdges`: a rota de cada aresta (routing/route-all.js), com o raio de cada
 // vértice ou a curva já decididos, o desenho das duas pontas e a caixa do texto.
 export function renderEdges(group, ir, routedEdges, opts = {}) {
   // Escala do subdiagrama em que cada aresta vive (spec containers) e zoom da câmera.
   const scaleOf = typeof opts.scaleOf === 'function' ? opts.scaleOf : null;
-  const zoom = Number.isFinite(opts.zoom) ? opts.zoom : 1;
+  const zoom = Number.isFinite(opts.zoom) ? opts.zoom : 1, config = opts.config || DEFAULT_CONFIG, { text } = config;
   const alive = new Set();
   for (const e of ir.edges) {
     const re = routedEdges.get(e.id);
@@ -26,10 +23,10 @@ export function renderEdges(group, ir, routedEdges, opts = {}) {
     const path = el.querySelector('path.edge-path');
     const k = scaleOf ? scaleOf(e) : 1;
     path.setAttribute('d', edgeD(re));
-    // Espessura declarada (`thickness`, em unidades); sem ela vale o tema
-    // (1,5). Num subdiagrama, na escala dele.
-    setStrokeWidth(path, k === 1 ? e.thickness : (e.thickness ?? DEFAULT_THICKNESS) * k);
-    const far = zoom * k < FAR_EDGE_LABEL;
+    // Espessura declarada (`thickness`, em unidades), ou a da config, na escala do
+    // subdiagrama.
+    setStrokeWidth(path, (e.thickness ?? config.edge.thickness) * k);
+    const far = zoom * k < config.view.textFrom;
     el.classList.toggle('lod-far', far);
     setMarker(path, 'marker-start', markerUrl(re.styles?.start));
     setMarker(path, 'marker-end',   markerUrl(re.styles?.end));
@@ -42,20 +39,20 @@ export function renderEdges(group, ir, routedEdges, opts = {}) {
     // da edge inteira em qualquer caminho (com ou sem label). Sem
     // isso o rect fica em 0x0 (default SVG) e a mask vira preto
     // total — path com mask=url(...) some por completo.
-    sizeMask(mask, maskFill, geometryPoints(re));
+    sizeMask(mask, maskFill, geometryPoints(re), arrowOf(e, config) * k);
     const box = re.text;
     if (e.label && box) {
       label.setAttribute('x', box.x + box.width / 2);
-      label.setAttribute('y', box.y + box.height / 2 + BASELINE * k);
-      if (label.style) label.style.fontSize = k === 1 ? '' : `${LABEL_FONT * k}px`;
+      label.setAttribute('y', box.y + box.height / 2 + text.baseline * text.edge * k);
+      if (label.style) label.style.fontSize = `${text.edge * k}px`;
       if (label.textContent !== e.label) label.textContent = e.label;
       label.style.display = '';
       // O texto perfura a aresta por baixo dele: o rect preto da <mask>.
       occlusion.style.display = '';
-      occlusion.setAttribute('x', box.x - PAD_X * k);
-      occlusion.setAttribute('y', box.y - PAD_Y * k);
-      occlusion.setAttribute('width', box.width + 2 * PAD_X * k);
-      occlusion.setAttribute('height', box.height + 2 * PAD_Y * k);
+      occlusion.setAttribute('x', box.x - text.cutX * k);
+      occlusion.setAttribute('y', box.y - text.cutY * k);
+      occlusion.setAttribute('width', box.width + 2 * text.cutX * k);
+      occlusion.setAttribute('height', box.height + 2 * text.cutY * k);
     } else {
       label.style.display = 'none';
       // Sem label → occlusion oculto; mask é pass-through (só o
@@ -124,7 +121,8 @@ function setMarker(path, attr, url) {
 // invisível (= preto fora do rect). Recebe geometryPoints(re): numa curva,
 // os pontos de controle também (a curva sai da caixa dos pontos por onde
 // passa, e o pedaço de fora sumia).
-function sizeMask(mask, fill, points) {
+// `pad`: o tamanho da seta, que passa da linha para os lados.
+function sizeMask(mask, fill, points, pad) {
   if (!points || !points.length) return;
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   for (const p of points) {
@@ -133,7 +131,6 @@ function sizeMask(mask, fill, points) {
     if (p.x > maxX) maxX = p.x;
     if (p.y > maxY) maxY = p.y;
   }
-  const pad = 8; // cobre stroke (1.5px) + markers (até 8px) + folga
   const x = minX - pad;
   const y = minY - pad;
   const w = (maxX - minX) + pad * 2;
@@ -163,7 +160,7 @@ export function roundedD(p, radii) {
     const l1 = Math.hypot(b.x - a.x, b.y - a.y), l2 = Math.hypot(c.x - b.x, c.y - b.y);
     const u = { x: (b.x - a.x) / l1, y: (b.y - a.y) / l1 }, v = { x: (c.x - b.x) / l2, y: (c.y - b.y) / l2 };
     const turn = Math.atan2(u.x * v.y - u.y * v.x, u.x * v.x + u.y * v.y), t = r * Math.tan(Math.abs(turn) / 2);
-    if (!(t > 1e-3)) { d += ` L ${b.x} ${b.y}`; continue; }
+    if (!(t > THIN)) { d += ` L ${b.x} ${b.y}`; continue; }
     d += ` L ${b.x - u.x * t} ${b.y - u.y * t} A ${r} ${r} 0 0 ${turn > 0 ? 1 : 0} ${b.x + v.x * t} ${b.y + v.y * t}`;
   }
   const z = p[p.length - 1];

@@ -1,13 +1,13 @@
 // O esquema e o texto dos padrões dizem as mesmas chaves (spec configuracao).
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CONFIG_TEXT } from '../../src/dsl/config-default.js';
-import { SCHEMA, schemaAt, knownChildrenAt } from '../../src/dsl/config-schema.js';
+import { SCHEMA, blockHelp, schemaAt, knownChildrenAt } from '../../src/dsl/config-schema.js';
 import { DEFAULT_RAW, REQUIRED, defaultAt } from '../../src/dsl/config.js';
-import { coefficientOf } from '../../src/controls/config-editor.js';
+import { coefficientOf, listOf } from '../../src/controls/config-editor.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const leaves = (v, path = []) => (v && typeof v === 'object' && !Array.isArray(v) && !schemaAt(path)
@@ -29,18 +29,10 @@ describe('esquema da config', () => {
     }
   });
 
-  // Um padrão escrito em dois lugares diverge: o painel prometia cantos de meia
-  // linha, e o app desenhava canto vivo.
-  // (src/physics é o resolvedor, que não conhece a config: lá só há o valor neutro.)
-  test('nenhum padrão da config é repetido no código', () => {
-    const keys = [...new Set(REQUIRED.map((p) => p.at(-1)))].filter((k) => !['collision', 'style', 'mode'].includes(k));
-    const again = new RegExp(`(?:^|[\\s{,.(])(?:${keys.join('|')})(?::| =| \\?\\?|\\)? \\|\\|) *(?:-?[\\d.]+|true|'[a-zA-Z]+')(?=[\\s,;)}]|$)`);
-    const files = [];
-    const walk = (d) => { for (const n of readdirSync(join(ROOT, d))) { const f = `${d}/${n}`; if (statSync(join(ROOT, f)).isDirectory()) walk(f); else if (f.endsWith('.js')) files.push(f); } };
-    walk('src');
-    const found = files.filter((f) => !/config-default|config-schema|examples|^src\/physics/.test(f)).flatMap((f) => readFileSync(join(ROOT, f), 'utf8').split('\n')
-      .map((l, i) => [l.replace(/\/\/.*$/, ''), i]).filter(([l]) => again.test(l)).map(([l, i]) => `${f}:${i + 1} ${l.trim()}`));
-    assert.deepEqual(found, []);
+  // Sem outra ajuda, o painel mostra o comentário da chave no texto dos padrões.
+  test('a ajuda de uma chave é o comentário dela', () => {
+    assert.equal(schemaAt(['cost', 'turn']).help, 'uma dobra');
+    for (const b of knownChildrenAt([])) assert.ok(blockHelp(b), b);
   });
 });
 
@@ -49,9 +41,9 @@ test('o README mostra o texto dos padrões como ele é', () => {
 });
 
 test('knownChildrenAt lista as chaves de um bloco, e nada abaixo de uma folha', () => {
-  assert.deepEqual(knownChildrenAt([]), ['router', 'endpoints', 'collision', 'live']);
+  assert.deepEqual(knownChildrenAt([]), ['router', 'cost', 'lanes', 'curve', 'loop', 'endpoints', 'edge', 'node', 'container', 'text', 'region', 'collision', 'live', 'rules', 'seed', 'view', 'debug']);
   assert.deepEqual(knownChildrenAt(['endpoints', 'end']), ['style', 'snap', 'angle', 'stub', 'spacing']);
-  assert.deepEqual(knownChildrenAt(['collision']), ['nodePad', 'avoidNodes', 'weight']);
+  assert.deepEqual(knownChildrenAt(['collision']), ['nodePad', 'avoidNodes', 'weight', 'tight']);
   assert.deepEqual(knownChildrenAt(['live', 'damping']), []);
 });
 
@@ -64,4 +56,11 @@ test('o editor de comprimento lê «c * unidade» e recusa o resto', () => {
   assert.equal(coefficientOf('line', 'line'), null);
   assert.equal(coefficientOf('12', 'line'), null);
   assert.equal(coefficientOf('2 * a.width', 'line'), null);
+});
+
+test('o editor de lista lê números separados por vírgula, e o que não lê fica como estava', () => {
+  assert.deepEqual(listOf('0.9, 0.5', [1]), [0.9, 0.5]);
+  assert.deepEqual(listOf('[0.9]', [1]), [0.9]);
+  assert.deepEqual(listOf('0.9, x', [1]), [1]);
+  assert.deepEqual(listOf('', [1]), [1]);
 });

@@ -3,11 +3,13 @@
 
 import { along, cross, dist, dot, sub, unit } from './polyline.js';
 import { crosses } from './search.js';
+import { DEFAULT_CONFIG } from '../dsl/config.js';
+import { EPS, THIN } from '../rounding.js';
 
 // Raio de cada vértice interno: o pedido, ou o maior que cabe. O arco não passa
 // da metade do trecho vizinho, não alcança a seta (`arrows`: [início, fim]) nem
-// encosta num nó (`rects`).
-export function cornerRadii(points, radius, arrows, rects) {
+// encosta num nó (`rects`). `seen`: a menor diferença que se vê.
+export function cornerRadii(points, radius, arrows, rects, seen) {
   const last = points.length - 1, out = [];
   for (let i = 1; i < last; i++) {
     const p = points[i], a = unit(sub(points[i - 1], p)), b = unit(sub(points[i + 1], p));
@@ -15,9 +17,14 @@ export function cornerRadii(points, radius, arrows, rects) {
     // o arco tangencia os dois trechos a `t` do vértice: t = r · tan(giro / 2)
     const tan = Math.tan((Math.PI - Math.atan2(Math.abs(cross(a, b)), dot(a, b))) / 2);
     const room = (j) => { const l = dist(p, points[j]); return j === 0 ? l - arrows[0] : j === last ? l - arrows[1] : l / 2; };
+    const hits = (t) => rects.some((r) => crosses([along(p, a, t), along(p, b, t)], r));
     let t = Math.max(0, Math.min(radius * tan, room(i - 1), room(i + 1)));
-    for (let k = 0; k < 12 && t > 1e-3 && rects.some((r) => crosses([along(p, a, t), along(p, b, t)], r)); k++) t *= 0.75;
-    out.push(tan > 1e-9 ? t / tan : 0);
+    if (hits(t)) {
+      let free = 0;
+      while (t - free > seen) { const half = (free + t) / 2; if (hits(half)) t = half; else free = half; }
+      t = free;
+    }
+    out.push(tan > EPS ? t / tan : 0);
   }
   return out;
 }
@@ -25,34 +32,33 @@ export function cornerRadii(points, radius, arrows, rects) {
 // Curva pelos vértices da linha: [[c1, c2, fim]…], cúbicas emendadas com a mesma
 // tangente. Sai e chega na direção dos tocos (`da`, `db`, para fora dos nós), com
 // ao menos o comprimento deles. Se encostaria num nó, ganha pontos no meio dos
-// trechos e fica mais perto da linha, que já o contorna.
-const TIGHTEN = 4, SAMPLES = 10;
-export function curveOf(points, da, db, stubs, rects) {
+// trechos e fica mais perto da linha, que já o contorna. `how`: o bloco `curve` da config.
+export function curveOf(points, da, db, stubs, rects, how) {
   const p = points[0], q = points.at(-1);
   // os fins de toco não são passagem: a curva já sai na direção deles
   let through = points.slice(1, -1).filter((w) => !onStub(w, p, da, stubs[0]) && !onStub(w, q, db, stubs[1]));
   for (let k = 0; ; k++) {
-    const line = [p, ...through, q], curve = hermite(line, da, db, stubs);
-    if (k === TIGHTEN || !rects.some((r) => crosses(sampled(p, curve), r))) return curve;
+    const line = [p, ...through, q], curve = hermite(line, da, db, stubs, how.lever);
+    if (k === how.refine || !rects.some((r) => crosses(sampled(p, curve, how.samples), r))) return curve;
     const full = k === 0 ? points : line;
     through = full.slice(1).flatMap((w, i) => [{ x: (full[i].x + w.x) / 2, y: (full[i].y + w.y) / 2 }, ...(i + 2 < full.length ? [w] : [])]);
   }
 }
-const onStub = (w, p, d, stub) => { const v = sub(w, p); return Math.abs(cross(d, v)) < 1e-3 && dot(d, v) >= 0 && dot(d, v) <= stub + 1e-3; };
+const onStub = (w, p, d, stub) => { const v = sub(w, p); return Math.abs(cross(d, v)) < THIN && dot(d, v) >= 0 && dot(d, v) <= stub + THIN; };
 
-function hermite(line, da, db, stubs) {
+function hermite(line, da, db, stubs, lever) {
   const last = line.length - 1;
   // direção em cada ponto: a do toco nas pontas; no meio, a dos dois vizinhos
   const dir = line.map((w, i) => (i === 0 ? da : i === last ? { x: -db.x, y: -db.y } : unit(sub(line[i + 1], line[i - 1])) || da));
   return line.slice(1).map((w, i) => {
-    const v = line[i], l = dist(v, w), k = last === 1 ? 0.5 : 1 / 3;
+    const v = line[i], l = dist(v, w), k = last === 1 ? lever : 1 / 3;
     // na ponta, a alavanca é ao menos o toco, sem passar do meio do trecho
     const c1 = i === 0 ? Math.max(l * k, Math.min(stubs[0], l / 2)) : l * k, c2 = i + 1 === last ? Math.max(l * k, Math.min(stubs[1], l / 2)) : l * k;
     return [along(v, dir[i], c1), along(w, dir[i + 1], -c2), w];
   });
 }
 
-export function sampled(from, curve, n = SAMPLES) {
+export function sampled(from, curve, n = DEFAULT_CONFIG.curve.samples) {
   const out = [from];
   let a = from;
   for (const [b, c, d] of curve) {

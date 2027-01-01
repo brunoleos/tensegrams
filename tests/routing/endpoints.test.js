@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { routesOf, box, crossings, enters } from '../_util/routes.js';
 import { spread } from '../../src/routing/ends.js';
 import { legsOf } from '../../src/routing/connect.js';
+import { DEFAULT_CONFIG } from '../_util/config.js';
 import { MODES } from '../../src/dsl/config-schema.js';
 import { LINE } from '../../src/dsl/line.js';
 
@@ -274,7 +275,7 @@ describe('no limite', () => {
     for (const { y } of [p, q]) assert.ok(y > 2 && y < 22, JSON.stringify([p, q]));
   });
   test('contato a um fio do eixo: a linha sai no eixo, e não inclinada', () => {
-    const E = { angle: 0, stub: 24, arrow: ARROW, style: 'filledArrow', geo: { rect: box([0, 0, 100, 100]) } };
+    const E = { config: DEFAULT_CONFIG, angle: 0, stub: 24, arrow: ARROW, head: 0, style: 'filledArrow', geo: { rect: box([0, 0, 100, 100]) } };
     const [leg] = legsOf(E, { x: 50, y: 100, nx: 8e-4, ny: Math.sqrt(1 - 64e-8) }, 'manhattan');
     assert.deepEqual([leg.d, leg.at], [{ x: 0, y: 1 }, { x: 50, y: 124 }]);
   });

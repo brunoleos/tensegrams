@@ -1,4 +1,5 @@
-import { LINE, NODE_MIN } from '../../../src/dsl/text-metrics.js';
+import { LINE } from '../../../src/dsl/text-metrics.js';
+import { NODE_MIN } from '../../_util/config.js';
 import { DEFAULT_CONFIG } from '../../../src/dsl/config.js';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';

@@ -3,10 +3,11 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { crossings, enters, routesOf, box } from '../_util/routes.js';
 import { separate } from '../../src/routing/lanes.js';
+import { DEFAULT_CONFIG } from '../_util/config.js';
 
 const P = (...xy) => xy.map(([x, y]) => ({ x, y }));
 const line = (id, points, more = {}) => ({ id, points, k: 1, gap: 18, least: [12, 12], ...more });
-const run = (lines, bodies = []) => { const out = separate(lines, () => bodies); return lines.map((l) => out.get(l.id)); };
+const run = (lines, bodies = []) => { const out = separate(lines, () => bodies, DEFAULT_CONFIG); return lines.map((l) => out.get(l.id)); };
 // a coordenada do trecho do meio
 const mid = (points, k) => points[2][k];
 

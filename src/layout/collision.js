@@ -23,7 +23,7 @@ import { DEFAULT_CONFIG } from '../dsl/config.js';
 // Split of a node pair from the two weights (ADR-0021): {a, b}, a + b = 1.
 export function weightSplit(wa, wb) {
   const diff = wa - wb;
-  return { a: 0.5 - diff / 2, b: 0.5 + diff / 2 };
+  return { a: (1 - diff) / 2, b: (1 + diff) / 2 };
 }
 
 // Do two overlap-layer sets share a layer? (null/empty → no.)

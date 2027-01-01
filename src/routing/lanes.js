@@ -11,50 +11,45 @@
 //                                                 de cada ponta; text: a caixa por onde
 //                                                 a linha passa, se o seu texto tem lugar certo
 // bodies: (line) → [{ rect, pad }]          o que os trechos dela não invadem
+// lanes, seen: o bloco da config, e a menor diferença que se vê
 // → Map<id, points>
 
-import { LINE } from '../dsl/line.js';
+import { POINT } from '../rounding.js';
 
-const SHORTEST = LINE / 2; // juntos por menos que isto, não se confundem
-const SAME = 1;          // mais perto que isto, os dois trechos estão um sobre o outro
-const FLAT = 0.5;        // desvio de um trecho que ainda conta como reto no eixo
-const PASSES = 30, ROUNDS = 12, DONE = 0.05, TIGHT = 0.5;
-const MIDDLE = 0.25;     // a linha passa pelo meio do texto, fora desta beirada
-
-export function separate(lines, bodies) {
+export function separate(lines, bodies, { lanes, router: { textMiddle }, view: { seen } }) {
   const routes = lines.map((l) => ({ ...l, was: l.points, points: l.points.map((p) => ({ ...p })) }));
   const order = new Map();
   // Afastar os trechos de um eixo estica os do outro: duas vezes cada um.
-  for (const axis of ['y', 'x', 'y', 'x']) spreadAxis(routes, axis, bodies, order);
+  for (const axis of ['y', 'x', 'y', 'x']) spreadAxis(routes, axis, bodies, order, { ...lanes, textMiddle, seen });
   return new Map(routes.map((l) => [l.id, l.points]));
 }
 
-function spreadAxis(routes, c, bodies, order) {
+function spreadAxis(routes, c, bodies, order, how) {
   const t = c === 'y' ? 'x' : 'y', segments = [];
   for (const l of routes) {
     const last = l.points.length - 2;
     for (let i = 0; i <= last; i++) {
       const p = l.points[i], q = l.points[i + 1];
-      if (Math.abs(p[c] - q[c]) > FLAT || Math.abs(p[t] - q[t]) <= FLAT) continue;
-      segments.push({ l, i, at: (p[c] + q[c]) / 2, from: Math.min(p[t], q[t]), to: Math.max(p[t], q[t]), fixed: i === 0 || i === last || !square(l.points, i, t) });
+      if (Math.abs(p[c] - q[c]) > how.seen || Math.abs(p[t] - q[t]) <= how.seen) continue;
+      segments.push({ l, i, at: (p[c] + q[c]) / 2, from: Math.min(p[t], q[t]), to: Math.max(p[t], q[t]), fixed: i === 0 || i === last || !square(l.points, i, t, how.seen) });
     }
   }
   const pairs = [];
   segments.forEach((g, n) => {
     for (const h of segments.slice(n + 1)) {
-      if (g.l === h.l || (g.fixed && h.fixed) || Math.min(g.to, h.to) - Math.max(g.from, h.from) < SHORTEST * Math.min(g.l.k, h.l.k)) continue;
+      if (g.l === h.l || (g.fixed && h.fixed) || Math.min(g.to, h.to) - Math.max(g.from, h.from) < how.together * Math.min(g.l.k, h.l.k)) continue;
       const need = (g.l.gap + h.l.gap) / 2;
       // Quem está longe entra também: outro trecho pode empurrar um dos dois até lá.
-      if (!(need > 0) || Math.abs(g.at - h.at) > 4 * need) continue;
-      pairs.push(before(g, h, c, t, order) ? { g, h, need } : { g: h, h: g, need });
+      if (!(need > 0) || Math.abs(g.at - h.at) > how.window * need) continue;
+      pairs.push(before(g, h, c, t, order, how.over) ? { g, h, need } : { g: h, h: g, need });
     }
   });
-  for (const group of groupsOf(pairs)) settle(group, c, t, bodies);
+  for (const group of groupsOf(pairs)) settle(group, c, t, bodies, how);
 }
 
 // Os dois vizinhos do trecho são perpendiculares a ele? Mover um trecho junto de um
 // toco inclinado mudaria a direção em que a ponta chega.
-const square = (P, i, t) => Math.abs(P[i - 1][t] - P[i][t]) <= FLAT && Math.abs(P[i + 1][t] - P[i + 2][t]) <= FLAT;
+const square = (P, i, t, seen) => Math.abs(P[i - 1][t] - P[i][t]) <= seen && Math.abs(P[i + 1][t] - P[i + 2][t]) <= seen;
 
 // Trechos ligados por algum par, direta ou indiretamente, se resolvem juntos.
 function groupsOf(pairs) {
@@ -65,33 +60,33 @@ function groupsOf(pairs) {
   return groups.values();
 }
 
-function settle(pairs, c, t, bodies) {
-  if (!pairs.some(({ g, h, need }) => h.at - g.at < need - DONE)) return;
+function settle(pairs, c, t, bodies, how) {
+  if (!pairs.some(({ g, h, need }) => h.at - g.at < need - POINT)) return;
   const all = [...new Set(pairs.flatMap(({ g, h }) => [g, h]))];
-  for (const s of all) { s.now = s.at; [s.lo, s.hi] = s.fixed ? [s.at, s.at] : room(s, c, t, bodies(s.l)); }
+  for (const s of all) { s.now = s.at; [s.lo, s.hi] = s.fixed ? [s.at, s.at] : room(s, c, t, bodies(s.l), how.textMiddle); }
   const missing = (p) => p.need - (p.h.now - p.g.now);
-  for (let round = 0; round < ROUNDS; round++) {
-    for (let n = 0, moved = true; n < PASSES && moved; n++) {
+  for (let round = 0; round < how.rounds; round++) {
+    for (let n = 0, moved = true; n < how.passes && moved; n++) {
       moved = false;
       for (const p of pairs) {
         const { g, h } = p, miss = missing(p);
-        if (miss <= DONE) continue;
+        if (miss <= POINT) continue;
         // quem está no limite não anda, e o outro anda por ele
         const back = Math.min(g.now - g.lo, Math.max(miss / 2, miss - (h.hi - h.now))), ahead = Math.min(h.hi - h.now, miss - back);
         g.now -= back; h.now += ahead;
-        moved ||= back + ahead > DONE;
+        moved ||= back + ahead > POINT;
       }
     }
     // Onde não cabe, só aquele par se aperta.
-    const tight = pairs.filter((p) => missing(p) > TIGHT);
+    const tight = pairs.filter((p) => missing(p) > how.seen);
     if (!tight.length) break;
-    for (const p of tight) p.need *= 0.85;
+    for (const p of tight) p.need *= how.shrink;
   }
   for (const s of all) if (s.now !== s.at) s.l.points[s.i][c] = s.l.points[s.i + 1][c] = s.now;
 }
 
 // De onde a onde o trecho pode ir: entre os corpos ao lado, sem encurtar um toco mais que a rota.
-function room(s, c, t, bodies) {
+function room(s, c, t, bodies, middle) {
   const size = { x: 'width', y: 'height' };
   let lo = -Infinity, hi = Infinity;
   for (const { rect: r, pad } of bodies) {
@@ -109,10 +104,10 @@ function room(s, c, t, bodies) {
     const a = box[c], long = box[size[c]];
     if (s.at <= a) hi = Math.min(hi, a);
     else if (s.at >= a + long) lo = Math.max(lo, a + long);
-    else { lo = Math.max(lo, a + long * MIDDLE); hi = Math.min(hi, a + long * (1 - MIDDLE)); }
+    else { lo = Math.max(lo, a + long * middle); hi = Math.min(hi, a + long * (1 - middle)); }
   }
   const P = s.l.points, n = P.length;
-  for (const [end, near, least] of [[P[0], s.i === 1, s.l.least[0]], [P[n - 1], s.i === n - 3, s.l.least[1]]]) {
+  for (const [end, near, least] of [[P[0], s.i === 1, s.l.least[0]], [P[n - 1], s.i + 2 === n - 1, s.l.least[1]]]) {
     if (!near) continue;
     const away = s.at - end[c], keep = Math.min(Math.abs(away), least);
     if (away > 0) lo = Math.max(lo, end[c] + keep); else hi = Math.min(hi, end[c] - keep);
@@ -121,13 +116,13 @@ function room(s, c, t, bodies) {
 }
 
 // `g` vem antes de `h` (menor coordenada)? Decide-se uma vez, na rota original.
-function before(g, h, c, t, memo) {
+function before(g, h, c, t, memo, over) {
   const key = `${g.l.id}\u0000${g.i}\u0000${h.l.id}\u0000${h.i}`;
   if (!memo.has(key)) {
     const P = g.l.was, Q = h.l.was, off = P[g.i][c] - Q[h.i][c];
     let first = off;
-    if (Math.abs(off) <= SAME) {
-      const ends = [1, -1].map((way) => leaving(P, g.i, Q, h.i, t, way) * (c === 'y' ? -way : way));
+    if (Math.abs(off) <= over) {
+      const ends = [1, -1].map((way) => leaving(P, g.i, Q, h.i, t, way, over) * (c === 'y' ? -way : way));
       first = ends[0] + ends[1] || ends[0] || off || (g.l.id < h.l.id ? -1 : 1);
     }
     memo.set(key, first < 0);
@@ -137,7 +132,7 @@ function before(g, h, c, t, memo) {
 
 // Andando pelos dois trechos juntos no sentido `way` do eixo `t`, até eles se
 // separarem: 1 se `P` sai pela esquerda de `Q`, -1 se pela direita, 0 se não se sabe.
-function leaving(P, i, Q, j, t, way) {
+function leaving(P, i, Q, j, t, way, over) {
   const step = (L, n) => (Math.sign(L[n + 1][t] - L[n][t]) === way ? 1 : -1);
   const dp = step(P, i), dq = step(Q, j);
   let a = dp > 0 ? i + 1 : i, b = dq > 0 ? j + 1 : j;
@@ -145,8 +140,8 @@ function leaving(P, i, Q, j, t, way) {
   const left = (L, n, d) => (L[n + d] ? -Math.sign(Math.round(u.x * (L[n + d].y - L[n].y) - u.y * (L[n + d].x - L[n].x))) : 0);
   for (let guard = P.length + Q.length; guard > 0; guard--) {
     const ahead = (P[a].x - Q[b].x) * u.x + (P[a].y - Q[b].y) * u.y, tp = left(P, a, dp), tq = left(Q, b, dq);
-    if (ahead < -SAME) return tp;
-    if (ahead > SAME) return -tq;
+    if (ahead < -over) return tp;
+    if (ahead > over) return -tq;
     if (tp !== tq || !tp) return Math.sign(tp - tq);
     // viram juntos para o mesmo lado: quem estava à esquerda continua à esquerda
     u = tp > 0 ? { x: u.y, y: -u.x } : { x: -u.y, y: u.x };

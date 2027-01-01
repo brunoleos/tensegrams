@@ -32,12 +32,24 @@ describe('parseConfig: os valores em uso', () => {
   });
 
   test('chave que o app não lê avisa e é ignorada; o resto vale', () => {
-    const r = parseConfig('future:\n  x: 1\nlive:\n  dampng: 0.4\n  center: 0.02\n  substeps: 9\n');
+    const r = parseConfig('future:\n  x: 1\nlive:\n  dampng: 0.4\n  center: 0.02\n  cabo: 9\n');
     has(r, /future não existe/);
     has(r, /live\.dampng não existe \(você quis dizer "damping"\?\)/);
-    has(r, /live\.substeps não existe/);
+    has(r, /live\.cabo não existe/);
     assert.equal(r.warnings.length, 3);
     assert.deepEqual(r.options, { ...DEFAULT_CONFIG, live: { ...DEFAULT_CONFIG.live, center: 0.02 } });
+  });
+
+  test('lista, inteiro e comprimento com mínimo: o que não vale avisa', () => {
+    const ok = parseConfig('router: { clearance: [0.9, 0.1], stubHead: 1 * arrow }\ncurve: { samples: 20 }\nlive: { slack: 1 * line }\n');
+    assert.deepEqual([ok.warnings, ok.options.router.clearance, ok.options.curve.samples, ok.options.live.slack], [[], [0.9, 0.1], 20, LINE]);
+    const bad = parseConfig('router: { clearance: [0.9, 2], stubHead: 1 }\ncurve: { samples: 2.5 }\nlive: { slack: 0 }\n');
+    has(bad, /router\.clearance: .* não vale \(lista de números de 0 a 1\)/);
+    has(bad, /router\.stubHead: comprimento sem referência/);
+    has(bad, /curve\.samples: "2.5" não vale \(número inteiro de 1 a 100\)/);
+    has(bad, /live\.slack: precisa ser ao menos 0.01 \* line/);
+    assert.deepEqual(bad.options, DEFAULT_CONFIG);
+    has(parseConfig('router: { clearance: [] }'), /router\.clearance/);
   });
 
   test('valor de tipo errado ou fora dos limites avisa, e vale o padrão', () => {
@@ -78,7 +90,7 @@ describe('comprimentos (P8)', () => {
 });
 
 test('a força do cabo está na config, e não pode ser negativa', () => {
-  assert.match(completeConfig(''), /\nlive:\n  tension: 8 #/);
+  assert.match(completeConfig(''), /\n  tension: 8 #/);
   assert.equal(parseConfig('live: { tension: 0 }').options.live.tension, 0);
   const r = parseConfig('live: { tension: -1 }');
   assert.equal(r.options.live.tension, DEFAULT_CONFIG.live.tension);

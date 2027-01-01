@@ -5,11 +5,12 @@ import assert from 'node:assert/strict';
 import { routesOf, box, enters } from '../_util/routes.js';
 import { titlesOf } from '../../src/routing/titles.js';
 import { sampled } from '../../src/routing/finish.js';
-import { CONTAINER_HEADER, titleWidth } from '../../src/dsl/text-metrics.js';
+import { titleWidth } from '../../src/dsl/text-metrics.js';
+import { HEADER } from '../_util/config.js';
 import { MODES } from '../../src/dsl/config-schema.js';
 
 const LONG = 'Processamento de pedidos', C = [0, 0, 200, 150], INSIDE = [28, 48, 144, 48], ABOVE = [28, -120, 144, 48];
-const title = (label, r = C, k = 1) => box([r[0], r[1], Math.min(r[2], titleWidth(label) * k), CONTAINER_HEADER * k]);
+const title = (label, r = C, k = 1) => box([r[0], r[1], Math.min(r[2], titleWidth(label) * k), HEADER * k]);
 const drawn = (re) => (re.curve ? sampled(re.points[0], re.curve, 40) : re.points);
 const scene = (label, edges, { c = {}, a = {}, ...more } = {}) => routesOf({ nodes: { c: [...C, { label, ...c }], a: [...INSIDE, { parent: 'c', ...a }], f: ABOVE }, edges, ...more });
 const TOP = { snap: { angles: [0] } };
@@ -17,7 +18,7 @@ const TOP = { snap: { angles: [0] } };
 test('o título é o texto escrito, na escala do container; recolhido, não há', () => {
   const ir = { nodes: [{ id: 'c', label: 'UI', hasChildren: true }, { id: 'd', label: 'UI', hasChildren: true, collapsed: true }, { id: 'a', label: 'A', parent: 'c' }] };
   const all = titlesOf(ir, new Map([['c', box([10, 20, 400, 300])], ['d', box([0, 0, 144, 48])]]), (id) => (id === 'c' ? 0.5 : 1));
-  assert.deepEqual([...all], [['c', { x: 10, y: 20, width: titleWidth('UI') / 2, height: CONTAINER_HEADER / 2 }]]);
+  assert.deepEqual([...all], [['c', { x: 10, y: 20, width: titleWidth('UI') / 2, height: HEADER / 2 }]]);
   assert.ok(titleWidth('UI') < 48 && titleWidth(LONG) > 150);
 });
 
@@ -60,7 +61,7 @@ describe('dá para pousar no título', () => {
   });
   test('por dentro: a seta para no lado de baixo dele', () => {
     const [re] = scene(LONG, [['a', 'c', { start: TOP, end: TOP }]]);
-    assert.deepEqual(re.points.at(-1), { x: 100, y: CONTAINER_HEADER });
+    assert.deepEqual(re.points.at(-1), { x: 100, y: HEADER });
     assert.equal(enters(re.points, title(LONG)), false);
   });
   test('por dentro, longe do texto: vai até a borda', () => {
@@ -69,11 +70,11 @@ describe('dá para pousar no título', () => {
   });
   test('por dentro, na escala do container', () => {
     const [re] = scene(`${LONG} e pagamentos em atraso`, [['a', 'c', { start: TOP, end: TOP }]], { scales: { c: 0.5, a: 0.5 } });
-    assert.equal(re.points.at(-1).y, CONTAINER_HEADER / 2);
+    assert.equal(re.points.at(-1).y, HEADER / 2);
   });
   test('várias por dentro: em fila no título, e nenhuma o cruza', () => {
     const all = scene(LONG, [['a', 'c', 1], ['a', 'c', 2]].map(([s, t]) => [s, t, { start: TOP, end: TOP }]));
-    assert.deepEqual(all.map((re) => re.points.at(-1).y), [CONTAINER_HEADER, CONTAINER_HEADER]);
+    assert.deepEqual(all.map((re) => re.points.at(-1).y), [HEADER, HEADER]);
     assert.ok(Math.abs(all[0].points.at(-1).x - all[1].points.at(-1).x) > 10);
   });
 });
