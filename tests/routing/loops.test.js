@@ -38,7 +38,7 @@ describe('um laço', () => {
   });
   test('as pontas entram na fila com as das outras arestas', () => {
     const [up, loop] = routesOf({ nodes: { a: A, b: [0, -200, 140, 48] }, edges: [['b', 'a'], ['a', 'a', { }]], texts: { 1: [160, -40, 30, 14] } });
-    assert.ok(Math.abs(Math.abs(up.points.at(-1).x - loop.points[0].x) - 18) < 1e-6, JSON.stringify([up.points, loop.points]));
+    assert.ok(Math.abs(Math.abs(up.points.at(-1).x - loop.points[0].x) - (18 + 7.5) / 2) < 1e-6, JSON.stringify([up.points, loop.points]));
   });
   test('fica na folga do nó: encolhe com um pequeno, e não cresce com um grande', () => {
     const far = (h, more) => { const [re] = routesOf({ nodes: { a: [0, 0, 400, h] }, edges: [['a', 'a']], ...more }); return -Math.min(...re.points.map((p) => p.y)); };

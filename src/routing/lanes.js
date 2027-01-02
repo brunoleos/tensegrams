@@ -20,15 +20,22 @@
 
 import { POINT } from '../rounding.js';
 
-export function separate(lines, bodies, { lanes, router: { textMiddle }, view: { seen } }, walls = []) {
-  const routes = [...lines, ...walls.map((points, i) => ({ id: `parede ${i}`, points, wall: true }))].map((l) => ({ ...l, was: l.points, points: l.points.map((p) => ({ ...p })) }));
+export function separate(lines, bodies, { lanes, router: { textMiddle }, view: { seen } }, walls = [], tight = null) {
+  const how = { ...lanes, textMiddle, seen };
+  const routes = [...lines, ...walls.map((points, i) => ({ id: `parede ${i}`, points, wall: true, of: points.of }))].map((l) => ({ ...l, was: l.points, points: l.points.map((p) => ({ ...p })) }));
   const order = new Map();
   // Afastar os trechos de um eixo estica os do outro: duas vezes cada um.
-  for (const axis of ['y', 'x', 'y', 'x']) spreadAxis(routes, axis, bodies, order, { ...lanes, textMiddle, seen });
+  for (const axis of ['y', 'x', 'y', 'x']) spreadAxis(routes, axis, bodies, order, how);
+  if (tight) for (const axis of ['y', 'x']) tight.push(...narrow(pairsOf(routes, axis, bodies, order, how), axis, bodies, how));
   return new Map(routes.filter((l) => !l.wall).map((l) => [l.id, l.points]));
 }
 
 function spreadAxis(routes, c, bodies, order, how) {
+  for (const group of groupsOf(pairsOf(routes, c, bodies, order, how).pairs)) settle(group, c, c === 'y' ? 'x' : 'y', bodies, how);
+}
+
+// Os pares de trechos do eixo que têm de guardar distância um do outro, na ordem em que ficam.
+function pairsOf(routes, c, bodies, order, how) {
   const t = c === 'y' ? 'x' : 'y', segments = [];
   for (const l of routes) {
     const last = l.points.length - 2;
@@ -50,7 +57,20 @@ function spreadAxis(routes, c, bodies, order, how) {
       pairs.push(before(g, h, c, t, order, how.over, (s) => room(s, c, t, bodies(s.l), how.textMiddle)) ? { g, h, need } : { g: h, h: g, need });
     }
   });
-  for (const group of groupsOf(pairs)) settle(group, c, t, bodies, how);
+  return { segments, ...inLine(pairs) };
+}
+
+// Três trechos podem pedir uma volta: o primeiro antes do segundo, o segundo antes do
+// terceiro, e este antes do primeiro. Ficam numa fila só: sai quem tem menos gente antes dele.
+function inLine(pairs) {
+  const before = new Map(), rank = new Map();
+  for (const { g, h } of pairs) { if (!before.has(g)) before.set(g, new Set()); if (!before.has(h)) before.set(h, new Set()); before.get(h).add(g); }
+  while (before.size) {
+    const [next] = [...before].reduce((m, x) => (x[1].size < m[1].size || (x[1].size === m[1].size && x[0].at < m[0].at - POINT) ? x : m));
+    rank.set(next, rank.size); before.delete(next);
+    for (const rest of before.values()) rest.delete(next);
+  }
+  return { rank, pairs: pairs.map(({ g, h, need }) => (rank.get(g) < rank.get(h) ? { g, h, need } : { g: h, h: g, need })) };
 }
 
 // Os dois vizinhos do trecho são perpendiculares a ele? Mover um trecho junto de um
@@ -83,42 +103,70 @@ function settle(pairs, c, t, bodies, how) {
         moved ||= back + ahead > POINT;
       }
     }
-    // Onde não cabe, só aquele par se aperta.
+    // Onde não cabe, aperta-se aquele par, e quem espreme o mesmo trecho pelo outro lado.
     const tight = pairs.filter((p) => missing(p) > how.seen);
     if (!tight.length) break;
-    for (const p of tight) p.need *= how.shrink;
+    const stuck = new Set(tight.flatMap(({ g, h }) => [g, h]).filter((s) => !s.fixed));
+    for (const p of pairs) if (missing(p) > how.seen || (missing(p) > -how.seen && (stuck.has(p.g) || stuck.has(p.h)))) p.need *= how.shrink;
   }
   for (const s of all) if (s.now !== s.at) s.l.points[s.i][c] = s.l.points[s.i + 1][c] = s.now;
 }
 
+// Os corredores por onde passam trechos, e onde eles não cabem à distância que pedem: [{ edge, c, pairs }], com o eixo `c` e, para
+// quem aperta de um lado e do outro, quanto falta entre os dois, ou sobra (negativo), se não é muito: [{ lo, hi, lack }].
+function narrow({ segments, pairs, rank }, c, bodies, how) {
+  const t = c === 'y' ? 'x' : 'y', out = [], name = (by) => by.text ?? by.node ?? by.wall;
+  const all = [...segments].sort((a, b) => (rank.get(a) ?? 0) - (rank.get(b) ?? 0));
+  for (const s of all) {
+    const by = s.fixed && [{ v: s.at, by: s.l.wall ? { wall: s.l.of } : { node: s.l.of[s.i === 0 ? 0 : 1] } }], { los, his } = by ? { los: by, his: by } : room(s, c, t, bodies(s.l), how.textMiddle, true);
+    // quem o empurra, ele mesmo ou os que vêm antes dele, e até onde
+    s.push = new Map(); s.line = s.l.wall ? null : s.l.id;
+    const add = (v, by) => { if (by && name(by) && v > (s.push.get(name(by))?.v ?? -Infinity)) s.push.set(name(by), { v, by }); };
+    for (const x of los) add(x.v, x.by);
+    for (const { g, h, need } of pairs) if (h === s) { for (const x of g.push.values()) add(x.v + need, x.by); s.line ??= g.line; }
+    const found = [...s.push.values()].flatMap((x) => his.map((y) => ({ lo: x.by, hi: y.by, lack: x.v - y.v }))).filter((x) => x.hi && name(x.hi) && name(x.hi) !== name(x.lo) && x.lack > -how.window * (s.l.gap || 0));
+    if (found.length && s.line) out.push({ edge: s.line, c, pairs: found, reach: how.window * (s.l.gap || 0) });
+  }
+  return out;
+}
+
+const within = (p, r) => p.x >= r.x && p.x <= r.x + r.width && p.y >= r.y && p.y <= r.y + r.height;
+
 // De onde a onde o trecho pode ir: entre os corpos ao lado, sem encurtar um toco mais que a rota.
-function room(s, c, t, bodies, middle) {
+// Com `who`, todos os limites, e quem põe cada um: { los, his }, de { v, by }.
+function room(s, c, t, bodies, middle, who = false) {
   const size = { x: 'width', y: 'height' };
   let lo = -Infinity, hi = Infinity;
-  for (const { rect: r, pad } of bodies) {
+  const los = [], his = [], up = (v, by) => { lo = Math.max(lo, v); los.push({ v, by }); }, down = (v, by) => { hi = Math.min(hi, v); his.push({ v, by }); };
+  for (const { rect: r, pad, of, text } of bodies) {
+    const by = text ? { text } : { node: of };
     if (s.to <= r[t] - pad || s.from >= r[t] + r[size[t]] + pad) continue;
     const a = r[c] - pad, b = r[c] + r[size[c]] + pad;
-    if (b <= s.at) lo = Math.max(lo, b);
-    else if (a >= s.at) hi = Math.min(hi, a);
+    if (b <= s.at) up(b, by);
+    else if (a >= s.at) down(a, by);
     // já dentro da folga: só pode sair dela
-    else if (s.at - a < b - s.at) hi = Math.min(hi, s.at);
-    else lo = Math.max(lo, s.at);
+    else if (s.at - a < b - s.at) down(who ? a : s.at, by);
+    else up(who ? b : s.at, by);
   }
   // O trecho que passa pelo texto da linha continua nele, e os outros, fora.
   const box = s.l.text;
   if (box && s.from < box[t] + box[size[t]] && s.to > box[t]) {
-    const a = box[c], long = box[size[c]];
-    if (s.at <= a) hi = Math.min(hi, a);
-    else if (s.at >= a + long) lo = Math.max(lo, a + long);
-    else { lo = Math.max(lo, a + long * middle); hi = Math.min(hi, a + long * (1 - middle)); }
+    const a = box[c], long = box[size[c]], mid = a + long / 2, turn = [[s.i, s.i - 1], [s.i + 1, s.i + 2]].find(([j]) => within(s.l.points[j], box));
+    const across = turn && s.l.points[turn[0]][t] - box[t] - box[size[t]] / 2;
+    // a linha dobra sob o texto: se o outro trecho passa pelo meio dele, este pode sair
+    if (turn && s.l.points[turn[1]] && Math.abs(across) <= box[size[t]] * (1 / 2 - middle)) { if (s.l.points[turn[1]][c] < s.at) up(mid, null); else down(mid, null); }
+    else if (s.at <= a) down(a, null);
+    else if (s.at >= a + long) up(a + long, null);
+    else { up(a + long * middle, null); down(a + long * (1 - middle), null); }
   }
   const P = s.l.points, n = P.length;
-  for (const [end, near, least] of [[P[0], s.i === 1, s.l.least[0]], [P[n - 1], s.i + 2 === n - 1, s.l.least[1]]]) {
+  for (const [end, near, j] of [[P[0], s.i === 1, 0], [P[n - 1], s.i + 2 === n - 1, 1]]) {
     if (!near) continue;
+    const least = s.l.least[j], of = s.l.of?.[j];
     const away = s.at - end[c], keep = Math.min(Math.abs(away), least);
-    if (away > 0) lo = Math.max(lo, end[c] + keep); else hi = Math.min(hi, end[c] - keep);
+    if (away > 0) up(end[c] + (who ? s.l.fold?.[j] ?? least : keep), { node: of }); else down(end[c] - (who ? s.l.fold?.[j] ?? least : keep), { node: of });
   }
-  return [Math.min(lo, s.at), Math.max(hi, s.at)];
+  return who ? { los, his } : [Math.min(lo, s.at), Math.max(hi, s.at)];
 }
 
 // `g` vem antes de `h` (menor coordenada)? Decide-se uma vez, na rota original. Quem está em

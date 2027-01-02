@@ -36,4 +36,4 @@
 ## 6. Publicar
 
 - [x] 6.1 Unit verde, diff revisado, commit e push, com o sim do autor
-- [ ] 6.2 E2E, publicação e smoke no CI
+- [x] 6.2 E2E, publicação e smoke no CI (`6ab9d9a`): 194 passam

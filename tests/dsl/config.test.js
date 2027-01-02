@@ -41,11 +41,11 @@ describe('parseConfig: os valores em uso', () => {
   });
 
   test('lista, inteiro e comprimento com mínimo: o que não vale avisa', () => {
-    const ok = parseConfig('router: { clearance: [0.9, 0.1], stubHead: 1 * arrow }\ncurve: { samples: 20 }\nlive: { slack: 1 * line }\n');
+    const ok = parseConfig('router: { clearance: [0.9, 0.1], textGate: 1 * line }\ncurve: { samples: 20 }\nlive: { slack: 1 * line }\n');
     assert.deepEqual([ok.warnings, ok.options.router.clearance, ok.options.curve.samples, ok.options.live.slack], [[], [0.9, 0.1], 20, LINE]);
-    const bad = parseConfig('router: { clearance: [0.9, 2], stubHead: 1 }\ncurve: { samples: 2.5 }\nlive: { slack: 0 }\n');
+    const bad = parseConfig('router: { clearance: [0.9, 2], textGate: 1 }\ncurve: { samples: 2.5 }\nlive: { slack: 0 }\n');
     has(bad, /router\.clearance: .* não vale \(lista de números de 0 a 1\)/);
-    has(bad, /router\.stubHead: comprimento sem referência/);
+    has(bad, /router\.textGate: comprimento sem referência/);
     has(bad, /curve\.samples: "2.5" não vale \(número inteiro de 1 a 100\)/);
     has(bad, /live\.slack: precisa ser ao menos 0.01 \* line/);
     assert.deepEqual(bad.options, DEFAULT_CONFIG);

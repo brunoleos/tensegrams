@@ -20,7 +20,8 @@
 //   seeds     Map<id, rect LOCAL> — o que o pipeline devolve em
 //             `live.seedPositions` na próxima sessão (warm start por nível)
 //   labels    Map<id da aresta, caixa do texto> dos que têm um corpo; textSeeds, o centro
-//             LOCAL; room(ids) abre espaço para mais textos (text-room.js)
+//             LOCAL; room(pedidos) abre espaço para textos e pontas (room.js)
+//   gaps      o vão que as pontas já pediram: [{ edge, a, b, gap, side }] (volta em `live.gaps`)
 //   frames    Map<container, [x, y]>: o ponto LOCAL do conteúdo no centro da
 //             caixa automática (volta em `live.frames` numa edição)
 //   userPins  Map<id, {x, y} LOCAL>; sceneCenter  Map<nível, [x, y]>
@@ -92,13 +93,35 @@ export function startNested(ir, opts = {}) {
   const regions = ir.regions ? [...ir.regions.values()] : [];
   const levelOfRegion = (r) => (r.parent && byId.has(r.parent) ? r.parent : ROOT);
 
+  // O texto vive onde a aresta vive: no nível em que as duas pontas são corpos
+  // diferentes. Entre um container e o que está nele, é o de dentro: o texto fica
+  // ao lado do nó (`beside`), no caminho até a parede.
   const textLevel = new Map();      // id da aresta → nível em que o texto dela vive
+  const textsAt = new Map(levels.map((key) => {
+    const texts = [];
+    for (const e of ir.edges) {
+      if (!e.label) continue;
+      const loop = e.source === e.target;
+      const a = unitAt(e.source, key), b = unitAt(e.target, key), wall = e.source === key ? b : e.target === key ? a : null;
+      if (wall && !loop) {
+        // `room`: o que a ponta da parede ocupa além da folga de dentro
+        const t = textOf(e, wall, wall, byId, config), [own, far] = e.source === key ? [...t.ends].reverse() : t.ends;
+        texts.push({ ...t, ends: [own, far], beside: true, room: Math.max(0, far - paddingOf(byId.get(key))) });
+        continue;
+      }
+      if (!a || !b || (loop ? a !== e.source : a === b)) continue;
+      texts.push(textOf(e, a, b, byId, config));
+    }
+    for (const t of texts) textLevel.set(t.id, key);
+    return [key, texts];
+  }));
+
   function levelIR(key, sizes = seedsIn) {
     // A caixa automática começa do tamanho que tinha; do zero, o conteúdo dá o
     // tamanho antes do primeiro quadro (settleBoxes).
     const nodes = (childrenOf.get(key) || []).map((n) => {
       const was = grows(n.id) && sizes?.get(n.id);
-      return { ...n, parent: null, hasChildren: false, ...(was ? { width: was.width, height: was.height } : {}) };
+      return { ...n, parent: null, hasChildren: false, width: Math.max(n.width, grownOf(n, 'width')), height: Math.max(n.height, grownOf(n, 'height')), ...(was ? { width: was.width, height: was.height } : {}) };
     });
     const seen = new Set();
     const edges = [];
@@ -118,21 +141,40 @@ export function startNested(ir, opts = {}) {
       if (anchor.node && anchor.node === key) anchor = { container: true };
       regs.set(r.name, anchor === r.anchor ? r : { ...r, anchor });
     }
-    // O texto vive onde a aresta vive: no nível em que as duas pontas são corpos
-    // diferentes. Entre um container e o que está nele, é o de dentro: o texto fica
-    // ao lado do nó (`beside`), no caminho até a parede.
-    const texts = [];
-    for (const e of ir.edges) {
-      if (!e.label) continue;
-      const loop = e.source === e.target;
-      const a = unitAt(e.source, key), b = unitAt(e.target, key), wall = e.source === key ? b : e.target === key ? a : null;
-      if (wall && !loop) { texts.push({ ...textOf(e, wall, wall, byId, config), beside: true }); continue; }
-      if (!a || !b || (loop ? a !== e.source : a === b)) continue;
-      texts.push(textOf(e, a, b, byId, config));
-    }
-    for (const t of texts) textLevel.set(t.id, key);
-    return { ...ir, nodes, edges, texts, regions: regs };
+    return { ...ir, nodes, edges, texts: textsAt.get(key).map((t) => ({ ...t })), regions: regs };
   }
+
+  // ---- o lugar das pontas (room.js) ----
+  // Por par, o maior vão pedido. Quem editou a descrição continua com o espaço aberto,
+  // enquanto a aresta que o pediu existir.
+  const gaps = new Map(), freed = new Set(), edgeIds = new Set(ir.edges.map((e) => e.id));
+  // `a` e `b` são nós, ou o texto de uma aresta, pelo id dela.
+  const levelOfBody = (id) => (byId.has(id) ? levelOf(byId.get(id)) : textLevel.get(id)), levelOfGap = ({ a, b, side }) => (side ? b : levelOfBody(a));
+  // O tamanho de um nó, que cresce para as suas pontas caberem. Um tamanho declarado não muda.
+  const grownOf = (n, size) => gaps.get([n.id, size].join('\u0000'))?.gap || 0;
+  function keepGap(ask) {
+    const { a, b, side, size, axis, gap } = ask, key = (axis ? [a, b, axis] : size ? [a, size] : side ? [a, b, side] : [a, b].sort()).join('\u0000');
+    if (levelOfBody(a) === undefined || (size ? !byId.get(a).auto?.[size] : levelOfBody(b) === undefined) || !edgeIds.has(ask.edge) || !levelSet.has(levelOfGap(ask))) return false;
+    // um vão que não é positivo desligaria a separação de quem está perto
+    if (gap <= (gaps.get(key)?.gap ?? 0) + config.rules.tolerance) return false;
+    gaps.set(key, ask);
+    return true;
+  }
+  // O corredor por onde não passa mais ninguém, ou passa menos gente, devolve o que sobra. Uma vez
+  // só cada um: as linhas mudam de caminho com os nós, e ele abriria e fecharia sem fim.
+  function release(used, asked) {
+    const now = new Map(used.map((u) => [[u.a, u.b, u.axis].join('\u0000'), u.gap]));
+    for (const [key, g] of gaps) {
+      const need = g.axis && !asked.has(g) ? now.get(key) ?? 0 : g.gap;
+      if (need > g.gap - config.rules.tolerance || freed.has(key)) continue;
+      freed.add(key);
+      if (need > 0) gaps.set(key, { ...g, gap: need }); else gaps.delete(key);
+    }
+  }
+  for (const g of cfg.gaps || []) keepGap(g);
+  // Os de um nível, como o motor os lê: o da parede sem o que já há entre ela e o conteúdo.
+  const gapsAt = (key) => [...gaps.values()].filter((g) => !g.size && levelOfGap(g) === key).map(({ a, b, side, axis, within, gap }) =>
+    (side ? { a, side, gap: Math.max(0, gap - paddingOf(byId.get(key)) - (side === 'top' ? HEADER : 0)) } : { a, b, gap, axis, within }));
 
   // ---- uma sessão do motor por nível ----
   const pinsIn = cfg.userPins instanceof Map ? cfg.userPins : null;
@@ -176,7 +218,7 @@ export function startNested(ir, opts = {}) {
     const center = centerIn instanceof Map ? centerIn.get(key) : (key === ROOT && Array.isArray(centerIn) ? centerIn : undefined);
     subs.set(key, startLayoutV2(levelIR(key), {
       ...opts,
-      live: { ...cfg, manual: true, seedPositions: seedsIn, userPins: pinsIn, sceneCenter: center, seedToward: towardOf(key) },
+      live: { ...cfg, manual: true, seedPositions: seedsIn, userPins: pinsIn, sceneCenter: center, seedToward: towardOf(key), gaps: gapsAt(key) },
     }));
   }
 
@@ -219,8 +261,8 @@ export function startNested(ir, opts = {}) {
       if (!first && !sub.settled) continue;
       const n = byId.get(key), up = levelOf(n), r = localRect(up, key), at = boxes.get(key), b = sub.bounds;
       const pad = paddingOf(n), f = shrinkOf(key, r.width, r.height);
-      const width = n.fromContent.width ? Math.max(b.width * f + 2 * pad, containerTitleSize(n.label, config).width) : r.width;
-      const height = n.fromContent.height ? b.height * f + 2 * pad + HEADER : r.height;
+      const width = n.fromContent.width ? Math.max(b.width * f + 2 * pad, containerTitleSize(n.label, config).width, grownOf(n, 'width')) : r.width;
+      const height = n.fromContent.height ? Math.max(b.height * f + 2 * pad + HEADER, grownOf(n, 'height')) : r.height;
       const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
       if (first && sub.settled) fresh.delete(key);
       const moved = Math.max(Math.abs(width - r.width), Math.abs(height - r.height), Math.abs(cx - at.cx), Math.abs(cy - at.cy));
@@ -348,22 +390,29 @@ export function startNested(ir, opts = {}) {
         if (byLevel.size) { endEmitted = false; ensureRunning(); }
       }
     },
-    // Abre espaço para os textos destas arestas: o nível de cada uma segue de onde está, com
-    // um corpo a mais. → algum foi aberto? (Com um nó na mão da pessoa, não.)
-    room(ids) {
-      const byLevel = new Map();
-      if (!dragging.size) for (const id of ids) {
-        const key = textLevel.get(id);
-        if (key === undefined || subs.get(key).textSeeds.has(id)) continue;
-        if (!byLevel.has(key)) byLevel.set(key, []);
-        byLevel.get(key).push(id);
+    // Abre espaço para estes pedidos (room.js): o nível de cada um segue de onde está, com um
+    // corpo ou um vão a mais. → algum foi aberto? (Com um nó na mão da pessoa, não.)
+    room(asks) {
+      const byLevel = new Map(), at = (key) => byLevel.get(key) || byLevel.set(key, []).get(key);
+      if (dragging.size) return false;
+      const before = new Set(gaps.values());
+      for (const ask of asks) if (ask.gap && !ask.size && !ask.used && keepGap(ask)) at(levelOfGap(ask));
+      if (byLevel.size) release(asks.filter((ask) => ask.used), new Set([...gaps.values()].filter((g) => !before.has(g))));
+      // um nó só cresce, e um texto só ganha lugar, quando os outros já têm o seu: as pontas
+      // mudam de lado e as linhas mudam de caminho
+      if (!byLevel.size) for (const ask of asks) if (ask.size && keepGap(ask)) at(levelOfGap(ask));
+      if (!byLevel.size) for (const ask of asks) if (!ask.gap) {
+        const key = textLevel.get(ask.text);
+        if (key !== undefined && !subs.get(key).textSeeds.has(ask.text)) at(key).push(ask.text);
       }
       for (const [key, list] of byLevel) {
         const sub = subs.get(key), seeds = new Map([...sub.containers, ...sub.positions]);
         sub.stop();
+        // o conteúdo volta a andar, e a caixa o acompanha até ele parar
+        if (grows(key)) fresh.add(key);
         subs.set(key, startLayoutV2(levelIR(key, seeds), {
           ...opts,
-          live: { ...cfg, manual: true, seedPositions: seeds, seedAlpha: cfg.alphaMin + cfg.roomKick, userPins: sub.userPins, sceneCenter: sub.sceneCenter, textSeeds: new Map([...sub.textSeeds, ...list.map((id) => [id, null])]) },
+          live: { ...cfg, manual: true, seedPositions: seeds, seedAlpha: cfg.alphaMin + cfg.roomKick, userPins: sub.userPins, sceneCenter: sub.sceneCenter, gaps: gapsAt(key), textSeeds: new Map([...sub.textSeeds, ...list.map((id) => [id, null])]) },
         }));
       }
       if (byLevel.size) { commit(); endEmitted = false; ensureRunning(); }
@@ -380,6 +429,7 @@ export function startNested(ir, opts = {}) {
     get seeds() { return merged((s) => [...s.positions, ...s.containers]); },
     get frames() { return new Map([...boxes].map(([key, b]) => [key, [b.cx, b.cy]])); },
     get textSeeds() { return merged((s) => s.textSeeds); },
+    get gaps() { return [...gaps.values()]; },
     get userPins() { return merged((s) => s.userPins); },
     get sceneCenter() { return new Map([...subs].map(([key, s]) => [key, s.sceneCenter])); },
     // Regras que não valem agora, de todos os níveis (layout/conflicts.js).

@@ -3,28 +3,42 @@
 
 import { along, cross, dist, dot, sub, unit } from './polyline.js';
 import { crosses } from './search.js';
+import { boxOf, nearby } from './end-body.js';
 import { DEFAULT_CONFIG } from '../dsl/config.js';
 import { EPS, THIN } from '../rounding.js';
 
 // Raio de cada vértice interno: o pedido, ou o maior que cabe. O arco não passa
-// da metade do trecho vizinho, não alcança a seta (`arrows`: [início, fim]) nem
-// encosta num nó (`rects`). `seen`: a menor diferença que se vê.
-export function cornerRadii(points, radius, arrows, rects, seen) {
+// da metade do trecho vizinho, não alcança o corpo das pontas (`ends`: [início, fim]) nem
+// encosta num nó (`rects`). `seen`: a menor diferença que se vê; `samples`, em quantos pontos
+// se confere onde o arco passa.
+export function cornerRadii(points, radius, ends, rects, seen, samples = DEFAULT_CONFIG.curve.samples) {
   const last = points.length - 1, out = [];
   for (let i = 1; i < last; i++) {
     const p = points[i], a = unit(sub(points[i - 1], p)), b = unit(sub(points[i + 1], p));
     if (!a || !b) { out.push(0); continue; }
     // o arco tangencia os dois trechos a `t` do vértice: t = r · tan(giro / 2)
     const tan = Math.tan((Math.PI - Math.atan2(Math.abs(cross(a, b)), dot(a, b))) / 2);
-    const room = (j) => { const l = dist(p, points[j]); return j === 0 ? l - arrows[0] : j === last ? l - arrows[1] : l / 2; };
-    const hits = (t) => rects.some((r) => crosses([along(p, a, t), along(p, b, t)], r));
+    const room = (j) => { const l = dist(p, points[j]); return j === 0 ? l - ends[0] : j === last ? l - ends[1] : l / 2; };
     let t = Math.max(0, Math.min(radius * tan, room(i - 1), room(i + 1)));
+    // o arco fica dentro do triângulo do vértice: quem não toca a caixa dele não conta
+    const corner = boxOf([p, along(p, a, t), along(p, b, t)]), close = rects.filter((r) => nearby(corner, r));
+    const hits = (t) => close.length > 0 && close.some(((arc) => (r) => crosses(arc, r))(arcOf(p, a, b, t, samples)));
     if (hits(t)) {
       let free = 0;
       while (t - free > seen) { const half = (free + t) / 2; if (hits(half)) t = half; else free = half; }
       t = free;
     }
     out.push(tan > EPS ? t / tan : 0);
+  }
+  return out;
+}
+
+// O arco que troca o vértice `p`, de `t` antes dele a `t` depois, em `n` trechos retos.
+function arcOf(p, a, b, t, n) {
+  const out = [], from = along(p, a, t), to = along(p, b, t), w = Math.sqrt((1 - dot(a, b)) / 2);
+  for (let i = 0; i <= n; i++) {
+    const f = i / n, u = 1 - f, [x, y, z] = [u * u, 2 * u * f * w, f * f], all = x + y + z;
+    out.push({ x: (x * from.x + y * p.x + z * to.x) / all, y: (x * from.y + y * p.y + z * to.y) / all });
   }
   return out;
 }

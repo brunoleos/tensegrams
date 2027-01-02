@@ -80,6 +80,11 @@ describe('manhattan', () => {
 });
 
 describe('em qualquer direção', () => {
+  test('voltar sobre o toco custa: compensa encurtá-lo', () => {
+    // as duas saem para a esquerda; da de 48, a linha teria de voltar para contornar o canto do obstáculo
+    const d = { x: -1, y: 0 }, full = { at: { x: 48, y: 0 }, d, dir: 1 }, short = { at: { x: 80, y: 0 }, d, dir: 1, cost: 32 };
+    assert.equal(one('straight', [full, short], P(56, -120), [B(0, -100, 55, 99)]).from, short);
+  });
   test('sem obstáculo, uma reta; com um no meio, dobra rente ao canto dele', () => {
     assert.deepEqual(one('straight', P(0, 0), P(200, 70), []).path, [{ x: 0, y: 0 }, { x: 200, y: 70 }]);
     assert.deepEqual(one('straight', P(0, 0), P(200, 0), [B(80, -100, 40, 120)]).path, [{ x: 0, y: 0 }, { x: 80, y: 20 }, { x: 120, y: 20 }, { x: 200, y: 0 }]);

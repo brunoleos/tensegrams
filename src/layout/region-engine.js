@@ -174,10 +174,10 @@ export function createRigidRegion({ slot, zone, effect, reach, anchor = ZERO, sh
 
 // Ordem ao longo de `axis` (6.5): `groups` são os slots por posição na
 // ordem, do menor para o maior número. Entre grupos vizinhos, cada par fica
-// na ordem e separado pela soma das meias-extensões + 2·pad ao longo do eixo
+// na ordem e separado pela soma das meias-extensões + `gapOf(a, b)` ao longo do eixo
 // (sem sobreposição no eixo: a ordem fica limpa, sem depender da colisão).
 // Projeção em passes (Gauss-Seidel); corpo imóvel (pin, arrasto) não cede.
-export function createOrderConstraint({ axis, groups, pad = 0, passes }) {
+export function createOrderConstraint({ axis, groups, gapOf = () => 0, passes }) {
   const P = axis === 'x' ? X : Y, V = axis === 'x' ? VX : VY, H = axis === 'x' ? HALF_W : HALF_H;
   return {
     apply(world) {
@@ -190,7 +190,7 @@ export function createOrderConstraint({ axis, groups, pad = 0, passes }) {
             for (const b of groups[g + 1]) {
               if (!world.alive[b]) continue;
               const oa = a * STRIDE, ob = b * STRIDE;
-              const need = d[oa + H] + d[ob + H] + 2 * pad;
+              const need = d[oa + H] + d[ob + H] + gapOf(a, b);
               const deficit = need - (d[ob + P] - d[oa + P]);
               if (deficit <= EPS) continue;
               const ma = d[oa + INV_MASS] !== 0, mb = d[ob + INV_MASS] !== 0;
@@ -213,7 +213,7 @@ export function createOrderConstraint({ axis, groups, pad = 0, passes }) {
         const d = world.data, o = slot * STRIDE;
         let lack = 0;
         for (const [other, s] of [[groups[g - 1], 1], [groups[g + 1], -1]]) for (const q of other || []) {
-          lack = Math.max(lack, d[o + H] + d[q * STRIDE + H] + 2 * pad - s * (d[o + P] - d[q * STRIDE + P]));
+          lack = Math.max(lack, d[o + H] + d[q * STRIDE + H] + gapOf(slot, q) - s * (d[o + P] - d[q * STRIDE + P]));
         }
         return lack;
       };

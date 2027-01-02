@@ -25,7 +25,7 @@ import { NEAR, round } from '../rounding.js';
 export function search(mode, starts, goals, boxes, { all = false, turn, seen }) {
   // Coordenadas que deviam ser iguais (o fim de um toco e a borda da folga de onde
   // ele sai) diferem na última casa, e a ponta cairia dentro do obstáculo.
-  const even = (list) => list.map((q) => ({ of: q, at: { x: round(q.at.x), y: round(q.at.y) }, dir: q.dir, cost: q.cost || 0 }));
+  const even = (list) => list.map((q) => ({ of: q, at: { x: round(q.at.x), y: round(q.at.y) }, dir: q.dir, d: q.d, cost: q.cost || 0 }));
   const from = even(starts), to = even(goals);
   const obstacles = boxes.map((o) => { const x = round(o.x), y = round(o.y), x1 = round(o.x + o.width), y1 = round(o.y + o.height); return { x, y, x1, y1, width: x1 - x, height: y1 - y }; });
   return routes(mode === 'manhattan' ? gridSearch : freeSearch, from, to, obstacles, { all, turn, seen }).map((r) => ({ ...r, from: r.from.of, to: r.to.of }));
@@ -72,6 +72,9 @@ export function segmentHits(s, e, r) {
 
 // ---- qualquer direção ------------------------------------------------
 
+// Sair do toco (ou chegar nele) para o lado custa uma dobra; voltando sobre ele, duas.
+const bend = (d, p, q) => { const l = Math.hypot(q.x - p.x, q.y - p.y); return d && l > NEAR ? 1 - (d.x * (q.x - p.x) + d.y * (q.y - p.y)) / l : 0; };
+
 function freeSearch(from, to, obstacles, { all, turn }) {
   const V = [...from.map((q) => q.at), ...to.map((q) => q.at)];
   for (const o of obstacles) {
@@ -98,7 +101,7 @@ function freeSearch(from, to, obstacles, { all, turn }) {
     }
     for (let v = first; v < N; v++) {
       if (done[v]) continue;
-      const cost = g[u] + Math.hypot(V[v].x - V[u].x, V[v].y - V[u].y) + turn + (v < last ? to[v - first].cost : 0);
+      const cost = g[u] + Math.hypot(V[v].x - V[u].x, V[v].y - V[u].y) + turn * (1 + (u < first ? bend(from[u].d, V[u], V[v]) : 0) + (v < last ? bend(to[v - first].d, V[v], V[u]) : 0)) + (v < last ? to[v - first].cost : 0);
       if (cost < g[v] && !obstacles.some((o) => segmentHits(V[u], V[v], o))) { g[v] = cost; prev[v] = u; }
     }
   }

@@ -18,7 +18,7 @@ import { projectIR, createBreadcrumb } from '../controls/abstraction.js';
 import { topLevelContainers } from '../controls/drill.js';
 import { conflictMessage } from '../layout/conflicts.js';
 import { routeAll } from '../routing/route-all.js';
-import { asksForRoom } from '../layout/text-room.js';
+import { asksForRoom, createRooms } from '../layout/room.js';
 import { locate, locationText } from './view-location.js';
 
 export function createPipeline(deps) {
@@ -96,7 +96,7 @@ export function createPipeline(deps) {
       seedPositions, atRest: currentSessionAtRest, alpha: s.alpha ?? 0,
       // Nós que o usuário fixou ao soltar continuam fixos depois da edição.
       userPins: s.userPins && s.userPins.size ? s.userPins : null,
-      sceneCenter: s.sceneCenter || null, textSeeds: s.textSeeds || null, frames: s.frames || null,
+      sceneCenter: s.sceneCenter || null, textSeeds: s.textSeeds || null, gaps: s.gaps || null, frames: s.frames || null,
     };
   }
 
@@ -164,7 +164,7 @@ export function createPipeline(deps) {
     // The next session resumes from these positions instead of the default
     // seed. DSL/config edits then look like a smooth readjustment, not a
     // re-explosion.
-    const { seedPositions = null, userPins = null, sceneCenter = null, textSeeds = null, frames = null } = from || {};
+    const { seedPositions = null, userPins = null, sceneCenter = null, textSeeds = null, gaps = null, frames = null } = from || {};
     // Calor do reinício: src/layout/restart-alpha.js.
     const seedAlpha = from ? restartAlpha({
       atRest: from.atRest,
@@ -189,7 +189,7 @@ export function createPipeline(deps) {
 
     const mergedOpts = { ...config };
     if (seedPositions && seedPositions.size) {
-      mergedOpts.live = { ...(mergedOpts.live || {}), seedPositions, seedAlpha, textSeeds, frames };
+      mergedOpts.live = { ...(mergedOpts.live || {}), seedPositions, seedAlpha, textSeeds, gaps, frames };
       if (sceneCenter) mergedOpts.live.sceneCenter = sceneCenter;
     }
     if (userPins) mergedOpts.live = { ...(mergedOpts.live || {}), userPins };
@@ -227,13 +227,15 @@ export function createPipeline(deps) {
     // ficar pulando entre dois pontos quase equivalentes.
     const memory = {};
 
+    // Uma ponta, uma linha ou um texto sem lugar: os nós se afastam, e a cena volta a andar.
+    const makeRoom = createRooms(session, mergedOpts.live.roomEvery, () => asksForRoom(ir, route(true, false)));
+
     session.on('end', () => {
       if (session !== currentSession) return;
       if (currentLayout) {
         currentLayout = { ...currentLayout, routedEdges: route(true, false) };
         paint();
-        // Um texto que não coube na linha: os nós se afastam por ele, e a cena volta a andar.
-        if (session.room(asksForRoom(ir, currentLayout.routedEdges))) return;
+        if (makeRoom()) return;
       }
       currentSessionAtRest = true;
       showConflicts(session);
@@ -255,6 +257,7 @@ export function createPipeline(deps) {
         scales: session.scales || null,
       };
       paint();
+      if (!session.settled) makeRoom();
     });
 
     // Uma tentativa que não coube não aparece: um quadro com desvio entre dois sem

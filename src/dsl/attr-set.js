@@ -21,7 +21,7 @@ export const NODE_ATTRS = new Set([
   'order',       // posição numa região ordenável
   'shape',       // 'rect' (default) | 'circle' | 'diamond' | 'polygon' | 'star' (spec nos)
   'sides',       // lados do polygon (6) ou pontas da star (5)
-  'endpoints',   // as pontas que tocam este nó: { snap, angle, stub, spacing, style, start, end }
+  'endpoints',   // as pontas que tocam este nó: { snap, angle, stub, neck, spacing, style, start, end }
 ]);
 
 export const EDGE_ATTRS = new Set([
@@ -31,7 +31,7 @@ export const EDGE_ATTRS = new Set([
   'onHidden',
   'mode',        // como esta aresta dobra: manhattan | straight | curved
   'radius',      // raio dos vértices desta aresta (comprimento)
-  'start',       // a ponta do início: { snap, angle, stub, spacing, style }
+  'start',       // a ponta do início: { snap, angle, stub, neck, spacing, style }
   'end',         // a ponta do fim, idem
   'thickness',   // espessura do traço, em bordas (1 = a mais fina)
 ]);

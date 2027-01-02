@@ -110,9 +110,22 @@ describe('toco', () => {
     assert.ok(re.points[1].x < 180, JSON.stringify(re.points));
     assert.equal(enters(re.points, box(perto)), false, JSON.stringify(re.points));
   });
-  test('sem lugar para os dois, encolhem juntos', () => {
-    const { points: p } = routesOf({ nodes: { a: [0, 0], b: [100, 78] }, edges: [['a', 'b']], config: 'endpoints: { snap: { angles: [0, 180] } }' })[0];
-    assert.deepEqual([p[1].y, p[2].y], [63, 63], JSON.stringify(p));
+  test('sem lugar para os dois, encolhem juntos até o corpo de cada ponta', () => {
+    // o vão tem 30: os corpos pedem 3 e 15, e os 12 que sobram se repartem pelo que cada toco ainda queria, 21 e 9
+    const at = (y) => routesOf({ nodes: { a: [0, 0], b: [100, y] }, edges: [['a', 'b']], config: 'endpoints: { snap: { angles: [0, 180] } }' })[0].points.map((p) => Math.round(p.y * 100) / 100);
+    assert.deepEqual(at(78), [48, 59.4, 59.4, 78]);
+    // num vão do tamanho dos dois corpos, a dobra fica na base do corpo da seta
+    assert.deepEqual(at(66), [48, 51, 51, 66]);
+  });
+  test('só encolhe o toco que sai de frente para o outro nó', () => {
+    const at = (angle) => { const [p, q] = routesOf({ nodes: { a: [0, 0], b: [0, 66] }, edges: [['a', 'b']], config: `endpoints: { snap: { angles: [${angle}] } }` })[0].points; return length(p, q); };
+    assert.equal(at(90), 24);
+  });
+  test('a dobra fica antes do corpo, com o `neck` de linha à vista', () => {
+    for (const neck of [0.25, 1]) {
+      const { points: p } = routesOf({ nodes: { a: [0, 0], b: [100, 88] }, edges: [['a', 'b']], config: `endpoints: { stub: 0, neck: ${neck} * arrow, snap: { angles: [0, 180] } }` })[0];
+      assert.ok(p.length === 4 && length(p.at(-1), p.at(-2)) >= (1 + neck) * ARROW - 1e-6, JSON.stringify(p));
+    }
   });
 });
 
@@ -163,20 +176,31 @@ describe('fila num lado', () => {
   });
   test('sem lugar para o spacing pedido, as pontas se apertam por igual dentro do lado', () => {
     const many = Array.from({ length: 12 }, (_, i) => i), nodes = { t: [0, 300], ...Object.fromEntries(many.map((i) => [`n${i}`, [i * 170 - 935, 0]])) };
-    const got = routesOf({ nodes, edges: many.map((i) => [`n${i}`, 't']), config: onTop }).map((re) => last(re)[0]);
+    const got = routesOf({ nodes, edges: many.map((i) => [`n${i}`, 't']), config: 'endpoints: { end: { snap: { angles: [0] } } }' }).map((re) => last(re)[0]);
     const gaps = got.slice(1).map((x, i) => x - got[i]);
     assert.ok(got[0] >= 0 && got.at(-1) <= 144 && Math.max(...gaps) - Math.min(...gaps) < 0.05 && gaps[0] > 0 && gaps[0] < 18, String(got));
   });
+  test('um lado recebe as que cabem nele, e quem sobra vai para outro', () => {
+    // cabem 8 setas em cima: (144 - 12) / 18 e mais uma
+    const many = Array.from({ length: 10 }, (_, i) => i), nodes = { t: [0, 300], ...Object.fromEntries(many.map((i) => [`n${i}`, [i * 170 - 765, 0]])) };
+    const sides = routesOf({ nodes, edges: many.map((i) => [`n${i}`, 't']) }).map((re) => last(re)).map(([x, y]) => (y === 300 ? 'cima' : x === 0 ? 'esquerda' : x === 144 ? 'direita' : 'baixo'));
+    const count = (s) => sides.filter((x) => x === s).length;
+    assert.ok(count('cima') <= 8 && count('esquerda') <= 3 && count('direita') <= 3 && count('baixo') === 0, String(sides));
+  });
+  test('uma seta grossa enche um lado curto: quem chega depois vai para outro', () => {
+    const at = (style) => routesOf({ nodes: { t: [0, 0], a: [400, -60], b: [400, 60] }, edges: [['a', 't', { end: { style: 'filledArrow' } }], ['b', 't', { end: { style } }]], config: 'edge: { thickness: 4 }' }).filter((re) => last(re)[0] === 144).length;
+    assert.deepEqual([at('filledArrow'), at('none')], [1, 1]);
+  });
   test('duas arestas paralelas: lado a lado nos dois nós, na mesma ordem', () => {
     const [p, q] = routesOf({ nodes: { a: [0, 0], b: [0, 200] }, edges: [['a', 'b'], ['a', 'b']] });
-    assert.deepEqual([p, q].map((re) => re.points.length), [2, 2], 'duas verticais');
+    assert.deepEqual([p, q].map((re) => re.points.length), [2, 2], 'duas verticais, mesmo com a seta só de um lado');
     assert.equal(Math.abs(first(p)[0] - first(q)[0]), 18);
     assert.deepEqual([first(p)[0], first(q)[0]], [last(p)[0], last(q)[0]]);
   });
   test('num círculo, a fila segue a curva', () => {
     const [p, q] = routesOf({ nodes: { c: [0, 0, 100, 100, { shape: 'circle' }], a: [-22, 300], b: [130, 300] }, edges: [['c', 'a'], ['c', 'b']], config: onTop });
     for (const re of [p, q]) assert.ok(Math.abs(Math.hypot(re.points[0].x - 50, re.points[0].y - 50) - 50) < 1e-6, String(first(re)));
-    assert.ok(Math.abs(length(p.points[0], q.points[0]) - 18) < 0.2);
+    assert.ok(Math.abs(length(p.points[0], q.points[0]) - 7.5) < 0.2, 'sem seta ali, a distância é a de duas linhas');
   });
 });
 
@@ -267,15 +291,21 @@ describe('no limite', () => {
     // a chegada para a 12 da vertical de `b`, e a linha vizinha a empurra para mais perto
     const nodes = { b: [63.74, -14.6], c: [148.1, -217.73, 144, 48, { parent: 'caixa' }], d: [-43.79, -217.73, 144, 48, { parent: 'caixa' }], caixa: [-67.79, -265.73, 383.89, 120], outra: [-236.29, -98.57, 253.25, 215.97] };
     const { points: p } = routesOf({ nodes, edges: [['b', 'c'], ['b', 'd']] })[0];
-    assert.ok(length(p.at(-1), p.at(-2)) >= 0.8 * ARROW - 0.01, JSON.stringify(p));
+    assert.ok(length(p.at(-1), p.at(-2)) >= 1.25 * ARROW - 0.01, JSON.stringify(p));
   });
   test('duas pontas num lado mais curto que a seta: cada uma no seu ponto, e longe da quina', () => {
-    const [p, q] = routesOf({ nodes: { a: [0, 0, 40, 24], b: [200, -12] }, edges: [['b', 'a', { thickness: 4 }], ['b', 'a', { thickness: 4 }]] }).map((re) => re.points.at(-1));
+    const [p, q] = routesOf({ nodes: { a: [0, 0, 40, 24], b: [200, -12] }, edges: [['b', 'a', { thickness: 4 }], ['b', 'a', { thickness: 4 }]], config: 'endpoints: { end: { snap: { angles: [90] } } }' }).map((re) => re.points.at(-1));
     assert.ok(Math.abs(p.y - q.y) > 6, JSON.stringify([p, q]));
     for (const { y } of [p, q]) assert.ok(y > 2 && y < 22, JSON.stringify([p, q]));
   });
+  test('inclinado, o toco não passa por cima da ponta vizinha: sai na perpendicular', () => {
+    const E = { config: DEFAULT_CONFIG, angle: Math.PI / 2, stub: 24, arrow: ARROW, least: 3, body: { long: 3, wide: 7.5 }, style: 'none', geo: { rect: box([0, 0, 100, 100]) } }, pt = { x: 50, y: 100, nx: 0, ny: 1 }, toward = { x: 150, y: 150 };
+    const at = (...others) => legsOf(E, pt, 'straight', toward, others)[0].d;
+    assert.ok(at().x > 0.5);
+    assert.deepEqual(at({ rect: { x: 60, y: 100, width: 8, height: 15 } }), { x: 0, y: 1 });
+  });
   test('contato a um fio do eixo: a linha sai no eixo, e não inclinada', () => {
-    const E = { config: DEFAULT_CONFIG, angle: 0, stub: 24, arrow: ARROW, head: 0, style: 'filledArrow', geo: { rect: box([0, 0, 100, 100]) } };
+    const E = { config: DEFAULT_CONFIG, angle: 0, stub: 24, arrow: ARROW, least: 15, body: { long: 15, wide: 18 }, style: 'filledArrow', geo: { rect: box([0, 0, 100, 100]) } };
     const [leg] = legsOf(E, { x: 50, y: 100, nx: 8e-4, ny: Math.sqrt(1 - 64e-8) }, 'manhattan');
     assert.deepEqual([leg.d, leg.at], [{ x: 0, y: 1 }, { x: 50, y: 124 }]);
   });
@@ -283,6 +313,13 @@ describe('no limite', () => {
     const [re] = routesOf({ nodes: { c: [0, 0, 480, 360], m: [146, 270, 192, 66, { parent: 'c', shape: 'diamond' }] }, edges: [['m', 'c', { thickness: 4 }]], texts: { 0: [24, 296, 92, 14] }, config: 'endpoints: { stub: 0 }' });
     const [p, q] = [re.points.at(-1), re.points.at(-2)];
     assert.ok(Math.abs(p.x) < 1e-6 ? Math.abs(p.y - q.y) < 1e-6 : Math.abs(p.x - q.x) < 1e-6, JSON.stringify(re.points));
+  });
+  test('a ponta que termina rente ao próprio texto ainda acha caminho por fora de um vizinho', () => {
+    // o corpo enche o vão entre `b` e o texto, e `n` está entre `a` e o meio dele
+    const n = [143, -4];
+    const [re] = routesOf({ nodes: { a: [-25, 12], b: [33, 95], n }, edges: [['a', 'b']], texts: { 0: [99, 66, 103, 14] }, config: 'endpoints: { start: { snap: { angles: [90] } }, end: { snap: { angles: [0] } } }' });
+    assert.equal(enters(re.points, box(n)), false, JSON.stringify(re.points));
+    assert.ok(length(re.points.at(-1), re.points.at(-2)) >= 1.25 * ARROW - 1e-6, JSON.stringify(re.points));
   });
   test('nós a menos de dois tocos: os tocos se repartem, e a linha não volta sobre si', () => {
     const [re] = routesOf({ nodes: { a: [0, 0, 120, 60, { shape: 'circle' }], b: [1, 72, 120, 60, { shape: 'circle' }] }, edges: [['a', 'b', { thickness: 4 }]] });

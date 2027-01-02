@@ -3,6 +3,7 @@
 // corpos.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
+import { bodyAt, boxOf } from '../../src/routing/end-body.js';
 import { routesOf, box, enters } from '../_util/routes.js';
 import { edgeTextSize } from '../../src/dsl/text-metrics.js';
 import { placeTexts as place } from '../../src/routing/texts.js';
@@ -10,6 +11,7 @@ import { DEFAULT_CONFIG } from '../_util/config.js';
 import { MODES } from '../../src/dsl/config-schema.js';
 
 const placeTexts = (scene) => place({ text: DEFAULT_CONFIG.text, ...scene });
+const body = (...o) => { const at = bodyAt(...o); return { at, box: boxOf(at) }; };
 
 const mid = (r) => [r.x + r.width / 2, r.y + r.height / 2];
 const cover = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
@@ -123,31 +125,33 @@ describe('placeTexts', () => {
   });
 });
 
-test('o texto não cobre as setas da própria linha', () => {
-  const line = [{ x: 0, y: 0 }, { x: 100, y: 0 }], put = (width, arrows) => placeTexts({ texts: [{ id: 'e', width, height: 14, k: 1 }], bodies: [{ x: -50, y: -20, width: 50, height: 40 }, { x: 100, y: -20, width: 50, height: 40 }], fixed: new Map(), lines: new Map([['e', line]]), arrows: new Map([['e', arrows]]) });
-  assert.deepEqual(put(86, [0, 0]).homeless, []);
-  assert.deepEqual(put(86, [0, 12]).homeless, ['e']);
-  const { boxes, homeless } = put(70, [0, 12]);
+test('o texto não cobre as pontas da própria linha', () => {
+  const end = [body({ x: 100, y: 0 }, { x: -1, y: 0 }, { long: 12, wide: 18 })];
+  const line = [{ x: 0, y: 0 }, { x: 100, y: 0 }], put = (width, ends) => placeTexts({ texts: [{ id: 'e', width, height: 14, k: 1 }], bodies: [{ x: -50, y: -20, width: 50, height: 40 }, { x: 100, y: -20, width: 50, height: 40 }], fixed: new Map(), lines: new Map([['e', line]]), ends });
+  assert.deepEqual(put(86, []).homeless, []);
+  assert.deepEqual(put(86, end).homeless, ['e']);
+  const { boxes, homeless } = put(70, end);
   assert.deepEqual(homeless, []);
   assert.ok(boxes.get('e').x + 70 <= 88 + 1e-6);
 });
 
-describe('texto e seta', () => {
+describe('texto e ponta', () => {
   const t = { id: 't', width: 40, height: 14, k: 1 };
-  test('a seta é reta: o texto não a cobre nem depois da dobra', () => {
+  test('a ponta é reta: o texto não a cobre nem depois da dobra', () => {
     // toco de 8, seta de 32: a linha dobra, e passa de novo embaixo da seta
     const bent = [[0, 0], [0, 8], [-40, 8], [-40, 24], [10, 24], [10, 90]].map(([x, y]) => ({ x, y }));
-    const { boxes, homeless } = placeTexts({ texts: [{ ...t, width: 70 }], lines: new Map([['t', bent]]), bodies: [], fixed: new Map(), arrows: new Map([['t', [32, 0]]]) }), b = boxes.get('t');
+    const { boxes, homeless } = placeTexts({ texts: [{ ...t, width: 70 }], lines: new Map([['t', bent]]), bodies: [], fixed: new Map(), ends: [body({ x: 0, y: 0 }, { x: 0, y: 1 }, { long: 32, wide: 1 })] }), b = boxes.get('t');
     assert.deepEqual(homeless, []);
     assert.equal(cover(b, { x: -0.5, y: 0, width: 1, height: 32 }), false, JSON.stringify(b));
   });
 });
 
 test('o texto não cobre a seta de outra aresta, que é mais larga que a linha', () => {
-  // `u` chega embaixo, 26 ao lado do meio de `t`: a linha dela não toca o texto; a seta, sim
+  // `u` chega embaixo, 26 ao lado do meio de `t`: a linha dela não toca o texto; o corpo da ponta, sim
   const t = { id: 't', width: 40, height: 14, k: 1 }, lines = new Map([['t', [{ x: 0, y: 0 }, { x: 0, y: 200 }]], ['u', [{ x: 26, y: 80 }, { x: 26, y: 400 }]]]);
-  const put = (size) => placeTexts({ texts: [t], lines, bodies: [], fixed: new Map(), arrows: new Map([['u', [size, 0]]]) }).boxes.get('t');
-  assert.deepEqual(mid(put(0)), [0, 100]);
-  const box = put(32);
-  assert.ok(box.y + box.height <= 80 + 32 * (6 / 16) + 1 || box.y >= 112 - 1e-6, JSON.stringify(box));
+  const put = (ends) => placeTexts({ texts: [t], lines, bodies: [], fixed: new Map(), ends }).boxes.get('t');
+  assert.deepEqual(mid(put([])), [0, 100]);
+  const box = put([body({ x: 26, y: 80 }, { x: 0, y: 1 }, { long: 40, wide: 48 })]);
+  // e guarda dele a mesma distância que guarda de uma linha, 2
+  assert.ok(box.y + box.height <= 78 + 1e-6 || box.y >= 122 - 1e-6, JSON.stringify(box));
 });

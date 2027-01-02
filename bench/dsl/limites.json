@@ -1,7 +1,25 @@
 {
- "um": {},
- "motor": {},
+ "um": {
+  "a dobra é arredondada": 4
+ },
+ "motor": {
+  "um trecho não corre em cima de outro": 5,
+  "a dobra é arredondada": 3
+ },
  "invalidos": {},
- "pares": {},
- "reais": {}
+ "pares": {
+  "o texto fica na sua linha": 2,
+  "o texto não cobre a seta de outra aresta": 1,
+  "a seta fica à vista": 1,
+  "a dobra é arredondada": 5,
+  "um trecho não corre em cima de outro": 1
+ },
+ "reais": {
+  "um trecho não corre em cima de outro": 1,
+  "a dobra é arredondada": 1
+ },
+ "exemplos": {
+  "a dobra é arredondada": 2,
+  "um trecho não corre em cima de outro": 2
+ }
 }

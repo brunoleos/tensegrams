@@ -117,7 +117,7 @@ Estilos (`style`): `none`, `filledArrow`, `outlineArrow`, `crowfoot`, `diamond`,
 | `sides` | Lados do `polygon` (6) ou pontas da `star` (5), de 3 a 24 |
 | `region` | Nome de uma região do bloco `regions:`, lista de nomes, ou região anônima inline (ver Regiões) |
 | `order` | Número — posição do nó numa região ordenável |
-| `endpoints` | As pontas que tocam este nó: `{ snap, angle, stub, spacing, style }`, e `start:` ou `end:` para só as que começam ou terminam nele (ver Pontas) |
+| `endpoints` | As pontas que tocam este nó: `{ snap, angle, stub, neck, spacing, style }`, e `start:` ou `end:` para só as que começam ou terminam nele (ver Pontas) |
 
 ### Atributos de aresta
 
@@ -129,7 +129,7 @@ Estilos (`style`): `none`, `filledArrow`, `outlineArrow`, `crowfoot`, `diamond`,
 | `onHidden` | `omit\|promote` — comportamento quando uma ponta é filtrada |
 | `mode` | `manhattan`, `straight` ou `curved`, só nesta aresta (ver Modos de roteamento) |
 | `radius` | Raio dos vértices desta aresta (medida) |
-| `start`, `end` | A ponta: `{ snap, angle, stub, spacing, style }`. `style` é o desenho (lista acima); tudo sobrescreve, só nessa ponta, o nó e a config (ver Pontas) |
+| `start`, `end` | A ponta: `{ snap, angle, stub, neck, spacing, style }`. `style` é o desenho (lista acima); tudo sobrescreve, só nessa ponta, o nó e a config (ver Pontas) |
 | `thickness` | Espessura do traço (medida; padrão 1,5) |
 
 ### Medidas: sem pixels
@@ -335,6 +335,8 @@ O renderer faz **culling por viewport** (só desenha elementos dentro do retâng
 │   │   ├── compile-world.js # IR → mundo físico (o motor)
 │   │   ├── nested.js        # escala aninhada: um mundo por container
 │   │   ├── scale-of.js      # escala em que cada aresta vive
+│   │   ├── room.js          # quem pede espaço, e quando: pontas, linhas e textos
+│   │   ├── corridor.js      # o vão por onde passam linhas lado a lado
 │   │   ├── stress-seed.js   # semente de cold start por stress
 │   │   ├── regions.js       # zonas das regiões e perfil de força (puro)
 │   │   ├── region-engine.js # regiões no motor: força, regra rígida, ordem
@@ -343,7 +345,9 @@ O renderer faz **culling por viewport** (só desenha elementos dentro do retâng
 │   │                        # contributors/cable (a aresta puxa os nós)
 │   ├── routing/
 │   │   ├── route-all.js     # a rota de cada aresta, na ordem dos passos
-│   │   ├── ends.js          # pontas: contato, toco, fila (assign.js reparte os vértices)
+│   │   ├── ends.js          # pontas: contato, toco, fila
+│   │   ├── end-body.js      # o corpo de cada ponta, que ninguém cobre
+│   │   ├── crowded.js       # onde ele e as linhas não cabem, e que vão resolve
 │   │   ├── connect.js       # de um toco ao outro, no modo da aresta
 │   │   ├── search.js        # caminho mais curto por fora dos nós
 │   │   ├── finish.js        # raio dos vértices e curva
@@ -474,15 +478,15 @@ collision:
   avoidNodes: true   # arestas desviam de nós
 ```
 
-**Roteamento obstacle-aware.** Por padrão, toda aresta desvia dos nós que não são suas pontas (nem ancestrais delas), e dos títulos dos containers em que entra, por pathfinding A*, salvo os que estão numa camada de sobreposição da aresta (`overlap`); `collision.avoidNodes: false` desliga o desvio. O desvio é recalculado a cada quadro enquanto couber em `live.routeBudget`; em diagramas maiores, durante o movimento as arestas seguem a rota simples e o desvio é refeito quando o motor assenta.
+**Roteamento obstacle-aware.** Por padrão, toda aresta desvia dos nós que não são suas pontas (nem ancestrais delas), dos títulos dos containers em que entra e do corpo das pontas das outras, por pathfinding A*, salvo os que estão numa camada de sobreposição da aresta (`overlap`); `collision.avoidNodes: false` desliga o desvio. O desvio é recalculado a cada quadro enquanto couber em `live.routeBudget`; em diagramas maiores, durante o movimento as arestas seguem a rota simples e o desvio é refeito quando o motor assenta.
 
 **O título de um container é um nó para as arestas.** Nenhuma o cruza, também as que saem do container. Quem termina no container pode terminar no título: por fora, na borda; por dentro, no lado de baixo dele. O título é o texto escrito, e a linha pode passar ao lado dele, pelo cabeçalho.
 
 **A aresta é um cabo esticado.** Ela custa o seu comprimento mais uma linha de texto por dobra. Por isso puxa os seus dois nós até eles se alinharem, a rota é a mais barata, e a ponta desliza pelo lado do nó quando isso poupa uma dobra.
 
-Arestas podem se cruzar, mas não correm uma sobre a outra: em `manhattan`, as que passam pelo mesmo corredor ficam lado a lado, a `spacing` uma da outra, ou mais perto onde não cabe. A parede de um container aberto conta como mais uma linha: nenhuma corre em cima dela.
+Arestas podem se cruzar, mas não correm uma sobre a outra. Cada trecho tem um colisor: os horizontais se separam dos horizontais, e os verticais, dos verticais, a `spacing` um do outro. Se não cabem no corredor, quem está dos dois lados dele se afasta, só naquele eixo. A parede de um container aberto conta como mais uma linha: nenhuma corre em cima dela.
 
-**O texto de uma aresta é um corpo do tamanho do seu retângulo, no lugar em que aparece.** Nunca fica sobre um nó, um título, uma parede ou outro texto, seja qual for a camada de sobreposição: `overlap` libera nós e linhas, não o texto. Ele vai para o lugar livre da linha mais perto do meio dela. Se não há, os dois nós se afastam quando a cena para, um texto por vez em cada nó, e a linha passa por ele (`src/layout/text-room.js`). O texto pode ficar dentro de um container em que a aresta entra; com `text.enter: false`, fica fora. Quem pede espaço não depende do modo da linha: trocar o modo não move nó.
+**O texto de uma aresta é um corpo do tamanho do seu retângulo, no lugar em que aparece.** Nunca fica sobre um nó, um título, uma parede, outro texto ou o corpo de uma ponta, e guarda distância dele, seja qual for a camada de sobreposição: `overlap` libera nós e linhas, não o texto. Ele vai para o lugar livre da linha mais perto do meio dela. Se não há, os dois nós se afastam quando a cena para, um texto por vez em cada nó, e a linha passa por ele (`src/layout/room.js`). O texto pode ficar dentro de um container em que a aresta entra; com `text.enter: false`, fica fora. Quem pede espaço não depende do modo da linha: trocar o modo não move nó.
 
 ### Modos de roteamento
 
@@ -504,17 +508,20 @@ Como cada aresta encontra o nó, igual em todos os modos:
 |---|---|---|
 | `snap` | Em que ponto toca? | `shape` (padrão): os da forma · `any`: qualquer lugar do contorno · `midpoint`, `outerVertex`, `innerVertex` ou uma lista deles · `{ count, from }` · `{ angles: [...] }` |
 | `angle` | Quanto pode se afastar da perpendicular? | graus, de `0` (padrão) a `90` (livre) |
-| `stub` | Qual o comprimento do trecho reto junto ao nó? | medida; padrão `2 * arrow`; `0` = só o bastante para chegar no ângulo |
-| `spacing` | Qual a distância entre pontas vizinhas, e entre linhas no mesmo corredor? | medida; padrão `1.5 * arrow`; `0` = podem ficar uma sobre a outra |
+| `stub` | Qual o comprimento do trecho reto junto ao nó? | medida; padrão `2 * arrow`; num lugar apertado encolhe, mas nunca a menos que o corpo da ponta |
+| `neck` | Quanta linha sempre aparece atrás do desenho? | medida; padrão `0.25 * arrow` |
+| `spacing` | Qual a distância entre pontas vizinhas, e entre linhas no mesmo corredor? | medida; padrão `head + 0.5 * arrow`; `0` = podem ficar uma sobre a outra |
 | `style` | Que desenho? | os estilos acima |
 
-`arrow` é o tamanho da seta daquela aresta, que cresce com a espessura. `line` também vale.
+`arrow` é o tamanho da seta daquela aresta, que cresce com a espessura. `head` é o que se desenha naquela ponta: a seta ou, sem ela, a espessura da linha. `line` também vale.
+
+**O corpo da ponta:** o desenho mais o `neck` no comprimento, e o `spacing` na largura, ou o desenho, se for mais largo. Cada ponta tem o seu: a que não tem desenho ocupa pouco, mesmo com uma seta do outro lado. Como o texto da aresta, é um corpo que ninguém cobre, e a linha das outras arestas passa por fora dele. A ponta procura um contato livre no seu nó; se não há, quem está sobre ela se afasta só o que falta quando a cena para, e o container cresce daquele lado. Entre o corpo e a primeira dobra cabe sempre o arco de `radius`. Na depuração, «Caixas» mostra cada corpo e o colisor de cada trecho.
 
 **Pontos de cada forma** (`snap: shape`): o meio das faces no retângulo e no container; os vértices no losango e na estrela; os dois no polígono; quatro pontos em cruz no círculo. `midpoint` é o meio de um lado, `outerVertex` um vértice saliente, e `innerVertex` um reentrante (o vale da estrela). Um tipo que a forma não tem é ignorado.
 
 **Por ângulo:** `{ count: 3 }` dá três pontos igualmente espaçados a partir do topo; `from` muda o começo. `{ angles: [0, 90, 200] }` é a lista exata. O `0` é o topo, em sentido horário, e o ângulo estica com a forma: `{ count: 4, from: 45 }` são os cantos de qualquer retângulo.
 
-**Quando chegam várias:** no meio de um lado, formam fila centrada nele, na ordem dos destinos. Num vértice não há fila: cada ponta procura outro vértice livre, e por isso as saídas de uma decisão se abrem.
+**Quando chegam várias:** no meio de um lado, formam fila centrada nele, na ordem dos destinos. Um lado recebe as que cabem nele, e num vértice cabe uma: quem sobra procura outro contato com lugar, e por isso as saídas de uma decisão se abrem. Quando os lugares acabam, o nó sem `size` cresce do lado cheio; num vértice, ou com `size` declarado, elas se apertam.
 
 Vale o mais específico: config, depois o nó, depois a ponta da aresta.
 
@@ -619,7 +626,8 @@ A config guarda os padrões do desenho e do motor; a exceção de um nó ou de u
 
 ```yaml
 # Padrões do desenho e do motor. A exceção de um nó ou de uma aresta vai no diagrama.
-# line = a altura de uma linha de texto; arrow = o tamanho da seta de cada aresta.
+# line = a altura de uma linha de texto; arrow = o tamanho da seta de cada aresta;
+# head = o desenho de cada ponta: a seta ou, sem ela, a espessura da linha.
 router:
   # por onde a aresta passa
   mode: manhattan # straight | manhattan | curved
@@ -628,9 +636,7 @@ router:
   slack: 0.6 # fração da folga que basta a uma linha que não desvia
   finish: 0.25 # fração da folga que o canto, a curva e as linhas vizinhas não invadem
   grazing: 5 # ângulo mínimo entre a linha e o contorno do nó, em graus
-  stubShrink: 0.5 # até que fração o toco encolhe num lugar apertado
-  stubHead: 0.8 * arrow # e, com seta, nunca menos que isto
-  stubLeast: 0.25 * arrow # o menor toco, mesmo com stub 0
+  stubShrink: 0.5 # até que fração o toco encolhe num lugar apertado, sem entrar no corpo da ponta
   textGate: 0.25 * line # a que distância do texto a linha se alinha para entrar nele
   textMiddle: 0.25 # beirada do texto por onde a linha não entra, em fração do lado
   sweeps: 3 # repassadas para repartir os vértices de um nó
@@ -643,12 +649,12 @@ cost:
   closer: 15 * line # cada passo de folga mais apertada
   over: 625 * line # passar por cima de alguém
   covered: 6250 * line # a seta sob um nó vizinho
-  shared: 625000 * line # repetir um vértice
+  shared: 625000 * line # mais pontas num contato do que cabem nele
 lanes:
   # linhas no mesmo corredor
   over: 0.0625 * line # mais perto que isto, uma está sobre a outra
   together: 0.5 * line # juntas por menos que isto, não se confundem
-  window: 4 # até onde uma procura a outra, em distâncias pedidas
+  window: 4 # até onde uma procura a outra, e quem faz o corredor com ela, em distâncias pedidas
   shrink: 0.85 # quanto a distância encolhe a cada vez que não cabe
   passes: 30 # repassadas de cada vez
   rounds: 12 # vezes que a distância pode encolher
@@ -669,7 +675,8 @@ endpoints:
   snap: shape # o padrão de cada forma
   angle: 0 # 0 = perpendicular ao nó, 90 = livre
   stub: 2 * arrow # trecho reto junto ao nó
-  spacing: 1.5 * arrow # entre pontas e entre linhas vizinhas; 0 = podem se sobrepor
+  neck: 0.25 * arrow # a linha que sempre aparece atrás do desenho da ponta; os dois juntos são o corpo que ninguém cobre
+  spacing: head + 0.5 * arrow # entre pontas e entre linhas vizinhas: o que se desenha ali e um vão; 0 = podem se sobrepor
   start: { style: none }
   end: { style: filledArrow }
 edge:
@@ -744,7 +751,8 @@ live:
   alphaKick: 0.5
   reflowKick: 0.1
   warmKick: 0.01
-  roomKick: 0.04 # calor com que os nós se afastam por um texto que não coube na linha
+  roomKick: 0.04 # calor com que os nós se afastam por uma ponta, uma linha ou um texto sem lugar
+  roomEvery: 30 # passos entre um pedido de lugar atendido e o seguinte
   interactionMode: frozen # frozen | flow
   routeBudget: 12 # ms por quadro para as arestas desviarem com a cena em movimento
   routeRetry: 5 # quadros até tentar de novo, dobrando a cada vez

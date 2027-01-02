@@ -41,6 +41,7 @@ import {
 } from './region-engine.js';
 import { zoneRef } from '../dsl/regions-ir.js';
 import { createSeparation } from './separation.js';
+import { createCorridor } from './corridor.js';
 import { findConflicts } from './conflicts.js';
 import { textsOf, createTextBeside, createTextBetween, createTextOnLoop } from './edge-texts.js';
 import { withDefaults } from '../dsl/config.js';
@@ -279,6 +280,19 @@ export function startLayoutV2(ir, opts = {}) {
   }
   const isText = (slot) => textSlots.has(slot);
   const padOf = (slot) => (isText(slot) ? textPad : nodePad);
+  // O vão que as pontas pediram entre dois nós, ou entre um nó e a parede (room.js). `live.gaps`:
+  // [{ a, b, gap }], nós ou textos de arestas; com `axis`, é um corredor (corridor.js); ou
+  // { a, side, gap } para a parede, já sem a folga de dentro do container.
+  const rooms = new Map(), walls = [];
+  const corridors = [];
+  const slotOf = (id) => idToSlot.get(id) ?? texts.find((t) => t.id === id)?.slot;
+  for (const { a, b, side, axis, within, gap } of cfg.gaps || []) {
+    const A = slotOf(a), B = slotOf(b);
+    if (side) walls.push({ a, side, gap });
+    else if (axis) { if (A !== undefined && B !== undefined) corridors.push({ a: A, b: B, axis, gap, within }); }
+    else if (A !== undefined && B !== undefined) for (const [p, q] of [[A, B], [B, A]]) { if (!rooms.has(p)) rooms.set(p, new Map()); rooms.get(p).set(q, gap); }
+  }
+  const roomOf = (a, b) => rooms.get(a)?.get(b) || 0, pairPad = (a, b) => Math.max(padOf(a) + padOf(b), roomOf(a, b));
 
   // Split por par dos pesos dos nós (ADR-0021), memoizado por par de ids
   // (pesos são estáticos na sessão). Com um lado imóvel (fixado ou arrasto),
@@ -393,6 +407,7 @@ export function startLayoutV2(ir, opts = {}) {
   if (cfg.collision !== false) {
     contributors.push(contact = createCollision({
       Kp: cfg.collisionK, pad: textSlots.size ? padOf : nodePad, split: pairSplit,
+      ...(rooms.size ? { pairPad, widest: Math.max(...[...rooms.values()].flatMap((m) => [...m.values()])) / 2 } : {}),
       pairFilter: textSlots.size ? (w, a, b) => !ownText(a, b) && !ownText(b, a) && !sameLoops(a, b) : null,
       axisOf: textSlots.size ? (a, b) => {
         // dois textos: um deles, no laço, não anda (axis null)
@@ -412,7 +427,7 @@ export function startLayoutV2(ir, opts = {}) {
     const cables = ir.edges.map((e) => ({ a: idToSlot.get(e.source), b: idToSlot.get(e.target) }))
       .filter(({ a, b }) => a !== undefined && b !== undefined && a !== b);
     if (cables.length) contributors.push(pull = createCables({ cables, tension: cfg.tension, slack: cfg.slack, split: cfg.collision !== false ? pairSplit : null, touching: (w, a, b) => {
-      const d = w.data, A = a * STRIDE, B = b * STRIDE, pad = 2 * nodePad;
+      const d = w.data, A = a * STRIDE, B = b * STRIDE, pad = pairPad(a, b);
       return Math.abs(d[A + X] - d[B + X]) < d[A + HALF_W] + d[B + HALF_W] + pad && Math.abs(d[A + Y] - d[B + Y]) < d[A + HALF_H] + d[B + HALF_H] + pad;
     } }));
   }
@@ -444,7 +459,7 @@ export function startLayoutV2(ir, opts = {}) {
   for (const r of ordered) {
     const groups = orderGroups(r).map((g) => g.map((n) => idToSlot.get(n.id)));
     if (groups.length > 1) {
-      const rule = createOrderConstraint({ axis: r.order, groups, pad: nodePad, passes: config.rules.sweeps });
+      const rule = createOrderConstraint({ axis: r.order, groups, gapOf: pairPad, passes: config.rules.sweeps });
       constraints.push(rule);
       orderRules.push({ region: r.name, axis: r.order, groups, rule });
     }
@@ -463,11 +478,11 @@ export function startLayoutV2(ir, opts = {}) {
     };
     const taken = new Map();        // nó → os textos em cada lugar em volta dele
     for (const t of texts) {
-      const a = idToSlot.get(t.a), b = idToSlot.get(t.b), gap = Math.max(nodePad + textPad, t.arrow);
+      const a = idToSlot.get(t.a), b = idToSlot.get(t.b), gaps = [a, b].map((n, i) => Math.max(Math.max(nodePad, t.ends[i]) + textPad, roomOf(n, t.slot)));
       let hold;
       if (a === b) {
         if (!taken.has(a)) taken.set(a, new Map());
-        hold = (t.beside ? createTextBeside : createTextOnLoop)({ a, t: t.slot, gap, taken: taken.get(a), pad: Math.max(nodePad, t.arrow), loop: config.loop, busy: (x, y, hw, hh) => {
+        hold = (t.beside ? createTextBeside : createTextOnLoop)({ a, t: t.slot, gap: gaps[0], taken: taken.get(a), pad: Math.max(nodePad, ...t.folds), loop: config.loop, busy: (x, y, hw, hh) => {
           const d = world.data;
           for (const s of slotToNode.keys()) {
             if (s === a || s === t.slot) continue;
@@ -477,15 +492,17 @@ export function startLayoutV2(ir, opts = {}) {
           return false;
         } });
       } else {
-        hold = createTextBetween({ a, b, t: t.slot, gap, axis: orderedAxis(a, b), share: moveShare, push: cfg.collision !== false, live: cfg });
+        hold = createTextBetween({ a, b, t: t.slot, gaps, axis: orderedAxis(a, b), share: moveShare, push: cfg.collision !== false, live: cfg });
       }
       holds.set(t.slot, hold);
       constraints.push(hold);
     }
     if (holds.size) contributors.push({ apply(w, ctx) { for (const h of holds.values()) h.pull(w, ctx?.alpha ?? 1); } });
   }
+  const lanes = cfg.collision !== false ? corridors.map((c) => ({ ...c, rule: createCorridor({ ...c, share: moveShare }) })) : [];
+  for (const { rule } of lanes) constraints.push(rule);
   // Por último em cada passo: ninguém cobre ninguém (separation.js).
-  if (cfg.collision !== false && constraints.length) {
+  if (cfg.collision !== false && (constraints.length || rooms.size)) {
     const bound = new Map();        // slot → quanto falta para cada regra dele
     const bind = (slot, f) => { if (!bound.has(slot)) bound.set(slot, []); bound.get(slot).push(f); };
     for (const r of rigidRules) bind(r.slot, (w) => r.rule.residual(w));
@@ -496,8 +513,11 @@ export function startLayoutV2(ir, opts = {}) {
       bind(slot, f);
       for (const id of new Set([t.a, t.b])) bind(idToSlot.get(id), f);
     }
+    for (const { a, b, rule } of lanes) { bind(a, rule.residual); bind(b, rule.residual); }
+    // quem se afasta por uma ponta também não pode parar em cima de um terceiro
+    for (const slot of rooms.keys()) if (!bound.has(slot)) bound.set(slot, []);
     constraints.push(createSeparation({
-      slots: [...slotToNode.keys()], bound, rigid, padOf, share: moveShare, tight: config.collision.tight, rules: config.rules, wary, drift,
+      slots: [...slotToNode.keys()], bound, rigid, padOf, roomOf, share: moveShare, tight: config.collision.tight, rules: config.rules, wary, drift,
       between: texts.filter((t) => t.a !== t.b).map((t) => ({ a: idToSlot.get(t.a), b: idToSlot.get(t.b), squeezed: holds.get(t.slot).squeezed })),
       skip: (a, b) => ownText(a, b) || ownText(b, a) || sameLoops(a, b),
       reach: cfg.velocityCap / cfg.substeps,
@@ -555,13 +575,18 @@ export function startLayoutV2(ir, opts = {}) {
     };
     for (const p of positions.values()) merge(p.x, p.y, p.width, p.height);
     for (const c of containers.values()) merge(c.x, c.y, c.width, c.height);
+    // o lugar de uma ponta entre o nó e a parede
+    for (const { a, side, gap } of walls) {
+      const r = positions.get(a) || containers.get(a), { x = 0, y = 0 } = { left: { x: -gap }, right: { x: gap }, top: { y: -gap }, bottom: { y: gap } }[side];
+      if (r) merge(r.x + x, r.y + y, r.width, r.height);
+    }
     const labels = new Map();
     for (const [slot, t] of textSlots) {
       const o = slot * STRIDE;
       const r = { x: d[o + X] - d[o + HALF_W], y: d[o + Y] - d[o + HALF_H], width: t.width, height: t.height };
       labels.set(t.id, r);
-      // entre ele e a parede do próprio container ainda cabe a seta
-      const room = t.beside ? t.arrow : 0;
+      // entre ele e a parede do próprio container ainda cabe a ponta que chega a ela
+      const room = t.beside ? t.room : 0;
       merge(r.x - room, r.y - room, r.width + 2 * room, r.height + 2 * room);
     }
     const bounds = Number.isFinite(minX)

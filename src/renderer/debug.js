@@ -17,6 +17,7 @@ import { buildAncestors } from '../dsl/ancestry.js';
 import { endsOf } from '../routing/ends.js';
 import { titlesOf } from '../routing/titles.js';
 import { leastOf } from '../routing/connect.js';
+import { boxOf, lineGap } from '../routing/end-body.js';
 import { crosses } from '../routing/search.js';
 import { centerOf, grow, wallOf } from '../routing/polyline.js';
 import { shapesOf } from './regions.js';
@@ -57,6 +58,7 @@ function read({ ir, layout, opts, session, visible, selectedId }) {
   let ends = null, known = null;
   return {
     ir, layout, opts, session, visible, rects, nodes, scaleOf, kOf, selectedId, ...opts.debug,
+    gaps: session?.gaps || [],   // os vãos que as pontas pediram (layout/room.js)
     edges: ir.edges.filter((e) => layout.routedEdges.has(e.id)), mine,
     open: nodes.filter((n) => layout.containers.has(n.id) && !n.collapsed),
     ancestors: buildAncestors(ir),
@@ -65,6 +67,12 @@ function read({ ir, layout, opts, session, visible, selectedId }) {
     get known() { return (known ??= session?.inspect?.() ?? { regions: [], centers: [], forces: [], pins: new Set() }); },
   };
 }
+
+// Os trechos horizontais (`c`: 'y', na altura `at`) e verticais de uma linha.
+const straightOf = (points, seen) => points.slice(1).flatMap((q, i) => {
+  const p = points[i], c = Math.abs(p.x - q.x) <= seen ? 'x' : Math.abs(p.y - q.y) <= seen ? 'y' : null, t = c === 'x' ? 'y' : 'x';
+  return c ? [{ c, at: p[c], from: Math.min(p[t], q[t]), to: Math.max(p[t], q[t]), i }] : [];
+});
 
 // Uma cor por camada de sobreposição, na ordem em que aparecem.
 function overlapColors(ir) {
@@ -90,8 +98,26 @@ function boxes(s) {
   // O colisor de cada texto é o retângulo dele, com a folga que ele pede: no corpo que o
   // motor lhe deu, ou no lugar que ele achou na linha.
   for (const e of s.edges) {
-    const at = s.layout.routedEdges.get(e.id).text, pad = s.session?.labels?.has(e.id) ? s.opts.collision.nodePad * s.opts.live.textGap : s.opts.text.fromNode;
+    const at = s.layout.routedEdges.get(e.id).text, pad = s.session?.labels?.has(e.id) ? s.opts.collision.nodePad * s.opts.live.textGap : s.opts.text.fromLine;
     if (at) out.push(box(grow(at, pad * s.scaleOf(e)), TEXT_COLOR, { class: 'dbg-bbox', 'data-kind': 'text', 'data-edge': e.id }));
+  }
+  // O corpo de cada ponta: o desenho dela, o pedaço de linha atrás e a largura que ela guarda.
+  for (const e of s.edges) for (const { node, at } of s.layout.routedEdges.get(e.id).bodies || []) out.push({ tag: 'polygon', points: at.map((p) => `${p.x},${p.y}`).join(' '), stroke: LINE_COLOR, fill: LINE_COLOR, 'fill-opacity': s.fill, class: 'dbg-bbox', 'data-kind': 'end', 'data-edge': e.id, 'data-node': node });
+  // O colisor de cada trecho reto: a linha e a distância que ela guarda. Um trecho horizontal só
+  // colide com outro horizontal, e um vertical, com outro vertical; por isso, duas cores.
+  const sides = new Map(s.ends.map(({ e, A, B }) => [e.id, 2 * lineGap(A, B)]));
+  for (const e of s.edges) {
+    const re = s.layout.routedEdges.get(e.id), half = (sides.get(e.id) || 0) / 2;
+    if (!re.curve && half) for (const { c, at, from, to, i } of straightOf(re.points, s.opts.view.seen)) {
+      const color = c === 'y' ? GAP_COLOR : GOOD;
+      out.push(box(c === 'y' ? { x: from, y: at - half, width: to - from, height: 2 * half } : { x: at - half, y: from, width: 2 * half, height: to - from }, color, { class: 'dbg-bbox', fill: color, 'fill-opacity': s.fill, 'stroke-opacity': s.faint, 'data-kind': c === 'y' ? 'across' : 'upright', 'data-edge': e.id, 'data-part': i }));
+    }
+  }
+  // O nó que cresceu para as pontas caberem: o tamanho de antes, no meio dele.
+  for (const n of s.nodes) {
+    const k = s.kOf(n.id), r = s.rects.get(n.id), was = { x: n.width * k, y: n.height * k };
+    if (!s.gaps.some((g) => g.size && g.a === n.id) || n.fromContent) continue;
+    out.push(box({ x: r.x + (r.width - was.x) / 2, y: r.y + (r.height - was.y) / 2, width: was.x, height: was.y }, NEUTRAL, { ...DASH, 'data-grown': n.id }), note([r.x, r.y], 'cresceu', NEUTRAL, { 'data-grown': n.id, title: 'cresceu para as pontas caberem' }));
   }
   // A aresta que pode passar sobre nós: uma caixa por trecho, sem entrar nas pontas.
   for (const e of s.edges) {
@@ -191,8 +217,11 @@ function ends(s) {
       const l = Math.hypot(next.x - p.x, next.y - p.y) || 1, long = Math.min(E.stub, l);
       const u = [(next.x - p.x) / l, (next.y - p.y) / l], at = (d) => [p.x + u[0] * d, p.y + u[1] * d];
       out.push(seg(xy(p), at(long), LINE_COLOR, { 'stroke-width': 2 * s.mark * k, 'stroke-opacity': s.faint, world: true, 'data-stub': E.id }));
-      // até onde ele pode encolher: num lugar apertado, e no mínimo de todos
-      for (const [d, name] of [[leastOf(E), 'data-shrink'], [E.least, 'data-least']]) { const c = at(d), m = 2 * s.mark * k; out.push(seg([c[0] - u[1] * m, c[1] + u[0] * m], [c[0] + u[1] * m, c[1] - u[0] * m], LINE_COLOR, { [name]: E.id })); }
+      // até onde ele pode encolher, e o pedaço de linha em que não se mexe, atrás do desenho
+      const c = at(leastOf(E)), m = 2 * s.mark * k;
+      out.push(seg([c[0] - u[1] * m, c[1] + u[0] * m], [c[0] + u[1] * m, c[1] - u[0] * m], LINE_COLOR, { 'data-shrink': E.id }));
+      out.push(seg(at(E.style === 'none' ? 0 : E.arrow), at(E.body.long), TEXT_COLOR, { 'stroke-width': 2 * s.mark * k, world: true, 'data-neck': E.id }));
+      if (s.gaps.some((g) => g.edge === e.id && g.end === E.which)) out.push(note(at(E.body.long), 'abriu espaço', LINE_COLOR, { 'data-room': E.id, 'data-edge': e.id }));
       out.push(seg([p.x - (n[1] * E.spacing) / 2, p.y + (n[0] * E.spacing) / 2], [p.x + (n[1] * E.spacing) / 2, p.y - (n[0] * E.spacing) / 2], TEXT_COLOR, { 'data-spacing': E.id }));
       out.push(dot(xy(p), s.mark * k, PULL, { fill: PULL, 'data-used': E.id, 'data-edge': e.id }));
     }
@@ -230,9 +259,10 @@ function texts(s) {
 }
 
 // As distâncias, em cotas: do texto à borda de cada nó; entre dois nós ligados, ou
-// encostados na folga, sem ninguém no meio; entre linhas vizinhas; e a folga de cada desvio.
+// encostados na folga, sem ninguém no meio; o vão que uma ponta pediu; entre linhas
+// vizinhas; e a folga de cada desvio.
 function spaces(s) {
-  return [...s.nodes.flatMap((n) => margins(s, n)), ...betweenNodes(s), ...betweenLines(s), ...detours(s), ...loops(s)];
+  return [...s.nodes.flatMap((n) => margins(s, n)), ...betweenNodes(s), ...openedGaps(s), ...betweenLines(s), ...detours(s), ...loops(s)];
 }
 
 function margins(s, n) {
@@ -260,7 +290,7 @@ function gapBetween(p, q) {
 function betweenNodes(s) {
   const linked = new Set(s.edges.filter(s.mine).flatMap((e) => [`${e.source}\u0000${e.target}`, `${e.target}\u0000${e.source}`]));
   return s.nodes.flatMap((n, i) => s.nodes.slice(i + 1).flatMap((m) => {
-    if (n.parent !== m.parent) return [];
+    if (n.parent !== m.parent || s.gaps.some((g) => !g.side && [g.a, g.b].includes(n.id) && [g.a, g.b].includes(m.id))) return [];
     const k = s.kOf(n.id), pad = 2 * s.opts.collision.nodePad * k, gap = gapBetween(s.rects.get(n.id), s.rects.get(m.id));
     if (!gap) return [];
     const long = Math.hypot(gap[1][0] - gap[0][0], gap[1][1] - gap[0][1]), touching = long <= pad + s.opts.view.seen * k;
@@ -270,14 +300,33 @@ function betweenNodes(s) {
   }));
 }
 
-// Trechos paralelos de linhas diferentes, ou de uma linha e de uma parede, no mesmo
-// corredor, até a distância que elas pedem.
-function betweenLines(s) {
-  const { lanes, view } = s.opts, asked = new Map(s.ends.map(({ e, A, B }) => [e.id, (A.spacing + B.spacing) / 2]));
-  const straight = (points, more) => points.slice(1).flatMap((q, i) => {
-    const p = points[i], c = Math.abs(p.x - q.x) <= view.seen ? 'x' : Math.abs(p.y - q.y) <= view.seen ? 'y' : null, t = c === 'x' ? 'y' : 'x';
-    return c ? [{ ...more, c, at: p[c], from: Math.min(p[t], q[t]), to: Math.max(p[t], q[t]) }] : [];
+// A largura de um corredor entre `r` e `q`, no eixo dele: na altura em que os dois estão de
+// frente, ou a meio caminho entre eles.
+function across(r, q, axis) {
+  const [t, long, size] = axis === 'x' ? ['y', 'height', 'width'] : ['x', 'width', 'height'], at = (Math.max(r[t], q[t]) + Math.min(r[t] + r[long], q[t] + q[long])) / 2;
+  const [from, to] = [r[axis] + r[size], q[axis]];
+  return to > from ? (axis === 'x' ? [[from, at], [to, at]] : [[at, from], [at, to]]) : null;
+}
+
+// O vão que alguém pediu: entre dois nós, entre um nó e um texto, ou até a parede. Só diz
+// «ponta», ou «linhas» num corredor, quando é isso que decide a distância.
+function openedGaps(s) {
+  return s.gaps.filter((g) => !g.size).flatMap(({ edge, a, b, side, axis, gap: asked }) => {
+    const at = (id) => s.rects.get(id) ?? s.layout.routedEdges.get(id)?.text, r = at(a), q = at(b), e = s.edges.find((x) => x.id === edge);
+    if (!r || !q || (e && !s.mine(e))) return [];
+    const c = mid(r), wall = side && { left: [[q.x, c[1]], [r.x, c[1]]], right: [[r.x + r.width, c[1]], [q.x + q.width, c[1]]], top: [[c[0], q.y], [c[0], r.y]], bottom: [[c[0], r.y + r.height], [c[0], q.y + q.height]] }[side];
+    const gap = wall || (axis ? across(r, q, axis) : gapBetween(r, q)), k = s.rects.has(a) ? s.kOf(a) : s.scaleOf(s.edges.find((x) => x.id === a));
+    if (!gap) return [];
+    const decides = Math.hypot(gap[1][0] - gap[0][0], gap[1][1] - gap[0][1]) <= (asked + s.opts.rules.tolerance) * k;
+    return gauge(...gap, s.mark * k, k, decides ? (axis ? ' · linhas' : ' · ponta') : '', { [axis ? 'data-corridor' : 'data-opened']: `${a} ${b}` }, `aberto ${axis ? 'pelas linhas ao lado' : 'pela ponta'} de ${e ? `${e.source}–${e.target}` : edge}`);
   });
+}
+
+// Trechos paralelos de linhas diferentes, ou de uma linha e de uma parede, no mesmo
+// corredor, até a maior distância que as pontas delas pedem.
+function betweenLines(s) {
+  const { lanes, view } = s.opts, asked = new Map(s.ends.map(({ e, A, B }) => [e.id, Math.max(A.spacing, B.spacing)]));
+  const straight = (points, more) => straightOf(points, view.seen).map((x) => ({ ...x, ...more }));
   const lines = s.edges.flatMap((e) => { const re = s.layout.routedEdges.get(e.id); return re.curve ? [] : straight(re.points, { e, id: e.id, k: s.scaleOf(e), gap: asked.get(e.id) }); });
   const walls = s.open.flatMap((n) => straight(wallOf(s.rects.get(n.id)), { id: n.id, wall: true }));
   return lines.flatMap((g, i) => [...lines.slice(i + 1), ...walls].flatMap((h) => {
@@ -288,8 +337,9 @@ function betweenLines(s) {
   }));
 }
 
-// Em volta de quem está junto de uma linha: a folga com que ela desviou, ou a que basta a
-// uma linha que não desvia; e, por dentro, a que o canto arredondado respeita.
+// Em volta de quem está junto de uma linha, nó ou ponta de outra aresta: a folga com que ela
+// desviou, ou a que basta a uma linha que não desvia; e, no nó, por dentro, a que o canto
+// arredondado respeita.
 function detours(s) {
   const { router, collision, collision: { nodePad } } = s.opts, out = new Map(), above = s.ancestors;
   if (!collision.avoidNodes) return [];
@@ -304,6 +354,12 @@ function detours(s) {
         box(grow(s.rects.get(n.id), nodePad * k * router.finish), NEUTRAL, { ...DASH, 'stroke-opacity': s.faint, 'data-finish': n.id }),
         note([s.rects.get(n.id).x, s.rects.get(n.id).y - nodePad * k * part], `×${number(part)}`, GAP_COLOR, { title: `a linha passa a ×${number(part)} da folga` }),
       ]);
+    }
+    const { A, B } = s.ends.find((p) => p.e === e), pad = lineGap(A, B);
+    for (const [id, other] of s.layout.routedEdges) for (const { node, at } of other.bodies) {
+      const r = boxOf(at);
+      if (id === e.id || node === e.source || node === e.target || !crosses(re.points, grow(r, pad + s.opts.view.seen))) continue;
+      out.set(`${id} ${node} ${part}`, [box(grow(r, pad * part), GAP_COLOR, { ...DASH, 'data-detour-end': `${id} ${node}` })]);
     }
   }
   return [...out.values()].flat();
@@ -356,11 +412,11 @@ function names(s) {
 
 // `mostra`: as chaves da DSL que só se veem aqui. `ligada`: já vem ligada com «Debug».
 export const DEBUG_LAYERS = {
-  caixas: { label: 'Caixas', draw: boxes, ligada: true, mostra: ['nó.overlap', 'nó.weight', 'aresta.overlap', 'config.collision.nodePad', 'config.collision.tight', 'config.live.textGap'] },
+  caixas: { label: 'Caixas', draw: boxes, ligada: true, mostra: ['nó.overlap', 'nó.weight', 'aresta.overlap', 'config.collision.nodePad', 'config.collision.tight', 'config.live.textGap', 'config.text.fromLine'] },
   espacos: { label: 'Espaços', draw: spaces, ligada: true, mostra: ['config.node.padding', 'config.node.shapePadding', 'config.text.detailLine', 'config.text.detailPadding', 'config.lanes.together', 'config.router.clearance', 'config.router.slack', 'config.router.finish', 'config.loop.reach', 'config.loop.pads', 'config.loop.least', 'config.loop.fit', 'config.loop.ring'] },
   containers: { label: 'Containers', draw: containers, ligada: true, mostra: ['nó.padding', 'nó.parent', 'config.container.header', 'config.container.padding', 'config.container.titleInset'] },
   regioes: { label: 'Regiões', draw: regions, ligada: true, mostra: ['nó.region', 'nó.order', 'região.shape', 'região.x', 'região.y', 'região.r', 'região.w', 'região.h', 'região.from', 'região.to', 'região.band', 'região.points', 'região.effect', 'região.k', 'região.reach', 'região.anchor', 'região.targets', 'região.order', 'região.parent', 'região.label', 'config.region.reach', 'config.rules.tolerance'] },
-  pontas: { label: 'Pontas', draw: ends, mostra: ['nó.endpoints', 'aresta.start', 'aresta.end', 'ponta.snap', 'ponta.angle', 'ponta.stub', 'ponta.spacing', 'config.endpoints.stub', 'config.endpoints.spacing', 'config.router.stubShrink', 'config.router.stubHead', 'config.router.stubLeast'] },
+  pontas: { label: 'Pontas', draw: ends, mostra: ['nó.endpoints', 'aresta.start', 'aresta.end', 'ponta.snap', 'ponta.angle', 'ponta.stub', 'ponta.neck', 'ponta.spacing', 'config.endpoints.stub', 'config.endpoints.neck', 'config.endpoints.spacing', 'config.router.stubShrink'] },
   rotas: { label: 'Rotas', draw: routes, mostra: ['aresta.mode', 'aresta.radius'] },
   textos: { label: 'Textos', draw: texts, mostra: ['config.text.cutX', 'config.text.cutY', 'config.text.fromNode', 'config.text.fromLine', 'config.router.textGate', 'config.router.textMiddle'] },
   forcas: { label: 'Forças', draw: forces, mostra: [] },

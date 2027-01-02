@@ -1,0 +1,8 @@
+# Setas grossas
+# Folga pequena e setas grandes: os nós só se afastam onde uma ponta ficaria coberta, ou onde as linhas não cabem lado a lado. Mude o `neck`, e ligue «Caixas» na depuração.
+collision:
+  nodePad: 0.75 * line
+edge:
+  thickness: 4
+endpoints:
+  neck: 0.25 * arrow # a linha que sempre aparece atrás da ponta

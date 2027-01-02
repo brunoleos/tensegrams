@@ -6,10 +6,11 @@
 //            { count, from } (igualmente espaçados) ou { angles: [...] }
 //   angle    quanto pode se afastar da perpendicular do contorno, em graus
 //   stub     comprimento do trecho reto junto ao nó, em que cabe a seta
+//   neck     a linha que sempre aparece atrás da ponta, por menor que o toco fique
 //   spacing  distância entre pontas vizinhas no mesmo lado; 0 = no mesmo ponto
 //   style    o desenho da ponta
 //
-// `stub` e `spacing` são comprimentos (P8): citam `arrow`, o tamanho da seta
+// `stub`, `neck` e `spacing` são comprimentos (P8): citam `arrow`, o tamanho da seta
 // daquela aresta, ou `line`. Só têm valor na hora de rotear, quando se sabe a
 // espessura e a escala; aqui viram uma árvore conferida (expr.js), que
 // `lengthOf` calcula.
@@ -20,7 +21,7 @@ import { didYouMean } from './diagnostics.js';
 import { EDGE_STYLE_PRESETS, MAX_POINTS } from './attr-set.js';
 
 export const SNAP_KINDS = ['midpoint', 'outerVertex', 'innerVertex'];
-export const END_PARAMS = ['snap', 'angle', 'stub', 'spacing', 'style'];
+export const END_PARAMS = ['snap', 'angle', 'stub', 'neck', 'spacing', 'style'];
 const FULL = 360;   // graus de uma volta
 
 
@@ -30,15 +31,26 @@ const isNumber = (v) => typeof v === 'number' && Number.isFinite(v);
 // O tamanho da seta de uma aresta, na escala dela.
 export const arrowOf = (e, { edge }) => edge.arrow * (e.thickness ?? edge.thickness);
 
-// O número de um comprimento de ponta, dado o tamanho da seta e a escala.
-export const lengthOf = (tree, arrow, scale = 1) => Math.max(0, evaluate(tree, (name) => (name === 'arrow' ? arrow : LINE * scale)));
+// O número de um comprimento de ponta, dado o tamanho da seta, a escala e o desenho da ponta.
+export const lengthOf = (tree, arrow, scale = 1, head = arrow) => Math.max(0, evaluate(tree, (name) => ({ arrow, head, line: LINE * scale })[name]));
+
+// Os comprimentos de uma ponta da aresta `e`, na escala `k`; `p`, os parâmetros dela. `head` é
+// a largura do que se desenha ali: a seta ou, sem ela, a própria linha. `beside` é o
+// `spacing` da linha, longe das pontas. `body`: o corpo da ponta (routing/end-body.js). `fold`: a que
+// distância do nó a linha pode dobrar, com o arco da dobra fora do corpo.
+export function endLengths(p, e, config, k = 1) {
+  const arrow = arrowOf(e, config) * k, thick = arrow / config.edge.arrow, drawn = p.style === 'none' ? 0 : arrow, head = drawn || thick;
+  const [stub, neck, spacing] = [p.stub, p.neck, p.spacing].map((t) => lengthOf(t, arrow, k, head));
+  const long = drawn + neck, round = (e.radius ?? config.router.radius) * k;
+  return { arrow, head, stub, spacing, fold: Math.min(long + round, Math.max(stub, long)), beside: lengthOf(p.spacing, arrow, k, thick), body: { long, wide: Math.max(head, spacing) } };
+}
 
 export function readLength(raw) {
   const t = toTree(raw);
   if (!t || t.auto) throw new Error('precisa de um comprimento');
   const d = dimensionOf(t, (name, prop) => {
-    if ((name === 'arrow' || name === 'line') && !prop) return 1;
-    throw new Error(`"${prop ? `${name}.${prop}` : name}" não existe aqui (só arrow e line)`);
+    if (['arrow', 'head', 'line'].includes(name) && !prop) return 1;
+    throw new Error(`"${prop ? `${name}.${prop}` : name}" não existe aqui (só arrow, head e line)`);
   });
   if (d !== null && d !== 1) {
     throw new Error(d === 0 ? 'comprimento sem referência: um número solto seria um pixel; escreva em arrow ou line (ex. 2 * arrow)'

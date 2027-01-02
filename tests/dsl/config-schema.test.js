@@ -42,7 +42,7 @@ test('o README mostra o texto dos padrões como ele é', () => {
 
 test('knownChildrenAt lista as chaves de um bloco, e nada abaixo de uma folha', () => {
   assert.deepEqual(knownChildrenAt([]), ['router', 'cost', 'lanes', 'curve', 'loop', 'endpoints', 'edge', 'node', 'container', 'text', 'region', 'collision', 'live', 'rules', 'seed', 'view', 'debug']);
-  assert.deepEqual(knownChildrenAt(['endpoints', 'end']), ['style', 'snap', 'angle', 'stub', 'spacing']);
+  assert.deepEqual(knownChildrenAt(['endpoints', 'end']), ['style', 'snap', 'angle', 'stub', 'neck', 'spacing']);
   assert.deepEqual(knownChildrenAt(['collision']), ['nodePad', 'avoidNodes', 'weight', 'tight']);
   assert.deepEqual(knownChildrenAt(['live', 'damping']), []);
 });

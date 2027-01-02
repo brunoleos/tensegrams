@@ -56,7 +56,10 @@ describe('caixas', () => {
   });
   test('container, texto, peso e nó fixado aparecem', () => {
     const list = marks('caixas', 'connections:\n  - [a, b]\na: { parent: c, weight: 0.8 }\nb: { parent: c }\nc: {}\n? [a, b]\n: { label: sim }\n');
-    assert.deepEqual([...new Set(having(list, 'data-kind').map((m) => m['data-kind']))].sort(), ['container', 'node', 'text']);
+    assert.deepEqual([...new Set(having(list, 'data-kind').map((m) => m['data-kind']))].sort(), ['across', 'container', 'end', 'node', 'text', 'upright'].filter((k) => having(list, 'data-kind', k).length));
+    // um trecho, na direção da linha, da largura de duas pontas sem desenho
+    const [part] = list.filter((m) => ['across', 'upright'].includes(m['data-kind']));
+    assert.ok(part && Math.abs(Math.min(part.width, part.height) - 7.5) < 1e-6, JSON.stringify(part));
     assert.equal(having(list, 'data-weight', 'a')[0].text, 'peso 0,8');
   });
 });
@@ -104,6 +107,17 @@ describe('espaços', () => {
     assert.equal(more.length, 0);
     assert.ok(Math.abs(Math.hypot(lane.x2 - lane.x1, lane.y2 - lane.y1) - 18) < 0.1, JSON.stringify(lane));
   });
+  test('a linha que passa perto da ponta de outra aresta mostra a distância que guarda dela', () => {
+    const pins = { live: { userPins: new Map([['pedidos', { x: 300, y: 0 }], ['banco', { x: 0, y: 0 }], ['fila', { x: -100, y: -160 }]]) } };
+    const list = marks('espacos', 'connections:\n  - [pedidos, banco]\n  - [pedidos, fila]\n', { ...pins, config: 'edge: { thickness: 4 }' });
+    assert.ok(having(list, 'data-detour-end').length > 0);
+  });
+  test('o corredor que as linhas abriram tem cota própria, e o nó que cresceu mostra o tamanho de antes', () => {
+    const dsl = `connections:\n${[1, 2, 3, 4].map((i) => `  - [a, b, ${i}]`).join('\n')}\n`, more = { config: 'collision: { nodePad: 0.375 * line }\nedge: { thickness: 4 }\nendpoints: { snap: { angles: [90, 270] } }\n' };
+    assert.ok(having(marks('caixas', dsl, more), 'data-grown').length > 0);
+    const zig = 'connections:\n  - [a, x]\n  - [b, y]\n  - [c, z]\n  - [a, y]\n  - [b, z]\n  - [c, x]\n';
+    assert.ok(having(marks('espacos', zig, { config: more.config }), 'data-corridor').length > 0);
+  });
   test('com alguém no meio, não há cota entre os dois', () => {
     const pins = (y) => ({ live: { userPins: new Map([['a', { x: 0, y: 0 }], ['b', { x: 0, y: 260 }], ['m', { x: 0, y }]]) } }), dsl = 'connections:\n  - [a, b]\nm: {}\n';
     const between = (y) => having(marks('espacos', dsl, pins(y)), 'data-gap', 'a b').length;
@@ -139,6 +153,32 @@ test('pontas: os contatos da forma, o usado, o ângulo, o toco e o espaço', () 
   assert.deepEqual(having(list, 'data-angle').map((m) => m['data-angle']), ['b']);
   assert.equal(having(list, 'data-stub').length, 2);
   assert.equal(having(list, 'data-spacing').length, 2);
+  assert.equal(having(list, 'data-neck').length, 2);
+});
+
+describe('o corpo da ponta', () => {
+  const dsl = 'connections:\n  - [a, b]\n', tight = { config: 'collision: { nodePad: 0.375 * line }\nedge: { thickness: 4 }\n' };
+  const size = (m) => { const p = m.points.split(' ').map((q) => q.split(',').map(Number)), d = (i, j) => Math.hypot(p[i][0] - p[j][0], p[i][1] - p[j][1]); return [d(0, 1), d(1, 2)].map((v) => Math.round(v * 100) / 100); };
+  test('«Caixas» o mostra no lugar dele: 15 por 18 com a seta padrão, 3 por 7,5 sem desenho', () => {
+    const list = having(marks('caixas', dsl), 'data-kind', 'end');
+    assert.deepEqual(list.map((m) => [m['data-node'], size(m)]), [['a', [3, 7.5]], ['b', [15, 18]]]);
+  });
+  test('«Pontas» marca o `neck`, atrás do desenho', () => {
+    const [a, b] = having(marks('pontas', dsl), 'data-neck'), long = (m) => Math.hypot(m.x2 - m.x1, m.y2 - m.y1);
+    assert.ok([a, b].every((m) => Math.abs(long(m) - 3) < 1e-6));
+  });
+  test('quando alguém se afastou por ela, «Pontas» e a cota dizem', () => {
+    assert.equal(having(marks('pontas', dsl), 'data-room').length, 0);
+    assert.ok(having(marks('pontas', dsl, tight), 'data-room').length > 0);
+    const list = marks('espacos', dsl, tight), [gap] = having(list, 'data-opened');
+    assert.ok(Math.abs(Math.hypot(gap.x2 - gap.x1, gap.y2 - gap.y1) - 48) < 1);
+    assert.match(list.find((m) => m.title).text, /^3 lin · ponta$/);
+    assert.equal(having(list, 'data-gap').length, 0, 'uma cota só');
+  });
+  test('o vão até a parede do container também tem cota', () => {
+    const list = marks('espacos', 'connections:\n  - [b, a]\na: { parent: c }\nc: { padding: 0.5 * line }\n', tight);
+    assert.ok(having(list, 'data-opened', 'a c').some((m) => Math.abs(Math.hypot(m.x2 - m.x1, m.y2 - m.y1) - 40) < 1), JSON.stringify(having(list, 'data-opened')));
+  });
 });
 
 test('com um nó selecionado, pontas, rotas e forças são só as dele', () => {

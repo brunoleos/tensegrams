@@ -85,21 +85,21 @@ describe('createOrderConstraint', () => {
   test('grupos fora de ordem trocam de lado e ficam separados no eixo', () => {
     const w = createWorld(3);
     const a = body(w, 100, 0), b = body(w, 0, 0);   // a (ordem 1) está à direita de b (ordem 2)
-    createOrderConstraint({ axis: 'x', groups: [[a], [b]], pad: 5, passes: 1 }).apply(w);
+    createOrderConstraint({ axis: 'x', groups: [[a], [b]], gapOf: () => 10, passes: 1 }).apply(w);
     const [ax] = pos(w, a), [bx] = pos(w, b);
     assert.ok(bx - ax >= 10 + 10 + 10 - 1e-9, `a=${ax} b=${bx}`);
   });
   test('corpo imóvel não cede: o outro faz todo o ajuste', () => {
     const w = createWorld(3);
     const a = body(w, 0, 0, { invMass: 0 }), b = body(w, 5, 0);
-    createOrderConstraint({ axis: 'x', groups: [[a], [b]], pad: 0, passes: 1 }).apply(w);
+    createOrderConstraint({ axis: 'x', groups: [[a], [b]], passes: 1 }).apply(w);
     assert.deepEqual(pos(w, a), [0, 0]);
     assert.deepEqual(pos(w, b), [20, 0]);
   });
   test('perpendicular ao eixo nada muda; mesma posição na ordem não se ordena', () => {
     const w = createWorld(3);
     const a = body(w, 0, 0), b = body(w, 0, 300);
-    createOrderConstraint({ axis: 'x', groups: [[a, b]], pad: 0, passes: 1 }).apply(w);
+    createOrderConstraint({ axis: 'x', groups: [[a, b]], passes: 1 }).apply(w);
     assert.deepEqual(pos(w, a), [0, 0]);
     assert.deepEqual(pos(w, b), [0, 300]);
   });

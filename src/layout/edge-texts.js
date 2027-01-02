@@ -1,6 +1,6 @@
 // O texto de uma aresta que não cabe na linha dela é um corpo do motor (spec arestas;
 // autor, 2026-12-24 e 2027-01-01): ocupa espaço como um nó, afasta quem o cobriria e fica
-// entre os dois nós que a aresta liga. Quem pede esse espaço é text-room.js; o texto do laço
+// entre os dois nós que a aresta liga. Quem pede esse espaço é room.js; o texto do laço
 // o tem sempre. Não é um nó da descrição: não tem id, não recebe ligação nem entra em
 // região, e o atrator central não o puxa.
 //
@@ -12,7 +12,7 @@
 
 import { STRIDE, X, Y, VX, VY, FX, FY, HALF_W, HALF_H, INV_MASS } from '../physics/world.js';
 import { edgeTextSize } from '../dsl/text-metrics.js';
-import { arrowOf, endParams } from '../dsl/endpoint-params.js';
+import { lengthsOf } from '../routing/end-body.js';
 import { EPS, NEAR } from '../rounding.js';
 import { LOOP_CORNERS, loopReach } from '../routing/loops.js';
 
@@ -22,11 +22,11 @@ import { LOOP_CORNERS, loopReach } from '../routing/loops.js';
 // não parava. Só troca de eixo (vertical ou horizontal) quando o outro poupa mais que
 // `live.textSwitch`: sem a diferença, um par na diagonal ficaria trocando a cada passo.
 
-// O texto da aresta `e` como corpo, entre `a` e `b`. `arrow` é a maior seta dela: o vão
-// de cada lado do texto a deixa à vista.
+// O texto da aresta `e` como corpo, entre `a` e `b`. `ends`: o corpo de cada ponta, que fica
+// à vista no vão do lado dela; `folds`: a que distância do nó a linha pode dobrar.
 export function textOf(e, a, b, nodes, config) {
-  const drawn = [['start', e.source], ['end', e.target]].some(([which, id]) => endParams(config.endpoints, nodes.get(id)?.endpoints, e.ends?.[which], which).style !== 'none');
-  return { id: e.id, a, b, label: e.label, ...edgeTextSize(e.label, config), arrow: drawn ? arrowOf(e, config) : 0 };
+  const sides = lengthsOf(e, nodes, config);
+  return { id: e.id, a, b, label: e.label, ...edgeTextSize(e.label, config), ends: sides.map((s) => s.body.long), folds: sides.map((s) => s.fold) };
 }
 // Os textos de um diagrama de um nível só.
 export function textsOf(ir, config) {
@@ -34,15 +34,15 @@ export function textsOf(ir, config) {
   return ir.edges.filter((e) => e.label && nodes.has(e.source) && nodes.has(e.target)).map((e) => textOf(e, e.source, e.target, nodes, config));
 }
 
-// Texto entre os nós `a` e `b`. `gap` é a distância mínima entre o texto e cada
-// um; `axis` ('x' | 'y') quando a ordem declarada já decide de que lado cada um
+// Texto entre os nós `a` e `b`. `gaps` é a distância mínima entre o texto e cada
+// um, [a, b]; `axis` ('x' | 'y') quando a ordem declarada já decide de que lado cada um
 // fica; `share(a, b, axis, dir, lack)` reparte o afastamento; `live`: o bloco da config.
-export function createTextBetween({ a, b, t, gap, axis = null, share, push = true, live }) {
+export function createTextBetween({ a, b, t, gaps: [gapA, gapB], axis = null, share, push = true, live }) {
   const hold = (d) => live.textPull * Math.max(-live.textReach, Math.min(live.textReach, d));
   let current = axis === 'x' ? X : axis === 'y' ? Y : null;
   const H = (P) => (P === X ? HALF_W : HALF_H);
   const A = a * STRIDE, B = b * STRIDE, T = t * STRIDE;
-  const need = (d, P) => d[A + H(P)] + d[B + H(P)] + 2 * (d[T + H(P)] + gap);
+  const need = (d, P) => d[A + H(P)] + d[B + H(P)] + 2 * d[T + H(P)] + gapA + gapB;
   const lack = (d, P) => Math.max(0, need(d, P) - Math.abs(d[B + P] - d[A + P]));
   const pick = (d) => {
     if (axis) return current;
@@ -53,7 +53,7 @@ export function createTextBetween({ a, b, t, gap, axis = null, share, push = tru
   // O vão, no eixo: de onde a onde o centro do texto pode ir (em ordem).
   const span = (d, P) => {
     const s = d[B + P] >= d[A + P] ? 1 : -1;
-    const lo = d[A + P] + s * (d[A + H(P)] + d[T + H(P)] + gap), hi = d[B + P] - s * (d[B + H(P)] + d[T + H(P)] + gap);
+    const lo = d[A + P] + s * (d[A + H(P)] + d[T + H(P)] + gapA), hi = d[B + P] - s * (d[B + H(P)] + d[T + H(P)] + gapB);
     return s * (hi - lo) >= 0 ? [Math.min(lo, hi), Math.max(lo, hi)] : [(lo + hi) / 2, (lo + hi) / 2];
   };
   // O texto anda com os seus dois nós: o que o meio deles andou, ele anda. Só com a força,
@@ -66,13 +66,13 @@ export function createTextBetween({ a, b, t, gap, axis = null, share, push = tru
   return {
     get axis() { return current; },
     // Nem com `least` da folga o texto cabe entre os dois?
-    squeezed(world, least) { const d = world.data; return lack(d, current ?? pick(d)) > 2 * gap * (1 - least) + NEAR; },
+    squeezed(world, least) { const d = world.data; return lack(d, current ?? pick(d)) > (gapA + gapB) * (1 - least) + NEAR; },
     // Quanto falta de vão, mais quanto o texto está fora dele.
     residual(world) {
       // Chamado muitas vezes por passo: sem alocar. É a soma do que falta de cada
       // lado do texto.
-      const d = world.data, P = current ?? pick(d), h = H(P), s = d[B + P] >= d[A + P] ? 1 : -1, t = d[T + h] + gap;
-      return Math.max(0, d[A + h] + t - s * (d[T + P] - d[A + P])) + Math.max(0, d[B + h] + t - s * (d[B + P] - d[T + P]));
+      const d = world.data, P = current ?? pick(d), h = H(P), s = d[B + P] >= d[A + P] ? 1 : -1, t = d[T + h];
+      return Math.max(0, d[A + h] + t + gapA - s * (d[T + P] - d[A + P])) + Math.max(0, d[B + h] + t + gapB - s * (d[B + P] - d[T + P]));
     },
     // Força suave para o meio do vão. No outro eixo não há limite: com o vão cheio
     // de textos, eles se põem lado a lado.

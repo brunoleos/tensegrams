@@ -5,7 +5,7 @@
 // bench/prova/medidas.mjs.
 import { analyze } from '../prova/geometria.mjs';
 import { comRotas } from '../desenhar.mjs';
-import { arrowOf, endParams, lengthOf } from '../../src/dsl/endpoint-params.js';
+import { arrowOf, endLengths, endParams } from '../../src/dsl/endpoint-params.js';
 import { LINE } from '../../src/dsl/line.js';
 import { formOf, outline } from '../../src/shapes/outline.js';
 import { perimeter } from '../../src/shapes/perimeter.js';
@@ -46,7 +46,7 @@ function pontasDe(d) {
     const e = d.ir.edges.find((x) => x.id === g.id), r = d.rotas.get(g.id), k = g.scale, arrow = arrowOf(e, d.config) * k;
     return ['start', 'end'].map((lado) => {
       const id = lado === 'start' ? e.source : e.target, outro = lado === 'start' ? e.target : e.source, n = nos.get(id), { rect, scale } = desenho.get(id);
-      const form = formOf(n, d.config), forma = form.shape, p = endParams(d.config.endpoints, n.endpoints, e.ends[lado], lado);
+      const form = formOf(n, d.config), forma = form.shape, p = endParams(d.config.endpoints, n.endpoints, e.ends[lado], lado), comp = endLengths(p, e, d.config, k);
       const linha = lado === 'start' ? r.points : [...r.points].reverse(), curva = r.curve && (lado === 'start' ? r.curve[0][0] : r.curve.at(-1)[1]);
       const per = perimeter(form, rect, d.config.node.round * scale);
       let dentro = false;
@@ -54,7 +54,7 @@ function pontasDe(d) {
       const t = dentro && desenho.get(id).title, pousa = linha[0];
       return {
         e, g, r, id, outro, lado, k, arrow, escala: Math.min(1, scale), per, rect, forma, dentro, em: t ? naBorda(t, rect, pousa) : pousa, linha, para: curva || linha.find((q) => dist(q, linha[0]) > 1e-6) || linha[0],
-        contatos: snapPoints(per, form, rect, p.snap), angle: p.angle, spacing: lengthOf(p.spacing, arrow, k), stub: lengthOf(p.stub, arrow, k), style: p.style,
+        contatos: snapPoints(per, form, rect, p.snap), angle: p.angle, spacing: comp.spacing, stub: comp.stub, style: p.style, corpo: comp.body,
         nome: `${nome(e)}, ${lado === 'start' ? 'início' : 'fim'} em ${id}`,
       };
     });
@@ -72,6 +72,26 @@ function noContorno({ per, em, escala }) {
   return { s, longe: quina ? dist(quina, em) : dist(aqui, em), n: quina || aqui };
 }
 const angulo = (v, n) => Math.acos(Math.max(-1, Math.min(1, (v.x * n.nx + v.y * n.ny) / (Math.hypot(v.x, v.y) || 1)))) / GRAU;
+
+// O corpo de uma ponta: o canto, as duas direções e os dois tamanhos. E se dois deles se
+// encontram, ou se um trecho de linha passa por dentro de um.
+function corpoDe(p) {
+  const l = dist(p.linha[0], p.para) || 1, u = { x: (p.para.x - p.linha[0].x) / l, y: (p.para.y - p.linha[0].y) / l }, v = { x: -u.y, y: u.x };
+  return { o: p.linha[0], u, v, long: p.corpo.long, meia: p.corpo.wide / 2 };
+}
+const visto = (q, { o, u, v }) => [(q.x - o.x) * u.x + (q.y - o.y) * u.y, (q.x - o.x) * v.x + (q.y - o.y) * v.y];
+function passaPor(a, b, c, sobra) {
+  const [p, q] = [visto(a, c), visto(b, c)];
+  let t0 = 0, t1 = 1;
+  for (const [i, lo, hi] of [[0, sobra, c.long - sobra], [1, sobra - c.meia, c.meia - sobra]]) {
+    const de = p[i], vai = q[i] - p[i];
+    if (Math.abs(vai) < 1e-9) { if (de <= lo || de >= hi) return false; continue; }
+    t0 = Math.max(t0, Math.min((lo - de) / vai, (hi - de) / vai)); t1 = Math.min(t1, Math.max((lo - de) / vai, (hi - de) / vai));
+  }
+  return t1 - t0 > 1e-6;
+}
+const cantos = ({ o, u, v, long, meia }) => [[0, -meia], [long, -meia], [long, meia], [0, meia]].map(([a, b]) => ({ x: o.x + u.x * a + v.x * b, y: o.y + u.y * a + v.y * b }));
+const seEncontram = (a, b) => [[a, b], [b, a]].some(([p, q]) => passaPor(p.o, { x: p.o.x + p.u.x * p.long, y: p.o.y + p.u.y * p.long }, q, EPS) || cantos(p).some((c, i, l) => passaPor(c, l[(i + 1) % 4], q, EPS)));
 
 // O que as máquinas da prova barram, com a geometria daqui.
 function barrado(d) {
@@ -148,8 +168,8 @@ export const REGRAS = {
   'o tamanho declarado vale': {
     spec: 'medidas',
     confere: (d) => d.ir.nodes.flatMap((n) => {
-      const g = d.nodes.find((x) => x.id === n.id), livre = (!n.collapsed && n.fromContent) || {};
-      return [['width', 'largura'], ['height', 'altura']].filter(([k]) => !livre[k] && Math.abs(g.rect[k] - n[k] * g.scale) > EPS).map(([k, x]) => `${n.id}: ${x} ${Math.round(g.rect[k])}, e não ${Math.round(n[k] * g.scale)}`);
+      const g = d.nodes.find((x) => x.id === n.id), livre = { ...(!n.collapsed && n.fromContent) }, cresceu = (k) => !!n.auto?.[k] && g.rect[k] > n[k] * g.scale;
+      return [['width', 'largura'], ['height', 'altura']].filter(([k]) => !livre[k] && !cresceu(k) && Math.abs(g.rect[k] - n[k] * g.scale) > EPS).map(([k, x]) => `${n.id}: ${x} ${Math.round(g.rect[k])}, e não ${Math.round(n[k] * g.scale)}`);
     }),
   },
   'região rígida cumprida ou avisada': {
@@ -213,7 +233,8 @@ export const REGRAS = {
       for (const p of pontasDe(d)) noNo.set(p.id, (noNo.get(p.id) || 0) + 1);
       return pontasDe(d).filter((p) => {
         if (!p.contatos) return false; // any
-        const s = p.per.nearest(p.em), folga = LINE * p.k + noNo.get(p.id) * Math.max(p.spacing, 0) + EPS;
+        // o que a ponta pode deslizar para poupar uma dobra, mais a fila
+        const s = p.per.nearest(p.em), folga = d.config.cost.turn * p.k + noNo.get(p.id) * Math.max(p.spacing, 0) + EPS;
         return !p.contatos.some((c) => (c.vertex ? dist(c, p.em) <= EPS : (p.per.ellipse || p.per.sideAt(s) === c.side || Math.min(...p.per.corners.map((q) => dist(q, p.em))) < EPS) && Math.min(Math.abs(c.s - s), p.per.length - Math.abs(c.s - s)) <= folga));
       }).map((p) => p.nome);
     },
@@ -222,7 +243,8 @@ export const REGRAS = {
     spec: 'pontas-de-aresta', rota: true,
     confere: (d) => pontasDe(d).map((p) => {
       const { n } = noContorno(p), v = { x: p.para.x - p.em.x, y: p.para.y - p.em.y }, a = angulo(v, p.dentro ? { nx: -n.nx, ny: -n.ny } : n);
-      return p.angle < 90 && a > p.angle + 1.5 ? `${p.nome}: ${Math.round(a)} graus, e não até ${p.angle}` : null;
+      // o desvio que não chega a uma unidade na outra ponta do trecho não se vê
+      return p.angle < 90 && a > p.angle + 1.5 && Math.hypot(v.x, v.y) * Math.sin((a - p.angle) * GRAU) > EPS * p.k ? `${p.nome}: ${Math.round(a)} graus, e não até ${p.angle}` : null;
     }).filter(Boolean),
   },
   'a seta tem linha reta atrás': {
@@ -233,8 +255,8 @@ export const REGRAS = {
       if (p.r.curve || p.r.styles[p.lado] === 'none' || p.dentro || p.stub < p.arrow || vao < 4 * p.stub + (p.g.text ? 2 * p.g.text.width : 0) || p.id === p.outro) return false;
       const raios = p.lado === 'start' ? p.r.radii : [...p.r.radii].reverse(), [a, b, c] = p.linha, giro = c ? Math.PI - Math.abs(Math.atan2((b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x), (b.x - a.x) * (c.x - b.x) + (b.y - a.y) * (c.y - b.y))) : 0;
       const arco = c ? (raios[0] || 0) * Math.tan((Math.PI - giro) / 2) : 0;
-      // a dobra pode encostar na base da seta, que fica a 0,9 dela
-      return dist(a, b) - arco < 0.8 * p.arrow - EPS;
+      // a dobra pode encostar no corpo da ponta, e não entrar nele
+      return dist(a, b) - arco < p.corpo.long - EPS;
     }).map((p) => p.nome),
   },
   'cada ponta no seu lugar': {
@@ -263,7 +285,9 @@ export const REGRAS = {
     spec: 'desvio-de-nos', rota: true,
     confere(d) {
       if (!d.config.collision.avoidNodes) return [];
-      const livre = new Set(d.ir.edges.flatMap((e) => d.ir.nodes.filter((n) => shareOverlap(e.overlap, n.overlap)).map((n) => `${e.source} – ${e.target} sobre ${n.id}`)));
+      // com a separação desligada, a linha pode ter de passar por um texto que ficou sob um nó
+      const preso = (e) => !separa(d) && d.sessao.labels.has(e.id);
+      const livre = new Set(d.ir.edges.flatMap((e) => d.ir.nodes.filter((n) => preso(e) || shareOverlap(e.overlap, n.overlap)).map((n) => `${e.source} – ${e.target} sobre ${n.id}`)));
       return barradoComo(d, 'aresta sobre nó').filter((m) => !livre.has(m));
     },
   },
@@ -291,7 +315,67 @@ export const REGRAS = {
       return barradoComo(d, 'seta escondida').filter((m) => !rente.has(m) && !livre.has(m));
     },
   },
-  'o texto fica à vista': { spec: 'sobreposicao', rota: true, confere: (d) => barradoComo(d, 'texto encoberto') },
+  'ninguém cobre o corpo da ponta': {
+    spec: 'pontas-de-aresta', rota: true,
+    // com `angle`, a direção muda com o modo, e o espaço é o da rota de medida
+    confere(d) {
+      if (!separa(d)) return [];
+      const nos = porId(d.ir.nodes), tem = (id, c) => { for (let n = nos.get(nos.get(id).parent); n; n = nos.get(n.parent)) if (n.id === c) return true; return false; };
+      const sobre = (r, q) => q.x > r.x && q.x < r.x + r.width && q.y > r.y && q.y < r.y + r.height;
+      const linhagem = (id) => { const out = []; for (let n = nos.get(id); n; n = nos.get(n.parent)) out.push(n); return out; };
+      const podem = (p, id) => shareOverlap(p.e.overlap, nos.get(id).overlap) || linhagem(p.id).some((a) => linhagem(id).some((b) => a !== b && shareOverlap(a.overlap, b.overlap)));
+      // num container reduzido, a aresta que vem de fora é maior que o conteúdo, e não pede espaço nele
+      return pontasDe(d).filter((p) => p.angle === 0 && p.corpo.wide > 0 && p.k <= d.nodes.find((n) => n.id === p.id).scale + 1e-6).flatMap((p) => {
+        const l = dist(p.linha[0], p.para) || 1, u = { x: (p.para.x - p.linha[0].x) / l, y: (p.para.y - p.linha[0].y) / l }, falta = d.config.rules.tolerance * p.k + EPS, pontos = [];
+        for (let i = 0; i <= 8; i++) for (let j = -4; j <= 4; j++) { const t = falta + (i / 8) * (p.corpo.long - 2 * falta), w = (j / 4) * (p.corpo.wide / 2 - falta); if (p.corpo.long > 2 * falta && p.corpo.wide > 2 * falta) pontos.push({ x: p.linha[0].x + u.x * t - u.y * w, y: p.linha[0].y + u.y * t + u.x * w }); }
+        const quem = d.nodes.filter((n) => {
+          if (n.id === p.id || podem(p, n.id)) return false;
+          if (tem(p.id, n.id)) return pontos.some((q) => !sobre(n.rect, q) || (n.title && sobre(n.title, q)));
+          return tem(n.id, p.id) === p.dentro && pontos.some((q) => sobre(n.rect, q));
+        }).map((n) => n.id);
+        const textos = julgaveis(d).filter((g) => g.text && !(g.source === g.target && g.source === p.id) && pontos.some((q) => sobre(g.text, q))).map((g) => `«${d.ir.edges.find((e) => e.id === g.id).label}»`);
+        return [...quem, ...textos].map((x) => `${p.nome}: sob ${x}`);
+      });
+    },
+  },
+  'a linha não passa sobre a ponta alheia': {
+    spec: 'pontas-de-aresta', rota: true,
+    // Num lado sem lugar para todas, ou num vértice dividido, os corpos entram um no outro: a
+    // linha de uma ponta passa pelo corpo da vizinha. O laço não desvia: para ele
+    // abre-se espaço, com a tolerância das regras.
+    confere(d) {
+      if (!separa(d) || !d.config.collision.avoidNodes) return [];
+      const pontas = pontasDe(d).filter((p) => p.corpo.long > 2 * EPS && p.corpo.wide > 2 * EPS).map((p) => ({ ...p, caixa: corpoDe(p) }));
+      return julgaveis(d).flatMap((g) => {
+        const e = d.ir.edges.find((x) => x.id === g.id), minhas = pontas.filter((p) => p.g === g), sobra = EPS + d.config.view.seen + (e.source === e.target ? d.config.rules.tolerance : 0);
+        return pontas.filter((p) => p.g !== g && !shareOverlap(e.overlap, p.e.overlap) && !minhas.some((m) => m.id === p.id && seEncontram(m.caixa, p.caixa)) && g.points.slice(1).some((q, i) => passaPor(g.points[i], q, p.caixa, sobra * p.k)))
+          .map((p) => `${nome(e)} sobre a ponta de ${p.nome}`);
+      });
+    },
+  },
+  'um trecho não corre em cima de outro': {
+    spec: 'arestas', rota: true,
+    // Só em `manhattan`. Duas pontas do mesmo nó que dividem um contato seguem juntas.
+    confere(d) {
+      if (!separa(d)) return [];
+      const minimo = d.config.lanes.together, trechos = julgaveis(d).filter((g) => (d.ir.edges.find((e) => e.id === g.id).mode ?? d.config.router.mode) === 'manhattan' && pontasDe(d).some((p) => p.g === g && p.spacing > 0)).flatMap((g) => g.points.slice(1).flatMap((q, i) => {
+        const p = g.points[i], c = Math.abs(p.y - q.y) < EPS ? 'y' : Math.abs(p.x - q.x) < EPS ? 'x' : null, t = c === 'y' ? 'x' : 'y', e = d.ir.edges.find((x) => x.id === g.id);
+        return c ? [{ g, e, c, at: (p[c] + q[c]) / 2, de: Math.min(p[t], q[t]), ate: Math.max(p[t], q[t]), tinta: (e.thickness ?? d.config.edge.thickness) * g.scale, no: i === 0 ? g.source : i === g.points.length - 2 ? g.target : null }] : [];
+      }));
+      return [...paresDe(trechos)].filter(([a, b]) => a.g !== b.g && a.c === b.c && !(a.no && a.no === b.no) && Math.min(a.ate, b.ate) - Math.max(a.de, b.de) > (minimo + EPS) * Math.min(a.g.scale, b.g.scale) && Math.abs(a.at - b.at) < (a.tinta + b.tinta) / 2)
+        .map(([a, b]) => `${nome(a.e)} em cima de ${nome(b.e)}`);
+    },
+  },
+  'a dobra é arredondada': {
+    spec: 'arestas', rota: true,
+    // Um degrau menor que a espessura não se vê; e um toco que não passa do corpo da ponta foi pedido assim.
+    confere: (d) => (!separa(d) ? [] : julgaveis(d).flatMap((g) => {
+      const e = d.ir.edges.find((x) => x.id === g.id), ro = d.rotas.get(g.id), k = g.scale, pede = (e.radius ?? d.config.router.radius) * k, tinta = (e.thickness ?? d.config.edge.thickness) * k, P = ro.points;
+      const curto = pontasDe(d).filter((p) => p.g === g).some((p) => p.stub < p.corpo.long + Math.min(pede, k));
+      return pede < k || curto ? [] : (ro.radii || []).flatMap((x, i) => (x < EPS && Math.min(dist(P[i], P[i + 1]), dist(P[i + 1], P[i + 2])) > tinta ? [`${nome(e)}: dobra ${i + 1} em bico`] : []));
+    })),
+  },
+  'o texto fica à vista': { spec: 'sobreposicao', rota: true, confere: (d) => (separa(d) ? barradoComo(d, 'texto encoberto') : []) },
   'o texto não cobre a própria seta': {
     spec: 'arestas', rota: true,
     confere: (d) => pontasDe(d).filter((p) => p.g.text && p.style !== 'none').filter((p) => {

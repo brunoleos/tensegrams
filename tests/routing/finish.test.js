@@ -30,9 +30,15 @@ describe('raio dos vértices', () => {
   test('diminui até não encostar num nó', () => {
     const r = cornerRadii([P(0, 0), P(100, 0), P(100, 100)], 90, [0, 0], [{ x: 20, y: 20, width: 60, height: 60 }])[0];
     assert.ok(r > 10 && r < 90, String(r));
-    // o arco fica do lado de fora da corda, que já não toca o nó
-    assert.equal(enters([P(100 - r, 0), P(100, r)], { x: 20, y: 20, width: 60, height: 60 }), false);
+    const arc = Array.from({ length: 31 }, (_, i) => (i * Math.PI) / 60).map((a) => P(100 - r + r * Math.sin(a), r - r * Math.cos(a)));
+    assert.equal(enters(arc, { x: 20, y: 20, width: 60, height: 60 }), false);
   });
+});
+
+test('o arco só encolhe por quem ele toca, e não por quem está atrás dele', () => {
+  const at = (x, y) => cornerRadii([P(0, 0), P(100, 0), P(100, 100)], 90, [0, 0], [{ x, y, width: 10, height: 10 }])[0];
+  assert.ok(Math.abs(at(45, 42) - 90) < 1e-6, 'entre o arco e a corda que liga as suas pontas');
+  assert.ok(at(72, 18) < 80, 'do lado de fora do arco');
 });
 
 describe('curva', () => {

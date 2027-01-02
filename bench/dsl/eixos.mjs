@@ -75,6 +75,7 @@ export const EIXOS = {
   snap: Object.keys(SNAPS),
   angulo: ['0', '30', '90'],
   toco: ['padrão', '0', 'longo'],
+  corpo: ['padrão', '0', 'longo'],
   espaco: ['padrão', '0', 'largo'],
   estilo: ['padrão', 'none', 'filledArrow', 'outlineArrow', 'crowfoot', 'diamond', 'circle'],
   ponta: ['na aresta', 'só start', 'só end', 'no nó', 'no nó, start ou end', 'na config', 'na config, start e end'],
@@ -149,6 +150,7 @@ export function cena(escolha) {
   if (c.snap !== 'shape' || c.ponta !== 'na aresta') bloco.push(['snap', SNAPS[c.snap]]);
   if (c.angulo !== '0' || c.ponta === 'no nó') bloco.push(['angle', c.angulo]);
   if (c.toco !== 'padrão') bloco.push(['stub', c.toco === '0' ? '0' : '4 * arrow']);
+  if (c.corpo !== 'padrão') bloco.push(['neck', c.corpo === '0' ? '0' : '2 * arrow']);
   if (c.espaco !== 'padrão') bloco.push(['spacing', c.espaco === '0' ? '0' : '2 * line']);
   if (c.estilo !== 'padrão') bloco.push(['style', c.estilo]);
   const flow = (b) => `{ ${b.map(([k, v]) => `${k}: ${v}`).join(', ')} }`;

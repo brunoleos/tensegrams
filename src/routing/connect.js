@@ -12,12 +12,15 @@
 //   3. sem caminho nenhum, fica a simples.
 
 import { search, crosses } from './search.js';
-import { along, arrowHead, centerOf, clampToward, angleBetween, cross, dist, dot, gapTo, grow, holds, simplify, sub, unit } from './polyline.js';
+import { bodyAt, cornersOf, overlaps } from './end-body.js';
+import { along, centerOf, clampToward, angleBetween, cross, dist, dot, gapTo, grow, holds, simplify, sub, unit } from './polyline.js';
 import { EPS, NEAR, THIN } from '../rounding.js';
 
-// Até onde um toco encurta para a linha não passar do alvo: `router.stubShrink` dele. A
-// dobra pode encostar na base da seta (`router.stubHead`), e não entrar nela.
-export const leastOf = (E, long = E.stub) => Math.max(E.config.router.stubShrink * long, E.style === 'none' ? 0 : Math.min(E.head, long));
+// Até onde um toco encurta para a linha não passar do alvo: `router.stubShrink` dele, sem
+// entrar no corpo da ponta (end-body.js).
+export const leastOf = (E, long = E.stub) => Math.max(E.config.router.stubShrink * long, Math.min(E.fold, long));
+// O toco de quem sai na direção `d`: o inteiro, ou o que cabe diante do outro nó (ends.js).
+export const stubOf = (E, d) => (E.near && (!E.near.d || dot(d, E.near.d) > THIN) ? E.near.stub : E.stub);
 // Rente ao contorno não se vê a linha chegar: `router.grazing` é o menor ângulo entre os dois.
 const grazing = ({ config }) => (config.router.grazing * Math.PI) / 180;
 const steepest = (E) => Math.min(E.angle, Math.PI / 2 - grazing(E));
@@ -30,8 +33,9 @@ const opposite = (a, b) => facing(a, b) === -1;
 
 // As direções em que uma ponta pode sair do contato `pt`, dentro do seu ângulo.
 // Em `manhattan`, os eixos que cabem nele; se nenhum cabe, a mais perto de um
-// eixo. Nos outros modos, a que aponta para `toward`, se a seta não cobre ninguém de
-// `others`. Um toco que entraria em alguém deles para no meio do caminho até ele.
+// eixo. Nos outros modos, a que aponta para `toward`, se o corpo da ponta não cai em ninguém
+// de `others`. Um toco que entraria em alguém deles para no meio do caminho até ele, ou no fim
+// do corpo.
 export function legsOf(E, pt, mode, toward, others = []) {
   const n = { x: pt.nx, y: pt.ny };
   let dirs;
@@ -41,17 +45,21 @@ export function legsOf(E, pt, mode, toward, others = []) {
     if (!dirs.length) dirs = [clampToward(n, near.sort((a, b) => dot(b, n) - dot(a, n))[0], E.angle)];
   } else {
     const u = E.angle > 0 && toward ? unit(sub(toward, pt)) : null, v = u && clampToward(n, u, steepest(E));
-    dirs = [v && !(E.style !== 'none' && others.some(({ rect }) => crosses(arrowHead(pt, v, E.arrow), rect))) ? v : n];
+    dirs = [v && !others.some(({ rect }) => crosses([pt, along(pt, v, E.stub)], rect) || overlaps(bodyAt(pt, v, E.body), cornersOf(rect))) ? v : n];
   }
   return dirs.map((v) => {
     // a um fio do eixo, é o eixo: inclinada, a linha inteira iria junto
     const dir = DIR(v), d = dir === null ? v : AXES[dir];
     const out = E.inward ? 0 : exitOf(pt, d, E.geo.rect);
-    let long = Math.max(E.stub, out);
-    for (const { rect } of others) { const t = hitAt(pt, d, rect); if (t > out && t < 2 * long) long = Math.max(t / 2, out); }
-    return { pt, p: { x: pt.x, y: pt.y }, n, d, at: along(pt, d, long), dir, slack: Math.max(0, long - Math.max(leastOf(E, long), out)), cost: Math.max(0, long - E.stub) };
+    const stub = stubOf(E, d);
+    let long = Math.max(stub, out);
+    for (const { rect } of others) { const t = hitAt(pt, d, rect); if (t > out && t < 2 * long) long = Math.max(t / 2, E.fold < t - NEAR ? E.fold : Math.min(E.least, t), out); }
+    return { pt, p: { x: pt.x, y: pt.y }, n, d, at: along(pt, d, long), dir, slack: Math.max(0, long - Math.max(leastOf(E, long), out)), cost: Math.max(0, long - stub) };
   });
 }
+
+// O mesmo contato com o menor toco que ele aceita. Custa o que perde: só serve a quem ganha mais.
+export const shorter = (leg) => ({ ...leg, at: along(leg.at, leg.d, -leg.slack), slack: 0, cost: leg.cost + leg.slack });
 
 // Quanto andar de `p` na direção `d` até sair da caixa do nó: num vale de
 // estrela, o toco tem de passar das pontas dela.
@@ -79,14 +87,14 @@ function hitAt(p, d, r) {
 export function estimate(mode, A, B, a, b, via) {
   const stubs = dist(a.p, a.at) + dist(b.p, b.at);
   if (via) return stubs + toPoint(mode, A, a, via) + toPoint(mode, B, b, via);
-  const v = sub(b.at, a.at), away = [dot(v, a.d) < leastOf(A) - A.stub, -dot(v, b.d) < leastOf(B) - B.stub];
+  const v = sub(b.at, a.at), away = [dot(v, a.d) < -a.slack, -dot(v, b.d) < -b.slack];
   const back = around(A, a, v) * away[0] + around(B, b, v) * away[1];
   if (mode !== 'manhattan') return stubs + Math.hypot(v.x, v.y) + (bendOf(a.d, v) + bendOf(b.d, { x: -v.x, y: -v.y })) * turnOf(A) + back;
   const way = facing(a.d, b.d), bends = way ? (way < 0 && Math.abs(cross(v, a.d)) < NEAR ? 0 : 2) : 1;
   return stubs + Math.abs(v.x) + Math.abs(v.y) + turnOf(A) * (bends + 2 * away[0] + 2 * away[1]) + back;
 }
 function toPoint(mode, E, a, p) {
-  const v = sub(p, a.at), away = dot(v, a.d) < leastOf(E) - E.stub, back = away ? around(E, a, v) : 0;
+  const v = sub(p, a.at), away = dot(v, a.d) < -a.slack, back = away ? around(E, a, v) : 0;
   if (mode !== 'manhattan') return Math.hypot(v.x, v.y) + bendOf(a.d, v) * turnOf(E) + back;
   return Math.abs(v.x) + Math.abs(v.y) + back + turnOf(E) * ((Math.abs(cross(v, a.d)) < NEAR ? 0 : 1) + 2 * away);
 }
@@ -167,7 +175,9 @@ function outside(mode, As, Bs, label, via, obstacles, gap, k, { cost: { turn: be
     return r ? { a: r.from, b: r.to, line: r.path } : null;
   }
   const gates = mode === 'manhattan' ? gatesOf(label, via, gap) : [{ at: via, d: null, dir: null }];
-  const all = mode === 'manhattan' ? [...obstacles, grow(label, gap)] : obstacles;
+  // um toco que termina rente ao texto não fica de fora: ali a folga do texto é menor
+  const edge = Math.min(gap, ...[...As, ...Bs].map((q) => gapTo(q.at, label)));
+  const all = mode === 'manhattan' ? [...obstacles, grow(label, edge)] : obstacles;
   const A = search(mode, As, gates, all, { ...how, all: true }), B = search(mode, Bs, gates, all, { ...how, all: true });
   let best = null;
   for (const x of A) for (const y of B) {
@@ -183,7 +193,7 @@ function outside(mode, As, Bs, label, via, obstacles, gap, k, { cost: { turn: be
 // possíveis de cada ponta (`cost`, quanto custa usar aquele); `via`, por onde ela
 // passa no texto. → { a, b, points, cost, around }: os escolhidos, a linha, da borda
 // de um nó à do outro, quanto ela custa, se contorna alguém e com que folga (`step`, a
-// posição dela em `router.clearance`). Passar sobre alguém
+// posição dela em `router.clearance`). Passar sobre alguém (`over`)
 // custa mais que qualquer desvio.
 export function connect({ mode, A, B, others: all, ...o }, As, Bs) {
   let { label, via = label && centerOf(label) } = o;
@@ -229,7 +239,7 @@ export function connect({ mode, A, B, others: all, ...o }, As, Bs) {
     if (!best || cost < best.cost) best = { a: r.a, b: r.b, points, cost, around: true, step: i };
   }
   if (best) return best;
-  return { a, b, points: line || simplify([a.p, a.at, ...(via ? [via] : []), b.at, b.p]), cost: first.cost + price.over, around: false };
+  return { a, b, points: line || simplify([a.p, a.at, ...(via ? [via] : []), b.at, b.p]), cost: first.cost + price.over, around: false, over: true };
 }
 // A linha sem os tocos, que ficam dentro da folga do próprio nó.
 function middle(line, a, b) {

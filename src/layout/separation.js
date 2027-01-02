@@ -12,7 +12,8 @@
 //     região rígida no par, só depois de o contato ter a sua vez (`rules.lost` repassadas);
 //   - a folga entre eles, só se nenhuma região rígida sair ferida: ela aperta, até
 //     `collision.tight`, antes de a região ceder. Mas, se nem apertada a região vale, não há por
-//     que apertar, e a folga volta. (A ordem e o texto já contam a folga.)
+//     que apertar, e a folga volta. (A ordem e o texto já contam a folga.) O lugar que uma
+//     ponta pediu entre os dois (layout/room.js) não é folga, e não aperta.
 //
 // E a regra não pode refazer a pilha a cada repassada. Quem ela pôs em cima de
 // alguém fica em `wary` por um tempo, e a regra rígida só o leva aos poucos
@@ -29,6 +30,7 @@ import { STRIDE, X, Y, VX, VY, HALF_W, HALF_H, INV_MASS } from '../physics/world
 import { layersIntersect } from '../physics/collision.js';
 import { NEAR, TIE } from '../rounding.js';
 
+// `padOf(slot)`: a folga de um corpo; `roomOf(a, b)`: o vão que uma ponta pediu entre dois.
 // `bound`: Map slot → [() => quanto falta para a regra valer]; `rigid`, só as regiões
 // rígidas. `share(a, b)`: quanto
 // cada um anda. `skip(a, b)`: pares que outra regra já separa. `reach`: o máximo que um
@@ -36,7 +38,7 @@ import { NEAR, TIE } from '../rounding.js';
 // repassadas que faltam, lido pelas regras rígidas. `drift`: [x, y], somado também por elas.
 // `between`: [{ a, b, squeezed(world, least) }], os pares com um texto no meio, que os afasta
 // sozinho. `tight`: até que fração a folga aperta; `rules`: o bloco da config.
-export function createSeparation({ slots, bound, rigid = new Map(), padOf, share, tight: TIGHT, rules, skip = () => false, reach, wary = new Map(), drift = [0, 0], between = [] }) {
+export function createSeparation({ slots, bound, rigid = new Map(), padOf, roomOf = () => 0, share, tight: TIGHT, rules, skip = () => false, reach, wary = new Map(), drift = [0, 0], between = [] }) {
   const missing = (world, rules, a, b) => {
     let s = 0;
     for (const slot of [a, b]) for (const f of rules.get(slot) || []) s += f(world);
@@ -50,7 +52,8 @@ export function createSeparation({ slots, bound, rigid = new Map(), padOf, share
   const pressed = between.filter(({ a, b }) => rigid.has(a) || rigid.has(b));
   const pairs = [];
   slots.forEach((a, i) => slots.slice(i + 1).forEach((b) => {
-    if ((bound.has(a) || bound.has(b)) && !skip(a, b)) pairs.push({ a, b, pad: padOf(a) + padOf(b), held: rigid.has(a) || rigid.has(b), tight: 0, over: 0 });
+    const pad = padOf(a) + padOf(b), room = roomOf(a, b);
+    if ((bound.has(a) || bound.has(b)) && !skip(a, b)) pairs.push({ a, b, pad: Math.max(pad, room), firm: Math.max(pad * TIGHT, room), held: rigid.has(a) || rigid.has(b), room, tight: 0, over: 0 });
   }));
 
   // Quanto falta em cada eixo para o par ficar a `pad` um do outro, ou null.
@@ -105,15 +108,16 @@ export function createSeparation({ slots, bound, rigid = new Map(), padOf, share
       for (const p of pairs) if (!p.held) p.over = lack(world, p.a, p.b, 0) ? p.over + 1 : 0;
       else {
         const { a, b, pad } = p, broken = missing(world, rigid, a, b) > rules.tolerance;
-        if (lack(world, a, b, pad * TIGHT)) { alarm(a, b); if (broken) p.tight++; }
+        if (lack(world, a, b, p.firm)) { alarm(a, b); if (broken) p.tight++; }
         if (!broken || !lack(world, a, b, pad * rules.loosen)) p.tight = 0;
       }
       for (const { a, b, squeezed } of pressed) if (squeezed(world, TIGHT)) alarm(a, b);
       for (let pass = 0; pass < (ctx?.last === false ? 1 : rules.sweeps); pass++) {
         let moved = false;
-        for (const { a, b, pad, held, tight, over } of pairs) {
+        for (const { a, b, pad, firm, held, room, tight, over } of pairs) {
           if (part(world, a, b, pad, tight > rules.lost)) moved = true;
-          if ((held || over > rules.lost) && part(world, a, b, pad * TIGHT, true)) moved = true;
+          // o lugar de uma ponta não espera o contato, nem quando bastava um dos dois andar
+          if ((held || room || over > rules.lost) && part(world, a, b, firm, true)) moved = true;
         }
         if (!moved) break;
       }

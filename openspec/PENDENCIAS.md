@@ -13,7 +13,6 @@ Lista única, em ordem de prioridade. Pergunta respondida vira decisão num chan
 7. **A folga entre nós pode apertar para uma região rígida valer?** Já acontecia; desde 2026-12-30 tem limite, um quarto da folga, e volta inteira quando nem assim a região vale. Um nó nunca cobre outro. Recomendação: sim.
 8. **Avisar quando o conteúdo de um container encolhe a ponto de não se ler?** Com `size` pequeno e folga interna larga, o conteúdo some, e nada diz por quê. Recomendação: sim, abaixo de 0,4, a mesma medida em que o rótulo some.
 9. **Cruzar passa a custar para o cabo?** Medido em 2026-12-30: os cruzamentos caem de 194 para 157 nas 36 cenas, com 43 dobras a mais, e a rota demora quase o dobro. Em A4 o número melhora muito, e a imagem, pouco. Medidas e imagem no [design](changes/archive/2026-12-30-titulo-como-no/design.md) de `titulo-como-no`. Recomendação: não, por enquanto.
-10. **Entre dois nós ligados cabem os dois tocos da aresta?** Hoje, com aresta grossa e folga pequena, a base da seta fica atrás do outro nó (`07-pontas` com a config `12-compacta`). A regra seria uma só, sem número novo: o tamanho é o `stub`, que já existe na config, no nó e na aresta, e esse espaço aperta como a folga. Medido em 2026-12-31: 163 setas escondidas viram 7, com folga compacta e setas grossas, e a área cresce 50%; com tudo padrão, 0,4%. Troca a frase «nenhum nó se move por causa de uma ponta». Recomendação: sim.
 
 ## Próximos changes, em ordem
 
@@ -25,9 +24,9 @@ Lista única, em ordem de prioridade. Pergunta respondida vira decisão num chan
 
 ## Onde o app descumpre a spec
 
-Um defeito conhecido, de 2026-12-31, anterior à suíte: no exemplo `containers` do app, a cena assenta a 1.300 unidades de onde nasceu, e um nó solto acrescentado depois nasce lá atrás, longe dela (spec `posicionamento`). Nas outras cenas medidas, o deslocamento não passa de 372.
+Dois defeitos conhecidos. O primeiro: linhas com um degrau pequeno, de menos de meia linha de texto, onde deviam ser retas; eram 61 em 54 cenas, e são 77 com `corpo-na-ponta`. O segundo, de 2026-12-31, anterior à suíte: no exemplo `containers` do app, a cena assenta a 1.300 unidades de onde nasceu, e um nó solto acrescentado depois nasce lá atrás, longe dela (spec `posicionamento`). Nas outras cenas medidas, o deslocamento não passa de 372.
 
-A suíte da DSL (`node bench/dsl/rodar.mjs`) procura: todas as cenas dela cumprem todas as regras, menos uma combinação de `exemplos/`, que espera a resposta à pergunta 10. `bench/dsl/limites.json` guarda quantas cenas cada regra perde hoje, e o teste não deixa o número subir.
+A suíte da DSL (`node bench/dsl/rodar.mjs`) procura. `bench/dsl/limites.json` guarda quantas cenas cada regra perde hoje, e o teste não deixa o número subir. As que sobram são de dois tipos: as das regras «um trecho não corre em cima de outro» e «a dobra é arredondada», novas em `corpo-na-ponta`, quase sempre em laços, vértices e configurações extremas; e três de `pares` que o código publicado também perde: um laço de container com os dois contatos em quinas (`par 11`), cinco laços com texto num nó menor que o texto (`par 121`) e uma ponta grossa que nasce no vale de uma estrela (`par 135`).
 
 ## Adiado
 

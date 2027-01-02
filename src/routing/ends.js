@@ -3,40 +3,46 @@
 // rota e sem depender do modo dela; depois daqui, nada move uma ponta.
 //
 //   1. cada ponta tem os seus contatos possíveis (`snap`, shapes/snap-points.js);
-//   2. escolhe-se o par que dá a rota mais curta; num vértice só cabe uma ponta,
-//      e quem sobra procura outro vértice livre;
+//   2. escolhe-se o par que dá a rota mais curta; num vértice só cabe uma ponta, num
+//      lado, as que ficam nele lado a lado, e quem sobra procura outro contato livre;
 //   3. num lado, as pontas do mesmo ponto formam fila centrada nele, na ordem dos
 //      seus destinos, para as arestas não se cruzarem.
 
 import { perimeter } from '../shapes/perimeter.js';
 import { snapPoints } from '../shapes/snap-points.js';
 import { formOf } from '../shapes/outline.js';
-import { arrowOf, endParams, lengthOf } from '../dsl/endpoint-params.js';
+import { endLengths, endParams } from '../dsl/endpoint-params.js';
 import { EPS, NEAR, THIN } from '../rounding.js';
-import { connect, leastOf, legsOf } from './connect.js';
-import { along, centerOf, cross, dot, gapTo, sub } from './polyline.js';
-import { assign } from './assign.js';
+import { connect, leastOf, legsOf, stubOf } from './connect.js';
+import { bodyAt, cornersOf, overlaps } from './end-body.js';
+import { centerOf, cross, dot, sub } from './polyline.js';
 import { landOn } from './titles.js';
 
-// Do bloco `cost` da config: um contato sob um nó vizinho (`covered`), e a repetição de um
-// vértice (`shared`), só quando não há outro: custam mais que qualquer rota. E `keep` é
+// Do bloco `cost` da config: um contato sob um nó vizinho (`covered`), e passar
+// do que cabe num contato (`shared`), só quando não há outro: custam mais que qualquer rota. E `keep` é
 // quanto uma troca de contato tem de poupar para valer com o diagrama em movimento; menos
 // que isso, a ponta ficaria pulando de um lado para o outro.
-// O menor toco (`router.stubLeast`) vale com `stub: 0` e com os dois nós quase encostados:
-// sem ele a linha poderia chegar rente ao lado, em qualquer ângulo.
+// O toco nunca é menor que o corpo da ponta (end-body.js), nem com `stub: 0`. Sem corpo
+// (`neck: 0` e sem desenho), sobra o que não se vê (`view.seen`): é ele que dá o ângulo.
 
-// Distância entre duas caixas, no eixo em que estão mais longe.
-const apart = (a, b) => Math.max(b.x - a.x - a.width, a.x - b.x - b.width, b.y - a.y - a.height, a.y - b.y - b.height);
+// Distância entre duas caixas, no eixo em que estão mais longe, e para que lado `b` fica de `a`.
+const SIDES = [{ x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: 1 }, { x: 0, y: -1 }];
+const gapsOf = (a, b) => [b.x - a.x - a.width, a.x - b.x - b.width, b.y - a.y - a.height, a.y - b.y - b.height];
+const apart = (a, b) => Math.max(...gapsOf(a, b));
+const towards = (a, b) => { const g = gapsOf(a, b); return SIDES[g.indexOf(Math.max(...g))]; };
 
 // → [{ e, k, A, B, label }], um por aresta entre dois nós (o laço é de loops.js,
 // com as mesmas pontas). `k` é a escala em que a aresta vive. Cada ponta leva a config,
-// os comprimentos dela já calculados: `stub`, `spacing`, `least` e `head`.
+// os comprimentos dela já calculados: `stub`, `least` (até onde ele encolhe), `spacing` e
+// `body`, o tamanho do corpo.
 export function endsOf(ir, rects, { config, labels, titles, scaleOf, kOf, ancestors }) {
   const nodes = new Map(ir.nodes.map((n) => [n.id, n])), geos = new Map();
   const geoOf = (id) => {
     if (!geos.has(id)) {
-      const n = nodes.get(id), rect = rects.get(id), form = formOf(n, config);
-      geos.set(id, { id, rect, title: titles?.get(id), form, per: perimeter(form, rect, config.node.round * kOf(id)), snaps: new Map() });
+      const n = nodes.get(id), rect = rects.get(id), form = formOf(n, config), k = kOf(id);
+      // `grown`: quanto do tamanho dele é o que já cresceu pelas pontas, em cada direção
+      const grown = n.fromContent ? { x: 1, y: 1 } : { x: Math.min(1, (n.width * k) / rect.width) || 1, y: Math.min(1, (n.height * k) / rect.height) || 1 };
+      geos.set(id, { id, rect, grown, title: titles?.get(id), form, per: perimeter(form, rect, config.node.round * kOf(id)), snaps: new Map() });
     }
     return geos.get(id);
   };
@@ -44,15 +50,16 @@ export function endsOf(ir, rects, { config, labels, titles, scaleOf, kOf, ancest
   const out = [];
   for (const e of ir.edges) {
     if (!rects.has(e.source) || !rects.has(e.target)) continue;
-    const k = scaleOf(e), arrow = arrowOf(e, config) * k;
+    const k = scaleOf(e);
     const [A, B] = ['start', 'end'].map((which) => {
       const id = which === 'start' ? e.source : e.target, other = which === 'start' ? e.target : e.source, geo = geoOf(id);
       const p = endParams(config.endpoints, nodes.get(id)?.endpoints, e.ends?.[which], which);
-      const least = lengthOf(config.router.stubLeast, arrow, k), head = lengthOf(config.router.stubHead, arrow, k);
-      const E = { e, k, config, which, id, other, geo, arrow, least, head, angle: (p.angle * Math.PI) / 180, stub: Math.max(lengthOf(p.stub, arrow, k), least), spacing: lengthOf(p.spacing, arrow, k), style: p.style, inward: within(other, id) };
+      const long = endLengths(p, e, config, k), least = Math.max(long.body.long, config.view.seen * k);
+      const E = { e, k, config, which, id, other, geo, ...long, angle: (p.angle * Math.PI) / 180, least, stub: Math.max(long.stub, least), style: p.style, inward: within(other, id) };
       E.points = pointsOf(E, p.snap);
       return E;
     });
+    A.twin = B; B.twin = A;
     const label = labels.get(e.id) || null;
     if (A.id !== B.id) fitStubs(A, B, label);
     out.push({ e, k, A, B, label });
@@ -71,17 +78,24 @@ function pointsOf(E, snap) {
   return pts && pts.map((p) => facing(E, p));
 }
 
-// Se os dois tocos não cabem entre os nós (ou entre cada nó e o texto), encolhem
-// juntos. Diante do texto, sobra ao menos o que dá o ângulo: a linha segue sob ele.
+// Se os dois tocos não cabem entre os nós (ou entre cada nó e o texto), encolhem juntos,
+// até o corpo de cada ponta. Diante do texto, não menos que ele: a linha segue sob o texto.
+// Vale para o toco que sai de frente para o outro nó (`near`: { d, stub }); os outros têm lugar.
 function fitStubs(A, B, label) {
+  const facing = (E, box, stub) => { E.near = { d: E.inward || (!label && E.twin.inward) ? null : towards(E.geo.rect, box), stub }; };
   const room = (E, box) => {
     const r = E.geo.rect;
     return E.inward ? Math.min(box.x - r.x, box.y - r.y - (E.geo.title?.height || 0), r.x + r.width - box.x - box.width, r.y + r.height - box.y - box.height) : apart(r, box);
   };
-  if (label) for (const E of [A, B]) E.stub = Math.min(E.stub, Math.max(room(E, label), E.least));
+  // (uma fração que não se vê a menos ainda é caber)
+  if (label) for (const E of [A, B]) { const free = room(E, label); facing(E, label, Math.min(E.stub, free > E.least - E.config.view.seen * E.k ? Math.max(free, E.config.view.seen * E.k) : E.least)); }
   else {
-    const all = Math.max(0, A.inward ? room(A, B.geo.rect) : room(B, A.geo.rect)), la = (all * A.stub) / (A.stub + B.stub);
-    A.stub = Math.min(A.stub, la); B.stub = Math.min(B.stub, all - la);
+    const all = Math.max(0, A.inward ? room(A, B.geo.rect) : room(B, A.geo.rect)), a = A.least, b = B.least, more = A.stub - a + B.stub - b;
+    if (all >= A.stub + B.stub) return;
+    // o que sobra dos corpos se reparte pelo que cada toco ainda quer; sem lugar nem para
+    // eles, encolhem por igual, até os nós se afastarem
+    const la = all > a + b && more > EPS ? a + ((all - a - b) * (A.stub - a)) / more : (all * a) / (a + b || 1);
+    facing(A, B.geo.rect, la); facing(B, A.geo.rect, all - la);
   }
 }
 
@@ -123,11 +137,12 @@ export function choose(pairs, rects, { othersOf, memory, ancestors }) {
     const { i, j, route } = pair.costs.best();
     pair.A.i = i; pair.B.i = j; pair.route = route;
   }
-  oneToAVertex(pairs);
+  share(pairs);
   for (const pair of pairs) {
     const { e, A, B, costs } = pair;
     A.pt = A.points[A.i]; B.pt = B.points[B.i];
     if (pair.route.a.index !== A.i || pair.route.b.index !== B.i) pair.route = costs.best([A.i], [B.i]).route;
+    A.stub = stubOf(A, { x: A.pt.nx, y: A.pt.ny }); B.stub = stubOf(B, { x: B.pt.nx, y: B.pt.ny });
     A.toward = costs.toward(0); B.toward = costs.toward(1);
     memory?.set(e.id, [A.pt.s / (A.geo.per.length || 1), B.pt.s / (B.geo.per.length || 1)]);
   }
@@ -162,65 +177,72 @@ function costsOf(pair, mode, others, was) {
   return { best, toward };
 }
 
-// Um contato cuja seta ficaria sob um nó vizinho.
+// Um contato em que o corpo da ponta ficaria sob um nó vizinho.
 function markCovered(E, rects, ancestors) {
-  const near = E.geo.near ||= [...rects].filter(([id, r]) => id !== E.id && !ancestors.get(id)?.has(E.id) && !ancestors.get(E.id)?.has(id) && apart(E.geo.rect, r) < E.arrow);
+  const near = E.geo.near ||= [...rects].filter(([id, r]) => id !== E.id && !ancestors.get(id)?.has(E.id) && !ancestors.get(E.id)?.has(id) && apart(E.geo.rect, r) < E.body.long);
   if (!near.length) return;
   E.points = E.points.map((p) => {
-    const tip = along(p, { x: p.nx, y: p.ny }, E.arrow / 2);
-    return near.some(([id, r]) => id !== E.other && !ancestors.get(E.other)?.has(id) && gapTo(tip, r) < E.arrow / 2 - NEAR) ? { ...p, cost: E.config.cost.covered } : p;
+    const body = bodyAt(p, { x: p.nx, y: p.ny }, E.body);
+    return near.some(([id, r]) => id !== E.other && !ancestors.get(E.other)?.has(id) && overlaps(body, cornersOf(r), E.config.view.seen * E.k)) ? { ...p, cost: E.config.cost.covered } : p;
   });
 }
 
-// Em cada nó em que duas pontas querem o mesmo vértice, reparte os contatos pelo
-// menor custo total. Repetir um vértice só quando eles acabam.
-function oneToAVertex(pairs) {
-  if (!pairs.length) return;
-  const { router: { sweeps }, cost: { shared } } = pairs[0].A.config;
+// O comprimento que pontas lado a lado ocupam, na média de quem fica nos extremos.
+function lengthOf(ends, round) {
+  const sum = (f) => ends.reduce((a, E) => a + f(E), 0), n = ends.length;
+  return sum((E) => E.spacing) - sum((E) => E.spacing) / n + (2 * sum((E) => Math.max(round, E.head / 2))) / n;
+}
+// As pontas `ends` cabem no contato `p`? Num vértice, uma; num lado, as que ficam nele lado a lado.
+function holds(ends, p) {
+  if (ends.length < 2 || (!p.vertex && p.side < 0)) return true;
+  if (p.vertex) return false;
+  const { per, grown, form } = ends[0].geo, side = per.segments[p.side];
+  // conta o tamanho de antes de crescer: senão quem já cresceu atrairia mais pontas
+  const part = form.shape !== 'rect' ? Math.min(grown.x, grown.y) : Math.abs(side.tx) > NEAR ? grown.x : grown.y;
+  return lengthOf(ends, per.round) <= (per.ellipse ? per.length / ends[0].points.length : side.L) * part + NEAR;
+}
+
+// Em cada nó em que um contato recebe mais pontas do que cabem nele, a que perde menos vai para
+// outro em que ainda cabe. Passar do que cabe só quando os lugares acabam; aí o nó cresce
+// (layout/room.js).
+function share(pairs) {
   const at = new Map();
   for (const pair of pairs) for (const E of [pair.A, pair.B]) {
     if (!at.has(E.id)) at.set(E.id, []);
-    at.get(E.id).push({ E, pair });
+    if (E.spacing > 0) at.get(E.id).push({ E, pair });
   }
-  // custo de E no contato i: com a outra ponta onde está, ou num lado dela, em
-  // que sempre cabe mais uma
+  const on = (E, p) => at.get(E.id).map((m) => m.E).filter((F) => F !== E && F.points[F.i].s === p.s);
+  const fits = (E, i) => holds([E, ...on(E, E.points[i])], E.points[i]);
+  // custo de E no contato i: com a outra ponta onde está, ou num lado em que ainda cabe
   const costAt = ({ E, pair }, i) => {
     const first = E === pair.A, O = first ? pair.B : pair.A;
-    const free = O.points.map((p, q) => q).filter((q) => q === O.i || !O.points[q].vertex);
+    const free = O.points.map((p, q) => q).filter((q) => q === O.i || (!O.points[q].vertex && (O.spacing > 0 ? fits(O, q) : true)));
     const r = first ? pair.costs.best([i], free) : pair.costs.best(free, [i]);
     return { c: r.c, j: first ? r.j : r.i };
   };
-  const exclusive = ({ E }) => E.spacing > 0 && E.points[E.i].vertex;
-  for (let sweep = 0; sweep < sweeps; sweep++) {
-    let changed = false;
-    for (const id of [...at.keys()].sort()) {
-      const ends = at.get(id), taken = new Set();
-      if (!ends.filter(exclusive).some(({ E }) => { const s = E.points[E.i].s; if (taken.has(s)) return true; taken.add(s); return false; })) continue;
-      const movable = ends.filter(({ E }) => E.spacing > 0 && E.points.some((p) => p.vertex));
-      const spots = [...new Map(movable.flatMap(({ E }) => E.points).map((p) => [p.s, p])).values()], n = movable.length;
-      // uma coluna por lugar e por vez que ele é usado
-      const cost = movable.map((m) => {
-        const index = new Map(m.E.points.map((p, i) => [p.s, i]));
-        return spots.flatMap((p) => {
-          const i = index.get(p.s), c = i === undefined ? shared * n : costAt(m, i).c;
-          return Array.from({ length: n }, (_, copy) => c + (p.vertex ? shared * copy : 0));
-        });
-      });
-      assign(cost).forEach((col, row) => {
-        const m = movable[row], p = spots[Math.floor(col / n)], i = m.E.points.findIndex((q) => q.s === p.s);
-        if (i < 0 || i === m.E.i) return;
-        const O = m.E === m.pair.A ? m.pair.B : m.pair.A;
-        O.i = costAt(m, i).j; m.E.i = i; changed = true;
+  for (const id of [...at.keys()].sort()) for (;;) {
+    let best = null;
+    for (const m of at.get(id)) {
+      const { E } = m;
+      if (fits(E, E.i)) continue;
+      const now = costAt(m, E.i).c;
+      E.points.forEach((p, i) => {
+        if (i === E.i || !fits(E, i)) return;
+        const { c, j } = costAt(m, i);
+        if (!best || c - now < best.more - EPS) best = { m, i, j, more: c - now };
       });
     }
-    if (!changed) return;
+    if (!best) break;
+    const { m, i, j } = best;
+    m.E.i = i; (m.E === m.pair.A ? m.pair.B : m.pair.A).i = j;
   }
 }
 
 // Põe em fila as pontas de cada lado de cada nó. Muda `E.pt` de quem não está
 // sozinho no seu ponto. Cada ponta diz para onde a sua aresta vai (`E.toward`).
+// → os lados em que elas não cabem: [{ E, side, long }], com o comprimento que falta a ele ter.
 export function queue(ends) {
-  const lanes = new Map();
+  const lanes = new Map(), full = [];
   for (const E of ends) {
     if (E.pt.vertex || E.pt.side < 0) continue;
     const key = `${E.id}\u0000${E.pt.side}\u0000${E.inward ? 1 : 0}`;
@@ -238,11 +260,13 @@ export function queue(ends) {
       : Math.abs(a.angle - b.angle) > NEAR ? a.angle - b.angle
         // duas iguais (paralelas): a mesma ordem na tela nos dois nós
         : (a.E.e.id < b.E.e.id ? -1 : 1) * ((Math.abs(a.t.x) > NEAR ? a.t.x : a.t.y) >= 0 ? 1 : -1)));
-    const gaps = items.slice(1).map((x, i) => (x.E.spacing + items[i].E.spacing) / 2), g = per.segments[lane[0].pt.side];
-    // As setas cabem inteiras no lado; num lado curto, sobra em cada extremo meio lugar da
+    const gaps = items.slice(1).map((x, i) => gapOf(x.E, items[i].E)), g = per.segments[lane[0].pt.side];
+    // O desenho cabe inteiro no lado; num lado curto, sobra em cada extremo meio lugar da
     // fila, e a do lado vizinho não a encontra na quina.
-    const pad = Math.max(per.round, Math.min(lane[0].arrow / 2, g.L / lane.length / 2));
-    const [lo, hi] = per.ellipse ? [-Infinity, Infinity] : [g.s0 + Math.min(pad, g.L / 2), g.s0 + g.L - Math.min(pad, g.L / 2)];
+    const pad = ({ E }) => Math.min(Math.max(per.round, Math.min(E.head / 2, g.L / lane.length / 2)), g.L / 2);
+    const [lo, hi] = per.ellipse ? [-Infinity, Infinity] : [g.s0 + pad(items[0]), g.s0 + g.L - pad(items.at(-1))];
+    const long = gaps.reduce((a, b) => a + b, 0) + [items[0], items.at(-1)].reduce((a, { E }) => a + Math.max(per.round, E.head / 2), 0);
+    if (gaps.length && long > (per.ellipse ? per.length : g.L) + NEAR) full.push({ E: items[0].E, side: g, long });
     const at = spread(items.map((x) => x.want), gaps, lo, hi);
     items.forEach(({ E, at: was }, i) => {
       if (Math.abs(at[i] - was) < EPS) return;
@@ -250,7 +274,13 @@ export function queue(ends) {
       E.pt = facing(E, { ...E.pt, s, ...per.at(s) }); E.moved = true;
     });
   }
+  return full;
 }
+
+// A distância entre duas vizinhas. Duas arestas que também chegam juntas do outro lado guardam
+// a maior das duas distâncias, e correm paralelas.
+const sameSide = (E, F) => E.id === F.id && E.inward === F.inward && !E.pt.vertex && !F.pt.vertex && E.pt.side >= 0 && E.pt.side === F.pt.side;
+const gapOf = (E, F) => Math.max((E.spacing + F.spacing) / 2, sameSide(E.twin, F.twin) ? (E.twin.spacing + F.twin.spacing) / 2 : 0);
 
 const tangentAt = (per, p) => { const g = per.segments[per.sideAt(p.s)]; return { x: g.tx, y: g.ty }; };
 function largestGap(list, length) {

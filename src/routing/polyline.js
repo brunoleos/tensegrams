@@ -20,13 +20,6 @@ export function clampToward(n, u, max) {
 export const centerOf = (r) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
 export const grow = (r, pad) => ({ x: r.x - pad, y: r.y - pad, width: r.width + pad * 2, height: r.height + pad * 2 });
 
-// A seta que tem a ponta em `p` e a base na direção `u`, como uma linha: o contorno e o
-// eixo, para achar também quem está todo dentro dela. A largura é igual ao comprimento.
-export function arrowHead(p, u, size) {
-  const base = along(p, u, size), side = { x: -u.y, y: u.x };
-  return [p, along(base, side, size / 2), along(base, side, -size / 2), p, base];
-}
-
 // O contorno de um retângulo, como uma linha fechada.
 export const wallOf = (r) => [[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]].map(([x, y]) => ({ x: r.x + x * r.width, y: r.y + y * r.height }));
 

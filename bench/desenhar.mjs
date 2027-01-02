@@ -11,7 +11,7 @@ import { adapter } from '../src/layout/adapters/live/index.js';
 import { buildCollisionResolver } from '../src/layout/collision.js';
 import { edgeScaleFn } from '../src/layout/scale-of.js';
 import { routeAll } from '../src/routing/route-all.js';
-import { asksForRoom } from '../src/layout/text-room.js';
+import { asksForRoom, createRooms } from '../src/layout/room.js';
 import { titlesOf } from '../src/routing/titles.js';
 import { sampled } from '../src/routing/finish.js';
 
@@ -28,13 +28,15 @@ export function desenhar(dsl, { config: texto = '', vista = {}, live } = {}) {
   return { ...comRotas({ lida, ir, config, sessao }), avisos: [...lida.errors, ...lida.warnings, ...lidaConfig.errors, ...lidaConfig.warnings], assentou: sessao.settled, passos, motor, vista };
 }
 
-// Anda até parar, e abre espaço para os textos que não couberam, como o app. → passos
+// Anda até parar, e abre espaço para as pontas e os textos que não couberam, como o app. → passos
 export function assentar(ir, config, sessao, max = MAX_TICKS) {
   const resolver = buildCollisionResolver(ir, { avoidAllNodes: config.collision.avoidNodes, defaultWeight: config.collision.weight });
+  const abrirEspaco = createRooms(sessao, config.live.roomEvery, () => asksForRoom(ir, routeAll(ir, sessao, { config, resolver })));
   let passos = 0;
-  do while (!sessao.settled && passos < max) { sessao.tick(); passos++; }
-  while (passos < max && sessao.room(asksForRoom(ir, routeAll(ir, sessao, { config, resolver }))));
-  return passos;
+  for (;;) {
+    if (!sessao.settled && passos < max) { sessao.tick(); passos++; }
+    if (!abrirEspaco() && (sessao.settled || passos >= max)) return passos;
+  }
 }
 
 // As rotas e a geometria de um arranjo pronto; `modo` troca o da config, sem mexer nos nós.

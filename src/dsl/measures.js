@@ -156,11 +156,12 @@ export function resolveMeasures(parsed, ir, config) {
     dimTrees.set(id, pair);
   }
   // Dimensão que sai do conteúdo de um container: não existe antes do layout.
-  const open = (id, prop) => childCount.has(id) && !dimTrees.get(id)[prop === 'width' ? 0 : 1];
+  const auto = (id, prop) => !dimTrees.get(id)[prop === 'width' ? 0 : 1], open = (id, prop) => childCount.has(id) && auto(id, prop);
   const citable = (id, prop) => {
     if (open(id, prop)) throw new Error(`"${id}" é um container de tamanho automático, que sai do conteúdo; declare size nele para citá-lo`);
   };
   const done = new Map();           // "id.prop" → número
+  const free = new Map();           // id → as dimensões que a descrição não declara
   const stack = [];
   function dim(id, prop) {
     const key = `${id}.${prop}`;
@@ -190,7 +191,8 @@ export function resolveMeasures(parsed, ir, config) {
   }
   for (const id of info.keys()) {
     sizes.set(id, { width: dim(id, 'width'), height: dim(id, 'height') });
-    if (childCount.has(id)) sizes.get(id).fromContent = { width: open(id, 'width'), height: open(id, 'height') };
+    free.set(id, { width: auto(id, 'width'), height: auto(id, 'height') });
+    if (childCount.has(id)) sizes.get(id).fromContent = free.get(id);
   }
 
   // ---- 4. as outras medidas viram número no lugar ----
@@ -254,5 +256,5 @@ export function resolveMeasures(parsed, ir, config) {
     measure(a, 'radius', def.line, 'aresta');
   }
 
-  return { sizes, vars };
+  return { sizes, free, vars };
 }

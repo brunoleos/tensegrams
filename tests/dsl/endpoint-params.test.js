@@ -1,8 +1,9 @@
 // O bloco de uma ponta: valores aceitos e quem vence quem (spec pontas-de-aresta).
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { readEndBlock, readEndParam, endParams, lengthOf } from '../../src/dsl/endpoint-params.js';
+import { readEndBlock, readEndParam, endLengths, endParams, lengthOf } from '../../src/dsl/endpoint-params.js';
 import { LINE } from '../../src/dsl/text-metrics.js';
+import { DEFAULT_CONFIG } from '../../src/dsl/config.js';
 
 const read = (raw, opts) => { const w = []; return { out: readEndBlock(raw, (m) => w.push(m), opts), w }; };
 
@@ -43,8 +44,14 @@ describe('stub e spacing (P8)', () => {
     assert.equal(len('arrow + 0.5 * line', 12), 12 + LINE / 2);
     assert.equal(len(0, 12), 0);
   });
+  test('`head` é o desenho da ponta: a seta ou, sem ela, a linha', () => {
+    const wide = (style, thickness) => endLengths({ stub: readEndParam('stub', 0), neck: readEndParam('neck', 0), spacing: readEndParam('spacing', 'head + 0.5 * arrow'), style }, { thickness }, DEFAULT_CONFIG);
+    assert.deepEqual([wide('filledArrow', 1.5).spacing, wide('none', 1.5).spacing], [12 + 6, 1.5 + 6]);
+    assert.deepEqual([wide('filledArrow', 4).spacing, wide('none', 4).spacing], [32 + 16, 4 + 16]);
+    assert.equal(wide('filledArrow', 1.5).beside, wide('none', 1.5).spacing, 'longe da ponta, só há a linha');
+  });
   test('número solto, área, outra referência e negativo avisam', () => {
-    for (const [v, re] of [[24, /comprimento sem referência/], ['2 * arrow + 4', /mistura comprimento/], ['arrow * line', /não dá um comprimento/], ['a.width', /"a\.width" não existe aqui \(só arrow e line\)/], ['0 - arrow', /zero ou positivo/]]) { // p8: de propósito
+    for (const [v, re] of [[24, /comprimento sem referência/], ['2 * arrow + 4', /mistura comprimento/], ['arrow * line', /não dá um comprimento/], ['a.width', /"a\.width" não existe aqui \(só arrow, head e line\)/], ['0 - arrow', /zero ou positivo/]]) { // p8: de propósito
       assert.match(read({ stub: v }).w[0], re, String(v));
     }
   });

@@ -50,6 +50,7 @@ Um arquivo novo nesta pasta aparece na lista depois de publicado. O título vem 
 | [08-pontas-no-mesmo-ponto](configs/08-pontas-no-mesmo-ponto.yaml), [09-pontas-espacadas](configs/09-pontas-espacadas.yaml) | a distância entre pontas e entre linhas |
 | [10-setas-dos-dois-lados](configs/10-setas-dos-dois-lados.yaml), [11-sem-setas](configs/11-sem-setas.yaml) | o desenho das pontas |
 | [12-compacta](configs/12-compacta.yaml), [13-arejada](configs/13-arejada.yaml) | a folga em volta dos nós |
+| [21-setas-grossas](configs/21-setas-grossas.yaml) | setas grandes com folga pequena: o corpo de cada ponta e o colisor de cada linha |
 | [14-sem-desvio](configs/14-sem-desvio.yaml), [19-sem-separacao](configs/19-sem-separacao.yaml) | desligam o desvio das arestas e a separação dos nós |
 | [15-cabo-frouxo](configs/15-cabo-frouxo.yaml), [16-cabo-forte](configs/16-cabo-forte.yaml) | quanto a aresta puxa os nós |
 | [17-devagar](configs/17-devagar.yaml), [18-arrasto-vivo](configs/18-arrasto-vivo.yaml) | o movimento |

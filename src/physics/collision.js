@@ -39,12 +39,15 @@ export function createCollision(opts = {}) {
   const split = opts.split ?? null;
   // Folga por corpo: um número para todos, ou uma função do slot.
   const padOf = typeof pad === 'function' ? pad : () => pad;
+  // O vão de um par, se não é a soma das duas folgas; `widest`: metade do maior deles, para a
+  // busca de vizinhos alcançá-lo.
+  const pairPad = opts.pairPad ?? ((a, b) => padOf(a) + padOf(b)), widest = opts.widest ?? 0;
   // Eixo de separação imposto pelo compilador (X ou Y), ou null: o de menor
   // sobreposição.
   const axisOf = opts.axisOf ?? null;
 
   function apply(world) {
-    const grid = buildGrid(world, { pad });
+    const grid = buildGrid(world, { pad: (slot) => Math.max(padOf(slot), widest) });
     const { data, layers } = world;
 
     eachCandidatePair(grid, (a, b) => {
@@ -57,7 +60,7 @@ export function createCollision(opts = {}) {
       // Contrato = PADDED BBox: `pad` é o gap POR LADO (cada corpo contribui o
       // seu) → separação alvo = 2·pad. A broad-phase (buildGrid) infla cada
       // corpo por `pad`, então é consistente.
-      const pads = padOf(a) + padOf(b);
+      const pads = pairPad(a, b);
       const sx = data[oa + HALF_W] + data[ob + HALF_W] + pads;
       const sy = data[oa + HALF_H] + data[ob + HALF_H] + pads;
       const ox = sx - Math.abs(dx);

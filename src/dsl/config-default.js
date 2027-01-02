@@ -31,7 +31,8 @@
 //   router.clearance  a primeira cobre a fração de unidade que o motor deixa entre dois nós
 //                encostados na folga: sem ela, o corredor entre os dois estaria fechado.
 export const CONFIG_TEXT = `# Padrões do desenho e do motor. A exceção de um nó ou de uma aresta vai no diagrama.
-# line = a altura de uma linha de texto; arrow = o tamanho da seta de cada aresta.
+# line = a altura de uma linha de texto; arrow = o tamanho da seta de cada aresta;
+# head = o desenho de cada ponta: a seta ou, sem ela, a espessura da linha.
 router:
   # por onde a aresta passa
   mode: manhattan # straight | manhattan | curved
@@ -40,9 +41,7 @@ router:
   slack: 0.6 # fração da folga que basta a uma linha que não desvia
   finish: 0.25 # fração da folga que o canto, a curva e as linhas vizinhas não invadem
   grazing: 5 # ângulo mínimo entre a linha e o contorno do nó, em graus
-  stubShrink: 0.5 # até que fração o toco encolhe num lugar apertado
-  stubHead: 0.8 * arrow # e, com seta, nunca menos que isto
-  stubLeast: 0.25 * arrow # o menor toco, mesmo com stub 0
+  stubShrink: 0.5 # até que fração o toco encolhe num lugar apertado, sem entrar no corpo da ponta
   textGate: 0.25 * line # a que distância do texto a linha se alinha para entrar nele
   textMiddle: 0.25 # beirada do texto por onde a linha não entra, em fração do lado
   sweeps: 3 # repassadas para repartir os vértices de um nó
@@ -55,12 +54,12 @@ cost:
   closer: 15 * line # cada passo de folga mais apertada
   over: 625 * line # passar por cima de alguém
   covered: 6250 * line # a seta sob um nó vizinho
-  shared: 625000 * line # repetir um vértice
+  shared: 625000 * line # mais pontas num contato do que cabem nele
 lanes:
   # linhas no mesmo corredor
   over: 0.0625 * line # mais perto que isto, uma está sobre a outra
   together: 0.5 * line # juntas por menos que isto, não se confundem
-  window: 4 # até onde uma procura a outra, em distâncias pedidas
+  window: 4 # até onde uma procura a outra, e quem faz o corredor com ela, em distâncias pedidas
   shrink: 0.85 # quanto a distância encolhe a cada vez que não cabe
   passes: 30 # repassadas de cada vez
   rounds: 12 # vezes que a distância pode encolher
@@ -81,7 +80,8 @@ endpoints:
   snap: shape # o padrão de cada forma
   angle: 0 # 0 = perpendicular ao nó, 90 = livre
   stub: 2 * arrow # trecho reto junto ao nó
-  spacing: 1.5 * arrow # entre pontas e entre linhas vizinhas; 0 = podem se sobrepor
+  neck: 0.25 * arrow # a linha que sempre aparece atrás do desenho da ponta; os dois juntos são o corpo que ninguém cobre
+  spacing: head + 0.5 * arrow # entre pontas e entre linhas vizinhas: o que se desenha ali e um vão; 0 = podem se sobrepor
   start: { style: none }
   end: { style: filledArrow }
 edge:
@@ -156,7 +156,8 @@ live:
   alphaKick: 0.5
   reflowKick: 0.1
   warmKick: 0.01
-  roomKick: 0.04 # calor com que os nós se afastam por um texto que não coube na linha
+  roomKick: 0.04 # calor com que os nós se afastam por uma ponta, uma linha ou um texto sem lugar
+  roomEvery: 30 # passos entre um pedido de lugar atendido e o seguinte
   interactionMode: frozen # frozen | flow
   routeBudget: 12 # ms por quadro para as arestas desviarem com a cena em movimento
   routeRetry: 5 # quadros até tentar de novo, dobrando a cada vez

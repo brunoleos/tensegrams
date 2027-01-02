@@ -9,7 +9,8 @@
 //
 // O laço vive na folga do nó (`pad`): num nó pequeno, é uma fração dele; num grande,
 // como um container, não passa de `loop.pads` folgas. Com um vizinho mais perto que isso,
-// encolhe para caber no vão.
+// encolhe para caber no vão, mas nunca para dentro do corpo das suas pontas: aí o vizinho
+// se afasta (`loop.tight`, lido por crowded.js).
 
 import { EPS, NEAR } from '../rounding.js';
 import { along, cross, dist, dot, holds, simplify, sub } from './polyline.js';
@@ -35,8 +36,8 @@ export const isLoop = (e) => e.source === e.target;
 // folga de um nó.
 export function chooseLoops(pairs, ir, rects, taken, config) {
   const { loop: how, collision: { nodePad } } = config;
-  // com texto, a seta também tem de caber entre ele e o nó (layout/compile-world.js)
-  const padOf = ({ A, B, label, k }) => Math.max(nodePad, ...(label ? [A, B].map((E) => (E.style === 'none' ? 0 : E.arrow / k)) : []));
+  // com texto, a ponta também tem de caber entre ele e o nó (layout/compile-world.js)
+  const padOf = ({ A, B, label, k }) => Math.max(nodePad, ...(label ? [A, B].map((E) => E.fold / k) : []));
   const byNode = new Map();
   for (const p of pairs) { if (!byNode.has(p.A.id)) byNode.set(p.A.id, []); byNode.get(p.A.id).push(p); }
   for (const [id, loops] of byNode) {
@@ -55,9 +56,10 @@ export function chooseLoops(pairs, ir, rects, taken, config) {
     };
     const rings = new Map(LOOP_CORNERS.map((c) => [c, 0]));   // canto → quantos anéis já tem
     const put = (pair, corner, ring) => {
-      pair.loop = { corner, ring, k: pair.k, pad: padOf(pair), how };
-      // com texto, o motor já achou lugar para ele
-      if (!pair.label) pair.loop.room = roomAt(id, r, rects, pair.loop);
+      pair.loop = { corner, ring, k: pair.k, pad: padOf(pair), how, least: Math.max(pair.A.least, pair.B.least), fold: Math.max(pair.A.fold, pair.B.fold) };
+      // com texto, o laço não encolhe: passa por onde o motor pôs o texto
+      const room = roomAt(id, r, rects, { ...pair.loop, tight: (pair.loop.tight = []), whole: !!pair.label });
+      if (!pair.label) pair.loop.room = room;
       rings.set(corner, Math.max(rings.get(corner), ring + 1));
       [pair.A.pt, pair.B.pt] = contactsAt(pair, r, corner, used, config.cost.over);
       for (const { pt } of [pair.A, pair.B]) if (pt.vertex) used.add(pt.s);
@@ -138,16 +140,19 @@ function roomAt(id, r, rects, loop) {
     const gx = sx > 0 ? o.x - r.x - r.width : r.x - o.x - o.width, gy = sy > 0 ? o.y - r.y - r.height : r.y - o.y - o.height;
     const q = outerCorner(r, { ...loop, room }), m = { x: r.x + r.width / 2, y: r.y + r.height / 2 };
     if (Math.min(q.x, m.x) >= o.x + o.width || Math.max(q.x, m.x) <= o.x || Math.min(q.y, m.y) >= o.y + o.height || Math.max(q.y, m.y) <= o.y) continue;
-    if (gx > 0 && (gy <= 0 || gx > gy)) room.x = Math.min(room.x, loop.how.fit * gx);
-    else if (gy > 0) room.y = Math.min(room.y, loop.how.fit * gy);
+    const side = gx > 0 && (gy <= 0 || gx > gy) ? 'x' : 'y', gap = side === 'x' ? gx : gy;
+    if (gap <= 0) continue;
+    room[side] = Math.min(room[side], loop.how.fit * gap);
+    const need = (loop.whole ? reach : loop.fold) / loop.how.fit;
+    if (gap < need) loop.tight?.push({ node: oid, lack: need - gap });
   }
   return room;
 }
 
 // O canto de fora do laço.
-export const outerCorner = (r, { corner: { sx, sy }, ring, k, pad, how, room }) => {
+export const outerCorner = (r, { corner: { sx, sy }, ring, k, pad, how, room, least = 0 }) => {
   const d = loopReach(r.width, r.height, pad, how, k, ring);
-  return { x: (sx > 0 ? r.x + r.width : r.x) + sx * Math.min(d, room?.x ?? d), y: (sy > 0 ? r.y + r.height : r.y) + sy * Math.min(d, room?.y ?? d) };
+  return { x: (sx > 0 ? r.x + r.width : r.x) + sx * Math.max(least, Math.min(d, room?.x ?? d)), y: (sy > 0 ? r.y + r.height : r.y) + sy * Math.max(least, Math.min(d, room?.y ?? d)) };
 };
 
 // A linha do laço: sai de frente, contorna o canto e chega de frente.

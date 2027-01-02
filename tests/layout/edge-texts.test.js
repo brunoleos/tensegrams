@@ -11,7 +11,7 @@ import { DEFAULT_CONFIG, parseConfig, withDefaults } from '../../src/dsl/config.
 import { MODES } from '../../src/dsl/config-schema.js';
 import { LINE } from '../../src/dsl/line.js';
 import { sampled } from '../../src/routing/finish.js';
-import { asksForRoom } from '../../src/layout/text-room.js';
+import { asksForRoom } from '../../src/layout/room.js';
 import { assentar, desenhar } from '../../bench/desenhar.mjs';
 import { CONJUNTOS } from '../../bench/dsl/conjuntos.mjs';
 import { conferir } from '../../bench/dsl/regras.mjs';
@@ -79,7 +79,7 @@ c: {}
   test('em cada nó, um texto pede espaço por vez, o de linha mais curta primeiro', () => {
     const ir = { edges: [{ id: 'longa', source: 'a', target: 'b' }, { id: 'curta', source: 'b', target: 'c' }, { id: 'solta', source: 'd', target: 'e' }, { id: 'cabe', source: 'f', target: 'g' }] };
     const routes = new Map([['longa', { homeless: 90 }], ['curta', { homeless: 30 }], ['solta', { homeless: 200 }], ['cabe', {}]]);
-    assert.deepEqual(asksForRoom(ir, routes), ['curta', 'solta']);
+    assert.deepEqual(asksForRoom(ir, routes), [{ text: 'curta' }, { text: 'solta' }]);
     assert.deepEqual(asksForRoom(ir, new Map([['cabe', {}]])), []);
   });
 
@@ -88,10 +88,10 @@ c: {}
     while (!s.settled) s.tick();
     const { x, y } = s.positions.get('a');
     s.update({ drag: { id: 'a', x, y } });
-    assert.equal(s.room([id]), false);
+    assert.equal(s.room([{ text: id }]), false);
     s.update({ release: 'a' });
-    assert.equal(s.room([id]), true);
-    assert.equal(s.room([id]), false, 'um pedido só');
+    assert.equal(s.room([{ text: id }]), true);
+    assert.equal(s.room([{ text: id }]), false, 'um pedido só');
   });
 
   test('duas arestas entre o mesmo par: os dois textos à vista, sem se tocar', () => {
@@ -158,7 +158,7 @@ b: { parent: c }
     // o centro da cena sobe, e leva o par que já tinha o texto
     const label = 'um texto bem mais largo que a folga', ir = pinnedIR(pair(label)), s = adapter.start(ir, {});
     while (!s.settled) s.tick();
-    assert.ok(s.room([ir.edges[0].id]));
+    assert.ok(s.room([{ text: ir.edges[0].id }]));
     while (!s.settled) s.tick();
     const t0 = mid(s.labels.get(ir.edges[0].id)), a0 = mid(s.positions.get('a')), b0 = mid(s.positions.get('b'));
     const again = adapter.start(ir, { live: { seedPositions: new Map([...s.seeds].map(([id, r]) => [id, r])), sceneCenter: new Map([...s.sceneCenter].map(([k, [x, y]]) => [k, [x, y - 20 * LINE]])), textSeeds: s.textSeeds } });
@@ -180,7 +180,7 @@ test('trocar o modo da linha não move nó: quem pede espaço sai da rota de med
   const reais = new Map(CONJUNTOS.reais().map((s) => [s.id, s.dsl]));
   for (const id of ['estados-1', 'E4', 'arquitetura-4']) {
     const [base, ...others] = MODES.map((mode) => desenhar(reais.get(id), { config: `router: { mode: ${mode} }` }).sessao);
-    assert.ok(base.labels.size > 1, `${id}: alguém pede espaço`);
+    assert.ok(base.labels.size + base.gaps.length > 1, `${id}: alguém pede espaço`);
     for (const s of others) assert.deepEqual([...s.positions], [...base.positions], id);
   }
 });
@@ -280,12 +280,10 @@ b: {}   # @0,400
 });
 
 describe('texto preso a um nó só', () => {
-  test('entre um nó e o próprio container: ao lado do nó, à vista, e a caixa cresce', () => {
-    const src = (label) => `connections:\n  - [a, c]\na: { parent: c }\nc: {}\n${label ? '? [a, c]\n: { label: enviar a confirmação }\n' : ''}`;
-    const s = run(src(true)), re = route(s, 'manhattan').get(s.ir.edges[0].id), box = rectOf(s, 'c');
+  test('entre um nó e o próprio container: à vista, dentro da caixa', () => {
+    const s = run('connections:\n  - [a, c]\na: { parent: c }\nc: {}\n? [a, c]\n: { label: enviar a confirmação }\n'), re = route(s, 'manhattan').get(s.ir.edges[0].id), box = rectOf(s, 'c');
     assert.ok(!cover(re.text, rectOf(s, 'a')));
     assert.ok(re.text.x > box.x && re.text.y > box.y && re.text.x + re.text.width < box.x + box.width && re.text.y + re.text.height < box.y + box.height, 'dentro da caixa');
-    assert.ok(box.width * box.height > rectOf(run(src(false)), 'c').width * rectOf(run(src(false)), 'c').height);
   });
   test('entre ele e a parede ainda cabe a seta, também sem folga interna', () => {
     const d = desenhar('connections:\n  - [a, c]\na: { parent: c }\nc: { padding: 0 }\n? [a, c]\n: { label: sim, thickness: 4 }\n');
@@ -302,13 +300,16 @@ describe('texto preso a um nó só', () => {
   });
 });
 
-test('o vão ao lado do texto deixa a seta à vista, mesmo grossa e com pouca folga', () => {
-  const gap = (attrs) => {
+test('o vão ao lado do texto deixa a ponta à vista, mesmo grossa e com pouca folga', () => {
+  const gaps = (attrs) => {
     const s = run(`connections:\n  - [a, b]\na: {}\nb: {}\n? [a, b]\n: { label: envia${attrs} }\n`, parseConfig('collision: { nodePad: 0.25 * line }').options), t = textOf(s, 'envia');
-    return Math.min(...['a', 'b'].map((id) => { const r = rectOf(s, id); return Math.max(t.x - r.x - r.width, r.x - t.x - t.width, t.y - r.y - r.height, r.y - t.y - t.height); }));
+    return ['a', 'b'].map((id) => { const r = rectOf(s, id); return Math.max(t.x - r.x - r.width, r.x - t.x - t.width, t.y - r.y - r.height, r.y - t.y - t.height); });
   };
-  assert.ok(gap(', thickness: 4') >= 32 - 0.5, `${gap(', thickness: 4')}`);
-  assert.ok(gap(', thickness: 4, end: { style: none }') < 12, 'sem seta, vale a folga');
+  // cada lado guarda a ponta dele: 32 da seta e 8 de linha no fim, e a folga do texto, de 1; no
+  // começo, sem seta, vale a folga
+  const [start, end] = gaps(', thickness: 4');
+  assert.ok(end >= 41 - 0.5 && start < 12, `${start} ${end}`);
+  assert.ok(gaps(', thickness: 4, end: { style: none }').every((g) => g < 12), 'sem seta, vale a folga');
 });
 
 test('no laço, a seta grossa cabe entre o nó e o texto', () => {

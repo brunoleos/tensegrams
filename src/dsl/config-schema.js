@@ -27,16 +27,17 @@ const end = (at, who, optional) => [
     help: `${who}: quanto a chegada pode se afastar da perpendicular do contorno, em graus.` },
   { path: [...at, 'stub'], type: 'length', unit: 'arrow', min: 0, max: 8, step: 0.25, optional, space: true,
     help: `${who}: comprimento do trecho reto junto ao nó, em tamanhos da seta.` },
+  { path: [...at, 'neck'], type: 'length', unit: 'arrow', min: 0, max: 4, step: 0.05, optional, space: true,
+    help: `${who}: a linha que sempre aparece atrás da ponta. Com o desenho dela, forma um corpo que ninguém cobre.` },
   { path: [...at, 'spacing'], type: 'length', unit: 'arrow', min: 0, max: 8, step: 0.25, optional, space: true,
-    help: `${who}: distância entre pontas vizinhas no mesmo lado, e entre linhas no mesmo corredor, em tamanhos da seta (0 = podem se sobrepor).` },
+    help: `${who}: distância entre pontas vizinhas no mesmo lado, e entre linhas no mesmo corredor: head, o que se desenha ali (a seta ou, sem ela, a linha), mais um vão (0 = podem se sobrepor).` },
 ];
 
-// Uma linha por chave: [min, max, passo] de um número, ou de um comprimento em `line` ou `arrow`.
+// Uma linha por chave: [min, max, passo] de um número, ou de um comprimento em `line`.
 const block = (name, keys) => Object.entries(keys).map(([key, more]) => ({ path: [name, key], ...more }));
 const number = (min, max, step, more) => ({ type: 'number', min, max, step, ...more });
 const whole = (min, max) => number(min, max, 1, { whole: true });
 const line = (min, max, step, more) => ({ type: 'length', unit: 'line', min, max, step, ...more });
-const arrow = (min, max, step, more) => ({ type: 'length', unit: 'arrow', min, max, step, ...more });
 const SPACE = { space: true };
 
 const KEYS = [
@@ -47,7 +48,7 @@ const KEYS = [
   ...block('router', {
     clearance: { type: 'list', min: 0, max: 1, step: 0.05, space: true },
     slack: number(0, 1, 0.05, SPACE), finish: number(0, 1, 0.05, SPACE), grazing: number(0, 45, 1),
-    stubShrink: number(0, 1, 0.05, SPACE), stubHead: arrow(0, 2, 0.05, SPACE), stubLeast: arrow(0.05, 2, 0.05, SPACE),
+    stubShrink: number(0, 1, 0.05, SPACE),
     textGate: line(0, 2, 0.0625, SPACE), textMiddle: number(0, 0.5, 0.05, SPACE),
     sweeps: whole(1, 20), rounds: whole(1, 50),
   }),
@@ -113,7 +114,7 @@ const KEYS = [
     help: 'Calor do reinício quando algum nó sai (removido, escondido, recolhido): os que sobram se reorganizam.' },
   { path: ['live', 'warmKick'], type: 'number', min: 0, max: 1, step: 0.005,
     help: 'Calor mínimo ao reabrir a cena depois de editar a descrição ou a config.' },
-  ...block('live', { roomKick: number(0.005, 1, 0.005) }),
+  ...block('live', { roomKick: number(0.005, 1, 0.005), roomEvery: whole(1, 1000) }),
   { path: ['live', 'interactionMode'], type: 'enum', values: ['frozen', 'flow'],
     help: 'frozen: durante o arrasto os outros nós ficam suspensos. flow: simulação contínua, nada é suspenso.' },
   ...block('live', {
